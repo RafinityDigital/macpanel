@@ -135,3 +135,10 @@ func (s *Store) PruneAudit(before int64, keepMin int) (int64, error) {
 	n, _ := r.RowsAffected()
 	return n, tx.Commit()
 }
+
+// AuditOldest: waktu baris audit tertua (0 bila kosong), untuk batas bawah pilihan tanggal di UI.
+func (s *Store) AuditOldest() int64 {
+	var at sql.NullInt64
+	_ = s.DB.QueryRow("SELECT MIN(at) FROM audit").Scan(&at)
+	return at.Int64
+}

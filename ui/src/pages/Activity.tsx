@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { ScrollText, Search } from "lucide-react";
-import { fmtTime } from "../api";
+import { ScrollText, Search, Trash2 } from "lucide-react";
+import { fmtTime, getRole } from "../api";
 import { isActive, jobLabel, type JobRowInfo } from "../jobs";
 import { JobDetail, StatusChip, durationOf } from "../features/jobs/JobDetail";
 import { FacetBar } from "../features/list/ListTools";
 import { useCursorList } from "../features/list/useCursorList";
 import { auditLabel } from "../features/history/auditLabel";
 import { HistoryStorage } from "../features/history/HistoryStorage";
-import { Card, PageHead, State } from "../ui";
+import { AuditPrune, JobDeleteDialog, JobsCleanup } from "../features/history/HistoryDelete";
+import { Alert, Card, PageHead, State } from "../ui";
 import { useT } from "../i18n";
 
 interface Row {
@@ -79,6 +80,14 @@ export default function Activity() {
   const audit = useCursorList<Row>("/api/audit", PAGE);
   const jobs = useCursorList<Job>("/api/jobs", PAGE);
   const [open, setOpen] = useState<number | null>(null);
+  const [del, setDel] = useState<Job | null>(null);
+  const [msg, setMsg] = useState("");
+  const admin = getRole() === "admin";
+  const done = (m: string) => {
+    setMsg(m);
+    void jobs.reload();
+    void audit.reload();
+  };
   const anyActive = jobs.rows.some((j) => isActive(j.status));
   const reloadJobs = jobs.reload;
   // Selama ada proses yang antre/berjalan, muat ulang daftar tiap 3 detik supaya status dan durasi ikut bergerak.
@@ -90,6 +99,7 @@ export default function Activity() {
   return (
     <>
       <PageHead title={t("nav.activity")} desc={t("ops.act.desc")} />
+      {msg && <Alert tone="ok">{msg}</Alert>}
       <Card title={t("ops.act.audit")}>
         <Shortcuts items={AUDIT_SHORTCUTS} q={audit.q} setQ={audit.setQ} label={t("ops.act.auditShortcuts")} />
         <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} shown={audit.rows.length} total={audit.total} searching={audit.searching} />
@@ -125,8 +135,9 @@ export default function Activity() {
           </div>
           <More hasMore={audit.hasMore} busy={audit.loadingMore} onMore={audit.more} what="ops.act.moreRec" />
         </State>
+        {admin && <AuditPrune nowSec={Math.floor(Date.now() / 1000)} onDone={done} />}
       </Card>
-      <Card title={t("ops.act.jobs")}>
+      <Card title={t("ops.act.jobs")} action={admin ? <JobsCleanup onDone={done} /> : undefined}>
         <Shortcuts items={JOB_SHORTCUTS} q={jobs.q} setQ={jobs.setQ} label={t("ops.act.jobShortcuts")} />
         <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} shown={jobs.rows.length} total={jobs.total} searching={jobs.searching} />
         <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} empty={!jobs.loading && jobs.rows.length === 0} emptyText={jobs.searching ? t("ops.act.jobNoMatch") : t("ops.act.jobEmpty")} onRetry={jobs.reload}>
@@ -153,10 +164,17 @@ export default function Activity() {
                     <td><StatusChip s={j.status} /></td>
                     <td className="mono col-low">{durationOf(j)}</td>
                     <td className="cell-end">
-                      <button type="button" className="btn btn-sm" onClick={() => setOpen(j.id)}>
-                        <ScrollText size={16} aria-hidden="true" /> {t("ops.job.view")}
-                        <span className="sr"> {jobLabel(j.action)}</span>
-                      </button>
+                      <div className="job-acts">
+                        <button type="button" className="btn btn-sm" onClick={() => setOpen(j.id)}>
+                          <ScrollText size={16} aria-hidden="true" /> {t("ops.job.view")}
+                          <span className="sr"> {jobLabel(j.action)}</span>
+                        </button>
+                        {admin && !isActive(j.status) && (
+                          <button type="button" className="btn btn-sm btn-icon" onClick={() => setDel(j)} aria-label={t("ops.del.oneAria", { name: jobLabel(j.action) })} title={t("ops.del.verb")}>
+                            <Trash2 size={16} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -168,6 +186,7 @@ export default function Activity() {
       </Card>
       <HistoryStorage />
       {open !== null && <JobDetail id={open} onClose={() => setOpen(null)} />}
+      {del && <JobDeleteDialog id={del.id} name={jobLabel(del.action)} onClose={() => setDel(null)} onDone={() => done(t("ops.del.doneMsg", { n: 1 }))} />}
     </>
   );
 }

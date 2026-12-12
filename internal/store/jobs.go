@@ -1,6 +1,8 @@
 package store
 
 import (
+	"database/sql"
+	"errors"
 	"regexp"
 	"strings"
 	"time"
@@ -145,6 +147,38 @@ func (s *Store) PruneJobs(before int64, keepMin int) (int64, error) {
 		keepMin = 1
 	}
 	r, err := s.DB.Exec(`DELETE FROM jobs WHERE at<? AND status NOT IN ('berjalan','antre') AND id NOT IN (SELECT id FROM jobs ORDER BY id DESC LIMIT ?)`, before, keepMin)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
+}
+
+// Status job yang dihitung gagal: kode keluar bukan 0, melewati batas waktu, atau terputus karena panel berhenti.
+var JobFailedStatuses = []string{"gagal", "timeout", "terputus"}
+
+// DeleteJob menghapus satu job yang sudah selesai. false bila tidak ada atau masih antre/berjalan (keluarannya masih ditulis).
+func (s *Store) DeleteJob(id int64) (bool, error) {
+	r, err := s.DB.Exec("DELETE FROM jobs WHERE id=? AND status NOT IN (?,?)", id, JobRunning, JobQueued)
+	if err != nil {
+		return false, err
+	}
+	n, _ := r.RowsAffected()
+	return n == 1, nil
+}
+
+// DeleteJobs menghapus banyak job sekaligus. scope "failed" = hanya yang gagal; "done" = semua yang sudah selesai.
+// Job antre/berjalan tidak pernah dihapus.
+func (s *Store) DeleteJobs(scope string) (int64, error) {
+	var r sql.Result
+	var err error
+	switch scope {
+	case "failed":
+		r, err = s.DB.Exec("DELETE FROM jobs WHERE status IN (?,?,?)", JobFailedStatuses[0], JobFailedStatuses[1], JobFailedStatuses[2])
+	case "done":
+		r, err = s.DB.Exec("DELETE FROM jobs WHERE status NOT IN (?,?)", JobRunning, JobQueued)
+	default:
+		return 0, errors.New("scope tidak dikenal")
+	}
 	if err != nil {
 		return 0, err
 	}

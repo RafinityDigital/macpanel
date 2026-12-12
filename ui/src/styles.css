@@ -962,3 +962,6 @@ tr.row-off td { color: var(--muted); }
   :where(label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
   .langsel-box select { min-height: 44px; }
 }
+.audit-prune { margin-top: var(--s4, 16px); }
+.audit-prune summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.job-acts { display: flex; gap: var(--s2, 8px); justify-content: flex-end; flex-wrap: nowrap; }

@@ -594,6 +594,9 @@ Riwayat panel **tidak menumpuk tanpa batas**: panel memangkasnya sendiri kira-ki
 - **Jejak audit** disimpan 365 hari dan **riwayat proses** 90 hari secara bawaan; keduanya selalu menyisakan catatan terbaru (minimal 1000 dan 200 baris) supaya tidak kosong. Metrik jaringan dan perangkat keras tetap 7 hari dan tidak bisa diubah.
 - Admin bisa mengubah masa simpan audit (**90 sampai 3650 hari**; batas bawah menjaga jejak keamanan) dan riwayat proses (**7 sampai 3650 hari**). Nilai yang rusak atau di luar batas kembali ke bawaan, tidak pernah ke nilai yang menghapus lebih banyak.
 - Memperpendek masa simpan baru berlaku pada pemangkasan berikutnya. Opsi **Hapus sekarang** memangkas seketika dan meminta konfirmasi ketik ulang karena penghapusannya permanen. Job yang masih berjalan atau antre tidak pernah dihapus. Perubahan butuh verifikasi ulang dan tercatat di Aktivitas (`retention_set`).
+- **Hapus manual** (admin saja, dengan verifikasi ulang; tiap penghapusan tercatat di Aktivitas):
+  - **Proses dan riwayat**: ikon tempat sampah di tiap baris menghapus satu riwayat beserta keluarannya. Tombol **Hapus yang gagal** (gagal, timeout, terputus) dan **Hapus semua yang selesai** menghapus sekaligus dengan konfirmasi ketik `hapus`. Proses yang antre atau berjalan tidak bisa dihapus.
+  - **Audit**: tidak bisa dihapus per baris, karena setiap catatan terkunci ke catatan sebelumnya dengan hash. Bagian **Pangkas log audit lama** di bawah tabel Audit membuang semua catatan sebelum tanggal yang dipilih, selalu dari ujung terlama, sehingga rantai hash tetap bisa diverifikasi. Catatan terbaru selalu dipertahankan, dan pemangkasan itu sendiri tercatat sebagai catatan baru (`audit_prune`).
 - Berkas log aplikasi (nginx, database, dsb.) dikelola terpisah oleh `logrotate` harian di luar panel, bukan oleh kartu ini.
 
 ### Proses di latar belakang dan riwayat

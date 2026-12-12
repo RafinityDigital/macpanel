@@ -141,3 +141,34 @@ func SetRetention(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	st := histState(a.Store)
 	core.WriteJSON(w, 200, map[string]any{"storage": st, "pruned": map[string]int64{"audit": pa, "jobs": pj}})
 }
+
+// PruneAuditBefore menghapus log audit yang lebih tua dari tanggal pilihan admin (step-up). Pemangkasan selalu dari
+// ujung terlama, jadi rantai hash tetap valid lewat jangkar; baris terbaru tidak pernah ikut terhapus, dan aksi ini
+// sendiri dicatat sesudahnya sebagai baris baru di rantai.
+func PruneAuditBefore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct {
+		Before int64 `json:"before"`
+	}
+	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
+		return
+	}
+	now := a.Now().Unix()
+	if in.Before <= 0 || in.Before > now {
+		core.WriteError(w, 400, "tanggal batas harus di masa lalu")
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	n, err := a.Store.PruneAudit(in.Before, 1)
+	if err != nil {
+		core.WriteError(w, 500, "gagal memangkas log audit")
+		return
+	}
+	if _, err := a.Store.VerifyAudit(); err != nil {
+		core.WriteError(w, 500, "rantai audit tidak valid setelah pemangkasan: "+err.Error())
+		return
+	}
+	a.Store.Audit(ss.User, "audit_prune", "sebelum "+time.Unix(in.Before, 0).Format("2006-01-02 15:04")+": "+strconv.FormatInt(n, 10)+" baris", a.ClientIP(r), a.Now())
+	core.WriteJSON(w, 200, map[string]any{"deleted": n})
+}

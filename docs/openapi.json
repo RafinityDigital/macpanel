@@ -228,6 +228,18 @@
         "x-token": true
       }
     },
+    "/api/audit/prune": {
+      "post": {
+        "operationId": "post_api_audit_prune",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/auth/login": {
       "post": {
         "operationId": "post_api_auth_login",
@@ -2038,9 +2050,43 @@
         "x-token": true
       }
     },
+    "/api/jobs/delete": {
+      "post": {
+        "operationId": "post_api_jobs_delete",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/jobs/{id}": {
       "get": {
         "operationId": "get_api_jobs_id",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/jobs/{id}/delete": {
+      "post": {
+        "operationId": "post_api_jobs_id_delete",
         "parameters": [
           {
             "in": "path",

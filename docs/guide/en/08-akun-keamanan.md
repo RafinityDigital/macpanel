@@ -80,6 +80,9 @@ The panel's history **does not pile up without limit**: the panel trims it by it
 - The **audit trail** is kept for 365 days and the **process history** for 90 days by default; both always keep the newest records (at least 1000 and 200 rows) so they never go empty. Network and hardware metrics stay at 7 days and cannot be changed.
 - An admin can change the audit retention (**90 to 3650 days**; the lower limit protects the security trail) and the process history retention (**7 to 3650 days**). A corrupt or out-of-range value falls back to the default, never to a value that deletes more.
 - A shorter retention only takes effect at the next trim. The **Delete now** option trims immediately and asks for typed confirmation because the deletion is permanent. Jobs that are running or queued are never deleted. A change needs re-verification and is recorded in Activity (`retention_set`).
+- **Manual deletion** (admins only, with re-verification; every deletion is recorded in Activity):
+  - **Processes and history**: the trash icon on each row deletes one entry with its output. **Delete failed** (failed, timed out, interrupted) and **Delete all finished** delete in bulk after you type `delete`. Queued or running processes cannot be deleted.
+  - **Audit**: entries cannot be deleted one by one, because each entry is locked to the previous one with a hash. **Trim old audit log** under the Audit table drops every entry before a chosen date, always from the oldest end, so the hash chain can still be verified. The newest entry is always kept, and the trim itself is recorded as a new entry (`audit_prune`).
 - Application log files (nginx, databases, and so on) are managed separately by the daily `logrotate` outside the panel, not by this card.
 
 ### Background processes and history

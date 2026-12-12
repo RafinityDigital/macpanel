@@ -109,6 +109,7 @@ export type PostPath =
   | `/api/accounts/${string}/role`
   | `/api/apps/${string}/install`
   | `/api/apps/${string}/remove`
+  | "/api/audit/prune"
   | "/api/auth/login"
   | "/api/auth/logout"
   | "/api/auth/stepup"
@@ -177,6 +178,8 @@ export type PostPath =
   | "/api/history/retention"
   | "/api/hw/thresholds"
   | "/api/installer"
+  | "/api/jobs/delete"
+  | `/api/jobs/${string}/delete`
   | "/api/me/2fa/disable"
   | "/api/me/2fa/enable"
   | "/api/me/2fa/setup"
