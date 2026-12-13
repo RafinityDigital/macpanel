@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Power: CPU, GPU, Neural Engine, and RAM power from macmon are stored (new `hw` columns `pow_cpu`, `pow_gpu`, `pow_ane`, `pow_ram`, two decimals) and shown as a breakdown with "Other" (system power without its own sensor) in the Machine health card and the Monitor power card, which now spans the full width with a per-component chart on its own scale. `lab sys hw` adds `cpu`, `gpu`, `ane`, `ram` to `power`.
+
 - Layout on wide screens: grids inside the page (overview cards, tiles, two-column sections) now follow the width of the content area with container queries instead of the window width. The content area is capped, so on wide windows the old rule picked four narrow overview cards and their labels wrapped and collided. Content area widened from 1240 to 1440 px; overview cards stay two columns with details; card details drop to one column when the card is narrow; the ring in the Disk card no longer shrinks.
 
 - Monitor: the extra disks history lists one disk per row (details left, chart right) instead of a grid that left an empty column with only a few disks; on phones the chart drops below the details.

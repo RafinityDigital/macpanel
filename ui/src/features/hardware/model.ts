@@ -1,3 +1,4 @@
+import type { PowerNow } from "./PowerBreakdown";
 import { decimalSep, t } from "../../i18n";
 
 /** Umur dalam detik -> "N detik lalu" atau "N menit lalu". */
@@ -10,7 +11,7 @@ export interface HwSnapshot {
   source: "macmon" | "netdata" | "none";
   temps: Partial<Record<"cpu" | "gpu" | "ssd" | "memory" | "ambient", number>>;
   fan: { rpm: number; max: number | null } | null;
-  power: { chip: number | null; dc_in: number | null; system: number | null } | null;
+  power: PowerNow | null;
   mem: { pressure_pct: number | null; swap_used_mb: number | null; swap_total_mb: number | null } | null;
   thermal: { speed_limit: number; throttled: boolean } | null;
   errors: string[];

@@ -5,6 +5,7 @@ import { byteUnit, fmtBytes, fmtRate, niceTop, RANGES, type RangeKey } from "../
 import { Card, Chip, State } from "../../ui";
 import { extraTemps, fanText, forecastText, fmtTemp, freshness, hasPts, num, smartStatus } from "./model";
 import { useHw } from "./useHw";
+import PowerBreakdown from "./PowerBreakdown";
 
 // Ikon relevan dengan isi: Thermometer (suhu), Fan (kipas), Plug (daya listrik), MemoryStick (memori), HardDrive (SSD).
 // Tiap grafik berjudul pertanyaan yang dijawabnya; grafik tanpa data tampil sebagai keterangan, bukan garis datar.
@@ -20,6 +21,10 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
   const ser = d?.series ?? {};
   const fanTop = niceTop(Math.max(pk.fan ?? 0, d?.now?.fan?.max ?? 0), 2000);
   const powTop = niceTop(pk.power ?? 0, 20);
+  // Komponen chip jauh lebih kecil dari daya sistem (sering di bawah 1 W), jadi punya grafik dan skala sendiri.
+  const partKeys = (["pow_cpu", "pow_gpu", "pow_ram", "pow_ane"] as const).filter((k) => (ser[k] ?? []).some((p) => p[1] > 0));
+  const partTop = niceTop(Math.max(0, ...partKeys.map((k) => pk[k] ?? 0)), 1);
+  const partSeries = partKeys.map((k) => ({ key: k, label: t(`system.hw.pow.part.${k.slice(4)}`), pts: ser[k] ?? [], fmt: (v: number) => `${num(v, 2)} W` }));
   const ioPeak = Math.max(1, ...(ser.disk_read ?? []).map((p) => p[1]), ...(ser.disk_write ?? []).map((p) => p[1]));
   const ioTop = niceTop(ioPeak, 4096, byteUnit(Math.max(ioPeak, 4096) / 4));
   const smart = smartStatus(d?.ssd?.smart);
@@ -95,56 +100,65 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
               </Card>
             </div>
 
+            <Card title={<><Plug size={18} className="icon" aria-hidden="true" /> {t("system.hw.pow.title")}</>}>
+              <p className="small muted">{t("system.hw.pow.now", { v: d.now?.power?.system != null ? `${num(d.now.power.system, 1)} W` : t("fmt.na") })}</p>
+              {!d.stale && <PowerBreakdown p={d.now?.power} />}
+              <div className="grid2">
+                <div>
+                  <LineChart title={t("system.hw.pow.chart")} rangeKey={range} domain={[0, powTop]} tickFmt={(v) => `${Math.round(v)} W`} series={[{ key: "power", label: t("system.hw.pow.series"), pts: ser.power ?? [], fmt: (v) => `${num(v, 1)} W` }]} />
+                </div>
+                {partSeries.length > 0 && (
+                  <div>
+                    <LineChart title={t("system.hw.pow.partsChart")} rangeKey={range} domain={[0, partTop]} tickFmt={(v) => `${num(v, partTop < 5 ? 1 : 0)} W`} series={partSeries} />
+                  </div>
+                )}
+              </div>
+            </Card>
+
             <div className="grid2">
               <Card title={<><Fan size={18} className="icon" aria-hidden="true" /> {t("system.hw.fan.title")}</>}>
                 <p className="small muted">{t("system.hw.now", { v: fanText(d.now?.fan ?? null) })}</p>
                 <LineChart title={t("system.hw.fan.chart")} rangeKey={range} domain={[0, fanTop]} tickFmt={(v) => `${Math.round(v)}`} series={[{ key: "fan", label: t("system.hw.fan.series"), pts: ser.fan ?? [], fmt: (v) => `${Math.round(v)} rpm` }]} />
               </Card>
-              <Card title={<><Plug size={18} className="icon" aria-hidden="true" /> {t("system.hw.pow.title")}</>}>
-                <p className="small muted">{t("system.hw.pow.now", { v: d.now?.power?.system != null ? `${num(d.now.power.system, 1)} W` : t("fmt.na") })}</p>
-                <LineChart title={t("system.hw.pow.chart")} rangeKey={range} domain={[0, powTop]} tickFmt={(v) => `${Math.round(v)} W`} series={[{ key: "power", label: t("system.hw.pow.series"), pts: ser.power ?? [], fmt: (v) => `${num(v, 1)} W` }]} />
-              </Card>
-            </div>
-
-            <div className="grid2">
               <Card title={<><MemoryStick size={18} className="icon" aria-hidden="true" /> {t("system.hw.mem.title")}</>}>
                 <p className="small muted">{t("system.hw.mem.hint")}{d.now?.mem?.swap_used_mb != null && ` ${t("system.hw.mem.swap", { used: num(d.now.mem.swap_used_mb, 1), total: num(d.now.mem.swap_total_mb) })}`}</p>
                 <LineChart title={t("system.hw.mem.chart")} rangeKey={range} domain={[0, 100]} tickFmt={(v) => `${Math.round(v)}%`} series={[{ key: "pressure", label: t("system.hw.mem.series"), pts: ser.pressure ?? [], fmt: (v) => `${num(v, 0)}%` }]} />
               </Card>
-              <Card title={<><HardDrive size={18} className="icon" aria-hidden="true" /> {t("system.hw.ssd.title")}</>}>
-                {d.ssd ? (
-                  <dl className="kv">
-                    <div>
-                      <dt>{t("system.hw.ssd.device")}</dt>
-                      <dd>{d.ssd.name || t("fmt.na")}</dd>
-                    </div>
-                    <div>
-                      <dt>{t("system.hw.ssd.smart")}</dt>
-                      <dd>
-                        <Chip tone={smart.tone}>{smart.text}</Chip> <span className="small muted">{d.ssd.smart || t("system.hw.ssd.noStatus")}</span>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("system.hw.ssd.space")}</dt>
-                      <dd>
-                        {t("system.hw.ssd.spaceVal", { free: fmtBytes(d.ssd.free), total: fmtBytes(d.ssd.total) })}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>{t("system.hw.ssd.wear")}</dt>
-                      <dd className="small muted">{t("system.hw.ssd.wearNote")}</dd>
-                    </div>
-                  </dl>
-                ) : (
-                  <p className="small muted">{t("system.hw.ssd.none")}</p>
-                )}
-                {fc && (
-                  <p className="small" style={{ marginTop: 10 }}>
-                    <strong>{t("system.hw.fc")}</strong> {fc.text}
-                  </p>
-                )}
-              </Card>
             </div>
+
+            <Card title={<><HardDrive size={18} className="icon" aria-hidden="true" /> {t("system.hw.ssd.title")}</>}>
+              {d.ssd ? (
+                <dl className="kv">
+                  <div>
+                    <dt>{t("system.hw.ssd.device")}</dt>
+                    <dd>{d.ssd.name || t("fmt.na")}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("system.hw.ssd.smart")}</dt>
+                    <dd>
+                      <Chip tone={smart.tone}>{smart.text}</Chip> <span className="small muted">{d.ssd.smart || t("system.hw.ssd.noStatus")}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("system.hw.ssd.space")}</dt>
+                    <dd>
+                      {t("system.hw.ssd.spaceVal", { free: fmtBytes(d.ssd.free), total: fmtBytes(d.ssd.total) })}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("system.hw.ssd.wear")}</dt>
+                    <dd className="small muted">{t("system.hw.ssd.wearNote")}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="small muted">{t("system.hw.ssd.none")}</p>
+              )}
+              {fc && (
+                <p className="small" style={{ marginTop: 10 }}>
+                  <strong>{t("system.hw.fc")}</strong> {fc.text}
+                </p>
+              )}
+            </Card>
           </>
         )}
       </State>

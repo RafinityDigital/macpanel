@@ -3,6 +3,7 @@ import { get } from "../../api";
 import { useT } from "../../i18n";
 import { useSystem } from "../../data";
 import { Card, Chip, Mark, State, usePoll } from "../../ui";
+import PowerBreakdown from "./PowerBreakdown";
 import { backupStatus, certStatus, fanText, forecastText, fmtTemp, freshness, num, pressureStatus, smartStatus, tempStatus, throttleStatus, verdict, type Status } from "./model";
 import { useHw } from "./useHw";
 import { useNetmon } from "../netmon/useNetmon";
@@ -106,6 +107,12 @@ export default function HealthCard() {
                   </li>
                 )}
               </ul>
+            )}
+            {live && s!.power?.system != null && s!.power.cpu != null && (
+              <div className="health-power">
+                <p className="kpi-sub">{t("system.hw.h.power", { v: `${num(s!.power.system, 1)} W` })}</p>
+                <PowerBreakdown p={s!.power} compact />
+              </div>
             )}
           </>
         )}

@@ -89,7 +89,11 @@ def parse_macmon(text):
         rpm, mx = _num(fans[0].get("rpm"), 0, 20000), _num(fans[0].get("max_rpm"), 1, 20000)
         if rpm is not None:
             out["fan"] = {"rpm": int(rpm), "max": int(mx) if mx else None}
-    p = {k: _num(d.get(src), 0, 1000) for k, src in (("chip", "chip_power"), ("dc_in", "dc_in_power"), ("system", "sys_power"))}
+    # Rincian per komponen dari macmon (watt). Bagian lain mesin (SSD, disk USB, Wi-Fi, kipas, catu daya) tidak punya sensor sendiri.
+    p = {
+        k: _num(d.get(src), 0, 1000)
+        for k, src in (("chip", "chip_power"), ("dc_in", "dc_in_power"), ("system", "sys_power"), ("cpu", "cpu_power"), ("gpu", "gpu_power"), ("ane", "ane_power"), ("ram", "ram_power"))
+    }
     if any(v is not None for v in p.values()):
         out["power"] = {k: (round(v, 2) if v is not None else None) for k, v in p.items()}
     m = d.get("memory") if isinstance(d.get("memory"), dict) else {}

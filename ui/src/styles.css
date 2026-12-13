@@ -1006,3 +1006,12 @@ tr.row-off td { color: var(--muted); }
 
 /* Cincin KPI tidak boleh mengecil saat teks di sampingnya panjang (kartu Disk dulu cincinnya menciut). */
 .kpi-body > .ring { flex: none; } .kpi-body > div { min-width: 0; }
+/* Rincian daya: komponen chip berwarna, "Lainnya" (tanpa sensor sendiri) diarsir. */
+.pow-cpu { background: var(--primary); }
+.pow-gpu { background: var(--series2); }
+.pow-ram { background: var(--muted); }
+.pow-ane { background: var(--focus); }
+.pow-other { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 5px); }
+.pow-detail { margin-top: 0; }
+.health-power { margin-top: var(--s4, 16px); padding-top: var(--s3, 12px); border-top: 1px solid var(--line-soft); }
+.health-power .mem-legend, .pow-detail .mem-legend { grid-template-columns: repeat(auto-fill, minmax(150px, 210px)); }

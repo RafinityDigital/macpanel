@@ -30,6 +30,11 @@ type Power struct {
 	Chip   *float64 `json:"chip"`
 	DCIn   *float64 `json:"dc_in"`
 	System *float64 `json:"system"`
+	// Rincian per komponen chip (watt); nil = tidak terbaca.
+	CPU *float64 `json:"cpu"`
+	GPU *float64 `json:"gpu"`
+	ANE *float64 `json:"ane"`
+	RAM *float64 `json:"ram"`
 }
 
 type Fan struct {
@@ -111,6 +116,7 @@ func (s *Snapshot) Sanitize() {
 	}
 	if s.Power != nil {
 		s.Power.Chip, s.Power.DCIn, s.Power.System = okRange(s.Power.Chip, 0, 1000), okRange(s.Power.DCIn, 0, 1000), okRange(s.Power.System, 0, 1000)
+		s.Power.CPU, s.Power.GPU, s.Power.ANE, s.Power.RAM = okRange(s.Power.CPU, 0, 1000), okRange(s.Power.GPU, 0, 1000), okRange(s.Power.ANE, 0, 1000), okRange(s.Power.RAM, 0, 1000)
 	}
 	if s.Mem != nil {
 		s.Mem.PressurePct = okRange(s.Mem.PressurePct, 0, 100)
@@ -159,6 +165,7 @@ func (s *Snapshot) point() store.HWPoint {
 	}
 	if s.Power != nil {
 		p.Power = s.Power.System
+		p.PowCPU, p.PowGPU, p.PowANE, p.PowRAM = s.Power.CPU, s.Power.GPU, s.Power.ANE, s.Power.RAM
 	}
 	if s.Mem != nil {
 		p.Press, p.Swap = s.Mem.PressurePct, s.Mem.SwapUsedMB

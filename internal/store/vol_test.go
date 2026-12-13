@@ -72,11 +72,29 @@ func TestOldHWTableGetsTheNewColumnsOnOpen(t *testing.T) {
 			t.Fatalf("buka ke-%d: %v", i+1, err)
 		}
 		v := 33.0
-		st.AddHW(1000+int64(i), HWPoint{GPUUse: &v, Src: "macmon"})
+		st.AddHW(1000+int64(i), HWPoint{GPUUse: &v, PowCPU: &v, Src: "macmon"})
 		hs := st.HWSeries(0, 600)
-		if len(hs.Series["gpu_use"]) != 1 || len(hs.Series["cpu"]) != 1 || hs.Series["cpu"][0][1] != 41 {
+		if len(hs.Series["gpu_use"]) != 1 || len(hs.Series["pow_cpu"]) != 1 || len(hs.Series["cpu"]) != 1 || hs.Series["cpu"][0][1] != 41 {
 			t.Fatalf("buka ke-%d: %v", i+1, hs.Series)
 		}
 		_ = st.DB.Close()
+	}
+}
+
+// Daya per komponen: dua desimal (CPU sering di bawah 1 W), nilai tak terbaca NULL, puncak ikut dua desimal.
+func TestHWComponentPowerRoundTrip(t *testing.T) {
+	st := newTestStore(t)
+	f := func(v float64) *float64 { return &v }
+	st.AddHW(1000, HWPoint{Power: f(8.1), PowCPU: f(0.695), PowGPU: f(0.064), PowANE: f(0), PowRAM: f(0.178), Src: "macmon"})
+	st.AddHW(1010, HWPoint{Power: f(9), PowCPU: f(1.305), Src: "macmon"})
+	hs := st.HWSeries(0, 600)
+	want := map[string]float64{"pow_cpu": 1, "pow_gpu": 0.06, "pow_ane": 0, "pow_ram": 0.18, "power": 8.6}
+	for k, v := range want {
+		if p := hs.Series[k]; len(p) != 1 || p[0][1] != v {
+			t.Fatalf("%s: %v (seharusnya %v)", k, p, v)
+		}
+	}
+	if hs.Peak["pow_cpu"] != 1.31 {
+		t.Fatalf("puncak CPU: %v", hs.Peak["pow_cpu"])
 	}
 }

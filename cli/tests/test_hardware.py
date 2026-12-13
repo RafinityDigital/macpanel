@@ -12,6 +12,10 @@ MACMON = {
     "chip_power": 2.048594,
     "dc_in_power": 7.087473,
     "sys_power": 6.470309,
+    "cpu_power": 0.695132,
+    "gpu_power": 0.063534,
+    "ane_power": 0.0,
+    "ram_power": 0.178365,
     "memory": {"pressure_level": 0, "pressure_percent": 40, "ram_total": 17179869184, "ram_usage": 12549144576, "swap_total": 1073741824, "swap_usage": 19922944},
 }
 
@@ -24,7 +28,7 @@ def test_parse_macmon_normal():
     r = hw.parse_macmon(line(MACMON))
     assert r["temps"] == {"cpu": 42.7, "gpu": 42.0}
     assert r["fan"] == {"rpm": 1000, "max": 4900}
-    assert r["power"] == {"chip": 2.05, "dc_in": 7.09, "system": 6.47}
+    assert r["power"] == {"chip": 2.05, "dc_in": 7.09, "system": 6.47, "cpu": 0.7, "gpu": 0.06, "ane": 0.0, "ram": 0.18}
     assert r["mem"] == {"pressure_pct": 40.0, "swap_used_mb": 19.0, "swap_total_mb": 1024}
 
 
@@ -64,8 +68,8 @@ def test_fan_at_zero_rpm_is_real_data_not_missing():
 
 
 def test_impossible_power_dropped():
-    r = hw.parse_macmon(line(dict(MACMON, chip_power=-3, dc_in_power=5000, sys_power=12.0)))
-    assert r["power"] == {"chip": None, "dc_in": None, "system": 12.0}
+    r = hw.parse_macmon(line(dict(MACMON, chip_power=-3, dc_in_power=5000, sys_power=12.0, gpu_power=-1, ram_power=2000)))
+    assert r["power"] == {"chip": None, "dc_in": None, "system": 12.0, "cpu": 0.7, "gpu": None, "ane": 0.0, "ram": None}
 
 
 def nd(avg):
