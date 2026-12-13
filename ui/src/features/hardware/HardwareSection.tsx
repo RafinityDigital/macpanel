@@ -5,7 +5,7 @@ import { byteUnit, fmtBytes, fmtRate, niceTop, RANGES, type RangeKey } from "../
 import { Card, Chip, State } from "../../ui";
 import { extraTemps, fanText, forecastText, fmtTemp, freshness, hasPts, num, smartStatus } from "./model";
 import { useHw } from "./useHw";
-import PowerBreakdown from "./PowerBreakdown";
+import { PowerStats, powerParts } from "./PowerBreakdown";
 
 // Ikon relevan dengan isi: Thermometer (suhu), Fan (kipas), Plug (daya listrik), MemoryStick (memori), HardDrive (SSD).
 // Tiap grafik berjudul pertanyaan yang dijawabnya; grafik tanpa data tampil sebagai keterangan, bukan garis datar.
@@ -101,14 +101,19 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
             </div>
 
             <Card title={<><Plug size={18} className="icon" aria-hidden="true" /> {t("system.hw.pow.title")}</>}>
-              <p className="small muted">{t("system.hw.pow.now", { v: d.now?.power?.system != null ? `${num(d.now.power.system, 1)} W` : t("fmt.na") })}</p>
-              {!d.stale && <PowerBreakdown p={d.now?.power} />}
+              {!d.stale && powerParts(d.now?.power).length > 0 ? (
+                <PowerStats p={d.now?.power} />
+              ) : (
+                <p className="small muted">{t("system.hw.pow.now", { v: !d.stale && d.now?.power?.system != null ? `${num(d.now.power.system, 1)} W` : t("fmt.na") })}</p>
+              )}
               <div className="grid2">
-                <div>
+                <div className="pow-chart">
+                  <h3 className="pow-chart-h">{t("system.hw.pow.chart")}</h3>
                   <LineChart title={t("system.hw.pow.chart")} rangeKey={range} domain={[0, powTop]} tickFmt={(v) => `${Math.round(v)} W`} series={[{ key: "power", label: t("system.hw.pow.series"), pts: ser.power ?? [], fmt: (v) => `${num(v, 1)} W` }]} />
                 </div>
                 {partSeries.length > 0 && (
-                  <div>
+                  <div className="pow-chart">
+                    <h3 className="pow-chart-h">{t("system.hw.pow.partsChart")} <span className="muted">{t("system.hw.pow.ownScale")}</span></h3>
                     <LineChart title={t("system.hw.pow.partsChart")} rangeKey={range} domain={[0, partTop]} tickFmt={(v) => `${num(v, partTop < 5 ? 1 : 0)} W`} series={partSeries} />
                   </div>
                 )}

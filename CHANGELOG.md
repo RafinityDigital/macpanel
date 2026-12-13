@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Overview: quick access moved from the bottom to directly under the status banner, as one compact row (icon, name, short status; description in the tooltip). When the row does not fit it scrolls sideways instead of wrapping.
+
+- Power layout: Monitor power card leads with the total in large type and one block per component (watts and share), the bar and a one-line note under it, and titled charts ("System power", "Power per chip component (own scale)"). In Overview the breakdown is a "System power" tile in the Machine health grid after Fan, without a status chip and not counted in the health verdict, instead of a strip stuck under the grid.
+
 - Power: CPU, GPU, Neural Engine, and RAM power from macmon are stored (new `hw` columns `pow_cpu`, `pow_gpu`, `pow_ane`, `pow_ram`, two decimals) and shown as a breakdown with "Other" (system power without its own sensor) in the Machine health card and the Monitor power card, which now spans the full width with a per-component chart on its own scale. `lab sys hw` adds `cpu`, `gpu`, `ane`, `ram` to `power`.
 
 - Layout on wide screens: grids inside the page (overview cards, tiles, two-column sections) now follow the width of the content area with container queries instead of the window width. The content area is capped, so on wide windows the old rule picked four narrow overview cards and their labels wrapped and collided. Content area widened from 1240 to 1440 px; overview cards stay two columns with details; card details drop to one column when the card is narrow; the ring in the Disk card no longer shrinks.

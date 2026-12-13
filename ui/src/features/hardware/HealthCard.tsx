@@ -3,7 +3,8 @@ import { get } from "../../api";
 import { useT } from "../../i18n";
 import { useSystem } from "../../data";
 import { Card, Chip, Mark, State, usePoll } from "../../ui";
-import PowerBreakdown from "./PowerBreakdown";
+import type { ReactNode } from "react";
+import { PowerMini, powerParts } from "./PowerBreakdown";
 import { backupStatus, certStatus, fanText, forecastText, fmtTemp, freshness, num, pressureStatus, smartStatus, tempStatus, throttleStatus, verdict, type Status } from "./model";
 import { useHw } from "./useHw";
 import { useNetmon } from "../netmon/useNetmon";
@@ -18,6 +19,9 @@ interface Row {
   value: string;
   hint?: string;
   st: Status;
+  /** Isi tambahan di ubin (mis. rincian daya); ubin tanpa status tidak menampilkan chip dan tidak ikut kesimpulan. */
+  extra?: ReactNode;
+  info?: boolean;
 }
 
 export default function HealthCard() {
@@ -53,6 +57,13 @@ export default function HealthCard() {
     rows.push({ key: "cert", label: t("system.hw.h.cert"), value: minSsl == null ? t("fmt.na") : t("fmt.day", { n: minSsl }), hint: minSsl == null ? t("system.hw.h.certNone") : t("system.hw.h.certHint"), st: certStatus(minSsl) });
     rows.push({ key: "backup", label: t("system.hw.h.backup"), value: sys.data.backup ? t("fmt.ago", { span: t("fmt.hour", { n: Math.max(0, Math.floor((now - sys.data.backup.at) / 3600)) }) }) : t("fmt.na"), hint: bk.text, st: bk.st });
   }
+  // Daya: angka keterangan, bukan kondisi baik/buruk (tidak ada ambang), jadi tanpa chip dan tidak ikut kesimpulan.
+  // Diletakkan setelah Kipas supaya kelompok perangkat keras tetap berurutan.
+  if (live && s!.power?.system != null) {
+    const at = rows.findIndex((r) => r.key === "fan");
+    const pw: Row = { key: "power", label: t("system.hw.h.powerLabel"), value: `${num(s!.power.system, 1)} W`, st: { tone: "ok", text: "" }, info: true, extra: powerParts(s!.power).length > 0 ? <PowerMini p={s!.power} /> : undefined, hint: powerParts(s!.power).length > 0 ? undefined : t("system.hw.h.powerHint") };
+    rows.splice(at >= 0 ? at + 1 : rows.length, 0, pw);
+  }
   const nd = net.data;
   if (d && nd) {
     const nlive = !!nd.now && !nd.stale;
@@ -61,7 +72,7 @@ export default function HealthCard() {
     const inS = nlive ? internetStatus(nd.now!.internet, nd.thresholds.slow_ms) : { tone: "mute" as const, text: t("system.hw.unreadable") };
     rows.splice(1, 0, { key: "inet", label: "Internet", value: nlive ? fmtMs(nd.now!.internet.ms) : t("fmt.na"), hint: t("system.hw.h.inetHint"), st: inS });
   }
-  const v = verdict(rows.map((r) => r.st));
+  const v = verdict(rows.filter((r) => !r.info).map((r) => r.st));
   const fc = d ? forecastText(d.forecast) : null;
 
   return (
@@ -94,8 +105,9 @@ export default function HealthCard() {
                   <li key={r.key} className="health-item">
                     <span className="health-label">{r.label}</span>
                     <span className="health-value">{r.value}</span>
-                    <Chip tone={r.st.tone}>{r.st.text}</Chip>
+                    {!r.info && <Chip tone={r.st.tone}>{r.st.text}</Chip>}
                     {r.hint && <span className="small muted health-hint">{r.hint}</span>}
+                    {r.extra}
                   </li>
                 ))}
                 {fc && (
@@ -107,12 +119,6 @@ export default function HealthCard() {
                   </li>
                 )}
               </ul>
-            )}
-            {live && s!.power?.system != null && s!.power.cpu != null && (
-              <div className="health-power">
-                <p className="kpi-sub">{t("system.hw.h.power", { v: `${num(s!.power.system, 1)} W` })}</p>
-                <PowerBreakdown p={s!.power} compact />
-              </div>
             )}
           </>
         )}

@@ -18,21 +18,16 @@ const PARTS = ["cpu", "gpu", "ane", "ram"] as const;
 
 /**
  * Rincian daya sistem. CPU, GPU, Neural Engine, dan RAM diukur macmon; "other" = sisa daya sistem yang tidak punya
- * sensor sendiri (SSD, disk USB, Wi-Fi, kipas, catu daya). Persen dari daya sistem. Tanpa daya sistem: kosong,
- * karena sisa dan persen tidak bisa dihitung jujur.
+ * sensor sendiri (bagian chip lain, SSD, disk USB, Wi-Fi, kipas, catu daya). Persen dari daya sistem. Tanpa daya
+ * sistem: kosong, karena sisa dan persen tidak bisa dihitung jujur.
  */
 export function powerParts(p: PowerNow | null | undefined): PowerPart[] {
   const sys = p?.system;
   if (!p || sys == null || !(sys > 0)) return [];
-  const known = PARTS.filter((k) => p[k] != null && (p[k] as number) >= 0).map(
-    (k) => ({ key: k as PowerKey, w: p[k] as number }),
-  );
+  const known = PARTS.filter((k) => p[k] != null && (p[k] as number) >= 0).map((k) => ({ key: k as PowerKey, w: p[k] as number }));
   if (known.length === 0) return [];
   const sum = known.reduce((a, x) => a + x.w, 0);
-  const parts = [
-    ...known,
-    { key: "other" as PowerKey, w: Math.max(0, sys - sum) },
-  ];
+  const parts = [...known, { key: "other" as PowerKey, w: Math.max(0, sys - sum) }];
   let room = 100;
   return parts.map((x) => {
     const pct = Math.min(room, (x.w / sys) * 100);
@@ -41,42 +36,70 @@ export function powerParts(p: PowerNow | null | undefined): PowerPart[] {
   });
 }
 
-const fmtW = (w: number) => `${num(w, w < 10 ? 2 : 1)} W`;
+export const fmtW = (w: number) => `${num(w, w < 10 ? 2 : 1)} W`;
+export const fmtPct = (p: number) => (p > 0 && p < 1 ? "<1%" : `${num(p, 0)}%`);
 
-export default function PowerBreakdown({
-  p,
-  compact = false,
-}: {
-  p: PowerNow | null | undefined;
-  compact?: boolean;
-}) {
+/** Bagian yang layak ditampilkan: Neural Engine disembunyikan saat 0 W (hampir selalu menganggur). */
+export const visibleParts = (parts: PowerPart[]) => parts.filter((x) => x.key !== "ane" || x.w > 0);
+
+function Bar({ parts, label }: { parts: PowerPart[]; label: string }) {
+  return (
+    <div className="mem-bar pow-bar" role="img" aria-label={label}>
+      {parts.map((x) => (
+        <span key={x.key} className={`mem-seg pow-${x.key}`} style={{ width: `${x.pct}%` }} />
+      ))}
+    </div>
+  );
+}
+
+function useAria(parts: PowerPart[]) {
+  const t = useT();
+  return t("system.hw.pow.aria", { list: visibleParts(parts).map((x) => `${t(`system.hw.pow.part.${x.key}`)} ${fmtW(x.w)}`).join(", ") });
+}
+
+/** Kepala kartu Daya di Pantau: angka total besar, satu blok per komponen (watt dan persen), lalu bilah. */
+export function PowerStats({ p }: { p: PowerNow | null | undefined }) {
   const t = useT();
   const parts = powerParts(p);
-  if (parts.length === 0) return null;
-  const shown = compact
-    ? parts.filter((x) => x.key !== "ane" || x.w > 0)
-    : parts;
+  const aria = useAria(parts);
+  if (parts.length === 0 || p?.system == null) return null;
   return (
-    <div className="mem-detail pow-detail">
-      <div
-        className="mem-bar"
-        role="img"
-        aria-label={t("system.hw.pow.aria", {
-          list: shown
-            .map((x) => `${t(`system.hw.pow.part.${x.key}`)} ${fmtW(x.w)}`)
-            .join(", "),
-        })}
-      >
-        {parts.map((x) => (
-          <span
-            key={x.key}
-            className={`mem-seg pow-${x.key}`}
-            style={{ width: `${x.pct}%` }}
-          />
-        ))}
+    <div className="pow-head">
+      <div className="pow-top">
+        <div className="pow-total">
+          <span className="pow-total-v">{fmtW(p.system)}</span>
+          <span className="small muted">{t("system.hw.pow.totalLabel")}</span>
+        </div>
+        <ul className="pow-stats">
+          {visibleParts(parts).map((x) => (
+            <li key={x.key} className="pow-stat">
+              <span className="pow-stat-l">
+                <span className={`mem-dot pow-${x.key}`} aria-hidden="true" />
+                {t(`system.hw.pow.part.${x.key}`)}
+              </span>
+              <span className="pow-stat-v">{fmtW(x.w)}</span>
+              <span className="pow-stat-p">{fmtPct(x.pct)}</span>
+            </li>
+          ))}
+        </ul>
       </div>
-      <dl className="mem-legend">
-        {shown.map((x) => (
+      <Bar parts={parts} label={aria} />
+      <p className="small muted">{t("system.hw.pow.otherHint")}</p>
+    </div>
+  );
+}
+
+/** Versi ringkas untuk satu ubin Kesehatan mesin: bilah tipis dan daftar dua kolom. */
+export function PowerMini({ p }: { p: PowerNow | null | undefined }) {
+  const t = useT();
+  const parts = powerParts(p);
+  const aria = useAria(parts);
+  if (parts.length === 0) return null;
+  return (
+    <div className="pow-mini">
+      <Bar parts={parts} label={aria} />
+      <dl className="pow-mini-list">
+        {visibleParts(parts).map((x) => (
           <div key={x.key}>
             <dt>
               <span className={`mem-dot pow-${x.key}`} aria-hidden="true" />
@@ -86,9 +109,6 @@ export default function PowerBreakdown({
           </div>
         ))}
       </dl>
-      {!compact && (
-        <p className="small muted">{t("system.hw.pow.otherHint")}</p>
-      )}
     </div>
   );
 }

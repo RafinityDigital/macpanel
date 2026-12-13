@@ -114,6 +114,23 @@ export default function Overview() {
   return (
     <>
       {hero}
+      <nav aria-label={t("ov.quick")}>
+        <ul className="qa">
+          {tiles.map((tile) => (
+            <li key={tile.href}>
+              <a className="qa-item" href={tile.href} title={tile.ds}>
+                <span className="qa-ic">
+                  <tile.icon size={18} aria-hidden="true" />
+                </span>
+                <span className="qa-txt">
+                  <b>{tile.label}</b>
+                  <span className="qa-st">{tile.chip || tile.ds}</span>
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
       {alerts.data && alerts.data.alerts.length > 0 && (
         <Card title={t("ov.alerts", { n: alerts.data.alerts.length })}>
           <ul className="list">
@@ -262,20 +279,6 @@ export default function Overview() {
       </div>
 
       <HealthCard />
-      <ul className="tiles" aria-label={t("ov.quick")}>
-        {tiles.map((tile) => (
-          <li key={tile.href}>
-            <a className="tile" href={tile.href}>
-              <span className="tile-ic">
-                <tile.icon size={22} aria-hidden="true" />
-              </span>
-              <b>{tile.label}</b>
-              <span className="tile-ds">{tile.ds}</span>
-              {tile.chip && <span className="chip chip-mute">{tile.chip}</span>}
-            </a>
-          </li>
-        ))}
-      </ul>
     </>
   );
 }

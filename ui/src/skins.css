@@ -76,7 +76,7 @@ html[data-skin="bengkel"][data-theme="dark"] {
   --hero: #0e4a63; --on-hero: #ffffff; --line: #4a4a38; --line-soft: #33331f; --edge: #f5f3e6; --hard: #c6f432; --focus: #7dd3fc; --series2: #38bdf8;
   --shadow: 5px 5px 0 #c6f432;
 }
-html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .tile, html[data-skin="bengkel"] .modal, html[data-skin="bengkel"] .tray-item, html[data-skin="bengkel"] .hero {
+html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .qa-item, html[data-skin="bengkel"] .modal, html[data-skin="bengkel"] .tray-item, html[data-skin="bengkel"] .hero {
   border: var(--bw) solid var(--edge); box-shadow: 5px 5px 0 var(--hard);
 }
 html[data-skin="bengkel"] .hero { background: var(--hero); color: var(--on-hero); }
@@ -105,7 +105,7 @@ html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-
 html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
-html[data-skin="bengkel"] .tile:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--hard); border-color: var(--edge); }
+html[data-skin="bengkel"] .qa-item:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--hard); border-color: var(--edge); }
 html[data-skin="bengkel"] .big { font-weight: 800; letter-spacing: -.03em; }
 html[data-skin="bengkel"] .state { border-width: 2px; }
 
@@ -160,7 +160,7 @@ html[data-skin="kaca"][data-theme="dark"] {
 }
 html[data-skin="kaca"] .side { background: var(--raised); border-right-color: transparent; }
 html[data-skin="kaca"] .side a.on { background: var(--surface); color: var(--on-tint); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 14%, transparent); }
-html[data-skin="kaca"] .card, html[data-skin="kaca"] .tile { border-color: transparent; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent); }
+html[data-skin="kaca"] .card, html[data-skin="kaca"] .qa-item { border-color: transparent; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 12%, transparent); }
 html[data-skin="kaca"] .hero { position: relative; overflow: hidden; background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="kaca"] .hero::before { content: ""; position: absolute; width: 360px; height: 360px; right: -80px; bottom: -200px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 66%); pointer-events: none; }
 html[data-skin="kaca"] .hero > * { position: relative; z-index: 1; }
@@ -198,7 +198,7 @@ html[data-skin="studio"] .side a.on { background: var(--surface); color: var(--t
 html[data-skin="studio"] .side a.on .icon, html[data-skin="studio"] .side a.on svg { color: var(--primary); }
 html[data-skin="studio"] .brand-ic { background: var(--accent); color: var(--on-accent); border-radius: 50%; }
 html[data-skin="studio"] .top { background: var(--bg); border-bottom: 1px solid var(--line); }
-html[data-skin="studio"] .card, html[data-skin="studio"] .tile { border-color: var(--line); }
+html[data-skin="studio"] .card, html[data-skin="studio"] .qa-item { border-color: var(--line); }
 html[data-skin="studio"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="studio"] .hero-title { font-weight: 600; letter-spacing: -.035em; }
 html[data-skin="studio"] .hero-title .mark { color: var(--accent); }
@@ -299,10 +299,10 @@ html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--
   html[data-skin="kertas"] .hero-title { font-size: 32px; }
   html[data-skin="bengkel"] .hero-title, html[data-skin="bengkel"] .page-head h1 { font-size: 32px; }
   html[data-skin="kertas"] .page-head h1 { font-size: 30px; }
-  html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .tile, html[data-skin="bengkel"] .hero { box-shadow: 3px 3px 0 var(--hard); }
+  html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .qa-item, html[data-skin="bengkel"] .hero { box-shadow: 3px 3px 0 var(--hard); }
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-skin="bengkel"] .btn, html[data-skin="bengkel"] .tile { transition: none; transform: none !important; }
+  html[data-skin="bengkel"] .btn, html[data-skin="bengkel"] .qa-item { transition: none; transform: none !important; }
 }
 
 /* Bengkel: judul tabel punya latar, jadi ujung kiri dan kanan baris diberi jarak (hanya di ujung agar lebar tabel tidak membengkak) */
