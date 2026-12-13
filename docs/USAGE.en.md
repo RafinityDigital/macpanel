@@ -36,7 +36,7 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 
 At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
-- **Warnings**: the number of active warnings; click to open Overview.
+- **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
 - **Processes**: all background processes (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Processes keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter.
 - **Theme**: light, dark, or follow the system.
 - **Profile**: name, avatar, language, and sign out.
@@ -462,7 +462,7 @@ Good to know:
 
 In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "warning" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
-- Changes are used immediately by the alerts in Overview and by phone notifications, without restarting the panel.
+- Changes are used immediately by the alerts in the header bell and by phone notifications, without restarting the panel.
 - The "warning" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
 - A decimal comma may be used (72,5).
 - The "Restore defaults" button resets everything.

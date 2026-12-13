@@ -3,7 +3,7 @@ import ExtraVolumes from "../features/volumes/ExtraVolumes";
 import { Activity, Boxes, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Network, Server, Timer } from "lucide-react";
 import { get } from "../api";
 import { CountUp, LineChart, RangePicker, Ring, Sparkline, toneOf } from "../charts";
-import { serviceView, useAlerts, useMetrics, useServices, useSystem } from "../data";
+import { serviceView, useMetrics, useServices, useSystem } from "../data";
 import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../lib";
 import { Card, Chip, Mark, State, usePoll } from "../ui";
 import HealthCard from "../features/hardware/HealthCard";
@@ -12,7 +12,6 @@ import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overvi
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
-import { alertDetail, alertTitle } from "../serverText";
 
 interface Counts {
   sites: number;
@@ -46,7 +45,6 @@ export default function Overview() {
   const met = useMetrics(range);
   const spark = useMetrics("1h");
   const counts = usePoll(loadCounts, 60000);
-  const alerts = useAlerts();
 
   const services = svc.data?.services ?? [];
   const { kind: heroKind, bad, offOptional, running, total } = heroOf(services);
@@ -61,8 +59,6 @@ export default function Overview() {
   const netHour = physSeries(spark.data?.nets);
   const netPeak = netHour.rx.reduce((m, p) => Math.max(m, p[1]), 0);
 
-  const notifyLine = (code?: string, text?: string) =>
-    code?.startsWith("ntfy:") ? t("ov.alert.footerNtfy", { host: code.slice(5) }) : code === "panel" || !text ? t("ov.alert.footer") : t("ov.alert.footerCustom", { x: text });
   const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data);
   const hero = heroLoading ? (
     <section className="hero" aria-label={t("ov.hero.aria")} role="status" aria-busy="true">
@@ -132,26 +128,6 @@ export default function Overview() {
           ))}
         </ScrollRow>
       </nav>
-      {alerts.data && alerts.data.alerts.length > 0 && (
-        <Card title={t("ov.alerts", { n: alerts.data.alerts.length })}>
-          <ul className="list">
-            {alerts.data.alerts.map((a) => (
-              <li key={a.id} className="list-row">
-                <div>
-                  <p>
-                    <Chip tone={a.level === "bad" ? "bad" : "warn"}>{a.level === "bad" ? t("ov.alert.bad") : t("ov.alert.warn")}</Chip> <strong>{alertTitle(a)}</strong>
-                  </p>
-                  <p className="small muted">{alertDetail(a)}</p>
-                </div>
-                <a className="btn btn-sm" href={a.link}>
-                  {t("ov.alert.view")}<span className="sr"> {alertTitle(a)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-          <p className="small muted">{notifyLine(alerts.data.notify_code, alerts.data.notify)}</p>
-        </Card>
-      )}
       <State loading={sys.loading && !sys.data} skeleton="cards" error={sys.error} onRetry={sys.reload}>
         {si && (
           <ul className="kpis" aria-label={t("ov.res")}>

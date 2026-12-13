@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, BookOpen, Bell, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
 import { UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
-import { useAlerts } from "./data";
 import { Skeleton, Alert, Chip, Field, Modal, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { setDevicePref, useAccent, usePanelName, useSkin, useThemePref } from "./settings";
@@ -12,6 +11,7 @@ import GlobalSearch from "./features/search/Search";
 import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
 import ProcessMenu from "./features/jobs/ProcessMenu";
+import AlertMenu from "./features/alerts/AlertMenu";
 import { setMe } from "./features/profile/avatar";
 import { applyMe, clearMe, type MeResp } from "./session";
 import Profile from "./pages/Profile";
@@ -239,9 +239,6 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   const look = `${useSkin()}|${useAccent()}|${useThemePref()}`;
   useFavicon(look);
   const theme = useTheme();
-  const alerts = useAlerts();
-  const nAlerts = alerts.data?.alerts.length ?? 0;
-  const nBad = alerts.data?.alerts.filter((a) => a.level === "bad").length ?? 0;
   const [route, setRoute] = useState(parseHash());
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("panel-collapsed") === "1");
   const [sheet, setSheet] = useState(false);
@@ -329,12 +326,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           <GlobalSearch role={role} />
           <span className="top-info" />
           <div className="top-actions">
-            {nAlerts > 0 && (
-              <a className={`btn ${nBad ? "btn-danger-ghost" : ""}`} href="#/ringkasan" aria-label={t("common.alerts", { n: nAlerts })}>
-                <Bell size={18} aria-hidden="true" />
-                <span className="btn-text">{t("common.alerts", { n: nAlerts })}</span>
-              </a>
-            )}
+            <AlertMenu />
             <ProcessMenu />
             <button className="btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>
               <ThemeIcon size={18} aria-hidden="true" />

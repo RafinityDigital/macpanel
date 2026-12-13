@@ -30,7 +30,7 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 
 At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
-- **Warnings**: the number of active warnings; click to open Overview.
+- **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
 - **Processes**: all background processes (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Processes keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter.
 - **Theme**: light, dark, or follow the system.
 - **Profile**: name, avatar, language, and sign out.

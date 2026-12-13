@@ -60,7 +60,7 @@ Good to know:
 
 In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "warning" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
-- Changes are used immediately by the alerts in Overview and by phone notifications, without restarting the panel.
+- Changes are used immediately by the alerts in the header bell and by phone notifications, without restarting the panel.
 - The "warning" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
 - A decimal comma may be used (72,5).
 - The "Restore defaults" button resets everything.

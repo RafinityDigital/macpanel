@@ -1050,4 +1050,16 @@ tr.row-off td { color: var(--muted); }
 .state-main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
 .state-main p { margin: 0; }
 .state-act { flex: none; margin-left: 48px; }
+/* Menu Peringatan di header: pakai kerangka popover Proses; badge merah bila ada yang penting, kuning bila hanya perhatian. */
+/* Teks badge = warna permukaan: putih di tema terang (warna status gelap), gelap di tema gelap (warna status terang). */
+.alert-badge.bad { background: var(--bad); color: var(--surface); }
+.alert-badge.warn { background: var(--warn); color: var(--surface); }
+.alert-pop { width: min(460px, calc(100vw - 24px)); }
+.alert-row { position: relative; align-items: center; color: var(--text); text-decoration: none; padding-left: var(--s3); }
+.alert-bar { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; }
+.alert-bar.bad { background: var(--bad); }
+.alert-bar.warn { background: var(--warn); }
+.alert-empty { display: grid; justify-items: center; gap: 4px; padding: var(--s5, 24px) var(--s3); text-align: center; color: var(--muted); }
+.alert-empty p { margin: 0; }
+.alert-empty .proc-title { color: var(--text); }
 

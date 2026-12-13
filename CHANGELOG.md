@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Alerts: the header button is now a proper dropdown (bell, always visible, badge red for important and amber for attention only) with All/Important/Attention tabs, rows linking to the related page, an "All clear" empty state, the notification destination line, and a link to notification settings. The alerts card on Overview is removed.
+
 - Load error state: one row with the icon in a tinted circle, title and message (shown as a sentence), and a "Try again" button on the right with an icon; light red background instead of a bare red outline. On narrow screens the button drops under the text.
 
 - Overview quick access: no scrollbar; it uses the same scroller as tab rows (fade on the side that has more, arrow buttons for mouse, vertical wheel scrolls the row).

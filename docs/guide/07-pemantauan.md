@@ -60,7 +60,7 @@ Yang perlu diketahui:
 
 Di **Pengaturan** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "perhatian" dan "penting" untuk suhu CPU/GPU, suhu SSD, tekanan memori, serta batas swap. Angka bawaan hanyalah tebakan beralasan, jadi sebaiknya disesuaikan setelah Anda melihat grafik di Pantau beberapa hari: pasang batas sedikit di atas puncak normal mesin Anda supaya peringatan yang muncul berarti.
 
-- Perubahan langsung dipakai peringatan di Ringkasan dan notifikasi ponsel, tanpa memulai ulang panel.
+- Perubahan langsung dipakai peringatan di lonceng header dan notifikasi ponsel, tanpa memulai ulang panel.
 - Batas "perhatian" harus lebih rendah dari batas "penting". Angka di luar rentang masuk akal (misalnya suhu di bawah 40 °C yang akan membuat peringatan menyala terus) ditolak dengan pesan yang jelas.
 - Koma desimal boleh dipakai (72,5).
 - Tombol "Kembalikan ke bawaan" mengembalikan semuanya.

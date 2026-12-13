@@ -30,7 +30,7 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 
 Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Cari** (`Ctrl K` atau `Cmd K`): lompat ke halaman, situs, layanan, database, tugas, atau dokumen.
-- **Peringatan**: jumlah peringatan aktif; klik membuka Ringkasan.
+- **Peringatan** (lonceng): badge jumlah peringatan aktif, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. Tanpa peringatan, daftar menampilkan "Semua normal".
 - **Proses**: semua proses latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Proses terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan.
 - **Tema**: terang, gelap, atau mengikuti sistem.
 - **Profil**: nama, avatar, bahasa, dan keluar.

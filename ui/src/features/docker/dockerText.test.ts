@@ -74,7 +74,7 @@ describe("teks Docker dua bahasa", () => {
   });
 
   it("teks alert yang tersembunyi untuk pembaca layar juga diterjemahkan (bukan judul mentah server)", () => {
-    const src = readFileSync("src/pages/Overview.tsx", "utf8");
+    const src = readFileSync("src/features/alerts/AlertMenu.tsx", "utf8");
     expect(src).not.toMatch(/\{a\.title\}/);
     expect(src).toMatch(/alertTitle\(a\)/);
   });
