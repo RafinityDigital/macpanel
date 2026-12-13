@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Layout on wide screens: grids inside the page (overview cards, tiles, two-column sections) now follow the width of the content area with container queries instead of the window width. The content area is capped, so on wide windows the old rule picked four narrow overview cards and their labels wrapped and collided. Content area widened from 1240 to 1440 px; overview cards stay two columns with details; card details drop to one column when the card is narrow; the ring in the Disk card no longer shrinks.
+
 - Monitor: the extra disks history lists one disk per row (details left, chart right) instead of a grid that left an empty column with only a few disks; on phones the chart drops below the details.
 
 - Overview: the Memory card lists the three processes using the most memory (RSS), taken from the same `ps` call as the busiest-CPU list (`/api/system` gains `top_mem`).

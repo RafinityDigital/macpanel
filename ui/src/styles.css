@@ -45,7 +45,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; }
 .app.is-collapsed { grid-template-columns: var(--side-w-c) minmax(0, 1fr); }
 .col { min-width: 0; display: flex; flex-direction: column; }
-.main { padding: 0 var(--s5) var(--s5); max-width: 1240px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: var(--s4); }
+.main { container: main / inline-size; padding: 0 var(--s5) var(--s5); max-width: 1440px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: var(--s4); }
 .main:focus { outline: none; }
 .main > .page-head { padding-top: var(--s5); }
 
@@ -147,7 +147,11 @@ select { padding-right: 8px; }
 .tile .chip { margin-top: 10px; align-self: flex-start; }
 .tile-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--tint); color: var(--on-tint); display: grid; place-items: center; margin-bottom: 8px; }
 .tile:hover { border-color: var(--primary); box-shadow: var(--shadow); transform: translateY(-2px); }
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
+/* Grid di dalam .main memakai container query, bukan lebar jendela: .main dibatasi 1440 px, jadi di layar lebar
+   ruang konten TIDAK ikut melebar. Dulu media query lebar jendela memilih 4 kolom KPI justru di layar lebar,
+   sehingga kartu menyempit dan label rincian bertumpuk. Kartu KPI kini berisi rincian, jadi tetap 2 kolom. */
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.kpis > .kpi { container: kpi / inline-size; }
 .kpi-h { font-size: var(--t-s); font-weight: 700; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .kpi-h .icon { color: var(--primary); }
 .kpi-body { display: flex; align-items: center; gap: var(--s3); }
@@ -239,8 +243,11 @@ select { padding-right: 8px; }
 .login-card { width: min(420px, 100%); gap: var(--s4); padding: var(--s5); }
 .login-card h1 { font-size: var(--t-xl); line-height: 1.2; }
 
-@media (max-width: 1400px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1180px) { .split { grid-template-columns: minmax(0, 1fr); } }
+@container main (max-width: 1099px) { .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container main (max-width: 940px) { .split { grid-template-columns: minmax(0, 1fr); } }
+@container main (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis { grid-template-columns: minmax(0, 1fr); } }
+/* Rincian di kartu KPI: satu kolom bila kartunya sempit, supaya label tidak terlipat atau menabrak angka. */
+@container kpi (max-width: 380px) { .kpi .mem-legend { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .app, .app.is-collapsed { grid-template-columns: minmax(0, 1fr); }
   .side { position: fixed; z-index: 40; inset: 0 auto 0 0; width: min(280px, 86vw); transform: translateX(-102%); box-shadow: var(--shadow); visibility: hidden; }
@@ -257,7 +264,6 @@ select { padding-right: 8px; }
   .main { padding: 0 var(--s3) var(--s4); } .top { padding: var(--s2) var(--s3); } .top-info { display: none; } .top-actions { margin-left: auto; }
   .btn-text { display: none; } .top-actions .btn { min-width: 44px; padding: 6px; }
   .hero { padding: var(--s4) var(--s3); } .hero-title { font-size: var(--t-xl); } .hero-facts { gap: var(--s3); }
-  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .kpis { grid-template-columns: minmax(0, 1fr); }
   .grid2, .sysinfo { grid-template-columns: minmax(0, 1fr); } .kv > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .card { padding: var(--s3); } .tbl-wrap { margin: 0 calc(var(--s3) * -1); padding: 0 var(--s3); } .cell-trunc { max-width: 180px; }
   .scrim { padding-top: var(--s3); } .modal-body { padding: var(--s3); } .main > .page-head { padding-top: var(--s4); }
@@ -340,7 +346,7 @@ textarea.mono { width: 100%; }
 
 .kpis dt { font-size: var(--t-xs); color: var(--muted); }
 .kpis dd { margin: 0; font-weight: 700; font-size: var(--t-l, 1.125rem); }
-@media (max-width: 760px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); } }
+@media (max-width: 760px) { .kpis { gap: var(--s3); } }
 
 .tbl input.rowcheck, .rowcheck { width: 22px; min-width: 0; height: 22px; padding: 0; margin: 0; }
 /* area sentuh 44x36 di sekitar kotak centang 22 px; kotaknya tetap kecil agar tabel tidak ramai */
@@ -989,8 +995,6 @@ tr.row-off td { color: var(--muted); }
 .kpi-proc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kpi-proc-val { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-/* Kartu KPI kini berisi rincian (beban, proses, memori, total jaringan): di layar HP satu kolom supaya angka tidak terlipat. */
-@media (max-width: 560px) { .kpis { grid-template-columns: minmax(0, 1fr); } }
 /* Riwayat disk tambahan di Pantau: satu disk per baris (info kiri, grafik kanan) supaya tidak ada kolom kosong saat disknya sedikit. */
 .vol-rows { list-style: none; display: grid; }
 .vol-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5, 24px); align-items: center; padding: var(--s4, 16px) 0; border-top: 1px solid var(--line-soft); }
@@ -1000,3 +1004,5 @@ tr.row-off td { color: var(--muted); }
 .vol-row .spark { height: 56px; }
 @media (max-width: 760px) { .vol-row { grid-template-columns: minmax(0, 1fr); gap: var(--s2, 8px); } }
 
+/* Cincin KPI tidak boleh mengecil saat teks di sampingnya panjang (kartu Disk dulu cincinnya menciut). */
+.kpi-body > .ring { flex: none; } .kpi-body > div { min-width: 0; }
