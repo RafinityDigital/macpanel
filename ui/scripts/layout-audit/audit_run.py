@@ -1,0 +1,64 @@
+# Audit tata letak panel: login ke instance uji bila perlu, buka tiap halaman di satu lebar layar,
+# jalankan layout-audit.js, dan tambahkan temuannya ke berkas JSON. Dijalankan lewat exec() di sesi
+# browser-harness yang menyediakan js(), cdp(), new_tab(), wait_for_load(). Lihat README.md.
+import time, json, os, re, hmac, hashlib, struct, base64
+
+HERE = os.environ.get("LAYOUT_AUDIT_DIR", os.path.expanduser("~/MacPanel/server/panel/ui/scripts/layout-audit"))
+A = open(os.path.join(HERE, "layout-audit.js")).read()
+PAGES = ["ringkasan", "pantau", "website", "aplikasi", "database", "runtime", "docker", "tugas", "sistem", "backup", "pembaruan", "aktivitas", "pengaturan", "pengguna", "profil", "dokumen"]
+BASE = os.environ.get("LAYOUT_AUDIT_BASE", "http://127.0.0.1:9102/")
+TEST_DIR = os.environ.get("LAYOUT_AUDIT_TEST_DIR", "/tmp/p-test")
+
+
+def _totp(s):
+    k = base64.b32decode(s + "=" * (-len(s) % 8))
+    h = hmac.new(k, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+    o = h[-1] & 15
+    return "%06d" % ((struct.unpack(">I", h[o:o + 4])[0] & 0x7FFFFFFF) % 1000000)
+
+
+def _setv(sel, v):
+    js(f"""(() => {{ const i=document.querySelector({sel!r}); const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; s.call(i,{v!r}); i.dispatchEvent(new Event('input',{{bubbles:true}})); return 1 }})()""")
+
+
+def ensure_login(user):
+    if not str(js("location.href")).startswith(BASE):
+        new_tab(BASE)
+        wait_for_load()
+        time.sleep(3)
+    if js("!!document.querySelector('.app')"):
+        return True
+    pw = open(os.path.join(TEST_DIR, "pw")).read().strip()
+    sec = re.search(r"^\s*([A-Z2-7]{16,})\s*$", open(os.path.join(TEST_DIR, "setup.txt")).read(), re.M).group(1)
+    js("localStorage.setItem('panel-lang','id'); localStorage.setItem('panel-theme','dark'); localStorage.setItem('panel-skin','kertas')")
+    _setv("input:not([type=password])", user)
+    _setv("input[type=password]", pw)
+    js("document.querySelector('form').requestSubmit()")
+    time.sleep(3)
+    _setv("input", _totp(sec))
+    js("document.querySelector('form').requestSubmit()")
+    time.sleep(4)
+    return js("!!document.querySelector('.app')")
+
+
+def audit_width(w, h, out_path, user="uitesta"):
+    res = json.load(open(out_path)) if os.path.exists(out_path) else {}
+    for p in PAGES:
+        key = f"{w}:{p}"
+        if key in res and not any(str(x).startswith("ERR") for x in res[key]):
+            continue
+        for attempt in range(3):
+            try:
+                ensure_login(user)
+                cdp("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=(w < 500))
+                js(f"location.hash='#/{p}'")
+                time.sleep(3)
+                if not js("!!document.querySelector('.app')"):
+                    raise RuntimeError("bukan halaman panel")
+                res[key] = js(A)
+                break
+            except Exception as e:
+                res[key] = [f"ERR {str(e)[:80]}"]
+                time.sleep(2)
+        json.dump(res, open(out_path, "w"), ensure_ascii=False, indent=1)
+    return {k: len(v) for k, v in res.items() if k.startswith(f"{w}:") and v}
