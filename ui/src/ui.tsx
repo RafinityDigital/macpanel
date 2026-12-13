@@ -1,7 +1,7 @@
 import { useT } from "./i18n";
 import { ScrollRow, TabIcon } from "./tabicons";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Info, LoaderCircle, TriangleAlert, X } from "lucide-react";
+import { Info, LoaderCircle, RotateCw, TriangleAlert, X } from "lucide-react";
 import { errText } from "./api";
 
 /** useLoad: muat data dengan status memuat/galat/kosong yang konsisten (R-27). */
@@ -77,22 +77,28 @@ export function OutsideNotice() {
   );
 }
 
+/** Pesan galat server sering huruf kecil semua ("gagal membaca ..."); tampilkan sebagai kalimat. */
+export const sentence = (m: string) => (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
+
 export function State({ loading, error, empty, emptyText, onRetry, skeleton, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; onRetry?: () => void; skeleton?: SkeletonKind; children: ReactNode }) {
   const t = useT();
   if (error && OUTSIDE_ROOT.test(error)) return <OutsideNotice />;
   if (error)
     return (
-      <div className="state state-bad" role="alert">
-        <TriangleAlert className="icon" size={18} aria-hidden="true" />
-        <div>
+      <div className="state state-bad state-row" role="alert">
+        <span className="state-ic" aria-hidden="true">
+          <TriangleAlert size={18} />
+        </span>
+        <div className="state-main">
           <p className="state-title">{t("state.failed")}</p>
-          <p className="small muted pre">{error}</p>
-          {onRetry && (
-            <button className="btn" onClick={onRetry}>
-              {t("state.retry")}
-            </button>
-          )}
+          <p className="small muted pre">{sentence(error)}</p>
         </div>
+        {onRetry && (
+          <button className="btn state-act" onClick={onRetry}>
+            <RotateCw className="icon" size={16} aria-hidden="true" />
+            {t("state.retry")}
+          </button>
+        )}
       </div>
     );
   if (loading) return <Skeleton kind={skeleton} />;

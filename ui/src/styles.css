@@ -1043,4 +1043,11 @@ tr.row-off td { color: var(--muted); }
 .qa-txt b { font-size: var(--t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qa-st { font-size: var(--t-xs, 12px); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-motion: reduce) { .qa-item { transition: none; } }
+/* Galat memuat: satu baris (ikon, judul + pesan, tombol), latar merah tipis. Di layar sempit tombol turun ke bawah. */
+.state-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3, 12px); padding: var(--s3, 12px) var(--s4, 16px); }
+.state-bad { background: color-mix(in srgb, var(--bad) 7%, var(--surface)); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.state-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.state-main { flex: 1 1 200px; min-width: 0; display: grid; gap: 2px; }
+.state-main p { margin: 0; }
+.state-act { flex: none; margin-left: 48px; }
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Load error state: one row with the icon in a tinted circle, title and message (shown as a sentence), and a "Try again" button on the right with an icon; light red background instead of a bare red outline. On narrow screens the button drops under the text.
+
 - Overview quick access: no scrollbar; it uses the same scroller as tab rows (fade on the side that has more, arrow buttons for mouse, vertical wheel scrolls the row).
 
 - Overview: quick access moved from the bottom to directly under the status banner, as one compact row (icon, name, short status; description in the tooltip). When the row does not fit it scrolls sideways instead of wrapping.
