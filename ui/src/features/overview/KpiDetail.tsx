@@ -1,4 +1,4 @@
-import { fmtBytes, fmtRate } from "../../lib";
+import { fmtBytes, fmtMem, fmtRate } from "../../lib";
 import { decimalSep, useT } from "../../i18n";
 import type { NetSeries, ProcInfo } from "../../data";
 import type { Pt } from "../../lib";
@@ -83,5 +83,29 @@ export function NetHourTotals({ totalRx, totalTx, peak }: { totalRx: number; tot
         <dd>{fmtRate(peak)}</dd>
       </div>
     </dl>
+  );
+}
+
+/** Pemakai memori terbesar (RSS). Proses tanpa nama atau RSS 0 dilewati. */
+export function topMem(top: ProcInfo[] | null | undefined, n = 3): ProcInfo[] {
+  return (top ?? []).filter((p) => p.name && isFinite(p.rss_mb) && p.rss_mb > 0).slice(0, n);
+}
+
+export function MemTop({ top }: { top: ProcInfo[] | null | undefined }) {
+  const t = useT();
+  const procs = topMem(top);
+  if (procs.length === 0) return null;
+  return (
+    <div>
+      <p className="kpi-sub">{t("ov.mem.top")}</p>
+      <ul className="kpi-procs">
+        {procs.map((p, i) => (
+          <li key={`${p.name}-${i}`}>
+            <span className="kpi-proc-name">{p.name}</span>
+            <span className="kpi-proc-val">{fmtMem(p.rss_mb * 1024 * 1024)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

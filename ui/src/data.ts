@@ -36,6 +36,7 @@ export interface SystemInfo {
   tailnet_ip: string;
   nets: NetNow[] | null;
   top: ProcInfo[] | null;
+  top_mem?: ProcInfo[] | null;
   backup: { at: number; count: number; local_only: boolean; name: string } | null;
 }
 export interface NetSeries {

@@ -165,6 +165,7 @@ const id: Record<string, string> = {
   "ov.mem.used": "Memori terpakai",
   "ov.mem.of": "dari {size}",
   "ov.mem.hour": "Memori satu jam terakhir",
+  "ov.mem.top": "Paling banyak memakai memori (RSS)",
   "ov.cpu.loadN": "Beban {m} mnt",
   "ov.cpu.state": "Keadaan",
   "ov.cpu.lv.light": "Ringan",

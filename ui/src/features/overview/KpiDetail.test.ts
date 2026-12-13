@@ -36,3 +36,18 @@ describe("physSeries", () => {
     expect([r.totalRx, r.totalTx]).toEqual([1010, 51]);
   });
 });
+
+import { topMem } from "./KpiDetail";
+describe("topMem", () => {
+  it("urutan dari server dipertahankan, RSS 0 dan tanpa nama dilewati", () => {
+    const r = topMem([
+      { name: "python3", cpu: 0, rss_mb: 576 },
+      { name: "", cpu: 0, rss_mb: 400 },
+      { name: "Chrome", cpu: 0, rss_mb: 410 },
+      { name: "x", cpu: 0, rss_mb: 0 },
+      { name: "VM", cpu: 0, rss_mb: 300 },
+      { name: "y", cpu: 0, rss_mb: 100 },
+    ]);
+    expect(r.map((p) => p.name)).toEqual(["python3", "Chrome", "VM"]);
+  });
+});

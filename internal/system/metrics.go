@@ -173,6 +173,16 @@ type ProcInfo struct {
 }
 
 // parsePS membaca `ps -Aco pid,pcpu,rss,comm -r` (comm saja: argumen proses bisa memuat rahasia dan tidak ditampilkan).
+// topBy mengambil n proses dengan nilai terbesar menurut key (urutan stabil untuk nilai sama).
+func topBy(all []ProcInfo, n int, key func(ProcInfo) float64) []ProcInfo {
+	c := append([]ProcInfo(nil), all...)
+	sort.SliceStable(c, func(i, j int) bool { return key(c[i]) > key(c[j]) })
+	if len(c) > n {
+		c = c[:n]
+	}
+	return c
+}
+
 func parsePS(out string, n int) []ProcInfo {
 	res := []ProcInfo{}
 	for i, ln := range strings.Split(out, "\n") {
@@ -357,20 +367,22 @@ type SystemInfo struct {
 	DiskTotal uint64 `json:"disk_total"`
 	DiskFree  uint64 `json:"disk_free"`
 	// Ruang yang boleh dibebaskan macOS sendiri (cache, snapshot); "tersedia" di Pengaturan Sistem = DiskFree + DiskPurgeable.
-	DiskPurgeable uint64         `json:"disk_purgeable"`
-	Volumes       []Volume       `json:"volumes"`
-	Boot          int64          `json:"boot"`
-	Load          [3]float64     `json:"load"`
-	CPU           float64        `json:"cpu"`
-	Mem           float64        `json:"mem"`
-	MemDetail     *MemDetail     `json:"mem_detail"`
-	Disk          float64        `json:"disk"`
-	SampleAt      int64          `json:"sample_at"`
-	Tailnet       string         `json:"tailnet_ip"`
-	Nets          []NetNow       `json:"nets"`
-	Top           []ProcInfo     `json:"top"`
-	Backup        *BackupInfo    `json:"backup"`
-	Extra         map[string]any `json:"-"`
+	DiskPurgeable uint64     `json:"disk_purgeable"`
+	Volumes       []Volume   `json:"volumes"`
+	Boot          int64      `json:"boot"`
+	Load          [3]float64 `json:"load"`
+	CPU           float64    `json:"cpu"`
+	Mem           float64    `json:"mem"`
+	MemDetail     *MemDetail `json:"mem_detail"`
+	Disk          float64    `json:"disk"`
+	SampleAt      int64      `json:"sample_at"`
+	Tailnet       string     `json:"tailnet_ip"`
+	Nets          []NetNow   `json:"nets"`
+	Top           []ProcInfo `json:"top"`
+	// TopMem: pemakai memori terbesar (RSS) dari keluaran ps yang sama; nama diringkas tanpa digabung.
+	TopMem []ProcInfo     `json:"top_mem"`
+	Backup *BackupInfo    `json:"backup"`
+	Extra  map[string]any `json:"-"`
 }
 
 type NetNow struct {
@@ -451,7 +463,9 @@ func systemInfo(a *core.App) SystemInfo {
 		si.OS = "macOS " + strings.TrimSpace(o)
 	}
 	if o, err := run(4*time.Second, "/bin/ps", "-Aco", "pid,pcpu,rss,comm", "-r"); err == nil {
-		si.Top = parsePS(o, 8)
+		all := parsePS(o, 100000)
+		si.Top = topBy(all, 8, func(p ProcInfo) float64 { return p.CPU })
+		si.TopMem = topBy(all, 5, func(p ProcInfo) float64 { return p.RSSMB })
 	}
 	si.MemDetail = memDetail(run)
 	if c != nil {

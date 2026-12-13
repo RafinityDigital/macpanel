@@ -164,6 +164,7 @@ const en: Record<string, string> = {
   "ov.mem.used": "Memory in use",
   "ov.mem.of": "of {size}",
   "ov.mem.hour": "Memory over the last hour",
+  "ov.mem.top": "Using the most memory (RSS)",
   "ov.cpu.loadN": "Load {m} min",
   "ov.cpu.state": "State",
   "ov.cpu.lv.light": "Light",

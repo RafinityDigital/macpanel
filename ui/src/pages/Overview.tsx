@@ -8,7 +8,7 @@ import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../
 import { Card, Chip, Mark, State, usePoll } from "../ui";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
-import { CpuDetail, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
+import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { alertDetail, alertTitle } from "../serverText";
@@ -161,6 +161,7 @@ export default function Overview() {
                 </div>
               </div>
               <MemBreakdown d={si.mem_detail} total={si.mem_total} />
+              <MemTop top={si.top_mem} />
               <div className="kpi-foot">
                 <Sparkline pts={spark.data?.mem ?? []} label={t("ov.mem.hour")} />
               </div>

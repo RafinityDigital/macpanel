@@ -674,7 +674,6 @@ textarea.mono { width: 100%; }
 .vol-fill { display: block; height: 100%; border-radius: 999px; background: var(--ok); }
 .vol-warn { background: var(--warn); } .vol-bad { background: var(--bad); } .vol-off { background: var(--muted); }
 .vol-spark { max-width: 220px; }
-.vol-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--s4, 16px) var(--s5, 24px); }
 
 
 /* Tabel aplikasi Docker: nama + deskripsi + label dalam satu sel, kolom sekunder disembunyikan di layar sempit */
@@ -992,3 +991,12 @@ tr.row-off td { color: var(--muted); }
 
 /* Kartu KPI kini berisi rincian (beban, proses, memori, total jaringan): di layar HP satu kolom supaya angka tidak terlipat. */
 @media (max-width: 560px) { .kpis { grid-template-columns: minmax(0, 1fr); } }
+/* Riwayat disk tambahan di Pantau: satu disk per baris (info kiri, grafik kanan) supaya tidak ada kolom kosong saat disknya sedikit. */
+.vol-rows { list-style: none; display: grid; }
+.vol-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s5, 24px); align-items: center; padding: var(--s4, 16px) 0; border-top: 1px solid var(--line-soft); }
+.vol-row:first-child { border-top: 0; padding-top: var(--s2, 8px); }
+.vol-row:last-child { padding-bottom: 0; }
+.vol-row .vol-spark { max-width: none; }
+.vol-row .spark { height: 56px; }
+@media (max-width: 760px) { .vol-row { grid-template-columns: minmax(0, 1fr); gap: var(--s2, 8px); } }
+
