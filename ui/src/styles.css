@@ -979,4 +979,16 @@ tr.row-off td { color: var(--muted); }
 .kpis .mem-legend dd { margin: 0; color: var(--text); white-space: nowrap; font-size: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
 .mem-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 @media (max-width: 420px) { .mem-legend { grid-template-columns: 1fr; } }
+/* Kartu KPI Ringkasan: isi mengalir dari atas, grafik dan tautan menempel di dasar kartu supaya kartu bersebelahan rata tanpa ruang kosong di tengah. */
+.kpis > .kpi { display: flex; flex-direction: column; gap: var(--s3, 12px); }
+.kpi-foot { margin-top: auto; display: grid; gap: var(--s2, 8px); }
+.kpi .spark { height: 56px; }
+.kpi-detail { display: grid; gap: var(--s3, 12px); }
+.kpi-sub { margin: 0 0 4px; font-size: var(--t-xs, 12px); color: var(--muted); }
+.kpi-procs { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: var(--t-s); }
+.kpi-procs li { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.kpi-proc-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-proc-val { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
+/* Kartu KPI kini berisi rincian (beban, proses, memori, total jaringan): di layar HP satu kolom supaya angka tidak terlipat. */
+@media (max-width: 560px) { .kpis { grid-template-columns: minmax(0, 1fr); } }

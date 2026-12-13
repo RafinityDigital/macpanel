@@ -8,6 +8,7 @@ import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../
 import { Card, Chip, Mark, State, usePoll } from "../ui";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
+import { CpuDetail, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { alertDetail, alertTitle } from "../serverText";
@@ -56,6 +57,8 @@ export default function Overview() {
   const rx = phys.reduce((a, n) => a + n.rx_bps, 0);
   const tx = phys.reduce((a, n) => a + n.tx_bps, 0);
   const now = Math.floor(Date.now() / 1000);
+  const netHour = physSeries(spark.data?.nets);
+  const netPeak = netHour.rx.reduce((m, p) => Math.max(m, p[1]), 0);
 
   const notifyLine = (code?: string, text?: string) =>
     code?.startsWith("ntfy:") ? t("ov.alert.footerNtfy", { host: code.slice(5) }) : code === "panel" || !text ? t("ov.alert.footer") : t("ov.alert.footerCustom", { x: text });
@@ -143,7 +146,10 @@ export default function Overview() {
                   <p className="small muted">{t("ov.cores", { n: si.cores })}</p>
                 </div>
               </div>
-              <Sparkline pts={spark.data?.cpu ?? []} label={t("ov.cpu.hour")} />
+              <CpuDetail load={si.load} cores={si.cores} top={si.top} />
+              <div className="kpi-foot">
+                <Sparkline pts={spark.data?.cpu ?? []} label={t("ov.cpu.hour")} />
+              </div>
             </li>
             <li className="card kpi">
               <h2 className="kpi-h"><MemoryStick size={16} aria-hidden="true" /> {t("ov.mem")}</h2>
@@ -155,7 +161,9 @@ export default function Overview() {
                 </div>
               </div>
               <MemBreakdown d={si.mem_detail} total={si.mem_total} />
-              <Sparkline pts={spark.data?.mem ?? []} label={t("ov.mem.hour")} />
+              <div className="kpi-foot">
+                <Sparkline pts={spark.data?.mem ?? []} label={t("ov.mem.hour")} />
+              </div>
             </li>
             <li className="card kpi">
               <h2 className="kpi-h"><HardDrive size={16} aria-hidden="true" /> {t("ov.disk")}</h2>
@@ -189,9 +197,13 @@ export default function Overview() {
                       </li>
                     ))}
                   </ul>
+                  {netHour.rx.length > 1 && <NetHourTotals totalRx={netHour.totalRx} totalTx={netHour.totalTx} peak={netPeak} />}
                 </>
               )}
-              <a className="small" href="#/pantau">{t("ov.net.hist")}</a>
+              <div className="kpi-foot">
+                {netHour.rx.length > 1 && <Sparkline pts={netHour.rx} hi={netPeak || 1} label={t("ov.net.hour")} />}
+                <a className="small" href="#/pantau">{t("ov.net.hist")}</a>
+              </div>
             </li>
           </ul>
         )}

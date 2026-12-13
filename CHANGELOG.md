@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Overview: the CPU card shows 1/5/15 minute load with a state against the core count and the three busiest processes; the Network card shows totals and peak for the last hour with a chart. Card charts stretch to the full card width and sit at the bottom, so cards side by side no longer leave an empty gap. On phones the cards stack in one column.
+
 - Overview: the Memory card shows a breakdown like Activity Monitor (apps, wired, compressed, file cache), swap used of total, and memory pressure. Values that cannot be read stay hidden instead of showing 0. `/api/system` gains `mem_detail`.
 
 - Appearance: three new styles, Studio (warm grey tool body, one signal orange, pressed-key navigation), Terakota (sogan-brown sidebar, clay accent, Plus Jakarta Sans) and Laut Malam (navy and brass, monospaced numbers). All text pairs checked at 4.5:1 or better in light and dark.

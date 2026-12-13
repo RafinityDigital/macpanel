@@ -38,7 +38,7 @@ export function Sparkline({ pts, label, hi }: { pts: Pt[]; label: string; hi?: n
   const top = hi ?? 100;
   const g = geometry(pts, 220, 44, 0, top, { l: 0, r: 0, t: 3, b: 3 });
   return (
-    <svg className="spark" viewBox="0 0 220 44" role="img" aria-label={label}>
+    <svg className="spark" viewBox="0 0 220 44" preserveAspectRatio="none" role="img" aria-label={label}>
       <path d={g.area} className="spark-area" />
       <path d={g.line} className="spark-line" pathLength={1} />
     </svg>

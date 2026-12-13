@@ -405,11 +405,11 @@ dnsmasq answers every `*.lab` name with this machine's private-network address, 
 ## Overview and Monitor
 The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0).
 
-- **CPU**: total usage.
+- **CPU**: total usage, 1, 5, and 15 minute load averages with a state (Light below half the core count, Busy, or Full above the core count), and the three busiest processes right now. Process percentages are per core like Activity Monitor, so they can exceed 100%.
 - **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used). Below the percentage a breakdown bar shows Apps, Wired (system), Compressed, and File cache (hatched, can be released at any time), plus Swap and Memory pressure (Normal, Getting heavy, Critical). Swap "Not in use" means macOS has not created any swap file yet, which is healthy. Values that cannot be read are hidden, never shown as 0.
 - **Disk**: the data volume. Sizes use base 1000 (GB) like macOS System Settings; memory uses base 1024 like About This Mac. The card also shows "purgeable" space that macOS can free by itself; System Settings adds it to the "available" figure, whereas the "free" figure in the panel is space that is genuinely empty.
 - **Load**: load average.
-- **Bandwidth**: the byte difference per network interface; the period total is the sum of the differences, so a reboot does not lower the figure.
+- **Bandwidth**: the byte difference per network interface; the period total is the sum of the differences, so a reboot does not lower the figure. The Network card in Overview also shows total in and out over the last hour, peak incoming rate, and an incoming rate chart; these come from physical interfaces only, because Tailscale traffic also passes through them and would be counted twice.
 
 ## Hardware
 The **Machine health** card in Overview and the **Hardware** section in Monitor show CPU, GPU, and SSD temperature, fan speed, system power, memory pressure, SSD health, and the disk-full forecast. One sample every 30 seconds, kept for 7 days.
