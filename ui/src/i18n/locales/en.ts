@@ -206,6 +206,8 @@ const en: Record<string, string> = {
   "ov.svc": "Service status",
   "ov.svc.manage": "Manage",
   "ov.quick": "Quick access",
+  "ov.quick.prev": "Scroll quick access left",
+  "ov.quick.next": "Scroll quick access right",
   "chart.points": "{n} points, {span} of data",
   "chart.requested": ", out of the {label} requested",
   "login.title": "Sign in",

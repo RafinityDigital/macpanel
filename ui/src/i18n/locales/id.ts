@@ -207,6 +207,8 @@ const id: Record<string, string> = {
   "ov.svc": "Status layanan",
   "ov.svc.manage": "Kelola",
   "ov.quick": "Akses cepat",
+  "ov.quick.prev": "Geser aksi cepat ke kiri",
+  "ov.quick.next": "Geser aksi cepat ke kanan",
   "chart.points": "{n} titik, {span} data",
   "chart.requested": ", dari {label} yang diminta",
   "login.title": "Masuk",

@@ -11,6 +11,7 @@ import MemBreakdown from "../features/overview/MemBreakdown";
 import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
+import { ScrollRow } from "../tabicons";
 import { alertDetail, alertTitle } from "../serverText";
 
 interface Counts {
@@ -115,9 +116,9 @@ export default function Overview() {
     <>
       {hero}
       <nav aria-label={t("ov.quick")}>
-        <ul className="qa">
+        <ScrollRow className="qa" role="list" activeKey="" prevLabel={t("ov.quick.prev")} nextLabel={t("ov.quick.next")}>
           {tiles.map((tile) => (
-            <li key={tile.href}>
+            <div role="listitem" key={tile.href}>
               <a className="qa-item" href={tile.href} title={tile.ds}>
                 <span className="qa-ic">
                   <tile.icon size={18} aria-hidden="true" />
@@ -127,9 +128,9 @@ export default function Overview() {
                   <span className="qa-st">{tile.chip || tile.ds}</span>
                 </span>
               </a>
-            </li>
+            </div>
           ))}
-        </ul>
+        </ScrollRow>
       </nav>
       {alerts.data && alerts.data.alerts.length > 0 && (
         <Card title={t("ov.alerts", { n: alerts.data.alerts.length })}>

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Overview quick access: no scrollbar; it uses the same scroller as tab rows (fade on the side that has more, arrow buttons for mouse, vertical wheel scrolls the row).
+
 - Overview: quick access moved from the bottom to directly under the status banner, as one compact row (icon, name, short status; description in the tooltip). When the row does not fit it scrolls sideways instead of wrapping.
 
 - Power layout: Monitor power card leads with the total in large type and one block per component (watts and share), the bar and a one-line note under it, and titled charts ("System power", "Power per chip component (own scale)"). In Overview the breakdown is a "System power" tile in the Machine health grid after Fan, without a status chip and not counted in the health verdict, instead of a strip stuck under the grid.

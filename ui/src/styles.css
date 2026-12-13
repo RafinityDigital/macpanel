@@ -1027,8 +1027,14 @@ tr.row-off td { color: var(--muted); }
 @media (max-width: 760px) { .pow-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } .pow-total { margin-right: 0; } }
 /* Aksi cepat Ringkasan: satu baris di bawah hero. Tiap item ikon + nama + status singkat (deskripsi di tooltip).
    Enam item berbagi lebar; bila ruang kurang, baris digeser ke samping, tidak turun ke baris kedua. */
-.qa { list-style: none; margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: var(--s2, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: thin; }
-.qa > li { scroll-snap-align: start; min-width: 0; }
+.qa { margin: 0; padding: 2px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: var(--s2, 8px); overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.qa::-webkit-scrollbar { display: none; }
+.qa > [role="listitem"] { scroll-snap-align: start; min-width: 0; }
+/* Sama seperti deretan tab: tanpa scrollbar, pudar di tepi yang masih berisi, panah untuk mouse (ScrollRow). */
+.qa[data-right="1"] { mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.qa[data-left="1"] { mask-image: linear-gradient(to right, transparent, #000 48px); -webkit-mask-image: linear-gradient(to right, transparent, #000 48px); }
+.qa[data-left="1"][data-right="1"] { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); -webkit-mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent); }
+.scroll-wrap:has(> .qa) .scroll-arrow { bottom: 0; width: 36px; }
 .qa-item { display: flex; align-items: center; gap: var(--s2, 8px); min-height: 56px; height: 100%; padding: var(--s2, 8px) 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text); text-decoration: none; transition: border-color .15s, background .15s; }
 .qa-item:hover { border-color: var(--primary); }
 .qa-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
