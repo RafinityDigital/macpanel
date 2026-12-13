@@ -7,6 +7,7 @@ import { serviceView, useAlerts, useMetrics, useServices, useSystem } from "../d
 import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../lib";
 import { Card, Chip, Mark, State, usePoll } from "../ui";
 import HealthCard from "../features/hardware/HealthCard";
+import MemBreakdown from "../features/overview/MemBreakdown";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { alertDetail, alertTitle } from "../serverText";
@@ -153,6 +154,7 @@ export default function Overview() {
                   <p className="small muted">{t("ov.mem.of", { size: fmtMem(si.mem_total) })}</p>
                 </div>
               </div>
+              <MemBreakdown d={si.mem_detail} total={si.mem_total} />
               <Sparkline pts={spark.data?.mem ?? []} label={t("ov.mem.hour")} />
             </li>
             <li className="card kpi">

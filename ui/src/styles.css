@@ -965,3 +965,18 @@ tr.row-off td { color: var(--muted); }
 .audit-prune { margin-top: var(--s4, 16px); }
 .audit-prune summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .job-acts { display: flex; gap: var(--s2, 8px); justify-content: flex-end; flex-wrap: nowrap; }
+/* Rincian memori di Ringkasan: bilah bertumpuk seperti Activity Monitor; cache berkas diarsir karena bisa dilepas kapan saja. */
+.mem-detail { display: grid; gap: var(--s2, 8px); margin-top: var(--s3, 12px); }
+.mem-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--raised); }
+.mem-seg { display: block; height: 100%; }
+.mem-app { background: var(--primary); }
+.mem-wired { background: var(--series2); }
+.mem-compressed { background: var(--muted); }
+.mem-cached { background: repeating-linear-gradient(135deg, var(--muted) 0 2px, transparent 2px 5px); }
+.mem-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--s4, 16px); margin: 0; font-size: var(--t-s); }
+.mem-legend > div { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.mem-legend dt { color: var(--muted); display: flex; align-items: center; gap: 6px; min-width: 0; }
+.kpis .mem-legend dd { margin: 0; color: var(--text); white-space: nowrap; font-size: inherit; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mem-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+@media (max-width: 420px) { .mem-legend { grid-template-columns: 1fr; } }
+

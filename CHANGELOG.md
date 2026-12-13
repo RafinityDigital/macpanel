@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Overview: the Memory card shows a breakdown like Activity Monitor (apps, wired, compressed, file cache), swap used of total, and memory pressure. Values that cannot be read stay hidden instead of showing 0. `/api/system` gains `mem_detail`.
+
 - Appearance: three new styles, Studio (warm grey tool body, one signal orange, pressed-key navigation), Terakota (sogan-brown sidebar, clay accent, Plus Jakarta Sans) and Laut Malam (navy and brass, monospaced numbers). All text pairs checked at 4.5:1 or better in light and dark.
 - Technical Paper (dark): the sidebar edge, top bar, and section rules used full ink (near white) and looked like a bright white frame; they now use a muted rule colour.
 - Activity: admins can delete process history (one entry with the trash icon, or in bulk: all failed, or all finished) and trim the audit log before a chosen date. Both need re-verification and are recorded (`job_delete`, `job_delete_many`, `audit_prune`). Queued or running processes are never deleted. Audit entries are not deletable one by one: trimming always cuts from the oldest end and moves the anchor, so `VerifyAudit` stays valid, and the newest entry is always kept.

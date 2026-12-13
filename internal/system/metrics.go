@@ -363,6 +363,7 @@ type SystemInfo struct {
 	Load          [3]float64     `json:"load"`
 	CPU           float64        `json:"cpu"`
 	Mem           float64        `json:"mem"`
+	MemDetail     *MemDetail     `json:"mem_detail"`
 	Disk          float64        `json:"disk"`
 	SampleAt      int64          `json:"sample_at"`
 	Tailnet       string         `json:"tailnet_ip"`
@@ -452,6 +453,7 @@ func systemInfo(a *core.App) SystemInfo {
 	if o, err := run(4*time.Second, "/bin/ps", "-Aco", "pid,pcpu,rss,comm", "-r"); err == nil {
 		si.Top = parsePS(o, 8)
 	}
+	si.MemDetail = memDetail(run)
 	if c != nil {
 		si.DiskTotal, si.DiskFree = c.Disk()
 		if o, err := run(5*time.Second, "/usr/bin/osascript", "-l", "JavaScript", "-e", purgeableJS); err == nil {

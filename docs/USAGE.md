@@ -406,7 +406,7 @@ dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan ngin
 Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya berisi pengukuran nyata; bila satu nilai gagal dibaca, titiknya kosong (bukan 0).
 
 - **CPU**: pemakaian total.
-- **Memori**: App Memory + Wired + Compressed, sama dengan definisi Activity Monitor macOS (memori yang dipakai cache tidak dihitung terpakai).
+- **Memori**: App Memory + Wired + Compressed, sama dengan definisi Activity Monitor macOS (memori yang dipakai cache tidak dihitung terpakai). Di bawah persen ada bilah rincian: Aplikasi, Wired (sistem), Dikompresi, dan Cache berkas (diarsir, bisa dilepas kapan saja), plus Swap dan Tekanan memori (Normal, Mulai berat, Kritis). Swap "Belum dipakai" berarti macOS belum membuat berkas swap sama sekali; itu kondisi sehat. Nilai yang gagal dibaca tidak ditampilkan, bukan ditulis 0.
 - **Disk**: volume data. Ukuran memakai basis 1000 (GB) seperti Pengaturan Sistem macOS; memori memakai basis 1024 seperti Tentang Mac Ini. Kartu juga menampilkan ruang "dapat dibersihkan" yang bisa dibebaskan macOS sendiri; Pengaturan Sistem menjumlahkannya ke angka "tersedia", sedangkan angka "bebas" di panel adalah ruang yang benar-benar kosong.
 - **Beban**: load average.
 - **Bandwidth**: selisih byte per antarmuka jaringan; total periode adalah jumlah selisih, sehingga reboot tidak menurunkan angka.

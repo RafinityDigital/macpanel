@@ -1,3 +1,4 @@
+import type { MemDetail } from "./features/overview/MemBreakdown";
 import type { VolHistory, Volume } from "./features/volumes/model";
 import { t, type Key } from "./i18n";
 import { get } from "./api";
@@ -29,6 +30,7 @@ export interface SystemInfo {
   load: [number, number, number];
   cpu: number;
   mem: number;
+  mem_detail?: MemDetail | null;
   disk: number;
   sample_at: number;
   tailnet_ip: string;

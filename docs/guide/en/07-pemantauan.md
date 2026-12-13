@@ -4,7 +4,7 @@
 The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0).
 
 - **CPU**: total usage.
-- **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used).
+- **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used). Below the percentage a breakdown bar shows Apps, Wired (system), Compressed, and File cache (hatched, can be released at any time), plus Swap and Memory pressure (Normal, Getting heavy, Critical). Swap "Not in use" means macOS has not created any swap file yet, which is healthy. Values that cannot be read are hidden, never shown as 0.
 - **Disk**: the data volume. Sizes use base 1000 (GB) like macOS System Settings; memory uses base 1024 like About This Mac. The card also shows "purgeable" space that macOS can free by itself; System Settings adds it to the "available" figure, whereas the "free" figure in the panel is space that is genuinely empty.
 - **Load**: load average.
 - **Bandwidth**: the byte difference per network interface; the period total is the sum of the differences, so a reboot does not lower the figure.
