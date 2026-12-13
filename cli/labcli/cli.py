@@ -445,6 +445,9 @@ def reg_dev(top):
     sy = top.add_parser("sys").add_subparsers(dest="act", required=True)
     for x in ("procs", "disk", "security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
         sy.add_parser(x)
+    vo = sy.add_parser("vol", help="pemakaian per folder dan file besar di disk eksternal (hanya membaca)").add_subparsers(dest="vact", required=True)
+    vo.add_parser("scan", help="telusuri satu disk eksternal yang terpasang (maks 180 detik) dan simpan hasilnya").add_argument("mount", help="titik pasang, mis. /Volumes/NamaDisk")
+    vo.add_parser("last", help="semua hasil tersimpan (JSON)")
     sy.add_parser("net").add_argument("--dns-name", default="", help="nama lokal yang dites resolusinya (mis. panel.lab)")
     sy.add_parser("kill").add_argument("pid", type=int)
     sy.add_parser("stats").add_argument("name")

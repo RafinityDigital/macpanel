@@ -88,6 +88,7 @@ export type GetPath =
   | "/api/sys/docker"
   | "/api/sys/procs"
   | "/api/sys/security"
+  | "/api/sys/vol"
   | "/api/sys/volumes"
   | "/api/system"
   | "/api/tailscale"
@@ -221,6 +222,7 @@ export type PostPath =
   | `/api/sites/${string}/ssl/renew`
   | `/api/sites/${string}/${string}`
   | "/api/sys/kill"
+  | "/api/sys/vol/scan"
   | `/api/tasks/${string}`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`

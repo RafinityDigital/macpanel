@@ -3,6 +3,7 @@ package system
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
@@ -20,6 +21,39 @@ func SysDisk(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 // SysVolumes: semua disk/volume yang terpasang (internal, eksternal, jaringan).
 func SysVolumes(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"sys", "volumes"}, 30e9, "gagal membaca daftar disk")
+}
+
+// SysVol: GET /api/sys/vol. Hasil telusur disk eksternal yang tersimpan (pemakaian per folder + file besar). Hanya membaca.
+func SysVol(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	core.LabJSON(a, w, []string{"sys", "vol", "last"}, 30e9, "gagal membaca hasil telusur disk")
+}
+
+// SysVolScan: POST /api/sys/vol/scan {mount}. Menelusuri satu disk eksternal (maks 180 detik) sebagai job.
+// Jalur hanya disaring bentuknya di sini; CLI mencocokkannya ke daftar disk eksternal yang benar-benar terpasang.
+func SysVolScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct{ Mount string }
+	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
+		return
+	}
+	if !ValidMount(in.Mount) {
+		core.WriteError(w, 400, "titik pasang disk tidak valid")
+		return
+	}
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "vol_scan", in.Mount, []string{"sys", "vol", "scan", in.Mount}, ""))
+}
+
+// ValidMount: /Volumes/<satu nama>, tanpa pemisah lain, "..", karakter kendali, atau awalan "-" (bukan opsi CLI).
+func ValidMount(m string) bool {
+	name, ok := strings.CutPrefix(m, "/Volumes/")
+	if !ok || name == "" || len(m) > 255 || strings.Contains(name, "/") || name == "." || name == ".." || strings.HasPrefix(name, "-") {
+		return false
+	}
+	for _, c := range name {
+		if c < 0x20 || c == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 func SysSecurity(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

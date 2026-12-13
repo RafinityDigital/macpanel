@@ -3454,6 +3454,30 @@
         "x-token": true
       }
     },
+    "/api/sys/vol": {
+      "get": {
+        "operationId": "get_api_sys_vol",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/sys/vol/scan": {
+      "post": {
+        "operationId": "post_api_sys_vol_scan",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/sys/volumes": {
       "get": {
         "operationId": "get_api_sys_volumes",

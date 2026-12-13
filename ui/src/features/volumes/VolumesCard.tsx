@@ -2,14 +2,16 @@ import { HardDrive, Usb } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
-import { Card, Chip, State, useLoad } from "../../ui";
+import { Card, Chip, State } from "../../ui";
 import { KIND_KEY, fullness, usedPct, type Volume } from "./model";
 
-/** Semua disk yang terpasang (internal dan eksternal), dibaca dari mount; hanya baca. */
-export default function VolumesCard() {
+export type VolumesLoad = { data: { volumes: Volume[] } | null; loading: boolean; error: string; reload: () => void };
+export const loadVolumes = () => get<{ volumes: Volume[] }>("/api/sys/volumes");
+
+/** Disk yang terpasang (internal dan eksternal), dibaca dari mount; hanya baca. `show` menyaring sesuai pilihan disk. */
+export default function VolumesCard({ q, show }: { q: VolumesLoad; show?: (v: Volume) => boolean }) {
   const t = useT();
-  const q = useLoad(() => get<{ volumes: Volume[] }>("/api/sys/volumes"));
-  const vols = q.data?.volumes ?? [];
+  const vols = (q.data?.volumes ?? []).filter((v) => !show || show(v));
   return (
     <Card title={t("vol.title")} action={<button className="btn" onClick={q.reload}>{t("vol.refresh")}</button>}>
       <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>

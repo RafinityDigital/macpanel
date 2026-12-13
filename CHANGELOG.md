@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Space and memory: disk picker (All disks, Internal, and each mounted external disk, built from the live volume list). External disks get a card with usage per top-level folder and large files from one saved background scan (`lab sys vol scan|last`, `GET /api/sys/vol`, `POST /api/sys/vol/scan`, read only, 180 s limit, mount validated against mounted external disks). Internal-only tools (folder usage, home large files, cleanup, memory) show under All and Internal; the mounted-disks card shows under All.
+
 - Alerts: the header button is now a proper dropdown (bell, always visible, badge red for important and amber for attention only) with All/Important/Attention tabs, rows linking to the related page, an "All clear" empty state, the notification destination line, and a link to notification settings. The alerts card on Overview is removed.
 
 - Load error state: one row with the icon in a tinted circle, title and message (shown as a sentence), and a "Try again" button on the right with an icon; light red background instead of a bare red outline. On narrow screens the button drops under the text.

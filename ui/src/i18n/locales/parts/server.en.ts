@@ -260,6 +260,7 @@ const server: Record<string, string> = {
   "audit.act.job_delete_many": "Process history deleted in bulk",
   "audit.act.audit_prune": "Old audit log trimmed",
   "audit.act.clean_scan": "Cleanup scan",
+  "audit.act.vol_scan": "Count external disk contents",
   "audit.act.clean_run": "Cleanup run",
   "audit.act.clean_apps": "App uninstall",
   "audit.act.clean_apps_scan": "App uninstall scan",

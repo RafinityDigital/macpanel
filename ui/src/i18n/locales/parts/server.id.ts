@@ -260,6 +260,7 @@ const server: Record<string, string> = {
   "audit.act.job_delete_many": "Riwayat proses dihapus massal",
   "audit.act.audit_prune": "Log audit lama dipangkas",
   "audit.act.clean_scan": "Pemindaian pembersihan",
+  "audit.act.vol_scan": "Hitung isi disk eksternal",
   "audit.act.clean_run": "Pembersihan dijalankan",
   "audit.act.clean_apps": "Uninstall aplikasi",
   "audit.act.clean_apps_scan": "Pemindaian uninstall aplikasi",

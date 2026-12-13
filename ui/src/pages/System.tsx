@@ -5,7 +5,10 @@ import { get, post } from "../api";
 import { fmtBytes, fmtMem } from "../lib";
 import CleanSection from "../features/clean/CleanSection";
 import MemSection from "../features/clean/MemSection";
-import VolumesCard from "../features/volumes/VolumesCard";
+import VolumesCard, { loadVolumes } from "../features/volumes/VolumesCard";
+import DiskPicker from "../features/volumes/DiskPicker";
+import ExtScanCard from "../features/volumes/ExtScanCard";
+import { parseScans, showInternal, validSel, volsFor, type DiskSel } from "../features/volumes/volscan";
 import DohSection from "../features/warp/DohSection";
 import EgressSection from "../features/warp/EgressSection";
 import WarpSection from "../features/warp/WarpSection";
@@ -174,22 +177,37 @@ function Procs() {
 }
 
 function SpaceMemory() {
+  const vq = useLoad(loadVolumes);
+  const sq = useLoad(() => get<unknown>("/api/sys/vol"));
+  const [pick, setPick] = useState<DiskSel>("all");
+  const vols = vq.data?.volumes ?? [];
+  const sel = validSel(pick, vols);
+  const shown = volsFor(sel, vols);
+  const scans = parseScans(sq.data);
+  const internal = vols.find((v) => v.kind === "internal");
+  // Urutan: pilihan disk, kapasitas semua disk (hanya di "Semua"; kartu per disk sudah memuat angkanya), isi per disk, lalu alat khusus internal.
   return (
     <div className="stack">
-      <CleanSection />
-      <MemSection />
-      <VolumesCard />
-      <Disk />
+      {vols.length > 0 && <DiskPicker vols={vols} sel={sel} onSel={setPick} />}
+      {sel === "all" && <VolumesCard q={vq} />}
+      {showInternal(sel) && <Disk name={internal?.name} />}
+      {shown.filter((v) => v.kind === "external").map((v) => <ExtScanCard key={v.mount} vol={v} scan={scans[v.mount]} onDone={sq.reload} />)}
+      {showInternal(sel) && (
+        <>
+          <CleanSection />
+          <MemSection />
+        </>
+      )}
     </div>
   );
 }
 
-function Disk() {
+function Disk({ name }: { name?: string }) {
   const t = useT();
   const q = useLoad(() => get<{ rows: { name: string; kb: number }[]; total: number; free: number }>("/api/sys/disk"));
   const max = Math.max(1, ...(q.data?.rows.map((r) => r.kb) ?? [1]));
   return (
-    <Card title={t("system.disk.title")} action={<button className="btn" onClick={q.reload}>{t("system.disk.recount")}</button>}>
+    <Card title={name ? t("system.disk.titleOf", { name }) : t("system.disk.title")} action={<button className="btn" onClick={q.reload}>{t("system.disk.recount")}</button>}>
       <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
         {q.data && (
           <>
