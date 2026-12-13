@@ -5,7 +5,7 @@ import { t } from "./i18n";
 // Warna aksen pilihan pengguna diubah menjadi token yang AMAN KONTRAS: apa pun warnanya, teks di atas tombol aksen dan teks aksen di atas
 // latar gaya terpilih selalu mencapai 4,5:1 (WCAG AA). Warna diubah terang/gelapnya sampai lolos, bukan ditolak.
 
-export type Skin = "kertas" | "bengkel" | "mesin" | "kaca";
+export type Skin = "kertas" | "bengkel" | "mesin" | "kaca" | "studio" | "terakota" | "laut";
 export type Mode = "light" | "dark";
 
 export interface SkinInfo {
@@ -61,6 +61,39 @@ export const SKINS: SkinInfo[] = [
     preview: {
       light: { bg: "#eef3f1", surface: "#ffffff", ink: "#10302c", accent: "#0f766e" },
       dark: { bg: "#0c1a18", surface: "#132624", ink: "#e3f2ef", accent: "#2dd4bf" },
+    },
+  },
+  {
+    id: "studio",
+    label: "Studio",
+    get desc() {
+      return t("settings.skin.studio");
+    },
+    preview: {
+      light: { bg: "#e9e8e4", surface: "#f6f5f2", ink: "#1d1d1b", accent: "#e8590c" },
+      dark: { bg: "#1a1a19", surface: "#232322", ink: "#ecebe6", accent: "#ff7a1a" },
+    },
+  },
+  {
+    id: "terakota",
+    label: "Terakota",
+    get desc() {
+      return t("settings.skin.terakota");
+    },
+    preview: {
+      light: { bg: "#f3ebe1", surface: "#fffaf4", ink: "#2b1d16", accent: "#b4532a" },
+      dark: { bg: "#19110d", surface: "#231812", ink: "#f1e4d8", accent: "#e07a4f" },
+    },
+  },
+  {
+    id: "laut",
+    label: "Laut Malam",
+    get desc() {
+      return t("settings.skin.laut");
+    },
+    preview: {
+      light: { bg: "#f1efe8", surface: "#fbfaf6", ink: "#13233a", accent: "#9c6115" },
+      dark: { bg: "#0a111c", surface: "#101a29", ink: "#e6e2d6", accent: "#d9a441" },
     },
   },
 ];
@@ -182,7 +215,9 @@ export async function loadSkinFonts(skin: Skin): Promise<void> {
       await Promise.all([import("@fontsource/fraunces/latin-600.css"), import("@fontsource/fraunces/latin-700.css")]);
     } else if (skin === "bengkel") {
       await Promise.all([import("@fontsource/archivo/latin-400.css"), import("@fontsource/archivo/latin-600.css"), import("@fontsource/archivo/latin-800.css")]);
-    } else if (skin === "mesin") {
+    } else if (skin === "studio") {
+      await Promise.all([import("@fontsource/archivo/latin-400.css"), import("@fontsource/archivo/latin-600.css")]);
+    } else if (skin === "mesin" || skin === "laut") {
       await Promise.all([import("@fontsource/ibm-plex-sans/latin-400.css"), import("@fontsource/ibm-plex-sans/latin-600.css")]);
     }
   } catch {

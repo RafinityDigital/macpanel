@@ -28,26 +28,30 @@ html[data-skin="kertas"][data-theme="light"] {
   --bg: #f6f1e7; --surface: #fffaf0; --raised: #ece4d3; --text: #1c1a16; --muted: #5a5345;
   --primary: #a73a0c; --accent: #c2410c; --on-accent: #ffffff; --tint: #fbeadf; --on-tint: #8f3209;
   --hero: #fffaf0; --on-hero: #1c1a16; --line: #d6cbb4; --line-soft: #e8dfcb; --focus: #a73a0c; --series2: #0e7490;
+  --rule: #1c1a16; /* garis buku besar: tinta penuh di kertas terang */
   --shadow: 0 8px 24px rgba(28, 26, 22, .14);
 }
 html[data-skin="kertas"][data-theme="dark"] {
   --bg: #1b1813; --surface: #232018; --raised: #2d281f; --text: #efe7d6; --muted: #b3a98f;
   --primary: #fdba74; --accent: #fb923c; --on-accent: #1a0f05; --tint: #3a2616; --on-tint: #fdba74;
   --hero: #232018; --on-hero: #efe7d6; --line: #3b3527; --line-soft: #2f2a20; --focus: #fdba74; --series2: #22d3ee;
+  /* Di mode gelap garis tinta penuh (--text, hampir putih) menjadi bingkai putih yang menyilaukan di sidebar dan bilah atas.
+     Garis tetap lebih tegas dari --line, tetapi diredam. */
+  --rule: #5c5340;
   --shadow: 0 8px 24px rgba(0, 0, 0, .5);
 }
 html[data-skin="kertas"] .page-head h1 { font-size: 38px; font-weight: 700; letter-spacing: -.025em; }
-html[data-skin="kertas"] .hero { background: var(--hero); color: var(--on-hero); border: 1px solid var(--line); border-top: 2px solid var(--text); }
+html[data-skin="kertas"] .hero { background: var(--hero); color: var(--on-hero); border: 1px solid var(--line); border-top: 2px solid var(--rule); }
 html[data-skin="kertas"] .hero-title { font-size: 46px; line-height: 1.04; letter-spacing: -.03em; font-weight: 700; }
 html[data-skin="kertas"] .hero-title .mark { color: var(--primary); }
 html[data-skin="kertas"] .hero-facts dd { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
-html[data-skin="kertas"] .hero-facts > div { border-top: 1px solid var(--text); padding-top: var(--s2); min-width: 110px; }
-html[data-skin="kertas"] .side { background: var(--bg); border-right: 2px solid var(--text); }
-html[data-skin="kertas"] .brand-ic { background: none; border: 1.5px solid var(--text); color: var(--text); }
+html[data-skin="kertas"] .hero-facts > div { border-top: 1px solid var(--rule); padding-top: var(--s2); min-width: 110px; }
+html[data-skin="kertas"] .side { background: var(--bg); border-right: 1.5px solid var(--rule); }
+html[data-skin="kertas"] .brand-ic { background: none; border: 1.5px solid var(--rule); color: var(--text); }
 html[data-skin="kertas"] .side a.on { background: none; color: var(--primary); box-shadow: inset 0 -2px 0 var(--primary); border-radius: 0; }
-html[data-skin="kertas"] .top { border-bottom: 1.5px solid var(--text); }
+html[data-skin="kertas"] .top { border-bottom: 1.5px solid var(--rule); }
 html[data-skin="kertas"] .card-title, html[data-skin="kertas"] .modal-head h2 { font-family: var(--font-display); font-size: 19px; }
-html[data-skin="kertas"] .tbl thead th { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; border-bottom: 1.5px solid var(--text); }
+html[data-skin="kertas"] .tbl thead th { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; border-bottom: 1.5px solid var(--rule); }
 html[data-skin="kertas"] .tab.on { border-bottom-color: var(--primary); }
 html[data-skin="kertas"] .big { font-weight: 700; letter-spacing: -.02em; }
 
@@ -163,6 +167,133 @@ html[data-skin="kaca"] .hero > * { position: relative; z-index: 1; }
 html[data-skin="kaca"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="kaca"] .hero-facts { background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .26); border-radius: 16px; padding: var(--s3) var(--s4); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 html[data-skin="kaca"] .page-head h1 { font-weight: 700; letter-spacing: -.02em; }
+
+/* ================================================================
+ * STUDIO: perkakas yang tenang. Alasan: panel ini alat kerja harian yang dibuka berkali-kali; bahasa produk Braun
+ * (Dieter Rams) cocok: badan abu hangat, kontrol seperti tombol fisik, SATU warna sinyal jingga untuk aksi dan keadaan
+ * penting. Tanpa bayangan melayang; kedalaman hanya dari tombol yang "tertekan" (navigasi aktif, tab terpilih).
+ * ================================================================ */
+html[data-skin="studio"] {
+  --font: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --font-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --r-card: 10px; --r-ctl: 9px; --r-s: 6px; --r-chip: 999px;
+}
+html[data-skin="studio"][data-theme="light"] {
+  --bg: #e9e8e4; --surface: #f6f5f2; --raised: #dddcd6; --text: #1d1d1b; --muted: #55544f;
+  --primary: #b3420a; --accent: #e8590c; --on-accent: #1d1d1b; --tint: #f8e3d4; --on-tint: #8f3507;
+  --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #b3420a; --series2: #3f6e57;
+  --ok: #0c6a45; /* hijau bawaan 4,36:1 di latar abu ini */
+  --well: #d8d6cf; --press: inset 0 1px 2px rgba(29, 29, 27, .22), inset 0 0 0 1px rgba(29, 29, 27, .06);
+  --shadow: 0 10px 28px rgba(29, 29, 27, .16);
+}
+html[data-skin="studio"][data-theme="dark"] {
+  --bg: #1a1a19; --surface: #232322; --raised: #2e2e2c; --text: #ecebe6; --muted: #a9a8a1;
+  --primary: #ff8a3d; --accent: #ff7a1a; --on-accent: #1a0d03; --tint: #3a2414; --on-tint: #ffa66b;
+  --hero: #2b2b29; --on-hero: #ecebe6; --line: #363634; --line-soft: #2b2b2a; --focus: #ff8a3d; --series2: #7fb89a;
+  --well: #141413; --press: inset 0 1px 3px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .04);
+  --shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+html[data-skin="studio"] .side { background: var(--raised); border-right: 0; }
+html[data-skin="studio"] .side a.on { background: var(--surface); color: var(--text); box-shadow: var(--press); }
+html[data-skin="studio"] .side a.on .icon, html[data-skin="studio"] .side a.on svg { color: var(--primary); }
+html[data-skin="studio"] .brand-ic { background: var(--accent); color: var(--on-accent); border-radius: 50%; }
+html[data-skin="studio"] .top { background: var(--bg); border-bottom: 1px solid var(--line); }
+html[data-skin="studio"] .card, html[data-skin="studio"] .tile { border-color: var(--line); }
+html[data-skin="studio"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
+html[data-skin="studio"] .hero-title { font-weight: 600; letter-spacing: -.035em; }
+html[data-skin="studio"] .hero-title .mark { color: var(--accent); }
+html[data-skin="studio"] .hero-facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
+html[data-skin="studio"] .page-head h1 { font-weight: 600; letter-spacing: -.035em; }
+html[data-skin="studio"] .card-title { font-weight: 600; }
+html[data-skin="studio"] .tabs { border-bottom: 0; background: var(--well); border-radius: calc(var(--r-ctl) + 4px); padding: 4px; gap: 4px; }
+html[data-skin="studio"] .tab { border-bottom: 0; border-radius: var(--r-ctl); min-height: 36px; }
+html[data-skin="studio"] .tab.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+html[data-skin="studio"] .seg { background: var(--well); border-color: transparent; }
+html[data-skin="studio"] .seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+html[data-skin="studio"] .btn-primary { box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .18); }
+html[data-skin="studio"] .tbl thead th { font-weight: 600; color: var(--muted); }
+html[data-skin="studio"] .big { font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* ================================================================
+ * TERAKOTA: tanah liat Nusantara. Alasan: panel milik pengembang Indonesia; palet gerabah dan cokelat sogan memberi
+ * kehangatan tanpa motif tempelan, dan huruf Plus Jakarta Sans (dirancang di Indonesia) dipakai sebagai suara utama.
+ * Sidebar cokelat tua menjadi jangkar; aksen terakota hanya untuk aksi dan halaman aktif.
+ * ================================================================ */
+html[data-skin="terakota"] {
+  --r-card: 6px; --r-ctl: 6px; --r-s: 4px; --r-chip: 4px;
+}
+html[data-skin="terakota"][data-theme="light"] {
+  --bg: #f3ebe1; --surface: #fffaf4; --raised: #e9ddcd; --text: #2b1d16; --muted: #5f4b3e;
+  --primary: #9a3f1b; --accent: #b4532a; --on-accent: #ffffff; --tint: #f6e0d2; --on-tint: #803314;
+  --hero: #3b2418; --on-hero: #fbefe3; --line: #dccbb8; --line-soft: #eadfd1; --focus: #9a3f1b; --series2: #3d6b6a;
+  --side: #3b2418; --side-ink: #fbefe3; --side-muted: #d7bfa9; --side-hover: #4c3022;
+  --shadow: 0 10px 28px rgba(43, 29, 22, .16);
+}
+html[data-skin="terakota"][data-theme="dark"] {
+  --bg: #19110d; --surface: #231812; --raised: #2e2019; --text: #f1e4d8; --muted: #c0a995;
+  --primary: #f0936a; --accent: #e07a4f; --on-accent: #1d0c05; --tint: #3a2117; --on-tint: #f6ab88;
+  --hero: #2e1c14; --on-hero: #f1e4d8; --line: #3a2a21; --line-soft: #2c1f18; --focus: #f0936a; --series2: #7fb5b3;
+  --side: #120c09; --side-ink: #f1e4d8; --side-muted: #b49c88; --side-hover: #24170f;
+  --shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+html[data-skin="terakota"] .side { background: var(--side); border-right: 0; }
+html[data-skin="terakota"] .side .brand, html[data-skin="terakota"] .side a[href^="#/"], html[data-skin="terakota"] .side-collapse { color: var(--side-ink); }
+html[data-skin="terakota"] .side .side-label { color: var(--side-muted); }
+html[data-skin="terakota"] .side a[href^="#/"]:hover, html[data-skin="terakota"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); }
+html[data-skin="terakota"] .side a.on { background: var(--accent); color: var(--on-accent); }
+html[data-skin="terakota"] .side-bottom { border-top-color: var(--side-hover); }
+html[data-skin="terakota"] .brand-ic { background: var(--accent); color: var(--on-accent); }
+html[data-skin="terakota"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
+html[data-skin="terakota"] .hero-title { font-weight: 700; letter-spacing: -.03em; }
+html[data-skin="terakota"] .hero-title .mark { color: #f0a47f; }
+html[data-skin="terakota"] .page-head h1 { font-weight: 700; letter-spacing: -.03em; }
+html[data-skin="terakota"] .card-title { font-weight: 700; }
+html[data-skin="terakota"] .card-title .icon { color: var(--primary); }
+html[data-skin="terakota"] .tab.on { color: var(--text); border-bottom-color: var(--accent); }
+html[data-skin="terakota"] .tbl thead th { color: var(--muted); font-weight: 700; border-bottom: 1px solid var(--line); }
+html[data-skin="terakota"] .big { font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* ================================================================
+ * LAUT MALAM: ruang peta kapal. Alasan: panel ini membaca banyak angka (port, IP, ukuran, waktu); tinta biru tua dan
+ * kuningan meminjam bahasa instrumen navigasi, angka memakai huruf mono bertabel supaya kolom lurus. Kuningan hanya untuk
+ * aksi dan penanda halaman aktif.
+ * ================================================================ */
+html[data-skin="laut"] {
+  --font: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans", "Helvetica Neue", system-ui, sans-serif;
+  --r-card: 8px; --r-ctl: 6px; --r-s: 4px; --r-chip: 4px;
+}
+html[data-skin="laut"][data-theme="light"] {
+  --bg: #f1efe8; --surface: #fbfaf6; --raised: #e5e2d7; --text: #13233a; --muted: #4a566a;
+  --primary: #7a4d0b; --accent: #9c6115; --on-accent: #ffffff; --tint: #f3e6cf; --on-tint: #66400a;
+  --hero: #13233a; --on-hero: #f1ede2; --line: #d3d0c4; --line-soft: #e3e0d6; --focus: #7a4d0b; --series2: #1f5f8b;
+  --side: #13233a; --side-ink: #ebe7dc; --side-muted: #a9b4c4; --side-hover: #1d3150; --brass: #d9a441;
+  --shadow: 0 10px 28px rgba(19, 35, 58, .16);
+}
+html[data-skin="laut"][data-theme="dark"] {
+  --bg: #0a111c; --surface: #101a29; --raised: #172335; --text: #e6e2d6; --muted: #a3acba;
+  --primary: #e2b25a; --accent: #d9a441; --on-accent: #1a1204; --tint: #2a2412; --on-tint: #ebc47c;
+  --hero: #13233a; --on-hero: #ebe7dc; --line: #22304a; --line-soft: #1a263a; --focus: #e2b25a; --series2: #6fb3e0;
+  --side: #070c14; --side-ink: #e6e2d6; --side-muted: #8f9aab; --side-hover: #142033; --brass: #d9a441;
+  --shadow: 0 10px 28px rgba(0, 0, 0, .55);
+}
+html[data-skin="laut"] .side { background: var(--side); border-right: 0; }
+html[data-skin="laut"] .side .brand, html[data-skin="laut"] .side a[href^="#/"], html[data-skin="laut"] .side-collapse { color: var(--side-ink); }
+html[data-skin="laut"] .side .side-label { color: var(--side-muted); font-family: var(--mono); letter-spacing: .06em; }
+html[data-skin="laut"] .side a[href^="#/"]:hover, html[data-skin="laut"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); }
+/* Penanda halaman aktif: teks kuningan + garis kuningan di kiri (menandai keadaan, bukan hiasan) */
+html[data-skin="laut"] .side a.on { background: var(--side-hover); color: var(--brass); box-shadow: inset 3px 0 0 var(--brass); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
+html[data-skin="laut"] .side-bottom { border-top-color: var(--side-hover); }
+html[data-skin="laut"] .brand-ic { background: none; border: 1.5px solid var(--brass); color: var(--brass); border-radius: 50%; }
+html[data-skin="laut"] .hero { background: var(--hero); color: var(--on-hero); border: 0; border-bottom: 2px solid var(--brass); }
+html[data-skin="laut"] .hero-title { font-weight: 600; letter-spacing: -.02em; }
+html[data-skin="laut"] .hero-title .mark { color: var(--brass); }
+html[data-skin="laut"] .hero-facts dd, html[data-skin="laut"] .big { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+html[data-skin="laut"] .page-head h1 { font-weight: 600; letter-spacing: -.02em; }
+html[data-skin="laut"] .card-title { font-weight: 600; }
+html[data-skin="laut"] .tbl thead th, html[data-skin="laut"] .kpi-h, html[data-skin="laut"] .hero-facts dt { font-family: var(--mono); font-weight: 500; letter-spacing: .04em; text-transform: uppercase; font-size: 11px; }
+html[data-skin="laut"] .tbl td.mono, html[data-skin="laut"] .mono { font-variant-numeric: tabular-nums; }
+html[data-skin="laut"] .tab.on { color: var(--text); border-bottom-color: var(--accent); }
 
 @media (max-width: 760px) {
   html[data-skin="kertas"] .hero-title { font-size: 32px; }
