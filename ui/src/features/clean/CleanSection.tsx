@@ -5,7 +5,7 @@ import { cleanCost, cleanLabel, cleanWhy } from "../../serverText";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { useSystem } from "../../data";
 import { CleanHistory } from "./CleanHistory";
 import { DetectedSection } from "./DetectedSection";
@@ -119,7 +119,7 @@ export default function CleanSection() {
       >
         <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
           {!scan ? (
-            <p className="muted">{t("system.cl.none")}</p>
+            <EmptyState kind="start" icon={ScanSearch} title={t("empty.clean.t")} desc={t("empty.clean.d")} action={{ label: busy ? t("system.cl.working") : t("system.cl.scanNow"), onClick: rescan, disabled: busy }} />
           ) : (
             <>
               <ul className="list">
@@ -183,7 +183,7 @@ export default function CleanSection() {
                       </li>
                     ))}
                   </ul>
-                  {filled.length === 0 && <p className="muted">{t("system.cl.allEmpty")}</p>}
+                  {filled.length === 0 && <EmptyState kind="ok" compact title={t("system.cl.allEmpty")} />}
                   {empty.length > 0 && (
                     <details className="small muted clean-empty">
                       <summary>{t("system.cl.emptyN", { n: empty.length })}</summary>
@@ -227,7 +227,7 @@ export default function CleanSection() {
           >
             <p className="small muted">{t("system.cl.carefulHint")}</p>
             {g.careful.length === 0 ? (
-              <p className="muted">{t("system.cl.noMatch")}</p>
+              <EmptyState kind="ok" compact title={t("empty.careful.t")} />
             ) : (
               <ul className="cgrid">
                 {[...g.careful].sort((x, y) => y.bytes - x.bytes).map((r) => {

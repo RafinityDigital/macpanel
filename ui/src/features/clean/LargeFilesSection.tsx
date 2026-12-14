@@ -4,8 +4,8 @@ import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, State, useLoad } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { ageLabel, isMasked, parseLarge, scanAge } from "./model";
 
 export const LARGE_PAGE = 8;
@@ -67,17 +67,18 @@ export function LargeFilesSection() {
         {bad ? (
           <Alert tone="warn">{t("system.cl.large.bad")}</Alert>
         ) : !data ? (
-          <p className="muted">{t("system.cl.large.none")}</p>
+          <EmptyState kind="start" compact icon={FileSearch} title={t("system.cl.large.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.large.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.complete && <Alert tone="warn">{t("system.cl.large.stopped")}</Alert>}
             {data.unreadable.length > 0 && <Alert tone="warn">{t("system.cl.large.unreadable", { list: data.unreadable.join(", ") })}</Alert>}
             {data.rows.length === 0 ? (
-              <p className="muted">{t("system.cl.large.empty")}</p>
+              <EmptyState kind="ok" compact title={t("system.cl.large.empty")} />
             ) : (
               <>
                 <p className="small muted">{t("system.cl.large.meta", { age: scanAge(data.at, now), n: data.rows.length, size: fmtBytes(data.total) })}</p>
                 <ListSearch lv={lv} label={t("system.cl.large.search")} hint={t("system.cl.large.searchHint")} minItems={LARGE_PAGE + 1} />
+                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.path} className="crow crow-act">

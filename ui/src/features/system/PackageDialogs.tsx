@@ -2,7 +2,7 @@ import { post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, ConfirmDialog, Modal, State, useLoad } from "../../ui";
+import { Alert, ConfirmDialog, EmptyState, Modal, State, useLoad } from "../../ui";
 import { AUTOREMOVE_WORD, kbBytes, lockKey, type AutoremovePlan, type InvRow, type RemovePlan } from "./inventory";
 
 /** Hapus satu alat CLI atau aplikasi Mac. Pratinjau dari lab pkg remove --dry-run; lab mengulang semua cek saat eksekusi. */
@@ -78,7 +78,7 @@ export function AutoremoveDialog({ onClose, onDone }: { onClose: () => void; onD
       <Modal title={title} onClose={onClose}>
         <div className="stack">
           <State loading={q.loading && !p} error={q.error} onRetry={q.reload}>
-            {p && !p.items.length && <p>{t("system.inv.ar.none")}</p>}
+            {p && !p.items.length && <EmptyState kind="ok" compact title={t("system.inv.ar.none")} desc={t("empty.orphan.d")} />}
             {p && p.blocked.length > 0 && (
               <>
                 <Alert tone="warn">{t("system.inv.ar.blocked", { names: p.blocked.join(", ") })}</Alert>

@@ -1,9 +1,9 @@
 import { useMemo, useRef, useState } from "react";
-import { Eraser, ExternalLink, Lock, RotateCw, Settings2, Trash2 } from "lucide-react";
+import { Eraser, ExternalLink, Lock, Package, RotateCw, Settings2, Trash2 } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
-import { FilterTabs, ListSearch, Pager, useListView } from "../list/ListTools";
+import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { safeHref } from "../updates/model";
 import { INV_KINDS, invSummary, invText, rowAction, usedByText, type InvRow } from "./inventory";
 import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
@@ -45,7 +45,7 @@ export default function InventorySection() {
         </button>
       }
     >
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && rows.length === 0} emptyText={t("system.inv.empty")} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { total: sum.total, outdated: sum.outdated, pinned: sum.pinned, auto: sum.auto })}</p>
         {orphans > 0 && (
           <div className="row">
@@ -57,7 +57,7 @@ export default function InventorySection() {
         <FilterTabs lv={lv} label={t("system.inv.filter")} />
         <ListSearch lv={lv} label={t("system.inv.search")} hint={t("system.inv.searchHint")} />
         {lv.filteredCount === 0 ? (
-          <p className="muted">{t("ops.up.noneMatch")}</p>
+          <ListEmpty lv={lv} />
         ) : (
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">

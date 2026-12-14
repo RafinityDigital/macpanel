@@ -4,6 +4,7 @@ import { fmtTime, get } from "../../api";
 import { elapsedSec, fmtDur, isActive, jobLabel, lastLine, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
+import { EmptyState } from "../../ui";
 import { countByTab, defaultTab, filterByTab, JOB_TABS, mergeJobs, type JobTab } from "./jobsModel";
 import { JobDetail, StatusChip, durationOf } from "./JobDetail";
 
@@ -135,7 +136,11 @@ export default function ProcessMenu() {
           <div id="proc-panel" role="tabpanel" aria-labelledby={`ptab-${tab}`} className="proc-list" tabIndex={0}>
             {rows === null && !err && <p className="muted small proc-empty">{t("state.loading")}</p>}
             {err && rows === null && <p className="muted small proc-empty">{t("proc.error")}</p>}
-            {rows !== null && shown.length === 0 && <p className="muted small proc-empty">{t(`proc.empty.${tab}`)}</p>}
+            {rows !== null && shown.length === 0 && (
+              <div className="proc-empty">
+                <EmptyState kind={tab === "gagal" || tab === "timeout" ? "ok" : "start"} compact icon={tab === "gagal" || tab === "timeout" ? undefined : ListTodo} title={t(`proc.empty.${tab}`)} />
+              </div>
+            )}
             {shown.map((j) => {
               const live = tracked.find((x) => x.id === j.id);
               const line = isActive(j.status) && live ? lastLine(live.output) : "";

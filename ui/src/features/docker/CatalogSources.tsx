@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GitBranch, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, ConfirmDialog, Field, State, usePoll } from "../../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
 import { validSourceUrl, type CatalogSource } from "./appModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -42,7 +42,7 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
         <div className="stack">
           <p className="small muted">{t("dev.docker.src.intro")}</p>
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
-          {sources.length === 0 && <p className="small muted">{t("dev.docker.src.none")}</p>}
+          {sources.length === 0 && <EmptyState kind="start" compact icon={GitBranch} title={t("empty.src.t")} desc={t("empty.src.d")} />}
           <ul className="list">
             {sources.map((s) => (
               <li key={s.id} className="list-row">

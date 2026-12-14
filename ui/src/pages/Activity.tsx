@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ScrollText, Search, Trash2 } from "lucide-react";
+import { ListChecks, ScrollText, Search, Trash2 } from "lucide-react";
 import { fmtTime, getRole } from "../api";
 import { isActive, jobLabel, type JobRowInfo } from "../jobs";
 import { JobDetail, StatusChip, durationOf } from "../features/jobs/JobDetail";
@@ -8,7 +8,7 @@ import { useCursorList } from "../features/list/useCursorList";
 import { auditLabel } from "../features/history/auditLabel";
 import { HistoryStorage } from "../features/history/HistoryStorage";
 import { AuditPrune, JobDeleteDialog, JobsCleanup } from "../features/history/HistoryDelete";
-import { Alert, Card, PageHead, State } from "../ui";
+import { Alert, Card, PageHead, State, searchEmpty } from "../ui";
 import { useT } from "../i18n";
 
 interface Row {
@@ -103,7 +103,7 @@ export default function Activity() {
       <Card title={t("ops.act.audit")}>
         <Shortcuts items={AUDIT_SHORTCUTS} q={audit.q} setQ={audit.setQ} label={t("ops.act.auditShortcuts")} />
         <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} shown={audit.rows.length} total={audit.total} searching={audit.searching} />
-        <State loading={audit.loading && audit.rows.length === 0} error={audit.error} empty={!audit.loading && audit.rows.length === 0} emptyText={audit.searching ? t("ops.act.auditNoMatch") : t("ops.act.auditEmpty")} onRetry={audit.reload}>
+        <State loading={audit.loading && audit.rows.length === 0} error={audit.error} empty={!audit.loading && audit.rows.length === 0} emptyState={audit.searching ? searchEmpty(t, audit.q, () => audit.setQ("")) : { kind: "start", icon: ScrollText, title: t("empty.audit.t"), desc: t("empty.audit.d") }} onRetry={audit.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">
               <thead>
@@ -140,7 +140,7 @@ export default function Activity() {
       <Card title={t("ops.act.jobs")} action={admin ? <JobsCleanup onDone={done} /> : undefined}>
         <Shortcuts items={JOB_SHORTCUTS} q={jobs.q} setQ={jobs.setQ} label={t("ops.act.jobShortcuts")} />
         <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} shown={jobs.rows.length} total={jobs.total} searching={jobs.searching} />
-        <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} empty={!jobs.loading && jobs.rows.length === 0} emptyText={jobs.searching ? t("ops.act.jobNoMatch") : t("ops.act.jobEmpty")} onRetry={jobs.reload}>
+        <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} empty={!jobs.loading && jobs.rows.length === 0} emptyState={jobs.searching ? searchEmpty(t, jobs.q, () => jobs.setQ("")) : { kind: "start", icon: ListChecks, title: t("empty.jobs.t"), desc: t("empty.jobs.d") }} onRetry={jobs.reload}>
           <div className="tbl-wrap">
             <table className="tbl job-table">
               <thead>

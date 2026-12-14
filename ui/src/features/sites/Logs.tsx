@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ScrollText } from "lucide-react";
 import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
@@ -20,7 +21,7 @@ export function Logs({ name }: { name: string }) {
         </div>
       }
     >
-      <State loading={loading && !data} error={error} empty={!!data && data.lines.length === 0} emptyText={kind === "access" ? t("dev.log.noAccess") : t("dev.log.noError")} onRetry={reload}>
+      <State loading={loading && !data} error={error} empty={!!data && data.lines.length === 0} emptyState={kind === "access" ? { kind: "start", compact: true, icon: ScrollText, title: t("empty.slog.access.t"), desc: t("empty.slog.access.d") } : { kind: "ok", compact: true, title: t("dev.log.noError") }} onRetry={reload}>
         <pre className="logbox mono">{data?.lines.join("\n")}</pre>
       </State>
     </Card>

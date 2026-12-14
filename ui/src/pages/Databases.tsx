@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, ArchiveRestore, ArrowRightLeft, KeyRound, Plus, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
 import { trackJob } from "../jobs";
 import DbConfig from "./DbConfig";
@@ -8,7 +8,7 @@ import DbAccess from "./DbAccess";
 import RedisBrowser from "./RedisBrowser";
 import { fmtBytes } from "../lib";
 import { FacetBar, PagedList } from "../features/list/ListTools";
-import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { RootPasswords } from "./DbUsers";
 import { useT } from "../i18n";
 import { useServices } from "../data";
@@ -85,7 +85,7 @@ export default function Databases() {
           ))}
         </ul>
       </Card>
-      <State loading={loading && !data} error={error} empty={!!data && total === 0} emptyText={t("db.empty")} onRetry={reload}>
+      <State loading={loading && !data} error={error} empty={!!data && total === 0} emptyState={{ kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: () => setAdding(true) } }} onRetry={reload}>
         <FacetBar
           label={t("db.filter")}
           value={eng}
@@ -98,9 +98,7 @@ export default function Databases() {
         {(["mariadb", "mysql", "pgsql"] as Engine[]).filter((en) => eng === "all" || eng === en).map((en) => (
           <Card key={en} title={ENGINE_LABEL[en]}>
             {(data?.databases[en] ?? []).filter((n) => !isSys(n)).length === 0 && !(data?.databases[en] ?? []).some(isSys) ? (
-              <div className="state">
-                <p className="muted">{t("db.engineEmpty", { engine: ENGINE_LABEL[en] })}</p>
-              </div>
+              <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(true) }} />
             ) : (
               <PagedList
                 items={data!.databases[en]}
@@ -263,7 +261,7 @@ function RestoreDialog({ engine, name, onClose, onStarted }: { engine: Engine; n
     <Modal title={t("db.rs.title", { name })} onClose={onClose}>
       <div className="stack">
         <p className="small">{t("db.rs.note1")}<strong>{t("db.rs.empty")}</strong>{t("db.rs.note2")}</p>
-        <State loading={loading && !data} error={error} empty={!!data && dumps.length === 0} emptyText={t("db.rs.noDumps", { name })} onRetry={reload}>
+        <State loading={loading && !data} error={error} empty={!!data && dumps.length === 0} emptyState={{ kind: "start", compact: true, icon: Archive, title: t("empty.db.dump.t", { name }), desc: t("empty.db.dump.d") }} onRetry={reload}>
           <Field label={t("db.rs.pick")}>
             {(id) => (
               <select id={id} data-autofocus value={pick} onChange={(e) => setFile(e.target.value)}>

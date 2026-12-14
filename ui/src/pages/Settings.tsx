@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { KeyRound } from "lucide-react";
 import { t, useT } from "../i18n";
 import { errText, fmtTime, get, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { hasDevicePref, setDevicePref, setPublicSettings, useServerTheme, useThemePref, usePanelName, type Pref } from "../settings";
 import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
@@ -357,7 +358,7 @@ function Tokens() {
             </div>
           </form>
           {list.length === 0 ? (
-            <p className="small muted">{t("settings.tok.none")}</p>
+            <EmptyState kind="start" compact icon={KeyRound} title={t("settings.tok.none")} desc={t("empty.tok.d")} />
           ) : (
             <ul className="list">
               {list.map((tk) => (

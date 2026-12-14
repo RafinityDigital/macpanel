@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { History } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
-import { Alert, Card, State, useLoad } from "../../ui";
+import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 
 export function ConfigEditor({ name, system, onSaved }: { name: string; system: boolean; onSaved: () => void }) {
@@ -61,7 +62,7 @@ export function ConfigEditor({ name, system, onSaved }: { name: string; system: 
       {data && (
         <Card title={t("dev.conf.history")}>
           {data.versions.length === 0 ? (
-            <div className="state"><p className="muted">{t("dev.conf.noHistory")}</p></div>
+            <EmptyState kind="start" compact icon={History} title={t("empty.confhist.t")} desc={t("empty.confhist.d")} />
           ) : (
             <ul className="list">
               {data.versions.map((v) => (

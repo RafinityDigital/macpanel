@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Pause, Play, Plus } from "lucide-react";
+import { Globe, Pause, Play, Plus } from "lucide-react";
 import { InstallModal } from "../../pages/Installer";
 import { errText, get, post } from "../../api";
-import { FilterTabs, ListSearch, Pager, useListView } from "../list/ListTools";
+import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../../ui";
 import { Site, MODE_LABEL, health } from "./types";
 import { SITE_FACETS } from "./facets";
@@ -50,9 +50,16 @@ export function SiteList() {
       />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <Card>
-        <State loading={loading && !data} error={error} empty={!!data && sites.length === 0} emptyText={t("dev.sl.empty", { add: t("dev.site.add") })} onRetry={reload}>
+        <State
+          loading={loading && !data}
+          error={error}
+          empty={!!data && sites.length === 0}
+          emptyState={{ kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
+          onRetry={reload}
+        >
           <FilterTabs lv={lv} label={t("dev.sl.filterKind")} />
           <ListSearch lv={lv} label={t("dev.sl.search")} hint={t("dev.sl.searchHint")} />
+          {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">
               <thead>
@@ -103,6 +110,7 @@ export function SiteList() {
               </tbody>
             </table>
           </div>
+          )}
           <Pager lv={lv} />
           <p className="small muted">{t("dev.sl.note")}</p>
         </State>

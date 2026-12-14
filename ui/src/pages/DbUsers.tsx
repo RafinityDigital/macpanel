@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Copy } from "lucide-react";
+import { Copy, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { t as tr, useT } from "../i18n";
@@ -141,7 +141,7 @@ export function DbUsersSection({ engine, name }: { engine: string; name: string 
         {t("db.users.intro", { port: port ? `:${port}` : "" })}
       </p>
       {note && <Alert tone="ok">{note}</Alert>}
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!!q.data && q.data.users.length === 0} emptyState={{ kind: "start", compact: true, icon: UserPlus, title: t("empty.dbusers.t"), desc: t("empty.dbusers.d"), action: { label: t("db.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }}>
         <ul className="list">
           {q.data?.users.map((u) => (
             <li key={u.user} className="list-row">

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowRightLeft, FlaskConical, Info, ShieldCheck } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { trackJob } from "../../jobs";
-import { Alert, Chip, ConfirmDialog, Modal, State, useLoad } from "../../ui";
+import { Alert, Chip, ConfirmDialog, EmptyState, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { confirmWord, defaultPick, hasInstalledNewer, rowState, selectable, type DbEngine, type Mode, type VersionsResp } from "./versionModel";
 
@@ -45,7 +45,7 @@ export function VersionSwitch({ engine, onClose, onDone }: { engine: DbEngine; o
                 );
               })}
             </div>
-            {!defaultPick(rows) && <p className="muted">{t("db.ver.none")}</p>}
+            {!defaultPick(rows) && <EmptyState kind="ok" compact title={t("db.ver.none")} />}
             {hasInstalledNewer(rows) && (
               <p className="small muted">
                 <Info size={14} aria-hidden="true" /> {t("db.ver.installedHint")}

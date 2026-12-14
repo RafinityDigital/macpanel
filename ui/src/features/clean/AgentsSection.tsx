@@ -3,9 +3,9 @@ import { CalendarX2, FolderOpen, Trash2 } from "lucide-react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState } from "../../ui";
 import type { Tone } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { orphanIds, type AgentScan, type AgentState } from "./model";
 
 export const AGENTS_PAGE = 8;
@@ -78,7 +78,7 @@ export function AgentsSection({
         </p>
       ) : null}
       {visible.length === 0 ? (
-        <p className="muted">{t("system.cl.ag.none")}</p>
+        <EmptyState kind="ok" compact title={t("system.cl.ag.none")} />
       ) : (
         <>
           <ListSearch
@@ -87,6 +87,7 @@ export function AgentsSection({
             hint={t("system.cl.ag.searchHint")}
             minItems={AGENTS_PAGE + 1}
           />
+          {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
           <ul className="cgrid">
             {lv.view.rows.map((r) => (
               <li key={r.id} className="crow">

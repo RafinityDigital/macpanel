@@ -4,8 +4,8 @@ import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, ConfirmDialog, State, useLoad } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { OLD_DAYS, ageLabel, installerBytes, olderThan, parseInstallers } from "./model";
 
 export const INST_PAGE = 8;
@@ -48,10 +48,11 @@ export function InstallerSection({ onDone }: { onDone: (output: string) => void 
           <>
             {data && data.unreadable.length > 0 && <Alert tone="warn">{t("system.cl.inst.unreadable", { list: data.unreadable.join(", ") })}</Alert>}
             {rows.length === 0 ? (
-              <p className="muted">{t("system.cl.inst.none")}</p>
+              <EmptyState kind="ok" compact title={t("system.cl.inst.none")} />
             ) : (
               <>
                 <ListSearch lv={lv} label={t("system.cl.inst.search")} hint={t("system.cl.inst.searchHint")} minItems={INST_PAGE + 1} />
+                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">

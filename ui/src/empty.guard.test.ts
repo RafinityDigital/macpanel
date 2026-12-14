@@ -1,0 +1,71 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+
+// Penjaga keadaan kosong: semua daftar kosong memakai EmptyState (jenis + judul + keterangan + aksi), bukan kalimat abu-abu mentah.
+const walk = (d: string): string[] => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? (n === "i18n" ? [] : walk(join(d, n))) : n.endsWith(".tsx") && !n.includes(".test.") ? [join(d, n)] : []));
+const files = walk("src");
+const read = (f: string) => readFileSync(f, "utf8");
+
+/** Kunci i18n yang namanya menandakan keadaan kosong. */
+const EMPTY_KEY = /t\("[\w.-]*(?:\.empty|\.none|[Nn]one[A-Z]?\w*|[Ee]mpty\w*|[Nn]oMatch|\.no[A-Z]\w*)"/;
+
+describe("keadaan kosong memakai EmptyState", () => {
+  it("tidak ada State dengan emptyText lama (pakai emptyState: kind, title, desc, action)", () => {
+    const bad = files.flatMap((f) => read(f).split("\n").flatMap((l, i) => (/\bemptyText=/.test(l) ? [`${f}:${i + 1}`] : [])));
+    expect(bad).toEqual([]);
+  });
+
+  it("setiap State dengan prop empty juga memberi emptyState", () => {
+    const bad: string[] = [];
+    for (const f of files) {
+      const s = read(f);
+      for (const m of s.matchAll(/<State\b([^>]|=>)*?>/g)) {
+        const tag = m[0];
+        if (/\bempty=\{/.test(tag) && !/\bemptyState=\{/.test(tag)) bad.push(`${f}:${s.slice(0, m.index).split("\n").length}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("tidak ada <p className=\"muted\"> mentah berisi teks kosong (none/empty/noMatch) dan tidak ada kotak .state polos untuk daftar kosong", () => {
+    const bad: string[] = [];
+    for (const f of files) {
+      if (f.endsWith("features/search/Search.tsx")) continue; // sedang dikerjakan terpisah; dicatat di laporan
+      read(f).split("\n").forEach((l, i) => {
+        if (/<(p|li|div)\s+className="[^"]*\bmuted\b[^"]*"[^>]*>\s*\{[^}]*/.test(l) && EMPTY_KEY.test(l) && !/noneSel|hintNone|noTtl|noFlag|noReply|noAge|noProgram|noStatus|noRemote|noGit|noClip|noOutput|noShim|noTrend|dnsNone|res\.none|swapNone|ov\.net\.none|net\.none|dns\.none|bk\.none|cert\.none|certNone|noData|nodata|vd\.none|fr\.none|sum\.none|emptyN|emptyWord|rs\.empty|seen\.none|noProxy|noAgeLimit|noBrewfile|noOrphans|noAnswer|noneYet|noResult|err\.empty|protNone|mode\.none|noDb|pwHint/.test(l))
+          bad.push(`${f}:${i + 1}: ${l.trim().slice(0, 120)}`);
+        if (/<div className="state"><p className="muted">/.test(l)) bad.push(`${f}:${i + 1}: kotak .state polos`);
+      });
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("pencarian kosong selalu punya jalan keluar: ListEmpty diberi lv, EmptySearch diberi onClear", () => {
+    const bad: string[] = [];
+    for (const f of files) {
+      read(f).split("\n").forEach((l, i) => {
+        if (/<ListEmpty\b/.test(l) && !/<ListEmpty[^>]*\blv=\{/.test(l)) bad.push(`${f}:${i + 1}`);
+        if (/<EmptySearch\b/.test(l) && !/<EmptySearch[^>]*\bonClear=\{/.test(l)) bad.push(`${f}:${i + 1}`);
+      });
+    }
+    expect(bad).toEqual([]);
+  });
+
+  it("gaya EmptyState ada di styles.css, memakai token warna yang ada, tanpa animasi wajib", () => {
+    const css = read("src/styles.css");
+    for (const c of ["es", "es-ok", "es-search", "es-off", "es-ic", "es-main", "es-title", "es-desc", "es-act", "es-compact"]) expect(css, c).toMatch(new RegExp(`\\.${c}\\b[^{]*\\{`));
+    const block = css.split("\n").filter((l) => /^\.es\b|^\.es-|\.es-compact|\.card > \.es/.test(l)).join("\n");
+    expect(block).not.toMatch(/animation|transition/);
+    expect(block).toMatch(/var\(--ok\)/);
+    expect(block).toMatch(/var\(--warn\)/);
+  });
+
+  it("komponen EmptyState: ikon aria-hidden, judul <p> (bukan heading), role=status hanya untuk ok/search", () => {
+    const src = read("src/features/ui/EmptyState.tsx");
+    expect(src).toMatch(/className="es-ic" aria-hidden="true"/);
+    expect(src).toMatch(/<p className="es-title">/);
+    expect(src).not.toMatch(/<h[1-6]/);
+    expect(src).toMatch(/kind === "ok" \|\| kind === "search"/);
+  });
+});

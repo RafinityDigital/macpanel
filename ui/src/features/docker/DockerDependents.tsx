@@ -1,7 +1,7 @@
 import { Box, Globe, Layers } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
-import { State, useLoad } from "../../ui";
+import { EmptyState, State, useLoad } from "../../ui";
 import { Pager, useListView } from "../list/ListTools";
 
 export interface Dependent { name: string; kind: "project" | "container"; running: number; sites: string[] }
@@ -24,7 +24,7 @@ export default function DockerDependents() {
         {q.error || (q.data && !valid) ? (
           <p className="small muted">{t("dep.unknown")}</p>
         ) : !q.data || q.data.running === 0 ? (
-          <p className="small muted">{t("dep.none")}</p>
+          <EmptyState kind="ok" compact title={t("dep.none")} />
         ) : (
           <>
             <p className="small">{t("dep.intro", { n: q.data.running })}</p>

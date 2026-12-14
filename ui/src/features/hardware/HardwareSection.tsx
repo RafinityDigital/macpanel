@@ -2,7 +2,7 @@ import { Cpu, Fan, HardDrive, MemoryStick, Plug, Thermometer } from "lucide-reac
 import { LineChart } from "../../charts";
 import { useT } from "../../i18n";
 import { byteUnit, fmtBytes, fmtRate, niceTop, RANGES, type RangeKey } from "../../lib";
-import { Card, Chip, State } from "../../ui";
+import { Card, Chip, EmptyState, State } from "../../ui";
 import { extraTemps, fanText, forecastText, fmtTemp, freshness, hasPts, num, smartStatus } from "./model";
 import { useHw } from "./useHw";
 import { PowerStats, powerParts } from "./PowerBreakdown";
@@ -156,7 +156,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
                   </div>
                 </dl>
               ) : (
-                <p className="small muted">{t("system.hw.ssd.none")}</p>
+                <EmptyState kind="off" compact icon={HardDrive} title={t("empty.ssd.t")} desc={t("system.hw.ssd.none")} />
               )}
               {fc && (
                 <p className="small" style={{ marginTop: 10 }}>

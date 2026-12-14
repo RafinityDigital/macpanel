@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { BrickWallShield, Check, Copy, ShieldBan, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, ConfirmDialog, Field, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -166,7 +166,7 @@ export default function FirewallSection({ prefill, onPrefillUsed, onChanged }: P
             {fw.rustdesk_legacy && <Alert tone="warn">{t("fw.legacy")}</Alert>}
             {ready && fw.helper.pf_enabled === false && <Alert tone="bad">{t("fw.pfoff")}</Alert>}
             {fw.ports.length === 0 ? (
-              <p className="muted">{t("fw.empty")}</p>
+              <EmptyState kind="start" compact icon={ShieldBan} title={t("empty.fw.t")} desc={t("empty.fw.d")} />
             ) : (
               <div className="tbl-wrap">
                 <table className="tbl tbl-stack">

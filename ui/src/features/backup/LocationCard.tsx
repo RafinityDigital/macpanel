@@ -63,7 +63,7 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
   };
   return (
     <Card title={t("ops.bkl.title")}>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && locs.length === 0} emptyText={t("ops.bkl.none")} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && locs.length === 0} emptyState={{ kind: "off", compact: true, icon: HardDrive, title: t("empty.bkl.t"), desc: t("empty.bkl.d"), action: { label: t("common.reload"), onClick: () => void q.reload() } }} onRetry={q.reload}>
         <div className="stack">
           <p className="small muted">{t("ops.bkl.intro")}</p>
           {active && (

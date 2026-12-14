@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Play, RotateCw, ScrollText, Square, Trash2 } from "lucide-react";
+import { Boxes, Download, Play, RotateCw, ScrollText, Square, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { serviceView, useServices, type ServiceInfo } from "../data";
 import { trackJob } from "../jobs";
@@ -8,7 +8,7 @@ import { applyFacet, countFacets, type Facet } from "../features/list/paging";
 import { useT, type Key } from "../i18n";
 import { svcDesc } from "../serverText";
 import DockerDependents from "../features/docker/DockerDependents";
-import { Alert, Card, Chip, ConfirmDialog, Mark, Modal, PageHead, Skeleton, State } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Mark, Modal, PageHead, Skeleton, State, searchEmpty } from "../ui";
 
 const ORDER = ["Web server", "PHP", "Database", "Cache dan antrean", "Monitoring", "Jaringan", "Alat pengembangan", "Sistem"];
 
@@ -63,7 +63,7 @@ export default function Apps() {
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       {bad.length > 0 && <Alert tone="warn">{t("apps.down", { names: bad.map((b) => b.label).join(", ") })}</Alert>}
       <FacetBar facets={facets.map((f) => ({ ...f, label: t(f.label as Key) }))} value={active} onChange={setFacet} label={t("apps.filter.label")} />
-      <State loading={loading && !data} error={error} empty={!!data && groups.length === 0} emptyText={t("apps.empty")} onRetry={reload}>
+      <State loading={loading && !data} error={error} empty={!!data && groups.length === 0} emptyState={active !== "all" ? searchEmpty(t, "", () => setFacet("all")) : { kind: "start", icon: Boxes, title: t("empty.apps.t"), desc: t("empty.apps.d") }} onRetry={reload}>
         {groups.map(({ g, items }) => (
           <Card key={g} title={t(`svc.group.${g}` as Key)}>
             <div className="tbl-wrap">
@@ -194,7 +194,7 @@ function LogDialog({ s, onClose }: { s: ServiceInfo; onClose: () => void }) {
       <div className="stack">
         {loading && !data && <Skeleton />}
         {err && <Alert>{err}</Alert>}
-        {data && <pre className="logbox mono">{data.log || t("apps.logEmpty")}</pre>}
+        {data && (data.log ? <pre className="logbox mono">{data.log}</pre> : <EmptyState kind="start" compact icon={ScrollText} title={t("empty.log.t")} desc={t("empty.log.d")} />)}
         <div className="row-end">
           <button className="btn" onClick={load} disabled={loading}>{t("common.reload")}</button>
           <button className="btn" onClick={onClose}>{t("common.close")}</button>

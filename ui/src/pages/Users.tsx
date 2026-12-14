@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { UserPlus } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { SecretDialog } from "./DbUsers";
@@ -41,7 +42,7 @@ export default function Users() {
       />
       {note && <Alert tone="ok">{note}</Alert>}
       <Card title={t("settings.users.list")}>
-        <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && list.length === 0} emptyText={t("settings.users.empty")} onRetry={q.reload}>
+        <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
           <ul className="list">
             {list.map((u) => (
               <li key={u.name} className="list-row user-row">

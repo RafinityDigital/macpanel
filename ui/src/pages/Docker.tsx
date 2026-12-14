@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Play, RotateCw, Square, Trash2, Download, ScrollText, ArrowUp, ArrowDown } from "lucide-react";
+import { Play, RotateCw, Square, Trash2, Download, ScrollText, ArrowUp, ArrowDown, Container, FolderGit2, Layers } from "lucide-react";
 import { errText, get, post } from "../api";
 import type { GetUrl } from "../api.gen";
 import { trackJob } from "../jobs";
@@ -9,7 +9,7 @@ import { applyFacet, countFacets, type Facet } from "../features/list/paging";
 import { Autostart } from "../features/docker/Autostart";
 import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
-import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, Tabs, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptySearch, EmptyState, Field, Modal, PageHead, State, Tabs, usePoll } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ctr { id: string; name: string; image: string; state: string; status: string; ports: string; project: string }
@@ -103,20 +103,20 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
       <PageHead title="Docker" desc={t("dev.docker.desc")} />
       <State loading={ov.loading && !ov.data} error={ov.error} onRetry={ov.reload}>
         {st && !st.installed && (
-          <Card title={t("dev.docker.notInstalled")}>
-            <p className="small muted">{t("dev.docker.colima")}</p>
-            <div className="row-end"><button className="btn btn-primary" onClick={() => goto?.("aplikasi")}>{t("dev.docker.openAppsInstall")}</button></div>
-          </Card>
+          <EmptyState kind="off" icon={Container} title={t("dev.docker.notInstalled")} desc={t("dev.docker.colima")} action={{ label: t("dev.docker.openAppsInstall"), onClick: () => goto?.("aplikasi"), primary: true }} />
         )}
         {st && st.installed && !st.running && (
-          <Card title={t("dev.docker.notRunning")}>
-            <p className="small muted">{t("dev.docker.startHint")}</p>
+          <>
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            <div className="row-end">
-              <button className="btn" disabled={starting} onClick={() => goto?.("aplikasi")}>{t("dev.docker.openApps")}</button>
-              <button className="btn btn-primary" disabled={starting} onClick={startDocker}>{starting ? t("dev.docker.starting") : t("dev.docker.start")}</button>
-            </div>
-          </Card>
+            <EmptyState
+              kind="off"
+              icon={Container}
+              title={t("dev.docker.notRunning")}
+              desc={t("dev.docker.startHint")}
+              action={{ label: starting ? t("dev.docker.starting") : t("dev.docker.start"), icon: Play, onClick: startDocker, disabled: starting, primary: true }}
+              secondary={{ label: t("dev.docker.openApps"), onClick: () => goto?.("aplikasi"), disabled: starting }}
+            />
+          </>
         )}
         {st?.running && ov.data && (
           <>
@@ -153,7 +153,11 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             {tab === "container" && (
               <Card>
                 <FacetBar label={t("dev.docker.filterStatus")} value={cf} onChange={setCf} facets={countFacets(ov.data.containers, ctrFacets())} />
-                {ov.data.containers.length === 0 ? <p className="muted">{t("dev.docker.noCtr")}</p> : (
+                {ov.data.containers.length === 0 ? (
+                  <EmptyState kind="start" icon={Container} title={t("empty.docker.ctr.t")} desc={t("empty.docker.ctr.d")} action={{ label: t("dev.docker.tab.compose"), onClick: () => setTab("compose") }} />
+                ) : applyFacet(ov.data.containers, ctrFacets(), cf).length === 0 ? (
+                  <EmptySearch q="" onClear={() => setCf("all")} compact />
+                ) : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table docker-table">
                       <colgroup><col style={{ width: "30%" }} /><col style={{ width: "176px" }} /><col style={{ width: "26%" }} /><col /></colgroup>
@@ -207,7 +211,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             {tab === "compose" && (
               <Card>
                 <p className="muted small">{t("dev.docker.composeNote1")} <span className="mono">compose.yaml</span> {t("dev.docker.composeOr")} <span className="mono">docker-compose.yml</span> {t("dev.docker.composeNote2")}</p>
-                {ov.data.projects.length === 0 ? <p className="muted">{t("dev.docker.noProj")}</p> : (
+                {ov.data.projects.length === 0 ? <EmptyState kind="start" compact icon={FolderGit2} title={t("empty.docker.proj.t")} desc={t("empty.docker.proj.d")} /> : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table">
                       <colgroup><col style={{ width: "28%" }} /><col style={{ width: "22%" }} /><col style={{ width: "180px" }} /><col style={{ width: "1%" }} /></colgroup>
@@ -246,7 +250,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             )}
             {tab === "image" && (
               <Card title={t("dev.docker.tab.img")} action={<div className="row-end"><button className="btn" onClick={prune}>{t("dev.docker.prune")}</button><button className="btn btn-primary" onClick={() => setPull(true)}><Download size={16} aria-hidden /> {t("dev.docker.pull")}</button></div>}>
-                {ov.data.images.length === 0 ? <p className="muted">{t("dev.docker.noImg")}</p> : (
+                {ov.data.images.length === 0 ? <EmptyState kind="start" icon={Layers} title={t("empty.docker.img.t")} desc={t("empty.docker.img.d")} action={{ label: t("dev.docker.pull"), icon: Download, onClick: () => setPull(true) }} /> : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table">
                       <colgroup><col style={{ width: "32%" }} /><col style={{ width: "18%" }} /><col style={{ width: "110px" }} /><col /><col style={{ width: "1%" }} /></colgroup>
@@ -309,7 +313,7 @@ function LogDialog({ title, url, onClose }: { title: string; url: GetUrl; onClos
   const { data, error, loading, reload } = usePoll(() => get<{ log: string }>(url), 5000);
   return (
     <Modal title={title} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyText={t("dev.docker.logEmpty")} onRetry={reload}>
+      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
         <pre className="logbox mono">{data?.log}</pre>
       </State>
       <div className="row-end"><button className="btn" onClick={onClose}>{t("common.close")}</button></div>

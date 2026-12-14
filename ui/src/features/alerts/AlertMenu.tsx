@@ -3,7 +3,7 @@ import { Bell, BellRing } from "lucide-react";
 import { useAlerts, type AlertItem } from "../../data";
 import { alertDetail, alertTitle } from "../../serverText";
 import { useT } from "../../i18n";
-import { Chip } from "../../ui";
+import { Chip, EmptyState } from "../../ui";
 
 export type AlertTab = "all" | "bad" | "warn";
 export const ALERT_TABS: AlertTab[] = ["all", "bad", "warn"];
@@ -170,13 +170,7 @@ export default function AlertMenu() {
             {!q.error && !q.data && (
               <p className="muted small proc-empty">{t("state.loading")}</p>
             )}
-            {q.data && n === 0 && (
-              <div className="alert-empty">
-                <Bell size={22} aria-hidden="true" />
-                <p className="proc-title">{t("alerts.none.title")}</p>
-                <p className="small muted">{t("alerts.none.body")}</p>
-              </div>
-            )}
+            {q.data && n === 0 && <EmptyState kind="ok" compact title={t("alerts.none.title")} desc={t("alerts.none.body")} />}
             {shown.map((a) => (
               <a
                 key={a.id}

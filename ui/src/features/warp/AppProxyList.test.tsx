@@ -41,7 +41,10 @@ describe("daftar proxy aplikasi Docker", () => {
     expect(screen.getAllByRole("listitem").map((l) => l.textContent)).toEqual(["proyek-12"]);
     fireEvent.change(box, { target: { value: "tidak-ada-xyz" } });
     expect(screen.queryAllByRole("listitem")).toHaveLength(0);
-    expect(screen.getByText(/Tidak ada aplikasi yang cocok/)).toBeTruthy();
+    expect(screen.getByText(/Tidak ada yang cocok dengan “tidak-ada-xyz”/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Hapus pencarian" }));
+    expect(box.value).toBe("");
+    expect(screen.getAllByRole("listitem")).toHaveLength(APP_PROXY_PAGE);
   });
 
   it("UI Inggris tidak memuat teks Indonesia", () => {

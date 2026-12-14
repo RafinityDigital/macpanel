@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Activity, BookOpen, Boxes, Check, ChevronLeft, ChevronRight, Clock, Container, Copy, Database, DatabaseBackup, FileText, Globe, Languages, LifeBuoy, ListTree, Network, Plug, Search, Server, ShieldCheck, Terminal, type LucideIcon } from "lucide-react";
 import { get } from "../api";
-import { PageHead, State, useLoad } from "../ui";
+import { EmptySearch, PageHead, State, useLoad } from "../ui";
 import { currentLang, useT } from "../i18n";
 import { docIconKey, extractHeadings, makeSlugger, neighbors, plain, readMinutes, searchDocs } from "../features/docs/docsModel";
 
@@ -217,7 +217,7 @@ export default function Docs({ sub }: { sub: string }) {
     <>
       <PageHead title={t("nav.docs")} desc={t("ops.dc.desc")} />
       {q.data && (q.data.lang ?? "id") !== lang && <p className="small muted docs-note"><Languages size={16} aria-hidden="true" /> {t("ops.dc.langNote")}</p>}
-      <State loading={q.loading && !q.data} error={q.error} empty={!q.loading && docs.length === 0} emptyText={t("ops.dc.empty")} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} empty={!q.loading && docs.length === 0} emptyState={{ kind: "off", icon: BookOpen, title: t("empty.docs.t"), desc: t("empty.docs.d") }} onRetry={q.reload}>
         <div className="docs-layout">
           <nav className="docs-nav" aria-label={t("ops.dc.list")}>
             <label className="docs-search">
@@ -239,7 +239,7 @@ export default function Docs({ sub }: { sub: string }) {
                   </a>
                 </li>
               ))}
-              {hits.length === 0 && <li className="small muted docs-none">{t("ops.noMatch")}</li>}
+              {hits.length === 0 && <li className="docs-none"><EmptySearch q={term} onClear={() => setTerm("")} compact /></li>}
             </ul>
           </nav>
           {cur && (

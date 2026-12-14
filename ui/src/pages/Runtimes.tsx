@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Download, Settings2, Trash2 } from "lucide-react";
+import { Download, Package, Settings2, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../ui";
@@ -159,7 +159,7 @@ export default function Runtimes() {
         const items = rt.data?.runtimes.filter((r) => r.tool === tl.id) ?? [];
         return (
           <Card key={tl.id} title={tl.label}>
-            <State loading={rt.loading && !rt.data} error={rt.error} empty={!!rt.data && items.length === 0} emptyText={t("dev.rt.noneManaged", { label: tl.label })} onRetry={rt.reload}>
+            <State loading={rt.loading && !rt.data} error={rt.error} empty={!!rt.data && items.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.rt.t", { label: tl.label }), desc: t("empty.rt.d") }} onRetry={rt.reload}>
               <ul className="list">
                 {items.map((r) => (
                   <li key={r.version} className="list-row">

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { Alert, Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
@@ -36,7 +37,7 @@ export default function TrustedDevicesCard() {
       <div className="stack">
         <p className="small muted">{t("settings.dev.help", { days: q.data?.days ?? 30 })}</p>
         {err && <Alert tone="bad">{err}</Alert>}
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyText={t("settings.dev.none")}>
+        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyState={{ kind: "start", compact: true, icon: ShieldCheck, title: t("empty.trust.t"), desc: t("empty.trust.d") }}>
           <ul className="list">
             {list.map((d) => (
               <li key={d.id} className="list-row">

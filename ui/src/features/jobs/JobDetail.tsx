@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { fmtDur, isActive, jobLabel, serverNow, type JobRowInfo } from "../../jobs";
-import { Chip, Modal, State, statusTone, usePoll } from "../../ui";
+import { Chip, EmptyState, Modal, State, statusTone, usePoll } from "../../ui";
 import { useT } from "../../i18n";
 
 type Job = JobRowInfo;
@@ -52,7 +52,7 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
             </dl>
             {j.status === "terputus" && <p className="alert alert-warn" role="status">{t("ops.job.interrupted")}</p>}
             {j.status === "antre" && <p className="small muted">{t("tray.queuedNote")}</p>}
-            {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{j.output}</pre> : <p className="muted">{live ? t("ops.job.waitOut") : t("ops.job.noOutput")}</p>}
+            {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{j.output}</pre> : live ? <p className="muted">{t("ops.job.waitOut")}</p> : <EmptyState kind="start" compact title={t("ops.job.noOutput")} />}
             <div className="row">
               {j.output && (
                 <button type="button" className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(j.output).then(() => setCopied(true))}>

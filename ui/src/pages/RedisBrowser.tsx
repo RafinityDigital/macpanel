@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Eye, Trash2 } from "lucide-react";
+import { Eye, KeyRound, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { useT } from "../i18n";
-import { Alert, Card, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, Field, Modal, State, searchEmpty, useLoad } from "../ui";
 
 interface KeyRow {
   key: string;
@@ -47,7 +47,20 @@ export default function RedisBrowser() {
         <button className="btn" type="submit">{t("db.rd.search")}</button>
       </form>
       {err && <Alert>{err}</Alert>}
-      <State loading={scan.loading && !scan.data} error={scan.error} empty={!!scan.data && scan.data.keys.length === 0} emptyText={t("db.rd.none")} onRetry={scan.reload}>
+      <State
+        loading={scan.loading && !scan.data}
+        error={scan.error}
+        empty={!!scan.data && scan.data.keys.length === 0}
+        emptyState={
+          applied !== "*"
+            ? searchEmpty(t, applied, () => {
+                setPattern("*");
+                setApplied("*");
+              })
+            : { kind: "start", compact: true, icon: KeyRound, title: t("empty.redis.t", { db }), desc: t("empty.redis.d") }
+        }
+        onRetry={scan.reload}
+      >
         <ul className="list">
           {scan.data?.keys.map((k) => (
             <li key={k.key} className="list-row">

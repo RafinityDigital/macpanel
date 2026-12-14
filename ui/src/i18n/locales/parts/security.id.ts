@@ -41,8 +41,6 @@ const id: Record<string, string> = {
   "sec.log.count": "{n} catatan",
   "sec.log.count.one": "{n} catatan",
   "sec.log.showing": "Menampilkan {shown} dari {total} catatan",
-  "sec.log.empty": "Belum ada login dalam {days} hari terakhir.",
-  "sec.log.emptyFilter": "Tidak ada catatan dengan hasil ini. Pilih Semua untuk melihat seluruh riwayat.",
   "sec.log.more": "Muat catatan lebih lama",
   "sec.res.ok": "Berhasil (kata sandi + 2FA)",
   "sec.res.okNo2fa": "Berhasil (tanpa 2FA)",

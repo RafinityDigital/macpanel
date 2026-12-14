@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { LockKeyhole } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
-import { Alert, Card, Chip, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 
 export function Ssl({ name }: { name: string }) {
@@ -24,7 +25,7 @@ export function Ssl({ name }: { name: string }) {
   return (
     <Card title={t("dev.ssl.title")}>
       <State loading={loading && !data} error={error} onRetry={reload}>
-        {data && !data.exists && <p className="muted">{t("dev.ssl.none", { host: data.host })}</p>}
+        {data && !data.exists && <EmptyState kind="start" compact icon={LockKeyhole} title={t("dev.ssl.none", { host: data.host })} desc={t("empty.ssl.d")} action={{ label: busy ? t("dev.ssl.renewing") : t("empty.ssl.a"), onClick: renew, disabled: busy }} />}
         {data?.exists && (
           <dl className="kv">
             <div><dt>{t("dev.ssl.domain")}</dt><dd className="mono">{(data.dns as string[]).join(", ")}</dd></div>
@@ -38,9 +39,11 @@ export function Ssl({ name }: { name: string }) {
         {data?.note && <p className="small muted">{data.note}</p>}
       </State>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      <div>
-        <button className="btn" onClick={renew} disabled={busy}>{busy ? t("dev.ssl.renewing") : t("dev.ssl.renew")}</button>
-      </div>
+      {data?.exists !== false && (
+        <div>
+          <button className="btn" onClick={renew} disabled={busy}>{busy ? t("dev.ssl.renewing") : t("dev.ssl.renew")}</button>
+        </div>
+      )}
     </Card>
   );
 }

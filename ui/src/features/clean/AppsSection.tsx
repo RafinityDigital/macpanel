@@ -4,9 +4,9 @@ import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow, type AppState } from "./model";
 
 export const APPS_PAGE = 8;
@@ -74,16 +74,17 @@ export function AppsSection({ onDone }: { onDone: (output: string) => void }) {
         {bad ? (
           <Alert tone="warn">{t("system.cl.ap.bad")}</Alert>
         ) : !data ? (
-          <p className="muted">{t("system.cl.ap.none")}</p>
+          <EmptyState kind="start" compact icon={AppWindow} title={t("system.cl.ap.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.ap.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.procs_ok && <Alert tone="warn">{t("system.cl.ap.procs")}</Alert>}
             {rows.length === 0 ? (
-              <p className="muted">{t("system.cl.ap.empty")}</p>
+              <EmptyState kind="ok" compact title={t("system.cl.ap.empty")} />
             ) : (
               <>
                 <p className="small muted">{t("system.cl.ap.meta", { age: scanAge(data.at, now), n: data.total })}</p>
                 <ListSearch lv={lv} label={t("system.cl.ap.search")} hint={t("system.cl.ap.searchHint")} minItems={APPS_PAGE + 1} />
+                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">

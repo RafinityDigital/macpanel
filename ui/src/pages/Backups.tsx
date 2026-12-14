@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { DatabaseBackup } from "lucide-react";
+import { Archive, DatabaseBackup } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { fmtBytes } from "../lib";
-import { ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
+import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
 import { newestName } from "../features/list/paging";
 import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, useLoad } from "../ui";
@@ -100,9 +100,16 @@ export default function Backups() {
           ) : undefined
         }
       >
-        <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && rows.length === 0} emptyText={t("ops.bk.empty")} onRetry={q.reload}>
+        <State
+          loading={q.loading && !q.data}
+          error={q.error}
+          empty={!!q.data && rows.length === 0}
+          emptyState={{ kind: "start", icon: Archive, title: t("empty.bk.t"), desc: t("empty.bk.d"), action: { label: busy ? t("ops.running") : t("empty.bk.a"), icon: DatabaseBackup, onClick: run, disabled: busy } }}
+          onRetry={q.reload}
+        >
           <FilterTabs lv={{ ...lv, facets: lv.facets.map((f) => ({ ...f, label: f.id === "all" ? t("list.all") : t(f.label) })) }} label={t("ops.bk.filter")} />
           <ListSearch lv={lv} label={t("ops.bk.search")} hint={t("ops.bk.searchHint")} />
+          {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">
               <thead>
@@ -147,6 +154,7 @@ export default function Backups() {
               </tbody>
             </table>
           </div>
+          )}
           <Pager lv={lv} />
         </State>
       </Card>

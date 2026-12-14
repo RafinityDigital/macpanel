@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
 import { fmtBytes } from "../lib";
-import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 
 interface Plan {
@@ -134,7 +134,7 @@ function Row({ kind, title, info, onDone }: { kind: "db" | "restore"; title: str
           {pv && pv.count > 0 && <button className="btn btn-danger-ghost" onClick={() => setConfirm(true)}>{t("ops.bc.delItems", { n: pv.count, size: fmtBytes(pv.kb * 1024) })}</button>}
         </div>
       )}
-      {pv && pv.count === 0 && <p className="small muted">{t("ops.noMatch")}</p>}
+      {pv && pv.count === 0 && <EmptyState kind="ok" compact title={t("empty.bc.t")} />}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {confirm && pv && (
         <ConfirmDialog

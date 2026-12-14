@@ -5,8 +5,8 @@ import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
-import { Alert, Modal, State } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { Alert, EmptyState, Modal, State } from "../../ui";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import CopyPath from "./CopyPath";
 import { crumbsOf, joinPath, parseExtract, type LsArchive, type LsEntry, type LsResponse } from "./model";
 
@@ -122,7 +122,6 @@ export default function BrowseModal({ name, onClose }: { name: string; onClose: 
         <State
           loading={q.loading}
           error={q.error ? errMsg(q.error) : ""}
-          empty={false}
           onRetry={q.reload}
         >
           {q.data && (
@@ -138,15 +137,15 @@ export default function BrowseModal({ name, onClose }: { name: string; onClose: 
 function Listing({ data, prefix, running, onOpen, onExtract }: { data: LsResponse; prefix: string; running: string | null; onOpen: (p: string) => void; onExtract: (p: string) => void }) {
   const t = useT();
   const lv = useListView<LsEntry>(data.entries, (e) => e.name, 10);
-  if (data.missing) return <p className="muted">{t("ops.bkb.missing")}</p>;
-  if (data.entries.length === 0) return <p className="muted">{t("ops.bkb.empty")}</p>;
+  if (data.missing) return <EmptyState kind="off" compact icon={FolderTree} title={t("ops.bkb.missing")} desc={t("empty.bkb.missing.d")} />;
+  if (data.entries.length === 0) return <EmptyState kind="start" compact icon={Folder} title={t("ops.bkb.empty")} desc={t("empty.bkb.empty.d")} />;
   const total = data.entries.reduce((n, e) => n + e.size, 0);
   return (
     <div className="stack">
       <p className="small muted">{t("ops.bkb.items", { size: fmtBytes(total) })}</p>
       <ListSearch lv={lv} label={t("ops.bkb.search")} hint={t("ops.bkb.searchHint")} />
       {lv.filteredCount === 0 ? (
-        <p className="muted">{t("list.empty")}</p>
+        <ListEmpty lv={lv} compact />
       ) : (
         <div className="tbl-wrap">
           <table className="tbl bk-tbl">

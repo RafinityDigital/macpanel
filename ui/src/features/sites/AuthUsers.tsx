@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { Trash2, UserRound } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
@@ -30,7 +30,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
   return (
     <Card title={t("dev.auth.title")}>
       <p className="small muted">{enabled ? t("dev.auth.on") : t("dev.auth.off")} {t("dev.auth.note")}</p>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && q.data.users.length === 0} emptyText={t("dev.auth.none")} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && q.data.users.length === 0} emptyState={{ kind: "start", compact: true, icon: UserRound, title: t("dev.auth.none"), desc: t("empty.auth.d") }} onRetry={q.reload}>
         <ul className="list">
           {q.data?.users.map((u) => (
             <li key={u} className="list-row">

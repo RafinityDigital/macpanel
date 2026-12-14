@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Cpu, Download, ExternalLink, ShieldAlert, Trash2 } from "lucide-react";
+import { Cpu, Download, ExternalLink, ShieldAlert, Store, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, Field, Modal, State, useLoad, usePoll } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad, usePoll } from "../../ui";
 import { useT } from "../../i18n";
-import { FilterTabs, ListSearch, Pager, useListView } from "../list/ListTools";
+import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { TabIcon } from "../../tabicons";
 import { CatalogSources } from "./CatalogSources";
 import { APP_FACETS } from "./appFacets";
@@ -26,12 +26,12 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   return (
     <State loading={list.loading && !list.data} error={list.error} onRetry={list.reload} skeleton="rows">
       <div className="stack">
-        {apps.length === 0 ? <p className="muted">{t("dev.docker.app.none")}</p> : (
+        {apps.length === 0 ? <EmptyState kind="off" icon={Store} title={t("dev.docker.app.none")} desc={t("empty.catalog.d")} /> : (
           <Card>
             <FilterTabs lv={lv} label={t("dev.docker.app.filter")} />
             <ListSearch lv={lv} minItems={1} label={t("dev.docker.app.search")} hint={t("dev.docker.app.searchPh")} />
             {ram > 0 && <p className="small muted">{t("dev.docker.app.ramRunning", { ram: ramLabel(ram) })}</p>}
-            {lv.view.rows.length === 0 ? <p className="muted">{t("dev.docker.app.noMatch")}</p> : (
+            {lv.view.rows.length === 0 ? <ListEmpty lv={lv} /> : (
               <div className="tbl-wrap">
                 <table className="tbl app-table">
                   <thead>
@@ -190,7 +190,7 @@ function InstallDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => 
               );
             })}
           </div>
-          {refs.length === 0 && <p className="muted">{t("dev.docker.app.noVersions")}</p>}
+          {refs.length === 0 && <EmptyState kind="off" compact title={t("dev.docker.app.noVersions")} desc={t("empty.appver.d")} />}
           {needsReview(app) && (
             <label className="check" htmlFor={`accept-${app.id}`}>
               <input id={`accept-${app.id}`} type="checkbox" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />

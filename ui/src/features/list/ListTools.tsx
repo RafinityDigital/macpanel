@@ -1,7 +1,8 @@
 import { useT } from "../../i18n";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { ScrollRow, TabIcon } from "../../tabicons";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { EmptySearch } from "../ui/EmptyState";
 import { applyFacet, countFacets, filterItems, pageOf, summary, PAGE_SIZE, type Facet, type FacetCount, type PageView } from "./paging";
 
 // Ikon: Search untuk kolom cari, ChevronLeft/Right untuk halaman sebelumnya/berikutnya. Arah panah menunjukkan arah, jadi relevan.
@@ -19,6 +20,8 @@ export interface ListView<T> {
   facets: FacetCount[];
   facet: string;
   setFacet: (id: string) => void;
+  /** Kosongkan kueri DAN saringan (tombol "Hapus pencarian"/"Reset filter" di keadaan kosong). */
+  clear: () => void;
 }
 
 /**
@@ -36,7 +39,16 @@ export function useListView<T>(items: readonly T[], text: (t: T) => string, size
   useEffect(() => {
     setPage(1);
   }, [q, active]);
-  return { q, setQ, view, filtered, setPage, filteredCount: filtered.length, allCount: items.length, searching: q.trim() !== "" || active !== "all", facets, facet: active, setFacet };
+  const clear = useCallback(() => {
+    setQ("");
+    setFacet("all");
+  }, []);
+  return { q, setQ, view, filtered, setPage, filteredCount: filtered.length, allCount: items.length, searching: q.trim() !== "" || active !== "all", facets, facet: active, setFacet, clear };
+}
+
+/** Tidak ada hasil untuk kueri/saringan daftar ini, dengan tombol yang mengosongkan keduanya. */
+export function ListEmpty<T>({ lv, compact, what }: { lv: ListView<T>; compact?: boolean; what?: string }) {
+  return <EmptySearch q={lv.q} onClear={lv.clear} compact={compact} what={what} />;
 }
 
 /** Tab filter presentasional. Memakai aria-pressed (ini filter, bukan panel bertab). Tab berisi 0 disembunyikan kecuali "Semua" dan yang sedang dipilih. */
@@ -127,7 +139,7 @@ export function PagedList<T>({ items, text, render, label, hint, size, facets, f
     <>
       <FilterTabs lv={lv} label={facetLabel ?? t("list.filter")} />
       <ListSearch lv={lv} label={label} hint={hint} />
-      <ul className="list">{lv.view.rows.map(render)}</ul>
+      {lv.filteredCount === 0 && lv.searching ? <ListEmpty lv={lv} compact /> : <ul className="list">{lv.view.rows.map(render)}</ul>}
       <Pager lv={lv} />
     </>
   );

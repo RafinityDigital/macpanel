@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Copy, RotateCw, Usb } from "lucide-react";
+import { Copy, FolderSearch, RotateCw, Usb } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Card, Chip } from "../../ui";
+import { Alert, Card, Chip, EmptyState } from "../../ui";
 import { ageLabel, isMasked, scanAge } from "../clean/model";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { fullness, usedPct, type Volume } from "./model";
 import UsageRows from "./UsageRows";
 import { fullPath, type VolScan } from "./volscan";
@@ -138,13 +138,7 @@ export default function ExtScanCard({
       {err && <Alert>{err}</Alert>}
 
       {!scan ? (
-        <div className="ext-empty">
-          <p>{t("vol.scan.none")}</p>
-          <p className="small muted">{t("vol.scan.ro")}</p>
-          <button className="btn btn-primary" onClick={run} disabled={busy}>
-            {busy ? t("vol.scan.busy") : t("vol.scan.start")}
-          </button>
-        </div>
+        <EmptyState kind="start" compact icon={FolderSearch} title={t("vol.scan.none")} desc={t("vol.scan.ro")} action={{ label: busy ? t("vol.scan.busy") : t("vol.scan.start"), onClick: run, disabled: busy }} />
       ) : (
         <div className="stack">
           {!scan.complete && <Alert tone="warn">{t("vol.scan.partial")}</Alert>}
@@ -190,7 +184,7 @@ export default function ExtScanCard({
           >
             {view === "dirs" ? (
               dirs.length === 0 ? (
-                <p className="muted small">{t("vol.scan.noDirs")}</p>
+                <EmptyState kind="start" compact icon={FolderSearch} title={t("vol.scan.noDirs")} />
               ) : (
                 <UsageRows
                   rows={dirs}
@@ -199,7 +193,7 @@ export default function ExtScanCard({
                 />
               )
             ) : scan.large.length === 0 ? (
-              <p className="muted small">{t("vol.scan.noLarge")}</p>
+              <EmptyState kind="ok" compact title={t("vol.scan.noLarge")} />
             ) : (
               <div className="stack">
                 <ListSearch
@@ -208,6 +202,7 @@ export default function ExtScanCard({
                   hint={t("system.cl.large.searchHint")}
                   minItems={EXT_LARGE_PAGE + 1}
                 />
+                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
                 <ul className="lfiles">
                   {lv.view.rows.map((r) => {
                     const masked = isMasked(r.path);

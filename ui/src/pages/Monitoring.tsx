@@ -4,7 +4,7 @@ import { Cpu, Gauge, HardDrive, Network } from "lucide-react";
 import { LineChart, RangePicker } from "../charts";
 import { useMetrics, useSystem } from "../data";
 import { byteUnit, fmtBytes, fmtMem, fmtRate, niceTop, RANGES, type RangeKey } from "../lib";
-import { Card, PageHead, State } from "../ui";
+import { Card, EmptyState, PageHead, State } from "../ui";
 import HardwareSection from "../features/hardware/HardwareSection";
 import NetSection from "../features/netmon/NetSection";
 import ExposureSection from "../features/exposure/ExposureSection";
@@ -60,14 +60,7 @@ export default function Monitoring() {
               <Network size={18} className="icon" aria-hidden="true" /> {t("system.mon.bw")}
             </h2>
             {m.nets.length === 0 ? (
-              <Card>
-                <div className="state" role="status">
-                  <p className="state-title">{t("system.mon.bwNone")}</p>
-                  <div className="state-body">
-                    <p>{t("system.mon.bwNoneBody")}</p>
-                  </div>
-                </div>
-              </Card>
+              <EmptyState kind="start" icon={Network} title={t("system.mon.bwNone")} desc={t("system.mon.bwNoneBody")} />
             ) : (
               <>
                 {m.nets.map((n) => {
@@ -125,7 +118,7 @@ export default function Monitoring() {
       </State>
 
       <Card title={t("system.mon.top")}>
-        <State loading={sys.loading && !sys.data} error={sys.error} empty={!!sys.data && !(sys.data.top ?? []).length} emptyText={t("system.mon.topEmpty")} onRetry={sys.reload}>
+        <State loading={sys.loading && !sys.data} error={sys.error} empty={!!sys.data && !(sys.data.top ?? []).length} emptyState={{ kind: "off", compact: true, icon: Cpu, title: t("system.mon.topEmpty"), desc: t("empty.top.d"), action: { label: t("common.reload"), onClick: () => void sys.reload() } }} onRetry={sys.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">
               <thead>

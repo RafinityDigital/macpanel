@@ -3,7 +3,7 @@ import { Copy, Gauge, MemoryStick, Power } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtMem } from "../../lib";
 import { t as tr, useT } from "../../i18n";
-import { Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { appUsedMb, pressure, PURGE_COMMAND, type MemSuggestion, type MemView } from "./model";
 
 // Ikon: MemoryStick = memori, Gauge = tekanan, Power = matikan layanan opsional, Copy = salin perintah.
@@ -72,7 +72,7 @@ export default function MemSection() {
 
           <Card title={t("system.mem.sugg")}>
             {d.suggestions.length === 0 ? (
-              <p className="muted">{t("system.mem.suggNone")}</p>
+              <EmptyState kind="ok" compact title={t("system.mem.suggNone")} />
             ) : (
               <ul className="list">
                 {d.suggestions.map((s) => (

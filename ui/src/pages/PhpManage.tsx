@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Chip, ConfirmDialog, Field, Modal, State, Tabs, useLoad } from "../ui";
+import { Alert, Chip, ConfirmDialog, Field, Modal, State, Tabs, searchEmpty, useLoad } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ext {
@@ -97,7 +97,20 @@ function Extensions({ v }: { v: string }) {
         </div>
       </div>
       {err && <Alert>{err}</Alert>}
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && mShow.length + bShow.length === 0} emptyText={t("dev.php.noExt")} onRetry={q.reload}>
+      <State
+        loading={q.loading && !q.data}
+        error={q.error}
+        empty={!!q.data && mShow.length + bShow.length === 0}
+        emptyState={
+          q2 || filter !== "all"
+            ? searchEmpty(t, term, () => {
+                setTerm("");
+                setFilter("all");
+              })
+            : { kind: "off", compact: true, icon: Puzzle, title: t("empty.phpext.t"), desc: t("empty.phpext.d") }
+        }
+        onRetry={q.reload}
+      >
         <div className="ext-list" role="list">
           {mShow.map((e) => (
             <div key={e.name} role="listitem" className="ext-row">
@@ -227,8 +240,8 @@ function Fpm({ v }: { v: string }) {
         </button>
         <button className="btn" onClick={log.reload}>{t("dev.php.reloadLog")}</button>
       </div>
-      <State loading={log.loading && !log.data} error={log.error} onRetry={log.reload}>
-        <pre className="logbox" tabIndex={0} aria-label={t("dev.php.fpmLog", { v })}>{log.data?.log || t("dev.php.logEmpty")}</pre>
+      <State loading={log.loading && !log.data} error={log.error} empty={!!log.data && !log.data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={log.reload}>
+        <pre className="logbox" tabIndex={0} aria-label={t("dev.php.fpmLog", { v })}>{log.data?.log}</pre>
       </State>
       {restart && (
         <ConfirmDialog

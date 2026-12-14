@@ -2,7 +2,7 @@ import { History as HistoryIcon } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { Card, State, useLoad } from "../../ui";
+import { Card, EmptyState, State, useLoad } from "../../ui";
 import { Pager, useListView } from "../list/ListTools";
 import { parseHistory, type HistoryEntry } from "./model";
 
@@ -34,7 +34,7 @@ export function CleanHistory() {
         {q.error || (q.data !== null && !h) ? (
           <p className="small muted">{t("system.cl.hist.bad")}</p>
         ) : !h || h.entries.length === 0 ? (
-          <p className="muted">{t("system.cl.hist.none")}</p>
+          <EmptyState kind="start" compact icon={HistoryIcon} title={t("system.cl.hist.none")} desc={t("empty.cleanhist.d")} />
         ) : (
           <>
             <ul className="list">

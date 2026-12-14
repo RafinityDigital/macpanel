@@ -4,9 +4,9 @@ import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
-import { ListSearch, Pager, useListView } from "../list/ListTools";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { parsePurge, purgeBytes, purgeable, scanAge, type PurgeState } from "./model";
 
 export const PURGE_PAGE = 8;
@@ -73,7 +73,7 @@ export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
         {bad ? (
           <Alert tone="warn">{t("system.cl.pg.bad")}</Alert>
         ) : !data ? (
-          <p className="muted">{t("system.cl.pg.none")}</p>
+          <EmptyState kind="start" compact icon={PackageX} title={t("system.cl.pg.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.pg.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.complete && <Alert tone="warn">{t("system.cl.pg.stopped")}</Alert>}
@@ -81,11 +81,12 @@ export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
             {!data.procs_ok && <Alert tone="warn">{t("system.cl.pg.procs")}</Alert>}
             {!data.nginx_ok && <Alert tone="warn">{t("system.cl.pg.nginx")}</Alert>}
             {rows.length === 0 ? (
-              <p className="muted">{t("system.cl.pg.empty")}</p>
+              <EmptyState kind="ok" compact title={t("system.cl.pg.empty")} />
             ) : (
               <>
                 <p className="small muted">{t("system.cl.pg.meta", { age: scanAge(data.at, now), n: rows.length, size: fmtBytes(data.total), ok: fmtBytes(data.ok_total) })}</p>
                 <ListSearch lv={lv} label={t("system.cl.pg.search")} hint={t("system.cl.pg.searchHint")} minItems={PURGE_PAGE + 1} />
+                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">

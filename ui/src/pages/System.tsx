@@ -1,6 +1,6 @@
 import { sshState } from "../features/system/ssh";
 import { useEffect, useState } from "react";
-import { RotateCw, Skull } from "lucide-react";
+import { Container, RotateCw, Skull } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { scanAge } from "../features/clean/model";
@@ -21,7 +21,7 @@ import { protectedReason, type FwStatus } from "../features/firewall/model";
 import TailscaleSection from "../features/tailscale/TailscaleSection";
 import UninstallGuide from "../features/uninstall/UninstallGuide";
 import InventorySection from "../features/system/InventorySection";
-import { Alert, Card, Chip, ConfirmDialog, PageHead, State, Tabs, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tabs, sentence, useLoad } from "../ui";
 import { t as tr, useT } from "../i18n";
 
 // Label dibaca saat render (getter) supaya mengikuti bahasa aktif.
@@ -247,9 +247,9 @@ function Docker() {
   return (
     <Card title="Docker">
       <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
-        {d && !d.installed && <p className="muted">{t("system.dk.none")}</p>}
-        {d?.installed && !d.running && <Alert>{t("system.dk.down")}{d.error ? `: ${d.error}` : "."}</Alert>}
-        {d?.running && ((d.containers ?? []).length === 0 ? <p className="muted">{t("system.dk.empty")}</p> : (
+        {d && !d.installed && <EmptyState kind="off" compact icon={Container} title={t("empty.sysdk.none.t")} desc={t("system.dk.none")} action={{ label: t("empty.sysdk.open"), href: "#/docker" }} />}
+        {d?.installed && !d.running && <EmptyState kind="off" compact icon={Container} title={t("system.dk.down")} desc={d.error ? sentence(d.error) : undefined} action={{ label: t("empty.sysdk.open"), href: "#/docker" }} />}
+        {d?.running && ((d.containers ?? []).length === 0 ? <EmptyState kind="start" compact icon={Container} title={t("system.dk.empty")} desc={t("empty.sysdk.empty.d")} action={{ label: t("empty.sysdk.open"), href: "#/docker" }} /> : (
           <ul className="list">{d.containers!.map((c) => <li key={c.name} className="list-row"><div><p className="mono">{c.name}</p><p className="small muted">{c.image} · {c.status}{c.ports ? ` · ${c.ports}` : ""}</p></div></li>)}</ul>
         ))}
         <p className="small muted">{t("system.dk.ro")}</p>

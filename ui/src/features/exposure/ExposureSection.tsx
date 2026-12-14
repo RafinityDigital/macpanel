@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { Copy, ShieldAlert, ShieldCheck, Terminal } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
-import { Alert, Card, Chip, ConfirmDialog, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "../../ui";
 import { closeCommand, displayName, isDefaultEntry, loopbackCount, statusInfo, summary, visibleItems, type ExItem, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak. Keduanya menandai keadaan nyata (ada/tidak ada paparan),
@@ -51,6 +51,7 @@ export default function ExposureSection() {
               </p>
             )}
             {v.now && v.now.errors.length > 0 && <Alert tone="bad">{v.now.errors.join(" ")}</Alert>}
+            {v.now && !v.stale && flagged === 0 && visibleItems(v.items).length === 0 && <EmptyState kind="ok" compact icon={ShieldCheck} title={t("empty.ex.t")} desc={t("empty.ex.d")} />}
             {visibleItems(v.items).length > 0 && (
               <div className="tbl-wrap">
                 <table className="tbl tbl-stack">
@@ -134,7 +135,7 @@ export default function ExposureSection() {
               <h3 className="h3">{t("system.ex.allowTitle")}</h3>
               <p className="small muted">{t("system.ex.allowHint")}</p>
               {v.allowed.length === 0 ? (
-                <p className="small muted">{t("list.empty")}</p>
+                <EmptyState kind="start" compact title={t("empty.exallow.t")} desc={t("empty.exallow.d")} />
               ) : (
                 <ul className="list">
                   {v.allowed.map((e) => (

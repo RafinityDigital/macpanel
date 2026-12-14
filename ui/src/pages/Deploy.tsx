@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Rocket } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Card, Chip, State, useLoad } from "../ui";
+import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
 import Webhook from "./Webhook";
 import { useT } from "../i18n";
 
@@ -77,7 +77,7 @@ export default function Deploy({ name }: { name: string }) {
             </Card>
             <Card title={t("ops.dp.steps")}>
               {steps.length === 0 ? (
-                <p className="muted">{t("ops.dp.noSteps")}</p>
+                <EmptyState kind="off" compact icon={Rocket} title={t("ops.dp.noSteps")} desc={t("empty.dp.d")} />
               ) : (
                 <ul className="list">
                   {steps.map((s) => (

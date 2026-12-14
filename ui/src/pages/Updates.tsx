@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad } from "../ui";
 import { useT } from "../i18n";
-import { FacetBar, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
 import { needsPlan, pinnedSkipped, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
@@ -51,7 +51,19 @@ export default function Updates() {
       />
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
       <Card title={t("ops.up.available")}>
-        <State loading={loading && !data} error={error} empty={!!data && items.length === 0} emptyText={t("ops.up.empty")} onRetry={reload}>
+        <State
+          loading={loading && !data}
+          error={error}
+          empty={!!data && items.length === 0}
+          emptyState={{
+            kind: "ok",
+            icon: PackageCheck,
+            title: t("empty.up.t"),
+            desc: data ? t("ops.up.checked", { time: fmtTime(data.checked), pins: data.pins.length ? data.pins.join(", ") : t("ops.none") }) : undefined,
+            action: { label: t("ops.up.recheck"), icon: RefreshCw, onClick: recheck, disabled: loading },
+          }}
+          onRetry={reload}
+        >
           <FacetBar facets={facets} value={active} onChange={(id) => setTab(id as Tab)} label={t("ops.up.filter")} />
           {active === "lib" ? (
             <LibPanel items={items} onLibs={() => setPick("libs")} />
@@ -103,9 +115,9 @@ function UpdateList({ tab, items, onPick, onPin, onOpenLibs }: { tab: Tab; items
       {tab === "newver" && <p className="small muted">{t("ops.up.nvHint")}</p>}
       <ListSearch lv={lv} label={t("ops.up.search")} hint={t("ops.up.searchHint")} />
       {rows.length === 0 && !(tab === "all" && libCount > 0) ? (
-        <p className="muted">{tab === "all" ? t("ops.up.empty") : t("ops.up.emptyTab", { kind: t(`ops.up.k.${tab}`) })}</p>
+        <EmptyState kind="ok" compact icon={PackageCheck} title={tab === "all" ? t("empty.up.t") : t("empty.up.tab", { kind: t(`ops.up.k.${tab}`) })} />
       ) : lv.filteredCount === 0 && rows.length > 0 ? (
-        <p className="muted">{t("ops.up.noneMatch")}</p>
+        <ListEmpty lv={lv} compact />
       ) : (
         <ul className="uplist">
           {tab === "all" && libCount > 0 && lv.q.trim() === "" && lv.view.page === 1 && (
@@ -225,7 +237,7 @@ function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
           {libs.withPinned.length > 0 && <span className="small muted">{t("ops.up.libWithPinned", { names: libs.withPinned.join(", ") })}</span>}
         </div>
       ) : (
-        <p className="small muted">{t("ops.up.libNone")}</p>
+        <EmptyState kind="ok" compact icon={PackageCheck} title={t("empty.up.lib.t")} desc={libs.skipped.length > 0 ? t("empty.up.lib.dSkip") : t("empty.up.lib.d")} />
       )}
       {libs.ok.length > 0 && (
         <>

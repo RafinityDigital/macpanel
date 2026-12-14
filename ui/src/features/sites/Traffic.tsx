@@ -1,3 +1,4 @@
+import { ChartColumn } from "lucide-react";
 import { fmtBytes } from "../../lib";
 import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
@@ -11,7 +12,7 @@ export function Traffic({ name }: { name: string }) {
   const max = Math.max(1, ...(d?.days?.map((x) => x.n) ?? [1]));
   return (
     <Card title={t("dev.traffic.title")} action={<button className="btn" onClick={q.reload}>{t("dev.traffic.refresh")}</button>}>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!d && !d.exists} emptyText={t("dev.traffic.none")} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} empty={!!d && !d.exists} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t("dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
         {d?.exists && (
           <div className="stack">
             <p className="small muted">{t("dev.traffic.note", { note: d.note })}</p>

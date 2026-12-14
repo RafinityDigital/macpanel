@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, MonitorSmartphone } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
@@ -43,7 +43,7 @@ export default function SessionsCard() {
         <p className="small muted">{t("sec.sess.help", { idle: q.data?.idle_minutes ?? 30 })}</p>
         {msg && <Alert tone="ok">{msg}</Alert>}
         {q.data?.tailnet_error && <p className="small muted">{t("sec.tailnetUnknown")}</p>}
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyText={t("sec.sess.none")}>
+        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyState={{ kind: "ok", compact: true, icon: MonitorSmartphone, title: t("sec.sess.none"), desc: t("empty.sess.d") }}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack sec-tbl">
               <caption className="sr">{t("sec.sess.title")}</caption>

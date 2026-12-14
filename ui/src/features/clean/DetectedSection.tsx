@@ -4,8 +4,8 @@ import { errText, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, ConfirmDialog } from "../../ui";
-import { FilterTabs, ListSearch, Pager, useListView } from "../list/ListTools";
+import { Alert, Card, ConfirmDialog, EmptyState } from "../../ui";
+import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { ProtectButton } from "./ProtectButton";
 import { DETECTED_FACETS, SMALL_BYTES, canPick, pickableIds, skipList, whyKey, sizeLabel, sumBytes, type RunResult, type ScanRow } from "./model";
 
@@ -77,7 +77,13 @@ export function DetectedSection({ rows, onDone, wl, wlBad, onProtect }: { rows: 
         </label>
       )}
       {lv.filteredCount === 0 ? (
-        <p className="muted">{lv.searching || !showSmall ? t("system.cl.det.noneMatch") : t("system.cl.det.none")}</p>
+        lv.searching ? (
+          <ListEmpty lv={lv} compact />
+        ) : !showSmall && small.length > 0 ? (
+          <EmptyState kind="ok" compact title={t("empty.det.small.t")} action={{ label: t("empty.det.small.a", { n: small.length }), onClick: () => setShowSmall(true) }} />
+        ) : (
+          <EmptyState kind="ok" compact title={t("system.cl.det.none")} />
+        )
       ) : (
         <ul className="cgrid">
           {lv.view.rows.map((r) => {

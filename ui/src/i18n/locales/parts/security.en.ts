@@ -41,8 +41,6 @@ const en: Record<string, string> = {
   "sec.log.count": "{n} records",
   "sec.log.count.one": "{n} record",
   "sec.log.showing": "Showing {shown} of {total} records",
-  "sec.log.empty": "No sign-ins in the last {days} days.",
-  "sec.log.emptyFilter": "No records with this result. Choose All to see the full history.",
   "sec.log.more": "Load older records",
   "sec.res.ok": "Succeeded (password + 2FA)",
   "sec.res.okNo2fa": "Succeeded (no 2FA)",

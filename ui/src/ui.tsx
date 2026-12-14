@@ -4,6 +4,9 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X } from "lucide-react";
 import { errText } from "./api";
 import { useRefreshable } from "./refresh";
+import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
+
+export { EmptySearch, EmptyState, searchEmpty, type EmptyAction, type EmptyKind, type EmptyProps } from "./features/ui/EmptyState";
 
 /** useLoad: muat data dengan status memuat/galat/kosong yang konsisten (R-27). */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -82,7 +85,11 @@ export function OutsideNotice() {
 /** Pesan galat server sering huruf kecil semua ("gagal membaca ..."); tampilkan sebagai kalimat. */
 export const sentence = (m: string) => (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
 
-export function State({ loading, error, empty, emptyText, onRetry, skeleton, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; onRetry?: () => void; skeleton?: SkeletonKind; children: ReactNode }) {
+/**
+ * Memuat / galat / kosong / isi. Kosong: beri `emptyState` (jenis, judul, keterangan, aksi; lihat EmptyState).
+ * `emptyText` lama tetap diterima demi kompatibilitas, tetapi kode panel memakai `emptyState` (dijaga empty.guard.test.ts).
+ */
+export function State({ loading, error, empty, emptyText, emptyState, onRetry, skeleton, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; emptyState?: EmptyProps; onRetry?: () => void; skeleton?: SkeletonKind; children: ReactNode }) {
   const t = useT();
   if (error && OUTSIDE_ROOT.test(error)) return <OutsideNotice />;
   if (error)
@@ -104,7 +111,7 @@ export function State({ loading, error, empty, emptyText, onRetry, skeleton, chi
       </div>
     );
   if (loading) return <Skeleton kind={skeleton} />;
-  if (empty) return <div className="state"><p className="muted">{emptyText ?? t("state.nodata")}</p></div>;
+  if (empty) return <EmptyState {...(emptyState ?? { kind: "start", title: emptyText ?? t("state.nodata"), compact: true })} />;
   return <>{children}</>;
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { BookOpen, Compass, Cog, Database, Globe, Search as SearchIcon, Server, CornerDownLeft } from "lucide-react";
+import { BookOpen, Compass, Cog, Database, Globe, Loader2, Search as SearchIcon, Server, CornerDownLeft } from "lucide-react";
 import { get } from "../../api";
-import { Modal, Skeleton } from "../../ui";
+import { Modal } from "../../ui";
 import { currentLang, useLang, useT } from "../../i18n";
 import ErrorBoundary from "../../ErrorBoundary";
 import { fromDatabases, fromDocs, fromServices, fromSites, fromTasks, GROUP_ORDER, PAGES, rank, type Group, type Item } from "./model";
@@ -133,8 +133,13 @@ function SearchDialog({ role, onClose }: { role: string; onClose: () => void }) 
             );
           })}
         </ul>
-        {hits.length === 0 && <p className="state muted" role="status">{t("dev.search.none", { q })}</p>}
-        {!data && <Skeleton />}
+        {hits.length === 0 && (data ? <p className="state muted" role="status">{t("dev.search.none", { q })}</p> : <p className="search-loading small muted" role="status"><Loader2 size={16} aria-hidden="true" className="spin" />{t("dev.search.searching")}</p>)}
+        {!data && hits.length > 0 && (
+          <p className="search-loading small muted" role="status">
+            <Loader2 size={16} aria-hidden="true" className="spin" />
+            {t("dev.search.loadingMore")}
+          </p>
+        )}
         {data && data.failed > 0 && <p className="small muted" role="status">{t("dev.search.failed", { n: data.failed })}</p>}
         <p className="small muted">{t("dev.search.keys", { groups: GROUP_ORDER.map((g) => t(`dev.search.group.${g}`)).join(", ") })}</p>
       </div>

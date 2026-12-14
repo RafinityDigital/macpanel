@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Plus, RotateCw, Trash2 } from "lucide-react";
+import { CalendarClock, Cog, Plus, RotateCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
-import { FilterTabs, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import AddTask, { TypeIcon } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
 import LaravelHints from "../features/tasks/LaravelHints";
@@ -69,9 +69,22 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
       />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <Card>
-        <State loading={loading && !data} error={error} empty={!!data && data.tasks.length === 0} emptyText={t("dev.task.none", { noun })} onRetry={reload}>
+        <State
+          loading={loading && !data}
+          error={error}
+          empty={!!data && data.tasks.length === 0}
+          emptyState={{
+            kind: "start",
+            icon: kind === "worker" ? Cog : CalendarClock,
+            title: t(kind === "worker" ? "empty.task.worker.t" : "empty.task.job.t"),
+            desc: t(kind === "worker" ? "empty.task.worker.d" : "empty.task.job.d"),
+            action: { label: t("dev.task.add", { noun }), icon: Plus, onClick: () => setAdding(true) },
+          }}
+          onRetry={reload}
+        >
           <FilterTabs lv={lv} label={t("dev.task.filterStatus")} />
           <ListSearch lv={lv} label={t("list.search")} hint={t("dev.task.searchHint")} />
+          {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
             <table className="tbl">
               <thead>
@@ -121,6 +134,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
               </tbody>
             </table>
           </div>
+          )}
           <Pager lv={lv} />
         </State>
       </Card>
@@ -149,7 +163,7 @@ function LogDialog({ kind, name, onClose }: { kind: string; name: string; onClos
   const { data, error, loading, reload } = useLoad(() => get<{ log: string }>(`/api/tasks/${kind}/${name}/logs?n=100`));
   return (
     <Modal title={t("apps.logTitle", { name })} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyText={t("dev.docker.logEmpty")} onRetry={reload}>
+      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
         <pre className="logbox mono">{data?.log}</pre>
       </State>
       <div className="row-end log-actions">

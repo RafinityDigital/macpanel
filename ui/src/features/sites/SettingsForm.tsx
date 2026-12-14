@@ -1,8 +1,8 @@
 import { normalizeHosts } from "./hosts";
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Route, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
-import { Alert, Card, Chip, Field } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field } from "../../ui";
 import { Rewrite, Model } from "./types";
 import { usePhpVersions } from "./usePhpVersions";
 import { useT, currentTld } from "../../i18n";
@@ -142,7 +142,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
           >
             <p className="small muted">{t("dev.set.rw1")} <span className="mono">^/old/(.*)$</span> {t("dev.set.rw2")} <span className="mono">/new/$1</span> {t("dev.set.rw3")}</p>
             {m.rewrites.length === 0 ? (
-              <div className="state"><p className="muted">{t("dev.set.noRules")}</p></div>
+              <EmptyState kind="start" compact icon={Route} title={t("dev.set.noRules")} desc={t("empty.rw.d")} action={{ label: t("dev.set.addRule"), icon: Plus, onClick: addRule }} />
             ) : (
               <div className="tbl-wrap">
                 <table className="tbl">
