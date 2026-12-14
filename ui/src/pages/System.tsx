@@ -8,6 +8,8 @@ import MemSection from "../features/clean/MemSection";
 import VolumesCard, { loadVolumes } from "../features/volumes/VolumesCard";
 import DiskPicker from "../features/volumes/DiskPicker";
 import ExtScanCard from "../features/volumes/ExtScanCard";
+import UsageRows from "../features/volumes/UsageRows";
+import type { Volume } from "../features/volumes/model";
 import { parseScans, showInternal, validSel, volsFor, type DiskSel } from "../features/volumes/volscan";
 import DohSection from "../features/warp/DohSection";
 import EgressSection from "../features/warp/EgressSection";
@@ -185,42 +187,33 @@ function SpaceMemory() {
   const shown = volsFor(sel, vols);
   const scans = parseScans(sq.data);
   const internal = vols.find((v) => v.kind === "internal");
-  // Urutan: pilihan disk, kapasitas semua disk (hanya di "Semua"; kartu per disk sudah memuat angkanya), isi per disk, lalu alat khusus internal.
+  // Satu pilihan = satu fokus, supaya kartu tidak menumpuk:
+  // Semua = ringkasan kapasitas tiap disk (tombol "Lihat isi" membuka disknya) + memori;
+  // Internal = pemakaian folder di Mac + pembersihan (termasuk file besar) + memori;
+  // disk eksternal = satu kartu disk itu (folder dan file besar dalam tab).
+  const open = (v: Volume) => setPick(v.kind === "internal" ? "internal" : v.mount);
   return (
     <div className="stack">
       {vols.length > 0 && <DiskPicker vols={vols} sel={sel} onSel={setPick} />}
-      {sel === "all" && <VolumesCard q={vq} />}
-      {showInternal(sel) && <Disk name={internal?.name} />}
-      {shown.filter((v) => v.kind === "external").map((v) => <ExtScanCard key={v.mount} vol={v} scan={scans[v.mount]} onDone={sq.reload} />)}
-      {showInternal(sel) && (
-        <>
-          <CleanSection />
-          <MemSection />
-        </>
-      )}
+      {sel === "all" && <VolumesCard q={vq} onOpen={open} />}
+      {sel === "internal" && <Disk name={internal?.name} used={internal?.used} />}
+      {sel !== "all" && shown.filter((v) => v.kind === "external").map((v) => <ExtScanCard key={v.mount} vol={v} scan={scans[v.mount]} onDone={sq.reload} />)}
+      {sel === "internal" && <CleanSection />}
+      {showInternal(sel) && <MemSection />}
     </div>
   );
 }
 
-function Disk({ name }: { name?: string }) {
+function Disk({ name, used }: { name?: string; used?: number }) {
   const t = useT();
   const q = useLoad(() => get<{ rows: { name: string; kb: number }[]; total: number; free: number }>("/api/sys/disk"));
-  const max = Math.max(1, ...(q.data?.rows.map((r) => r.kb) ?? [1]));
   return (
     <Card title={name ? t("system.disk.titleOf", { name }) : t("system.disk.title")} action={<button className="btn" onClick={q.reload}>{t("system.disk.recount")}</button>}>
       <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
         {q.data && (
           <>
             <p className="small muted">{t("system.disk.d1", { free: fmtBytes(q.data.free), total: fmtBytes(q.data.total) })} <span className="mono">du</span> {t("system.disk.d2")}</p>
-            <ul className="bars">
-              {q.data.rows.map((r) => (
-                <li key={r.name} className="bar-row">
-                  <span className="mono bar-name">{r.name}</span>
-                  <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${Math.max(1, (r.kb / max) * 100)}%` }} /></span>
-                  <span className="mono bar-val">{fmtBytes(r.kb * 1024)}</span>
-                </li>
-              ))}
-            </ul>
+            <UsageRows rows={q.data.rows.map((r) => ({ name: r.name, bytes: r.kb * 1024 }))} used={used ?? q.data.total - q.data.free} label={t("system.disk.title")} />
           </>
         )}
       </State>

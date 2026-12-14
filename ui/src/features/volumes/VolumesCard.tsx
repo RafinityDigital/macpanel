@@ -9,7 +9,7 @@ export type VolumesLoad = { data: { volumes: Volume[] } | null; loading: boolean
 export const loadVolumes = () => get<{ volumes: Volume[] }>("/api/sys/volumes");
 
 /** Disk yang terpasang (internal dan eksternal), dibaca dari mount; hanya baca. `show` menyaring sesuai pilihan disk. */
-export default function VolumesCard({ q, show }: { q: VolumesLoad; show?: (v: Volume) => boolean }) {
+export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?: (v: Volume) => boolean; onOpen?: (v: Volume) => void }) {
   const t = useT();
   const vols = (q.data?.volumes ?? []).filter((v) => !show || show(v));
   return (
@@ -18,7 +18,7 @@ export default function VolumesCard({ q, show }: { q: VolumesLoad; show?: (v: Vo
         {q.data && (
           <div className="stack">
             <p className="small muted">{t("vol.intro", { n: vols.length })}</p>
-            <ul className="stack vol-list">
+            <ul className={onOpen ? "vol-grid" : "stack vol-list"}>
               {vols.map((v) => {
                 const pct = usedPct(v);
                 const tone = fullness(pct);
@@ -40,6 +40,11 @@ export default function VolumesCard({ q, show }: { q: VolumesLoad; show?: (v: Vo
                       {t("vol.detail", { used: fmtBytes(v.used), total: fmtBytes(v.total), free: fmtBytes(v.free), pct })}
                     </p>
                     <p className="small muted mono">{v.mount} · {v.fs}{v.bus ? ` · ${v.bus}` : ""}</p>
+                    {onOpen && (v.kind === "internal" || v.kind === "external") && (
+                      <button className="btn btn-sm vol-open" onClick={() => onOpen(v)} aria-label={t("vol.openOf", { name: v.name })}>
+                        {t("vol.open")}
+                      </button>
+                    )}
                   </li>
                 );
               })}

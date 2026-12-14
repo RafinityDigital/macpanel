@@ -1,21 +1,25 @@
 import { useState } from "react";
-import { Copy, FolderTree, Usb } from "lucide-react";
+import { Copy, RotateCw, Usb } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Card } from "../../ui";
+import { Alert, Card, Chip } from "../../ui";
 import { ageLabel, isMasked, scanAge } from "../clean/model";
 import { ListSearch, Pager, useListView } from "../list/ListTools";
-import type { Volume } from "./model";
+import { fullness, usedPct, type Volume } from "./model";
+import UsageRows from "./UsageRows";
 import { fullPath, type VolScan } from "./volscan";
 
 export const EXT_LARGE_PAGE = 8;
 const baseName = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
+const dirName = (p: string) =>
+  p.split("/").filter(Boolean).slice(0, -1).join("/");
 
 /**
- * Satu disk eksternal: pemakaian per folder di akar disk dan file besar, dari satu kali telusur di latar.
- * Hasil terakhir disimpan server, jadi kartu langsung terisi tanpa menelusuri ulang. Hanya membaca.
+ * Satu disk eksternal. Susunan: ringkasan kapasitas, lalu dua tampilan yang dipilih lewat tab
+ * (pemakaian per folder, file besar) supaya keduanya tidak menumpuk dalam satu gulungan panjang.
+ * Hasil telusur terakhir disimpan server, jadi kartu langsung terisi. Hanya membaca.
  */
 export default function ExtScanCard({
   vol,
@@ -30,11 +34,15 @@ export default function ExtScanCard({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  const [view, setView] = useState<"dirs" | "large">("dirs");
   const lv = useListView(scan?.large ?? [], (r) => r.path, EXT_LARGE_PAGE);
   const now = Math.floor(Date.now() / 1000);
   // Folder kosong (mis. tempat sampah Windows) tidak membantu membaca pemakaian, jadi tidak ditampilkan.
   const dirs = (scan?.dirs ?? []).filter((r) => r.bytes > 0);
-  const max = Math.max(1, ...dirs.map((r) => r.bytes));
+  const pct = usedPct(vol);
+  const tone = fullness(pct);
+  const anyMasked = (scan?.large ?? []).some((r) => isMasked(r.path));
+  const uid = `ext-${vol.mount.replace(/[^A-Za-z0-9]/g, "")}`;
 
   const run = () => {
     setBusy(true);
@@ -60,34 +68,83 @@ export default function ExtScanCard({
       setNote(t("system.clipFail"));
     }
   };
+  const tabs = [
+    { id: "dirs" as const, label: t("vol.scan.dirsN", { n: dirs.length }) },
+    {
+      id: "large" as const,
+      label: scan?.large.length
+        ? t("vol.scan.largeNs", {
+            n: scan.large.length,
+            size: fmtBytes(scan.large_total),
+          })
+        : t("vol.scan.largeN", { n: 0 }),
+    },
+  ];
 
   return (
     <Card
+      className="ext-card"
       title={
         <span className="with-icon">
           <Usb aria-hidden="true" size={18} /> {vol.name}
         </span>
       }
       action={
-        <button className="btn btn-primary" onClick={run} disabled={busy}>
-          {busy
-            ? t("vol.scan.busy")
-            : scan
-              ? t("vol.scan.again")
-              : t("vol.scan.start")}
-        </button>
+        scan ? (
+          <button className="btn" onClick={run} disabled={busy}>
+            <RotateCw aria-hidden="true" size={14} />{" "}
+            {busy ? t("vol.scan.busy") : t("vol.scan.again")}
+          </button>
+        ) : undefined
       }
     >
-      <p className="small muted">
-        {t("vol.scan.intro", {
-          used: fmtBytes(vol.used),
-          total: fmtBytes(vol.total),
-          free: fmtBytes(vol.free),
-        })}
-      </p>
+      <div className="ext-sum">
+        <div className="row ext-chips">
+          {vol.ssd !== null && (
+            <Chip tone="mute">{vol.ssd ? "SSD" : "HDD"}</Chip>
+          )}
+          {vol.fs && <Chip tone="mute">{vol.fs}</Chip>}
+          {vol.bus && <Chip tone="mute">{vol.bus}</Chip>}
+        </div>
+        <div
+          className="vol-meter"
+          role="img"
+          aria-label={t("vol.aria", {
+            name: vol.name,
+            pct,
+            free: fmtBytes(vol.free),
+          })}
+        >
+          <span
+            className={`vol-fill vol-${tone}`}
+            style={{ width: `${Math.max(pct, 1)}%` }}
+          />
+        </div>
+        <p className="small muted ext-detail">
+          <span>
+            {t("vol.detail", {
+              used: fmtBytes(vol.used),
+              total: fmtBytes(vol.total),
+              free: fmtBytes(vol.free),
+              pct,
+            })}
+          </span>
+          {scan && (
+            <span>{t("vol.scan.meta", { age: scanAge(scan.at, now) })}</span>
+          )}
+        </p>
+      </div>
+
       {err && <Alert>{err}</Alert>}
+
       {!scan ? (
-        <p className="muted">{t("vol.scan.none")}</p>
+        <div className="ext-empty">
+          <p>{t("vol.scan.none")}</p>
+          <p className="small muted">{t("vol.scan.ro")}</p>
+          <button className="btn btn-primary" onClick={run} disabled={busy}>
+            {busy ? t("vol.scan.busy") : t("vol.scan.start")}
+          </button>
+        </div>
       ) : (
         <div className="stack">
           {!scan.complete && <Alert tone="warn">{t("vol.scan.partial")}</Alert>}
@@ -96,92 +153,123 @@ export default function ExtScanCard({
               {t("vol.scan.unreadable", { list: scan.unreadable.join(", ") })}
             </Alert>
           )}
-          <p className="small muted">
-            {t("vol.scan.meta", { age: scanAge(scan.at, now) })}
-          </p>
 
-          <h3 className="sub-h with-icon">
-            <FolderTree aria-hidden="true" size={16} /> {t("vol.scan.dirs")}
-          </h3>
-          {dirs.length === 0 ? (
-            <p className="muted small">{t("vol.scan.noDirs")}</p>
-          ) : (
-            <ul className="bars">
-              {dirs.map((r) => (
-                <li key={r.name} className="bar-row">
-                  <span className="mono bar-name">{r.name}</span>
-                  <span className="bar-track" aria-hidden="true">
-                    <span
-                      className="bar-fill"
-                      style={{
-                        width: `${Math.max(1, (r.bytes / max) * 100)}%`,
-                      }}
-                    />
-                  </span>
-                  <span className="mono bar-val">{fmtBytes(r.bytes)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div
+            className="seg ext-tabs"
+            role="tablist"
+            aria-label={t("vol.scan.viewAria", { name: vol.name })}
+          >
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                id={`${uid}-${x.id}`}
+                type="button"
+                role="tab"
+                aria-selected={view === x.id}
+                aria-controls={`${uid}-panel`}
+                tabIndex={view === x.id ? 0 : -1}
+                className={view === x.id ? "on" : ""}
+                onClick={() => setView(x.id)}
+                onKeyDown={(e) => {
+                  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+                  e.preventDefault();
+                  const n = view === "dirs" ? "large" : "dirs";
+                  setView(n);
+                  document.getElementById(`${uid}-${n}`)?.focus();
+                }}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
 
-          <h3 className="sub-h">{t("vol.scan.large")}</h3>
-          {scan.large.length === 0 ? (
-            <p className="muted small">{t("vol.scan.noLarge")}</p>
-          ) : (
-            <>
-              <p className="small muted">
-                {t("vol.scan.largeMeta", {
-                  n: scan.large.length,
-                  size: fmtBytes(scan.large_total),
-                })}
-              </p>
-              <ListSearch
-                lv={lv}
-                label={t("system.cl.large.search")}
-                hint={t("system.cl.large.searchHint")}
-                minItems={EXT_LARGE_PAGE + 1}
-              />
-              <ul className="cgrid">
-                {lv.view.rows.map((r) => (
-                  <li key={r.path} className="crow crow-act">
-                    <div>
-                      <p className="clean-name mono wrap-any">{r.path}</p>
-                      <p className="small muted">
-                        {r.age_days < 1
-                          ? t("system.cl.large.modToday")
-                          : t("system.cl.large.mod", {
-                              age: ageLabel(r.age_days),
-                            })}
-                      </p>
-                    </div>
-                    <span className="mono csize">{fmtBytes(r.bytes)}</span>
-                    {isMasked(r.path) ? (
-                      <p className="small muted csize-note">
-                        {t("system.cl.large.masked")}
-                      </p>
-                    ) : (
-                      <button
-                        className="btn btn-sm"
-                        onClick={() => void copy(r.path)}
-                        aria-label={t("system.cl.large.copyOf", {
-                          name: baseName(r.path),
-                        })}
-                      >
-                        <Copy aria-hidden="true" size={14} />{" "}
-                        {t("system.cl.large.copy")}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <Pager lv={lv} />
-              {scan.truncated && (
-                <p className="small muted">
-                  {t("system.cl.large.truncated", { n: scan.large.length })}
-                </p>
-              )}
-            </>
-          )}
+          <div
+            id={`${uid}-panel`}
+            role="tabpanel"
+            aria-labelledby={`${uid}-${view}`}
+          >
+            {view === "dirs" ? (
+              dirs.length === 0 ? (
+                <p className="muted small">{t("vol.scan.noDirs")}</p>
+              ) : (
+                <UsageRows
+                  rows={dirs}
+                  used={vol.used}
+                  label={t("vol.scan.dirs")}
+                />
+              )
+            ) : scan.large.length === 0 ? (
+              <p className="muted small">{t("vol.scan.noLarge")}</p>
+            ) : (
+              <div className="stack">
+                <ListSearch
+                  lv={lv}
+                  label={t("system.cl.large.search")}
+                  hint={t("system.cl.large.searchHint")}
+                  minItems={EXT_LARGE_PAGE + 1}
+                />
+                <ul className="lfiles">
+                  {lv.view.rows.map((r) => {
+                    const masked = isMasked(r.path);
+                    const dir = dirName(r.path);
+                    return (
+                      <li key={r.path} className="lfile">
+                        <div className="lfile-main">
+                          <p className="lfile-name" title={r.path}>
+                            {baseName(r.path)}
+                          </p>
+                          <p className="small muted lfile-dir">
+                            {dir ? (
+                              <span className="mono">{dir}</span>
+                            ) : (
+                              t("vol.scan.atRoot")
+                            )}
+                            {" · "}
+                            {r.age_days < 1
+                              ? t("system.cl.large.modToday")
+                              : t("system.cl.large.mod", {
+                                  age: ageLabel(r.age_days),
+                                })}
+                          </p>
+                        </div>
+                        <span className="lfile-size mono">
+                          {fmtBytes(r.bytes)}
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-icon"
+                          onClick={() => void copy(r.path)}
+                          disabled={masked}
+                          title={
+                            masked
+                              ? t("system.cl.large.masked")
+                              : t("system.cl.large.copy")
+                          }
+                          aria-label={
+                            masked
+                              ? t("system.cl.large.masked")
+                              : t("system.cl.large.copyOf", {
+                                  name: baseName(r.path),
+                                })
+                          }
+                        >
+                          <Copy aria-hidden="true" size={16} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Pager lv={lv} />
+                {(anyMasked || scan.truncated) && (
+                  <p className="small muted">
+                    {anyMasked && t("vol.scan.maskedNote")}{" "}
+                    {scan.truncated &&
+                      t("system.cl.large.truncated", { n: scan.large.length })}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       )}
       {note && (
