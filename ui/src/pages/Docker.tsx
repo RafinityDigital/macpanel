@@ -7,6 +7,7 @@ import { useServices } from "../data";
 import { FacetBar } from "../features/list/ListTools";
 import { applyFacet, countFacets, type Facet } from "../features/list/paging";
 import { Autostart } from "../features/docker/Autostart";
+import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
 import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, Tabs, usePoll } from "../ui";
 import { t, useT } from "../i18n";
@@ -91,6 +92,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
       <PageHead title="Docker" desc={t("dev.docker.desc")} />
       <State loading={ov.loading && !ov.data} error={ov.error} onRetry={ov.reload}>
         {st?.installed && <Autostart on={auto} busy={autoBusy} onChange={setAuto} />}
+        {st?.installed && <DataLocation />}
         {st && !st.installed && (
           <Card title={t("dev.docker.notInstalled")}>
             <p className="small muted">{t("dev.docker.colima")}</p>

@@ -520,6 +520,12 @@ def reg_docker(top):
     q = m.add_parser("logs")
     q.add_argument("project")
     q.add_argument("-n", type=int, default=100)
+    lo = d.add_parser("location", help="di disk mana data Docker disimpan (internal atau disk eksternal APFS) dan memindahkannya").add_subparsers(dest="lact", required=True)
+    lo.add_parser("status", help="lokasi sekarang, ukuran, tujuan yang bisa dipilih, dan cadangan (JSON)")
+    lo.add_parser("move", help="hentikan Docker, salin, cek per byte, alihkan, nyalakan lagi; lokasi lama disimpan sebagai cadangan").add_argument(
+        "target", help="internal atau titik pasang disk eksternal, mis. /Volumes/NamaDisk"
+    )
+    lo.add_parser("forget-backup", help="hapus cadangan dari pemindahan terakhir (lokasi aktif tidak disentuh)")
     ap = d.add_parser("app", help="katalog aplikasi Docker: pasang, hapus, pilih versi").add_subparsers(dest="act", required=True)
     ap.add_parser("list")
     ap.add_parser("versions").add_argument("id")
@@ -558,6 +564,10 @@ def build_parser():
 
 
 def run_docker(a):
+    if a.cmd == "location":
+        from labcli.dockerloc import location
+
+        return location(a)
     if a.cmd == "app":
         from labcli.dockerapps import cmd_app
 

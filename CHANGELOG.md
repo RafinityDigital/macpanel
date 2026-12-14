@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docker data location: card on the Docker page and `lab docker location status|move|forget-backup` to keep the Colima data disk on Internal or a mounted external APFS disk (targets from the live volume list; exFAT, read-only, and short-space disks shown with a reason). Move is a background job: stop Docker, copy, byte compare, switch (symlink for external), start, check containers; rolls back if Docker fails to start; the old location is kept as a backup that is only deleted on request (typed confirmation, step-up).
+
 - Space and memory layout: one focus per disk choice (All = capacity overview with View contents + memory; Internal = folder usage + cleanup + memory; external = one disk card). External disk card has a capacity summary and Folders / Large files tabs instead of one long stacked list; shared usage rows with share of used space; large files show the file name first with folder and age below, fixed size column, icon copy button (disabled for masked names, one footnote), phone layout gives names a full line.
 
 - Space and memory: disk picker (All disks, Internal, and each mounted external disk, built from the live volume list). External disks get a card with usage per top-level folder and large files from one saved background scan (`lab sys vol scan|last`, `GET /api/sys/vol`, `POST /api/sys/vol/scan`, read only, 180 s limit, mount validated against mounted external disks). Internal-only tools (folder usage, home large files, cleanup, memory) show under All and Internal; the mounted-disks card shows under All.

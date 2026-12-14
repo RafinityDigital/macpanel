@@ -38,6 +38,7 @@ export type GetPath =
   | `/api/docker/compose/${string}/ps`
   | `/api/docker/containers/${string}/logs`
   | "/api/docker/dependents"
+  | "/api/docker/location"
   | "/api/docker/stats"
   | "/api/docs"
   | "/api/doh"
@@ -160,6 +161,8 @@ export type PostPath =
   | "/api/docker/images/prune"
   | "/api/docker/images/pull"
   | "/api/docker/images/remove"
+  | "/api/docker/location/forget-backup"
+  | "/api/docker/location/move"
   | "/api/doh/off"
   | "/api/doh/on"
   | "/api/doh/test"

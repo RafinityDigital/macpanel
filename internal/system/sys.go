@@ -3,7 +3,6 @@ package system
 import (
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
@@ -35,25 +34,11 @@ func SysVolScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !core.DecodeJSON(w, r, &in) || !core.AdminOnly(w, ss) {
 		return
 	}
-	if !ValidMount(in.Mount) {
+	if !core.ValidMount(in.Mount) {
 		core.WriteError(w, 400, "titik pasang disk tidak valid")
 		return
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "vol_scan", in.Mount, []string{"sys", "vol", "scan", in.Mount}, ""))
-}
-
-// ValidMount: /Volumes/<satu nama>, tanpa pemisah lain, "..", karakter kendali, atau awalan "-" (bukan opsi CLI).
-func ValidMount(m string) bool {
-	name, ok := strings.CutPrefix(m, "/Volumes/")
-	if !ok || name == "" || len(m) > 255 || strings.Contains(name, "/") || name == "." || name == ".." || strings.HasPrefix(name, "-") {
-		return false
-	}
-	for _, c := range name {
-		if c < 0x20 || c == 0x7f {
-			return false
-		}
-	}
-	return true
 }
 
 func SysSecurity(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

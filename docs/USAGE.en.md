@@ -730,6 +730,7 @@ lab docker app install <id> --ref <versi> [--accept-unverified]   # install; the
 lab docker app source list|add <url>|sync <id>|remove <id>   # additional catalog sources from a Git repo
 lab docker app remove <id> [--delete-data --yes]   # remove; data is kept unless --delete-data
 lab service autostart docker on|off|status   # Docker (Colima) starts on its own at login/reboot; does not start/stop the VM
+lab docker location status|move <internal|/Volumes/name>|forget-backup   # Docker data location; move = stop, copy, cmp, switch, start; old location kept as backup
 lab db versions <mesin>                       # available and installed versions (JSON)
 lab db install <mesin> <versi>                # install the target formula only, without replacing anything
 lab db recover [mesin] [--yes]                # diagnosis (without --yes) or recovery of leftovers from a version switch that stopped midway
@@ -1054,6 +1055,16 @@ To open a container app over HTTPS, create a **Proxy** site to that port in the 
 
 ## Images
 The **Images** tab: pull images (lowercase name, e.g. `nginx:1.27`), delete images, and clean up unused images.
+
+## Docker data location
+
+The **Docker data location** card shows which disk holds images, containers, and volumes (the Colima VM data disk) and can move it to **Internal** or to an external disk that is mounted now. The VM boot disk and Colima config stay on the internal disk; Homebrew programs and native databases are never moved.
+
+- Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
+- **Move** (type `pindah`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
+- The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `hapus`) once Docker works. While a backup exists, the next move is refused.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
 

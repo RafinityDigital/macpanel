@@ -1127,4 +1127,17 @@ tr.row-off td { color: var(--muted); }
   .lfile-name { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .lfile-size { text-align: left; }
 }
+/* Lokasi data Docker: pilihan disk tujuan (radio) dan baris cadangan. */
+.loc-pick { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.loc-pick legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+.loc-opt { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface); cursor: pointer; }
+.loc-opt:hover { border-color: var(--primary); }
+.loc-opt.on { border-color: var(--primary); background: var(--tint); color: var(--on-tint); box-shadow: inset 0 0 0 1px var(--primary); }
+.loc-opt.off { cursor: not-allowed; opacity: .7; }
+.loc-opt.off:hover { border-color: var(--line); }
+.loc-opt input { margin: 0; }
+.loc-txt { display: grid; min-width: 0; line-height: 1.3; }
+.loc-txt .small { overflow-wrap: anywhere; }
+.loc-bak { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-ctl); }
+.loc-bak p { margin: 0; }
 

@@ -26,6 +26,16 @@ To open a container app over HTTPS, create a **Proxy** site to that port in the 
 ## Images
 The **Images** tab: pull images (lowercase name, e.g. `nginx:1.27`), delete images, and clean up unused images.
 
+## Docker data location
+
+The **Docker data location** card shows which disk holds images, containers, and volumes (the Colima VM data disk) and can move it to **Internal** or to an external disk that is mounted now. The VM boot disk and Colima config stay on the internal disk; Homebrew programs and native databases are never moved.
+
+- Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
+- **Move** (type `pindah`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
+- The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `hapus`) once Docker works. While a backup exists, the next move is refused.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
+
 ## Stopping Docker
 
 When you press **Stop** or **Restart** on Docker in the Apps page, the dialog lists what stops with it: how many containers are running, which Compose projects or standalone containers they belong to, and the nginx sites that depend on them. The list is paged (5 rows) so the dialog does not grow tall. It is read-only, so if it cannot be read you can still continue with the stop.

@@ -100,6 +100,7 @@ lab docker app install <id> --ref <versi> [--accept-unverified]   # install; the
 lab docker app source list|add <url>|sync <id>|remove <id>   # additional catalog sources from a Git repo
 lab docker app remove <id> [--delete-data --yes]   # remove; data is kept unless --delete-data
 lab service autostart docker on|off|status   # Docker (Colima) starts on its own at login/reboot; does not start/stop the VM
+lab docker location status|move <internal|/Volumes/name>|forget-backup   # Docker data location; move = stop, copy, cmp, switch, start; old location kept as backup
 lab db versions <mesin>                       # available and installed versions (JSON)
 lab db install <mesin> <versi>                # install the target formula only, without replacing anything
 lab db recover [mesin] [--yes]                # diagnosis (without --yes) or recovery of leftovers from a version switch that stopped midway

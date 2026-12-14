@@ -38,6 +38,7 @@ const shell: Record<string, string> = {
   "job.backup_run": "Jalankan backup",
   "job.backup_extract": "Ekstrak backup {detail}",
   "job.clean_scan": "Pindai disk",
+  "job.docker_move": "Pindah data Docker ke {detail}",
   "job.vol_scan": "Hitung isi disk {detail}",
   "job.clean_run": "Bersihkan disk",
   "job.db_restore": "Pulihkan database {detail}",

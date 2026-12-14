@@ -26,6 +26,16 @@ Untuk membuka aplikasi container lewat HTTPS, buat situs **Proxy** ke port terse
 ## Image
 Tab **Image**: tarik image (nama huruf kecil, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
 
+## Lokasi data Docker
+
+Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volume disimpan (disk data VM Colima), lalu bisa memindahkannya ke **Internal** atau ke disk eksternal yang sedang terpasang. Disk boot VM dan konfigurasi Colima tetap di internal; program Homebrew dan database native tidak pernah dipindah.
+
+- Tujuan yang bisa dipilih dibaca dari disk yang terpasang sekarang. Disk dengan format selain APFS (misalnya exFAT), disk yang hanya bisa dibaca, atau yang ruangnya kurang tetap tampil, tetapi tidak bisa dipilih, beserta alasannya.
+- **Pindahkan** (ketik `pindah`) berjalan di latar: Docker dihentikan, data disalin dan dibandingkan per byte, Docker dialihkan ke lokasi baru, lalu dinyalakan lagi dan container yang tadi berjalan dicek. Bila Docker gagal menyala, panel kembali ke lokasi lama.
+- Lokasi lama **tidak dihapus**; ia muncul sebagai cadangan. Hapus lewat **Hapus cadangan** (ketik `hapus`) setelah Docker terbukti normal. Selama cadangan ada, pemindahan berikutnya ditolak.
+- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings → Privacy & Security → Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
+- Dari terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
+
 ## Menghentikan Docker
 
 Saat Anda menekan **Stop** atau **Restart** pada Docker di halaman Aplikasi, dialog menampilkan apa yang ikut berhenti: berapa container yang berjalan, proyek Compose atau container lepas apa saja, dan situs nginx yang bergantung padanya. Daftar dibagi per halaman (5 baris) supaya dialog tidak memanjang. Daftar hanya membaca, jadi bila gagal terbaca penghentian tetap bisa dilanjutkan.

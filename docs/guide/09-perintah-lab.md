@@ -100,6 +100,7 @@ lab docker app install <id> --ref <versi> [--accept-unverified]   # pasang; bend
 lab docker app source list|add <url>|sync <id>|remove <id>   # sumber katalog tambahan dari repo Git
 lab docker app remove <id> [--delete-data --yes]   # hapus; data disimpan kecuali --delete-data
 lab service autostart docker on|off|status   # Docker (Colima) naik sendiri saat login/reboot; tidak menyalakan/mematikan VM
+lab docker location status|move <internal|/Volumes/nama>|forget-backup   # lokasi data Docker; move = hentikan, salin, cmp, alihkan, nyalakan; lokasi lama jadi cadangan
 lab db versions <mesin>                       # versi tersedia dan terpasang (JSON)
 lab db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
 lab db recover [mesin] [--yes]                # diagnosis (tanpa --yes) atau pemulihan sisa pindah versi yang terhenti di tengah jalan
