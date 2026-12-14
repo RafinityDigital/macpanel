@@ -277,7 +277,9 @@ def started_services():
 
 
 def brew_versions():
-    return {ln.split()[0]: ln.split()[-1] for ln in sh([BREW, "list", "--versions"]).stdout.splitlines() if ln.split()}
+    """Versi AKTIF tiap formula. Cleanup ditunda selama apply, jadi keg lama masih terdaftar (`mailpit 1.35.1 1.35.0`);
+    kolom terakhir bukan versi aktif. Pakai jalur services.brew_versions yang membaca tujuan symlink opt/<formula>."""
+    return svcmod.brew_versions()
 
 
 def outdated_names():

@@ -362,3 +362,15 @@ def test_inventory_classifies_like_updatecheck():
     assert rows["mysql@8.4"]["kind"] == "app" and rows["mysql@8.4"]["pinned"] and rows["mysql@8.4"]["latest"] == ""
     assert rows["iterm2"]["cask"] and rows["iterm2"]["kind"] == "app" and rows["iterm2"]["latest"] == "3.7"
     assert [r["kind"] for r in uc.inventory_items(info, {"mailpit"}, {"gh"}, set())] == sorted([r["kind"] for r in rows.values()], key=uc.INV_KINDS.index)
+
+
+def test_update_brew_versions_uses_active_keg_while_cleanup_deferred(monkeypatch):
+    """Regresi nyata: cleanup ditunda -> `brew list --versions` = 'mailpit 1.35.1 1.35.0'. Kolom terakhir (keg lama)
+    membuat apply menilai 'tidak ada yang naik' sehingga linkage dan restart dilewati."""
+    from types import SimpleNamespace
+
+    from labcli import services, update
+
+    monkeypatch.setattr(services, "sh", lambda cmd, **kw: SimpleNamespace(stdout="mailpit 1.35.1 1.35.0\n", stderr="", returncode=0))
+    monkeypatch.setattr(services.os.path, "realpath", lambda p: "/x/Cellar/mailpit/1.35.1")
+    assert update.brew_versions() == {"mailpit": "1.35.1"}
