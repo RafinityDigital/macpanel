@@ -61,7 +61,7 @@ def mysql_plist(label, formula, datadir, log):
             "ProgramArguments": [f"{base}/bin/mysqld", f"--basedir={base}", f"--datadir={datadir}"],
             "RunAtLoad": True,
             "KeepAlive": True,
-            "ProcessType": "Background",
+            # Tanpa ProcessType=Background: query database ikut berprioritas rendah bila diset Background.
             "ThrottleInterval": 30,
             "Umask": 63,
             "WorkingDirectory": str(datadir),

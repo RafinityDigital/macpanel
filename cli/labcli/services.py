@@ -418,7 +418,7 @@ def nr_plist():
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 30,
-        "ProcessType": "Background",
+        # Tanpa ProcessType=Background: macOS menjalankannya di core efisiensi dengan I/O dibatasi (~3,5x lebih lambat).
         "Umask": 63,
         "ProgramArguments": [str(NR_NODE), str(cli), "--host", "127.0.0.1", "--port", str(NR_PORT), "--no-browser", "--skip-update", "--log"],
         "WorkingDirectory": str(NR_DIR),
@@ -488,7 +488,7 @@ def dk_plist():
         "RunAtLoad": True,
         "KeepAlive": True,
         "ThrottleInterval": 30,
-        "ProcessType": "Background",
+        # Tanpa ProcessType=Background: VM dan container ikut berprioritas rendah bila diset Background.
         "ProgramArguments": [
             "/opt/homebrew/bin/colima",
             "start",

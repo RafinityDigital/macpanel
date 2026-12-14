@@ -82,6 +82,7 @@ build: ui-build
 	$(GO) build -o fwhelper ./cmd/fwhelper
 
 deploy: build
+	@bash scripts/sign.sh panel
 	@bash scripts/guide.sh install
 	@bash scripts/deploy.sh
 

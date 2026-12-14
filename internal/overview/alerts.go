@@ -1,6 +1,7 @@
 package overview
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"sync"
@@ -188,35 +189,83 @@ func backupStaleSeconds(b *system.BackupInfo) int64 {
 
 // alState: cache peringatan (domain overview).
 type alState struct {
-	mu    sync.Mutex
-	cache []Alert
-	at    time.Time
+	mu         sync.Mutex
+	cache      []Alert
+	at         time.Time
+	refreshing bool
 }
 
-// CurrentAlerts mengembalikan peringatan aktif (dihitung ulang paling cepat tiap 30 detik) dan waktu hitungnya.
+// AlertsTTL: umur maksimum peringatan sebelum dihitung ulang.
+const AlertsTTL = 30 * time.Second
+
+// computeAlerts menghitung seluruh peringatan. Lambat (ringkasan sistem, daftar layanan, hardware, jaringan,
+// exposure: beberapa detik), jadi tidak boleh dijalankan sambil memegang al.mu kecuali saat cache masih kosong.
+func computeAlerts(a *core.App) []Alert {
+	si := system.CachedSystemInfo(a)
+	svcs, _ := services.CachedList(a) // galat membaca = tanpa daftar, seperti sebelumnya
+	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(recentVolumes(a)))
+	for _, f := range hardware.Findings(hardware.InputsNow(a)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
+	}
+	for _, f := range netmon.Findings(netmon.InputsNow(a)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
+	}
+	for _, f := range warp.Findings(warp.OutageNow(a)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/proxy"}, f.Code, f.Args))
+	}
+	for _, f := range exposure.Findings(exposure.InputsNow(a)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
+	}
+	return nonNil(out)
+}
+
+// CurrentAlerts mengembalikan peringatan aktif (dihitung ulang paling cepat tiap AlertsTTL) dan waktu hitungnya.
 // Dipakai handler /api/alerts dan pengirim notifikasi, supaya keduanya selalu melihat hal yang sama.
+// Supaya request tidak menunggu perhitungan (beberapa detik), RunAlertsWarmer menyegarkan cache di latar
+// sebelum umurnya lewat AlertsTTL; perhitungan sinkron di sini hanya terjadi bila warmer tertinggal (atau di tes).
 func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	al := core.Local[alState](a, "alerts")
 	al.mu.Lock()
 	defer al.mu.Unlock()
-	if al.cache == nil || a.Now().Sub(al.at) > 30*time.Second {
-		si := system.CachedSystemInfo(a)
-		svcs, _ := services.CachedList(a) // galat membaca = tanpa daftar, seperti sebelumnya
-		al.cache, al.at = ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(recentVolumes(a))), a.Now()
-		for _, f := range hardware.Findings(hardware.InputsNow(a)) {
-			al.cache = append(al.cache, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
-		}
-		for _, f := range netmon.Findings(netmon.InputsNow(a)) {
-			al.cache = append(al.cache, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
-		}
-		for _, f := range warp.Findings(warp.OutageNow(a)) {
-			al.cache = append(al.cache, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/proxy"}, f.Code, f.Args))
-		}
-		for _, f := range exposure.Findings(exposure.InputsNow(a)) {
-			al.cache = append(al.cache, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
-		}
+	if al.cache == nil || a.Now().Sub(al.at) > AlertsTTL {
+		al.cache, al.at = computeAlerts(a), a.Now()
 	}
 	return nonNil(al.cache), al.at
+}
+
+// warmAlerts menghitung peringatan TANPA memegang kunci, lalu menyimpannya. Request yang datang selama
+// perhitungan tetap mendapat hasil sebelumnya (masih di bawah AlertsTTL) tanpa menunggu.
+func warmAlerts(a *core.App) {
+	al := core.Local[alState](a, "alerts")
+	al.mu.Lock()
+	if al.refreshing {
+		al.mu.Unlock()
+		return
+	}
+	al.refreshing = true
+	al.mu.Unlock()
+	c := computeAlerts(a)
+	al.mu.Lock()
+	al.cache, al.at, al.refreshing = c, a.Now(), false
+	al.mu.Unlock()
+}
+
+// AlertsWarmEvery: jeda warmer; harus cukup di bawah AlertsTTL dikurangi lama perhitungan (~5-9 dtk).
+const AlertsWarmEvery = 15 * time.Second
+
+// RunAlertsWarmer menjaga cache peringatan selalu segar, supaya /api/alerts (navbar, Ringkasan) langsung menjawab.
+func RunAlertsWarmer(ctx context.Context, a *core.App) {
+	warmAlerts(a)
+	tk := time.NewTicker(AlertsWarmEvery)
+	defer tk.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tk.C:
+			warmAlerts(a)
+		}
+	}
 }
 
 func Alerts(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

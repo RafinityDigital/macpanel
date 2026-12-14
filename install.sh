@@ -104,7 +104,7 @@ if [ "$SYSTEM" = 1 ]; then
   <key>WorkingDirectory</key><string>$PANEL</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$BREWP/bin:/usr/bin:/bin</string><key>HOME</key><string>$HOME</string></dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer>
-  <key>ProcessType</key><string>Background</string>
+  <!-- Tanpa ProcessType=Background: prioritas Background membuat semua perintah lab dari panel ~3,5x lebih lambat. -->
   <key>StandardOutPath</key><string>$LOGS/panel.log</string><key>StandardErrorPath</key><string>$LOGS/panel.log</string>
 </dict></plist>
 EOF
