@@ -15,7 +15,7 @@ describe("dayStart", () => {
 
 describe("isFailed", () => {
   it("gagal, timeout, dan terputus dihitung gagal; selesai dan berjalan tidak", () => {
-    expect(["gagal", "timeout", "terputus"].every(isFailed)).toBe(true);
+    expect(["gagal", "timeout", "terputus", "sebagian"].every(isFailed)).toBe(true);
     expect(["ok", "berjalan", "antre"].some(isFailed)).toBe(false);
   });
 });

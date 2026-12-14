@@ -221,7 +221,9 @@ lab backup config                            # jadwal dan retensi
 lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
 lab backup dest status|set|clear              # tujuan offsite (--dir /Volumes/<disk>/...) dan kunci publik age (--age-recipient age1...)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major hanya npm (data dicadangkan)
+lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
+lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major untuk npm (data dicadangkan) dan alat CLI; kode keluar 3 = sebagian berhasil
+lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang (hanya baca)
 lab update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
 lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
 lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor

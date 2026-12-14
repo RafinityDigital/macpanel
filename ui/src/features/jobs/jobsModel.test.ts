@@ -6,7 +6,7 @@ const row = (id: number, status: string): JobRowInfo => ({ id, at: id, started: 
 
 describe("tab proses", () => {
   it("setiap status dikenal punya tab; terputus masuk Gagal; tak dikenal tidak masuk tab mana pun", () => {
-    expect(["berjalan", "antre", "ok", "gagal", "terputus", "timeout"].map(tabOf)).toEqual(["berjalan", "antre", "selesai", "gagal", "gagal", "timeout"]);
+    expect(["berjalan", "antre", "ok", "gagal", "terputus", "timeout", "sebagian"].map(tabOf)).toEqual(["berjalan", "antre", "selesai", "gagal", "gagal", "timeout", "gagal"]);
     expect(tabOf("aneh")).toBeNull();
     expect(JOB_TABS[0]).toBe("all");
   });

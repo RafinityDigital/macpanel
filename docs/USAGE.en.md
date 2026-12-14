@@ -23,9 +23,9 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
 | Manage | Runtimes | PHP versions, extensions, Node, Go, Python |
 | Manage | Workers and cron | Background processes and scheduled tasks |
-| System | System | Firewall and ports, processes, disk, DNS, Docker (view only) |
+| System | System | Firewall and ports, processes, disk, installed Homebrew packages, DNS, Docker (view only) |
 | System | Backups | Schedules, archive list, restore, cleanup |
-| System | Updates | Updates for runtimes, services, npm apps, tools, and libraries (tabbed) |
+| System | Updates | Updates for new versions, runtimes, apps, tools, and libraries (tabbed), with a plan before you confirm |
 | System | Activity | Action history |
 | Manage | Docker | Containers, images, and Compose projects (optional, installed from Apps) |
 | System | Settings | Panel name and theme, password, 2FA, API tokens |
@@ -500,18 +500,31 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
 
 ## Updates
-The **Updates** menu shows everything that can be updated, split into tabs by type:
+The **Updates** menu shows everything that can be updated, split into tabs named like the side menu:
 
 | Tab | Contents | How to update |
 |---|---|---|
-| Runtimes | PHP, Python, Node, Go, pnpm | Per package. Moving to a different series (for example PHP 8.5 to 8.6) is treated as major and is not automatic. |
-| Services | nginx, databases, Redis, Apache, cloudflared, and other services run by Homebrew | Per package. The service restarts briefly. Databases are pinned and do not move to a major version without you knowing. |
-| Apps | npm apps such as 9Router | Per app. The `package.json` file is saved first, packages are installed without install scripts, and the app is restarted and tested. If it is not healthy, the old version is restored automatically. A major version (including 0.5 to 0.6 in a 0.x series) can still be chosen, with a warning: the app's data folder is backed up first, and on rollback the service is stopped and both the package and its data are restored. |
-| Tools | Command-line programs you installed yourself (gh, composer, and the like) | Per package. |
-| Libraries | Dependencies that Homebrew installed automatically because other programs need them | All at once with a single **Update all libraries** button. Those that change major version are skipped. |
+| New versions | A new runtime series (for example Node 28, PHP 8.7) | Installed side by side; old versions and the default stay as they are. |
+| Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
+| Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...) and npm apps such as 9Router | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
+| Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
+| Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. |
 | MacPanel | There are new commits for this panel | Notification only. Update with `make deploy` in the panel repo. |
 
-The **All** tab does not include libraries because there are many and they do not stand alone. Empty tabs are not shown. If some sources fail to be checked (for example the network is down), the panel says so above the list.
+The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarised in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System → Installed**). Empty tabs are not shown.
+
+**Pin** means a package is held at its version and is not upgraded until the pin is removed (used for databases). When a library is used by a pinned package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of the pinned package rebuilt for the new library, both are upgraded together (the pin is removed briefly and always put back, also on failure); if not, that library is skipped.
+
+Before you confirm, the dialog shows the **plan** from `brew upgrade --dry-run`: the requested packages, other packages Homebrew upgrades along with them, pins removed temporarily, services that will restart, and what is skipped. After the update:
+
+- linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (pinned ones are only reported);
+- old kegs are cleaned up only once everything is healthy, so programs still using the old version do not break halfway;
+- running services that changed are restarted through the same path as the Apps page (loopback-only configs, for example Mailpit and Apache, are kept), and their listen addresses are compared with before the upgrade. If they widened (for example from 127.0.0.1 to all interfaces), the panel restores them; if they stay open, the service is stopped;
+- the job status is **ok**, **sebagian** (partial: some packages moved but something stayed behind, broke, or needs a look), or **gagal** (failed: nothing moved). This is judged from installed versions, not only from Homebrew's exit code.
+
+Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
+
+From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>`.
 
 Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password.
 
@@ -875,7 +888,9 @@ lab backup config                            # schedule and retention
 lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
 lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major npm only (data backed up)
+lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
+lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up) and CLI tools; exit code 3 = partial success
+lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated (read-only)
 lab update apply newver:mise:<alat>@<seri>   # install a new series side by side (node@28, python@3.15); default unchanged
 lab update apply newver:php:<seri>           # new PHP series (e.g. 8.7): the old series is moved to php@X.Y, all FPMs side by side
 lab update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version

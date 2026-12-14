@@ -1,6 +1,6 @@
 import type { JobRowInfo } from "../../jobs";
 
-/** Tab proses: satu pilihan pada satu waktu. "terputus" digabung ke Gagal (chip di baris tetap menyebut status aslinya). */
+/** Tab proses: satu pilihan pada satu waktu. "terputus" dan "sebagian" (sebagian berhasil) digabung ke Gagal (chip di baris tetap menyebut status aslinya). */
 export const JOB_TABS = ["all", "berjalan", "antre", "selesai", "gagal", "timeout"] as const;
 export type JobTab = (typeof JOB_TABS)[number];
 
@@ -14,6 +14,7 @@ export function tabOf(status: string): Exclude<JobTab, "all"> | null {
       return "selesai";
     case "gagal":
     case "terputus":
+    case "sebagian":
       return "gagal";
     case "timeout":
       return "timeout";

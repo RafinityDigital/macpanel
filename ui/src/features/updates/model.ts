@@ -1,5 +1,7 @@
 export type Kind = "newver" | "runtime" | "service" | "app" | "tool" | "lib" | "panel";
-export type Tab = "all" | Kind;
+/** Tab mengikuti istilah sidebar: "app" = halaman Aplikasi (layanan Homebrew + aplikasi npm digabung). */
+export type TabKind = "newver" | "runtime" | "app" | "tool" | "lib" | "panel";
+export type Tab = "all" | TabKind;
 
 export interface U {
   kind: Kind;
@@ -14,35 +16,91 @@ export interface U {
   target: string;
   note: string;
   behind?: number;
+  /** Paket terpasang yang memakai ini langsung ("dipakai oleh"). */
+  used_by?: string[];
+  /** Formula ter-pin yang me-link pustaka ini; with_pinned ikut diperbarui, blocked_by membuatnya dilewati. */
+  pinned_dependents?: string[];
+  with_pinned?: string[];
+  blocked_by?: string[];
+  /** Alasan pustaka dilewati dari "perbarui semua". */
+  skip?: "major" | "pinned" | "blocked";
+  /** Tautan catatan rilis (http/https). */
+  homepage?: string;
+  /** Halaman panel untuk versi mayor runtime/database/layanan (id rute). */
+  action_page?: "runtime" | "database" | "aplikasi";
 }
 
 /** Urutan tab setelah "Semua". Pustaka dan MacPanel di belakang karena paling jarang disentuh. */
-export const TAB_KINDS: readonly Kind[] = ["newver", "runtime", "service", "app", "tool", "lib", "panel"];
+export const TAB_KINDS: readonly TabKind[] = ["newver", "runtime", "app", "tool", "lib", "panel"];
+
+export const tabOf = (u: U): TabKind => (u.kind === "service" ? "app" : u.kind);
 
 export const upTarget = (u: U): string => u.target;
 
-/** Aplikasi npm berganti versi mayor: boleh di-upgrade dengan peringatan dan allow_major; CLI mencadangkan data lalu rollback bila tidak sehat. */
-export const majorApp = (u: U): boolean => u.source === "npm" && u.major && u.upgradable;
+/** Versi mayor yang boleh di-upgrade dengan konfirmasi (allow_major): aplikasi npm (data dicadangkan, rollback) dan alat CLI Homebrew. */
+export const majorApp = (u: U): boolean => u.major && u.upgradable && (u.source === "npm" || (u.source === "homebrew" && u.kind === "tool"));
 
-/** Isi tab. "Semua" tidak memuat pustaka dependensi (terlalu banyak dan tidak berdiri sendiri); isinya ada di tab Pustaka. */
+/** Isi tab. "Semua" memuat semua kecuali pustaka; pustaka tampil sebagai SATU baris ringkasan (lihat libSummary). */
 export function rowsFor(items: readonly U[], tab: Tab): U[] {
-  return tab === "all" ? items.filter((u) => u.kind !== "lib") : items.filter((u) => u.kind === tab);
+  if (tab !== "all") return items.filter((u) => tabOf(u) === tab);
+  // Urut seperti tab (versi baru, runtime, aplikasi, alat, MacPanel) supaya yang paling berdampak tampil dulu.
+  return items.filter((u) => u.kind !== "lib").sort((a, b) => TAB_KINDS.indexOf(tabOf(a)) - TAB_KINDS.indexOf(tabOf(b)));
 }
 
+/** Hitungan per tab. "Semua" = jumlah semua item (termasuk pustaka), jadi selalu sama dengan jumlah tab lain. */
 export function tabCounts(items: readonly U[]): Record<Tab, number> {
-  const c: Record<Tab, number> = { all: 0, newver: 0, runtime: 0, service: 0, app: 0, tool: 0, lib: 0, panel: 0 };
+  const c: Record<Tab, number> = { all: 0, newver: 0, runtime: 0, app: 0, tool: 0, lib: 0, panel: 0 };
   for (const u of items) {
-    c[u.kind] += 1;
-    if (u.kind !== "lib") c.all += 1;
+    c[tabOf(u)] += 1;
+    c.all += 1;
   }
   return c;
 }
 
-/** Pustaka yang ikut "perbarui semua" (ok) dan yang dilewati karena berganti versi mayor atau di-pin (major). */
-export function bulkLibs(items: readonly U[]): { ok: U[]; major: U[] } {
-  const libs = items.filter((u) => u.kind === "lib");
-  return { ok: libs.filter((u) => !u.major && !u.pinned), major: libs.filter((u) => u.major || u.pinned) };
+export interface LibPlan {
+  /** Pustaka yang ikut "perbarui semua". */
+  ok: U[];
+  /** Pustaka yang dilewati beserta alasannya (mayor, di-pin, dipakai formula ter-pin tanpa versi pengganti). */
+  skipped: U[];
+  /** Formula ter-pin yang ikut diperbarui (pin dilepas sementara lalu dipasang lagi). */
+  withPinned: string[];
 }
 
-/** Baris yang boleh di-pin/lepas pin: alat dan layanan Homebrew (satu versi per formula). Bukan seri baru, aplikasi npm, atau MacPanel. */
+/** Pembagian pustaka untuk tombol "Perbarui N pustaka". Sama dengan lab: skip dari server, ditambah mayor/pin sebagai sabuk pengaman. */
+export function bulkLibs(items: readonly U[]): LibPlan {
+  const libs = items.filter((u) => u.kind === "lib");
+  const skipped = libs.filter((u) => !!u.skip || u.major || u.pinned);
+  const ok = libs.filter((u) => !skipped.includes(u));
+  const withPinned = [...new Set(ok.flatMap((u) => u.with_pinned ?? []))].sort();
+  return { ok, skipped, withPinned };
+}
+
+export type SkipReason = "major" | "pinned" | "blocked";
+export const skipReason = (u: U): SkipReason => u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked");
+
+/** Baris yang boleh di-pin/lepas pin: alat, layanan, dan runtime Homebrew (satu versi per formula). */
 export const canPin = (u: U): boolean => u.source === "homebrew" && (u.kind === "tool" || u.kind === "service" || u.kind === "runtime");
+
+/** Halaman asal baris (hash rute). Database Homebrew -> Database; layanan lain dan npm -> Aplikasi; alat/pustaka -> Sistem > Terpasang. */
+export function originPage(u: U): string | null {
+  switch (u.kind) {
+    case "runtime":
+    case "newver":
+      return "runtime";
+    case "service":
+      return /^(postgresql|mysql|mariadb|redis|valkey)(@|$)/.test(u.name) ? "database" : "aplikasi";
+    case "app":
+      return "aplikasi";
+    case "tool":
+    case "lib":
+      return "sistem/terpasang";
+    default:
+      return null;
+  }
+}
+
+/** Versi mayor yang ditangani di halaman lain (runtime/database/layanan): tombol "Buka di halaman ..." menggantikan tombol mati. */
+export const actionPage = (u: U): string | null => (u.major && !u.upgradable && u.action_page ? u.action_page : null);
+
+/** Hanya http/https yang boleh menjadi tautan (server sudah menyaring; ini sabuk pengaman kedua). */
+export const safeHref = (url?: string): string | null => (url && /^https?:\/\/[A-Za-z0-9.-]+(\/|$)/.test(url) ? url : null);

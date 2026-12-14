@@ -19,6 +19,7 @@ const MAP: Record<string, LucideIcon> = {
   container: Box, compose: Layers, image: Package,
   worker: Cog, job: CalendarClock,
   antre: Hourglass, selesai: CircleCheck, installed: PackageCheck, monitoring: Activity, database: Database, developer: Code, productivity: ListChecks, network: Network, storage: HardDrive, media: Film, other: Package,
+  newver: Rocket, runtime: Boxes, app: LayoutGrid, tool: Wrench, lib: Layers, panel: ShieldCheck, outdated: RefreshCw, pinned: Lock, terpasang: PackageCheck,
   keamanan: ShieldCheck, proses: Cpu, disk: HardDrive, dns: Network, tailscale: Waypoints, docker: Boxes, uninstall: Trash2,
 };
 

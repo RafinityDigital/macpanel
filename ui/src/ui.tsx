@@ -165,7 +165,7 @@ export function statusTone(s: string): Tone {
   if (["ok", "jalan", "terpasang", "aktif", "running"].includes(s)) return "ok";
   if (["gagal", "timeout", "terputus", "error"].includes(s)) return "bad";
   if (["terjadwal", "antre"].includes(s)) return "info";
-  if (["berjalan", "tidak dimuat"].includes(s)) return "warn";
+  if (["berjalan", "tidak dimuat", "sebagian"].includes(s)) return "warn";
   return "mute";
 }
 

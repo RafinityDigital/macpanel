@@ -23,9 +23,9 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 | Kelola | Database | MariaDB, MySQL, PostgreSQL, Redis |
 | Kelola | Runtime | Versi PHP, ekstensi, Node, Go, Python |
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
-| Sistem | Sistem | Firewall dan port, proses, disk, DNS, Docker (lihat saja) |
+| Sistem | Sistem | Firewall dan port, proses, disk, paket Homebrew terpasang, DNS, Docker (lihat saja) |
 | Sistem | Backup | Jadwal, daftar arsip, pemulihan, pembersihan |
-| Sistem | Pembaruan | Pembaruan runtime, layanan, aplikasi npm, alat, dan pustaka (bertab) |
+| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka (bertab), dengan rencana sebelum konfirmasi |
 | Sistem | Aktivitas | Riwayat aksi |
 | Kelola | Docker | Container, image, dan proyek Compose (opsional, dipasang dari Aplikasi) |
 | Sistem | Pengaturan | Nama dan tema panel, kata sandi, 2FA, token API |
@@ -500,18 +500,31 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
 
 ## Pembaruan
-Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab menurut jenisnya:
+Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab dengan nama yang sama dengan menu samping:
 
 | Tab | Isi | Cara memperbarui |
 |---|---|---|
-| Runtime | PHP, Python, Node, Go, pnpm | Per paket. Berganti seri (misalnya PHP 8.5 ke 8.6) dianggap mayor dan tidak otomatis. |
-| Layanan | nginx, database, Redis, Apache, cloudflared, dan layanan lain yang dijalankan Homebrew | Per paket. Layanan direstart sebentar. Database ditetapkan (pin) dan tidak naik ke versi mayor tanpa Anda sadari. |
-| Aplikasi | Aplikasi npm seperti 9Router | Per aplikasi. Berkas `package.json` disimpan dulu, paket dipasang tanpa skrip instalasi, aplikasi direstart dan diuji. Bila tidak sehat, versi lama dikembalikan otomatis. Versi mayor (termasuk 0.5 ke 0.6 di seri 0.x) tetap bisa dipilih dengan peringatan: folder data aplikasi ikut dicadangkan dulu, dan saat rollback layanan dihentikan lalu paket serta datanya dikembalikan. |
-| Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, dan sejenisnya) | Per paket. |
-| Pustaka | Dependensi yang dipasang Homebrew otomatis karena program lain membutuhkannya | Sekaligus lewat satu tombol **Perbarui semua pustaka**. Yang berganti versi mayor dilewati. |
+| Versi baru | Seri baru runtime (misalnya Node 28, PHP 8.7) | Dipasang berdampingan; versi lama dan default tidak berubah. |
+| Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di halaman Runtime**. |
+| Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...) dan aplikasi npm seperti 9Router | Per paket. Layanan direstart sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di halaman Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
+| Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
+| Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. |
 | MacPanel | Ada commit baru untuk panel ini | Hanya pemberitahuan. Perbarui lewat `make deploy` di repo panel. |
 
-Tab **Semua** tidak memuat pustaka karena jumlahnya banyak dan tidak berdiri sendiri. Tab yang kosong tidak ditampilkan. Bila sebagian sumber gagal diperiksa (misalnya jaringan terputus), panel menyebutkannya di atas daftar.
+Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem → Terpasang**). Tab yang kosong tidak ditampilkan.
+
+**Pin** berarti paket ditahan di versinya dan tidak ikut naik sampai pin dilepas (dipakai untuk database). Bila sebuah pustaka dipakai paket yang di-pin, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket ter-pin yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (pin dilepas sebentar lalu dipasang lagi, selalu, juga saat gagal); bila belum ada, pustaka itu dilewati.
+
+Sebelum Anda mengonfirmasi, dialog menampilkan **rencana** dari `brew upgrade --dry-run`: paket yang diminta, paket lain yang ikut diperbarui Homebrew, pin yang dilepas sementara, layanan yang akan direstart, dan yang dilewati. Setelah pembaruan:
+
+- linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang di-pin hanya dilaporkan);
+- keg lama baru dibersihkan setelah semua sehat, jadi program yang masih memakai versi lama tidak rusak di tengah jalan;
+- layanan yang sedang berjalan dan ikut berubah direstart lewat jalur yang sama dengan halaman Aplikasi (config dengan alamat loopback, misalnya Mailpit dan Apache, tetap dipakai), lalu alamat dengarnya dibandingkan dengan sebelum upgrade. Bila melebar (misalnya dari 127.0.0.1 ke semua antarmuka), panel memulihkannya; bila tetap terbuka, layanan dihentikan;
+- status proses menjadi **ok**, **sebagian** (ada yang naik tetapi ada yang tertinggal, rusak, atau perlu dicek), atau **gagal** (tidak ada yang naik). Penilaian berdasarkan versi terpasang, bukan hanya kode keluar Homebrew.
+
+Config yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan config Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai config sendiri di luar folder Homebrew.
+
+Dari terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>`.
 
 Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password.
 
@@ -875,7 +888,9 @@ lab backup config                            # jadwal dan retensi
 lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
 lab backup dest status|set|clear              # tujuan offsite (--dir /Volumes/<disk>/...) dan kunci publik age (--age-recipient age1...)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major hanya npm (data dicadangkan)
+lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
+lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major untuk npm (data dicadangkan) dan alat CLI; kode keluar 3 = sebagian berhasil
+lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang (hanya baca)
 lab update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
 lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
 lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor

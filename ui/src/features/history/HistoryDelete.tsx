@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
 
 /** Status job yang dihitung gagal (sama dengan store.JobFailedStatuses di server). */
-export const FAILED_STATUSES = ["gagal", "timeout", "terputus"] as const;
+export const FAILED_STATUSES = ["gagal", "timeout", "terputus", "sebagian"] as const;
 
 export const isFailed = (s: string) => (FAILED_STATUSES as readonly string[]).includes(s);
 

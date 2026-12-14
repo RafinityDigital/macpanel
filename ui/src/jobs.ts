@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { get } from "./api";
 import { t } from "./i18n";
 
-export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus";
+export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus" | "sebagian";
 
 export interface TrackedJob {
   id: number;
