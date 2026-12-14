@@ -405,6 +405,8 @@ const ops: Record<string, string> = {
   "ops.up.skip.blocked": "used by pinned {names} and no rebuilt version is available yet",
   "ops.up.skip.major": "major version change, check manually",
   "ops.up.skip.pinned": "pinned",
+  "ops.up.skip.majorVia": "major version change, so it is not updated on its own. It is upgraded automatically when {names} is updated (Tools tab); the plan is shown before you confirm.",
+  "ops.up.libNone": "No libraries can be updated in bulk right now.",
   "ops.up.usedBy": "Used by {names}.",
   "ops.up.plan.err": "The plan could not be prepared: {msg}",
   "ops.up.plan.loading": "Preparing the plan (brew upgrade --dry-run)…",

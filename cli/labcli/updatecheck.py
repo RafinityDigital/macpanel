@@ -208,7 +208,7 @@ def lib_plan(rows):
     return ok, co, skipped
 
 
-DRY_HEAD = re.compile(r"^==> Would upgrade (\d+) (requested outdated packages?|outdated packages?|dependents?)\b")
+DRY_HEAD = re.compile(r"^==> Would upgrade (\d+) (requested outdated packages?|outdated packages?|dependents?|dependency|dependencies)\b")
 DRY_ROW = re.compile(r"^([a-z0-9][a-z0-9@._+/-]{0,80})\s+(\S+(?:,\s*\S+)*)\s+->\s+(\S+)")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -224,7 +224,9 @@ def parse_dry_run(text):
         ln = ANSI.sub("", raw).rstrip()
         m = DRY_HEAD.match(ln)
         if m:
-            sect = "dependents" if m.group(2).startswith("dependent") else "requested"
+            # 'dependent(s)' = pemakai yang ikut dibangun ulang; 'dependency/dependencies' = pustaka yang ditarik naik oleh
+            # paket yang diminta (mycli -> cryptography mayor). Keduanya berubah tanpa diminta, jadi tampil di bagian yang sama.
+            sect = "dependents" if m.group(2).startswith("dependen") else "requested"
             continue
         if re.match(r"^(Warning: )?Not upgrading \d+ pinned dependents?", ln):
             sect = "pinned"

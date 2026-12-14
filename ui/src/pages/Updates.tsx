@@ -196,6 +196,20 @@ function UsedBy({ names }: { names?: string[] }) {
   );
 }
 
+/** Pemakai pustaka yang sendiri punya pembaruan (bukan pustaka): memperbarui mereka ikut menaikkan pustaka itu. */
+function upgradableUsers(u: U, items: readonly U[]): string[] {
+  const outdated = new Set(items.filter((x) => x.kind !== "lib" && x.upgradable).map((x) => x.name));
+  const users = u.used_by ?? [];
+  return users.length > 0 && users.every((n) => outdated.has(n)) ? users : [];
+}
+
+function skipText(u: U, via: string[], t: ReturnType<typeof useT>): string {
+  const reason = skipReason(u);
+  if (reason === "major" && via.length > 0) return t("ops.up.skip.majorVia", { names: via.slice(0, 5).join(", ") });
+  const head = reason === "blocked" ? t("ops.up.skip.blocked", { names: (u.blocked_by ?? []).join(", ") }) : t(`ops.up.skip.${reason}`);
+  return u.used_by?.length ? `${head}. ${t("ops.up.usedBy", { names: u.used_by.slice(0, 5).join(", ") })}` : `${head}.`;
+}
+
 function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
   const t = useT();
   const libs = bulkLibs(items);
@@ -203,12 +217,16 @@ function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
   return (
     <div className="stack">
       <p className="small muted">{t("ops.up.libHint")}</p>
-      <div className="row">
-        <button className="btn btn-primary" onClick={onLibs} disabled={libs.ok.length === 0}>
-          {t("ops.up.libAll", { n: libs.ok.length })}
-        </button>
-        {libs.withPinned.length > 0 && <span className="small muted">{t("ops.up.libWithPinned", { names: libs.withPinned.join(", ") })}</span>}
-      </div>
+      {libs.ok.length > 0 ? (
+        <div className="row">
+          <button className="btn btn-primary" onClick={onLibs}>
+            {t("ops.up.libAll", { n: libs.ok.length })}
+          </button>
+          {libs.withPinned.length > 0 && <span className="small muted">{t("ops.up.libWithPinned", { names: libs.withPinned.join(", ") })}</span>}
+        </div>
+      ) : (
+        <p className="small muted">{t("ops.up.libNone")}</p>
+      )}
       {libs.ok.length > 0 && (
         <>
           <ListSearch lv={lv} label={t("ops.up.search")} hint={t("ops.up.searchHint")} />
@@ -247,8 +265,7 @@ function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
                     <span className="mono">{u.name}</span> <span className="mono small muted">{`${u.from} → ${u.to}`}</span>
                   </p>
                   <p className="small muted">
-                    {skipReason(u) === "blocked" ? t("ops.up.skip.blocked", { names: (u.blocked_by ?? []).join(", ") }) : t(`ops.up.skip.${skipReason(u)}`)}
-                    {u.used_by?.length ? `. ${t("ops.up.usedBy", { names: u.used_by.slice(0, 5).join(", ") })}` : "."}
+                    {skipText(u, upgradableUsers(u, items), t)}
                   </p>
                 </div>
                 <Notes u={u} />

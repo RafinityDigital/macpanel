@@ -405,6 +405,8 @@ const ops: Record<string, string> = {
   "ops.up.skip.blocked": "dipakai oleh {names} yang di-pin dan belum ada versi yang dibangun ulang",
   "ops.up.skip.major": "berganti versi mayor, perlu dicek manual",
   "ops.up.skip.pinned": "di-pin",
+  "ops.up.skip.majorVia": "berganti versi mayor, jadi tidak diperbarui sendiri. Ikut naik otomatis saat {names} diperbarui (tab Alat); rencananya tampil sebelum konfirmasi.",
+  "ops.up.libNone": "Tidak ada pustaka yang bisa diperbarui sekaligus saat ini.",
   "ops.up.usedBy": "Dipakai oleh {names}.",
   "ops.up.plan.err": "Rencana tidak bisa disusun: {msg}",
   "ops.up.plan.loading": "Menyusun rencana (brew upgrade --dry-run)…",

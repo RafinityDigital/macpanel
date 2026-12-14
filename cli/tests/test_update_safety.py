@@ -374,3 +374,11 @@ def test_update_brew_versions_uses_active_keg_while_cleanup_deferred(monkeypatch
     monkeypatch.setattr(services, "sh", lambda cmd, **kw: SimpleNamespace(stdout="mailpit 1.35.1 1.35.0\n", stderr="", returncode=0))
     monkeypatch.setattr(services.os.path, "realpath", lambda p: "/x/Cellar/mailpit/1.35.1")
     assert update.brew_versions() == {"mailpit": "1.35.1"}
+
+
+def test_dry_run_dependency_section_counts_as_extra_change():
+    """Regresi nyata: `brew upgrade --dry-run mycli` menarik cryptography 50 -> 51 (mayor) di bagian
+    '==> Would upgrade 1 dependency:'. Bagian itu dulu diabaikan sehingga rencana hanya menyebut mycli."""
+    out = uc.parse_dry_run("==> Would upgrade 1 dependency:\ncryptography 50.0.2_2 -> 51.0.1\n==> Would upgrade 1 requested outdated package\nmycli 2.32.1 -> 2.33.2 (104.3MB)\n")
+    assert [r["name"] for r in out["requested"]] == ["mycli"]
+    assert out["dependents"] == [{"name": "cryptography", "from": "50.0.2_2", "to": "51.0.1"}]
