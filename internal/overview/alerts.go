@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/roqianjas/macpanel/internal/auth"
 	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/exposure"
 	"github.com/roqianjas/macpanel/internal/hardware"
@@ -215,6 +216,9 @@ func computeAlerts(a *core.App) []Alert {
 	}
 	for _, f := range exposure.Findings(exposure.InputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
+	}
+	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a)) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
 	}
 	return nonNil(out)
 }

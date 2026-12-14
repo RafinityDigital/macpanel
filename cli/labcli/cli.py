@@ -385,6 +385,7 @@ def reg_dev(top):
     pxi.add_argument("kind", choices=["tor", "custom"])
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
     ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
+    ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")
     ti = ts.add_parser("install", help="rencana pemasangan (Homebrew + daemon sistem)")
     ti.add_argument("--apply", action="store_true", help="jalankan; tanpa ini hanya rencana")
     for act, hlp in (

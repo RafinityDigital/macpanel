@@ -43,6 +43,7 @@ const id: Record<string, string> = {
   "nav.updates": "Pembaruan",
   "nav.activity": "Aktivitas",
   "nav.settings": "Pengaturan",
+  "nav.security": "Keamanan",
   "nav.users": "Pengguna",
   "nav.docs": "Dokumentasi",
   "svc.state.running": "Berjalan",

@@ -52,7 +52,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 		return
 	}
 	if a.Locked(name, ip) {
-		a.Store.Audit(name, "login_locked", "", ip, a.Now())
+		a.Store.Audit(name, "login_locked", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.TooMany(w)
 		return
 	}
@@ -65,32 +65,32 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	}
 	if !ok {
 		a.Fail(name, ip)
-		a.Store.Audit(name, "login_fail", "password", ip, a.Now())
+		a.Store.Audit(name, "login_fail", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.WriteError(w, 401, "login gagal")
 		return
 	}
 	if !u.TOTPOn {
-		tok, full := a.Store.NewSession(u.ID, "full", a.Now())
+		tok, full := startSession(a, r, u.ID, "full", ip)
 		a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
 		a.Store.ClearAttempts("u:" + name)
-		a.Store.Audit(name, "login_ok_no2fa", "", ip, a.Now())
+		loginDone(a, r, name, "login_ok_no2fa", ip)
 		core.WriteJSON(w, 200, map[string]any{"ok": true, "no2fa": true, "csrf": full.CSRF})
 		return
 	}
 	if c, err := r.Cookie(store.TrustCookie); err == nil {
 		if nt, ok := a.Store.UseTrusted(c.Value, u.ID, a.Now()); ok {
-			tok, full := a.Store.NewSession(u.ID, "full", a.Now())
+			tok, full := startSession(a, r, u.ID, "full", ip)
 			a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
 			setTrust(a, w, nt, int(store.TrustTTL.Seconds()))
 			a.Store.ClearAttempts("u:" + name)
-			a.Store.Audit(name, "login_trusted", "", ip, a.Now())
+			loginDone(a, r, name, "login_trusted", ip)
 			core.WriteJSON(w, 200, map[string]any{"ok": true, "trusted": true, "csrf": full.CSRF})
 			return
 		}
 	}
-	tok, ss := a.Store.NewSession(u.ID, "pwd", a.Now())
+	tok, ss := startSession(a, r, u.ID, "pwd", ip)
 	a.SetCookie(w, tok, int(store.PwdTTL.Seconds()))
-	a.Store.Audit(name, "login_pwd_ok", "", ip, a.Now())
+	a.Store.Audit(name, "login_pwd_ok", core.UADetail(r.UserAgent()), ip, a.Now())
 	core.WriteJSON(w, 200, map[string]any{"need_totp": true, "csrf": ss.CSRF})
 }
 
@@ -122,21 +122,21 @@ func TOTP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 	}
 	ip := a.ClientIP(r)
 	if a.Locked(ss.User, ip) {
-		a.Store.Audit(ss.User, "totp_locked", "", ip, a.Now())
+		a.Store.Audit(ss.User, "totp_locked", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.TooMany(w)
 		return
 	}
 	if !verifyCode(a, ss, in.Code, ip) {
 		a.Fail(ss.User, ip)
-		a.Store.Audit(ss.User, "totp_fail", "", ip, a.Now())
+		a.Store.Audit(ss.User, "totp_fail", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.WriteError(w, 401, "kode salah")
 		return
 	}
 	a.Store.DelSession(ss.ID)
-	tok, full := a.Store.NewSession(ss.UserID, "full", a.Now()) // sesi baru: id berganti setelah naik tahap
+	tok, full := startSession(a, r, ss.UserID, "full", ip) // sesi baru: id berganti setelah naik tahap
 	a.Store.ClearAttempts("u:" + ss.User)
 	a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
-	a.Store.Audit(ss.User, "login_ok", "", ip, a.Now())
+	loginDone(a, r, ss.User, "login_ok", ip)
 	if in.Trust {
 		setTrust(a, w, a.Store.AddTrusted(ss.UserID, DeviceLabel(r.UserAgent()), a.Now()), int(store.TrustTTL.Seconds()))
 		a.Store.Audit(ss.User, "trust_add", "", ip, a.Now())
@@ -147,7 +147,7 @@ func TOTP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 func Logout(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	a.Store.DelSession(ss.ID)
 	a.SetCookie(w, "", -1)
-	a.Store.Audit(ss.User, "logout", "", a.ClientIP(r), a.Now())
+	a.Store.Audit(ss.User, "logout", core.UADetail(r.UserAgent()), a.ClientIP(r), a.Now())
 	core.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 

@@ -931,7 +931,7 @@ const system: Record<string, string> = {
   "system.yes": "Ya",
   "system.no": "Tidak",
   "system.name": "Nama",
-  "system.tab.sec": "Keamanan",
+  "system.tab.sec": "Firewall & port",
   "system.tab.proc": "Proses",
   "system.tab.disk": "Ruang dan memori",
   "system.tabs.aria": "Bagian sistem",

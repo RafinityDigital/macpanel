@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS conf_versions(id INTEGER PRIMARY KEY, site TEXT NOT N
 CREATE INDEX IF NOT EXISTS cv_site ON conf_versions(site, id);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, usr TEXT NOT NULL, action TEXT NOT NULL,
   detail TEXT NOT NULL, ip TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL);
-` + hooksSchema + trustSchema + settingsSchema
+` + hooksSchema + trustSchema + settingsSchema + loginSchema
 
 const (
 	IdleTTL   = 30 * time.Minute
@@ -111,6 +111,7 @@ func OpenStore(path string) (*Store, error) {
 		"ALTER TABLE jobs ADD COLUMN ended INTEGER NOT NULL DEFAULT 0",
 		HWMigrations[0], HWMigrations[1], HWMigrations[2], HWMigrations[3], HWMigrations[4],
 		HWMigrations[5], HWMigrations[6], HWMigrations[7], HWMigrations[8],
+		SessionMigrations[0], SessionMigrations[1],
 	} {
 		if _, err := db.Exec(m); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return nil, err

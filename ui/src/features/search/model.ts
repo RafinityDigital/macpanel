@@ -44,6 +44,7 @@ export const PAGES: Item[] = [
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login job activity"),
   page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel kata sandi 2fa totp notifikasi settings theme password language bahasa"),
+  page("p-keamanan", "#/keamanan", () => t("nav.security"), () => t("dev.search.h.keamanan"), "sesi login riwayat perangkat tepercaya keluarkan izin allowlist nginx tailnet gagal blokir sessions login history trusted devices revoke access"),
   page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer token api users accounts roles", true),
   page("p-dokumen", "#/dokumen", () => t("nav.docs"), () => t("dev.search.h.dokumen"), "docs bantuan panduan help documentation"),
 ];

@@ -160,3 +160,32 @@ def test_status_includes_self_info_from_same_call(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda argv, **k: types.SimpleNamespace(stdout=raw, returncode=0))
     s = T.status()
     assert s["tailnet"]["ip"] == "100.64.0.10" and s["tailnet"]["name"] == "mesin.tailx.ts.net" and s["tailnet"]["version"] == "1.9"
+
+
+TS_JSON = """{"BackendState":"Running","Self":{"HostName":"mini","DNSName":"mini.tail1.ts.net.","OS":"macOS","TailscaleIPs":["100.64.0.10","fd7a:115c:a1e0::a"],"Online":true,"PublicKey":"rahasia"},
+"Peer":{"k1":{"HostName":"Zeta","DNSName":"zeta.tail1.ts.net.","OS":"linux","TailscaleIPs":["100.64.0.30"],"Online":false},
+"k2":{"HostName":"alpha","DNSName":"alpha.tail1.ts.net.","OS":"iOS","TailscaleIPs":["100.64.0.20","fd7a:115c:a1e0::14"],"Online":true},
+"k3":{"HostName":"noip","TailscaleIPs":[]}, "k4":"bukan objek"}}"""
+
+
+def test_parse_devices_self_first_sorted_no_secrets():
+    d = T.parse_devices(TS_JSON)
+    assert [x["name"] for x in d] == ["mini", "alpha", "Zeta"]
+    assert d[0]["self"] and not d[1]["self"]
+    assert d[0]["dns"] == "mini.tail1.ts.net" and d[1]["ips"] == ["100.64.0.20", "fd7a:115c:a1e0::14"]
+    assert d[2]["online"] is False and d[1]["os"] == "iOS"
+    assert "rahasia" not in str(d)
+
+
+def test_parse_devices_rejects_unknown():
+    assert T.parse_devices("bukan json") is None
+    assert T.parse_devices('{"x":1}') is None
+    assert T.parse_devices('{"BackendState":"Stopped"}') == []
+
+
+def test_devices_reports_errors_as_json(monkeypatch):
+    monkeypatch.setattr("shutil.which", lambda *a, **k: "/bin/tailscale")
+    ok = T.devices(run=lambda *a, **k: types.SimpleNamespace(returncode=0, stdout=TS_JSON))
+    assert ok["error"] is None and len(ok["devices"]) == 3
+    bad = T.devices(run=lambda *a, **k: types.SimpleNamespace(returncode=1, stdout=""))
+    assert bad == {"devices": [], "error": "tailscale status gagal atau keluarannya tidak dikenal"}

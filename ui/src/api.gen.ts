@@ -56,6 +56,7 @@ export type GetPath =
   | "/api/me"
   | "/api/me/2fa"
   | "/api/me/devices"
+  | "/api/me/sessions"
   | "/api/me/tokens"
   | "/api/mem"
   | "/api/metrics"
@@ -69,6 +70,9 @@ export type GetPath =
   | "/api/redis/scan"
   | "/api/routes"
   | "/api/runtime"
+  | "/api/security/logins"
+  | "/api/security/new-logins"
+  | "/api/security/panel-access"
   | "/api/services"
   | `/api/services/${string}/logs`
   | "/api/settings"
@@ -192,6 +196,8 @@ export type PostPath =
   | "/api/me/lang"
   | "/api/me/password"
   | "/api/me/profile"
+  | "/api/me/sessions/revoke"
+  | "/api/me/sessions/revoke-others"
   | "/api/me/tokens"
   | "/api/me/tokens/revoke"
   | "/api/notify"
@@ -206,6 +212,8 @@ export type PostPath =
   | `/api/runtime/${string}/${string}/install`
   | `/api/runtime/${string}/${string}/remove`
   | `/api/runtime/${string}/${string}/use`
+  | "/api/security/new-logins/ack"
+  | "/api/security/panel-access"
   | `/api/services/${string}/autostart`
   | `/api/services/${string}/${string}`
   | "/api/settings"
@@ -290,12 +298,20 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/me/lang",
   "POST /api/me/password",
   "POST /api/me/profile",
+  "GET /api/me/sessions",
+  "POST /api/me/sessions/revoke",
+  "POST /api/me/sessions/revoke-others",
   "GET /api/me/tokens",
   "POST /api/me/tokens",
   "POST /api/me/tokens/revoke",
   "GET /api/notify",
   "POST /api/notify",
   "POST /api/notify/test",
+  "GET /api/security/logins",
+  "GET /api/security/new-logins",
+  "POST /api/security/new-logins/ack",
+  "GET /api/security/panel-access",
+  "POST /api/security/panel-access",
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
 ];

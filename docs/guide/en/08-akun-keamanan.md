@@ -7,7 +7,7 @@ The **Settings** menu (System group) contains:
 - **Style**: seven ready-made looks in Settings > Appearance: Studio (warm grey tool, one signal orange), Terakota (brown sidebar, clay accent), Laut Malam (navy and brass, monospaced numbers), Technical Paper (default, editorial), Workshop (bold, thick lines), Engine Room (instrument-like), and Frosted Glass (modern, soft). Each style has a light and a dark version. A style only changes colors, fonts, and shapes; the menu layout and functions do not change.
 - **Accent color**: choose from eight colors or your own. The color is adjusted automatically (darker or lighter) so text stays readable in the chosen style and mode, so any color is safe to use. The style, accent, and mode choices are saved in that device's browser only.
 - **Panel logo and favicon**: choose one of 17 icons (which follow the accent color) or upload your own image (PNG, JPG, or WebP, maximum 2 MB). The image is cropped square and scaled down to 128 px; SVG is not accepted. The logo appears in the side menu and on the login page, and the browser tab icon (favicon) changes with it. Saved in that device's browser only.
-- **Password**, **trusted devices**, **2FA**, and **API tokens** (see below).
+- **Password**, **2FA**, and **API tokens** (see below). Active sessions, sign-in history, and trusted devices are on the **Security** page.
 
 All of this can also be controlled from Terminal on this machine:
 ```
@@ -38,8 +38,30 @@ panel user passwd <nama>       # change the password; all sessions are revoked
 On a full login, tick **Trust this device**. That device then only needs a username and password for 30 days.
 - Each account has a maximum of 10 trusted devices.
 - A new session from a trusted device still asks for password re-verification for dangerous actions.
-- Revoke one or all devices in **Settings**. Changing the password or deleting the account revokes all of them.
+- Revoke one or all devices on the **Security** page. Changing the password or deleting the account revokes all of them.
 - Risk: a person who holds a trusted device and the password can sign in without a 2FA code until that device is revoked.
+
+## Security page
+The **Security** menu (System group) has four cards. Profile only links here.
+
+**Active sessions.** Every browser signed in to your account: browser and operating system (read from the User-Agent), the tailnet device name when the IP belongs to a known device, IP, sign-in time, and last activity. The session you are using is marked **This device** and cannot be signed out from the list; use **Sign out** in the profile menu. **Sign out** ends one other session, **Sign out all except this one** ends all of them. Both ask for your password again if you have not confirmed it in the last 15 minutes and are recorded in Activity (`session_revoke`, `session_revoke_others`). Values that are not recognized are shown as `-`, not guessed.
+
+**Sign-in history.** Records from the last 90 days of the audit trail: succeeded (password + 2FA, without 2FA, or trusted device), wrong password, wrong 2FA code, blocked after too many attempts, and signed out. Filter by result; the list loads 25 records at a time. Each row shows the time, result, account name tried, IP with the tailnet device name, and browser. Admins see all accounts, including account names that were tried but do not exist; read-only accounts see only their own history. Older records (from before this feature) have no browser data and show `-`.
+
+**Trusted devices.** As above: revoke one or all.
+
+**Devices allowed to open the panel** (admin only). Limits the panel to the checked tailnet devices; other devices on the tailnet get 403 from nginx. This Mac mini and local access (127.0.0.1, ::1) are always allowed. Safeguards:
+- The device you are using cannot be removed from the list (so you cannot lock yourself out), and the list cannot be empty.
+- Saving asks for your password again. The old file is kept as a dated backup in the nginx folder (latest 10), the new list is written atomically, then `nginx -t` and a reload run. If either fails, the old file is restored automatically.
+- Changes are recorded in Activity (`panel_access_set`, or `panel_access_enable` the first time it is turned on).
+- If the panel still uses the general tailnet restriction, the card shows **Not enabled**: every tailnet device is checked, and **Enable** replaces that restriction in the panel config with this list (with the same safeguards).
+- If the tailnet device list cannot be read, or the panel config is not recognized, the card only shows the state and changes nothing.
+- Addresses in the list that are not current tailnet devices (for example a device removed from the tailnet) are listed separately and can be kept or dropped.
+
+### Sign-in alerts
+Alerts appear under the **Alerts** button in the top bar and, when notifications are on, are sent to your phone:
+- **Repeated failed sign-ins**: 5 or more wrong passwords or 2FA codes within 15 minutes (all accounts). If any attempt was refused because of a lockout, the alert becomes important. It clears itself after 15 minutes without new attempts.
+- **Sign-in from a new device**: a successful sign-in from an IP the account has not used before. Only once per device; an account's first sign-in is the baseline, and earlier sign-ins in the audit trail count as known devices. Shown for 24 hours, or until you choose **This was me** on the Security page.
 
 ## Re-verification for dangerous actions
 Actions such as deleting a site or database, viewing credentials, changing configuration, and installing apps ask for your **password again**. Once it is correct, other actions go through without asking again for 15 minutes. Wrong guesses are subject to the same rate limiting as login. Delete actions also ask you to retype the name.

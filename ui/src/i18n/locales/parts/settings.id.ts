@@ -40,7 +40,6 @@ const id: Record<string, string> = {
   "settings.copyAll": "Salin semua",
   "settings.copyFail": "Gagal menyalin; salin manual.",
   "settings.creating": "Membuat…",
-  "settings.dev.current": " (perangkat ini)",
   "settings.dev.help": "Perangkat yang dicentang saat login hanya perlu kata sandi selama {days} hari. Aksi berbahaya (hapus, lihat kredensial, kloning) tetap meminta kata sandi ulang. Mengganti kata sandi mencabut semuanya.",
   "settings.dev.none": "Belum ada perangkat tepercaya. Centang \"Percayai perangkat ini\" saat login berikutnya.",
   "settings.dev.revokeAll": "Cabut semua",

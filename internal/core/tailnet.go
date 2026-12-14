@@ -1,0 +1,174 @@
+package core
+
+import (
+	"encoding/json"
+	"net"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/roqianjas/macpanel/internal/store"
+)
+
+// Perangkat di tailnet, dari `lab tailscale devices`. Dipakai untuk memberi nama pada IP sesi/login dan untuk
+// daftar perangkat yang boleh membuka panel. Hanya baca; hasilnya disimpan sebentar supaya halaman dan
+// peringatan tidak menjalankan lab tiap permintaan.
+
+type TailDevice struct {
+	Name   string   `json:"name"`
+	DNS    string   `json:"dns"`
+	OS     string   `json:"os"`
+	IPs    []string `json:"ips"`
+	Online bool     `json:"online"`
+	Self   bool     `json:"self"`
+}
+
+type TailnetSnap struct {
+	Devices []TailDevice
+	Err     string // kosong = terbaca
+}
+
+// TailnetTTL: umur maksimum daftar perangkat sebelum dibaca ulang.
+const TailnetTTL = 60 * time.Second
+
+const maxTailDevices = 200
+
+var tailV4, tailV6 = mustCIDR("100.64.0.0/10"), mustCIDR("fd7a:115c:a1e0::/48")
+
+func mustCIDR(s string) *net.IPNet {
+	_, n, err := net.ParseCIDR(s)
+	if err != nil {
+		panic(err)
+	}
+	return n
+}
+
+// IsTailnetIP: alamat di rentang Tailscale (100.64.0.0/10 atau fd7a:115c:a1e0::/48).
+func IsTailnetIP(s string) bool {
+	ip := net.ParseIP(s)
+	return ip != nil && (tailV4.Contains(ip) || tailV6.Contains(ip))
+}
+
+// IsTailnetNet: CIDR yang seluruhnya berada di rentang Tailscale.
+func IsTailnetNet(s string) bool {
+	ip, n, err := net.ParseCIDR(s)
+	if err != nil {
+		return false
+	}
+	ones, _ := n.Mask.Size()
+	if ip.To4() != nil {
+		return tailV4.Contains(ip) && ones >= 10
+	}
+	return tailV6.Contains(ip) && ones >= 48
+}
+
+type tailState struct {
+	mu   sync.Mutex
+	snap TailnetSnap
+	at   time.Time
+}
+
+// Tailnet mengembalikan daftar perangkat tailnet (paling lama TailnetTTL).
+func Tailnet(a *App) TailnetSnap {
+	st := Local[tailState](a, "tailnet")
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.at.IsZero() || a.Now().Sub(st.at) > TailnetTTL || a.Now().Before(st.at) {
+		st.snap, st.at = readTailnet(a), a.Now()
+	}
+	return st.snap
+}
+
+// ForgetTailnet membuang cache (tes, atau setelah perubahan yang perlu data segar).
+func ForgetTailnet(a *App) {
+	st := Local[tailState](a, "tailnet")
+	st.mu.Lock()
+	st.at = time.Time{}
+	st.mu.Unlock()
+}
+
+func readTailnet(a *App) TailnetSnap {
+	res := a.RunLabTimeout([]string{"tailscale", "devices"}, "", 15*time.Second)
+	if res.Code != 0 {
+		return TailnetSnap{Err: "daftar perangkat tailnet tidak terbaca"}
+	}
+	var in struct {
+		Devices []TailDevice `json:"devices"`
+		Error   *string      `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(res.Out), &in); err != nil {
+		return TailnetSnap{Err: "keluaran daftar perangkat tailnet tidak dikenal"}
+	}
+	if in.Error != nil && *in.Error != "" {
+		return TailnetSnap{Err: store.Clean(*in.Error, 120)}
+	}
+	return TailnetSnap{Devices: cleanDevices(in.Devices)}
+}
+
+// cleanDevices membatasi nilai dari lab sebelum dipakai di config nginx atau dikirim ke browser.
+func cleanDevices(in []TailDevice) []TailDevice {
+	out := []TailDevice{}
+	for _, d := range in {
+		if len(out) >= maxTailDevices {
+			break
+		}
+		ips := []string{}
+		for _, ip := range d.IPs {
+			if p := net.ParseIP(ip); p != nil && IsTailnetIP(ip) && len(ips) < 4 {
+				ips = append(ips, p.String())
+			}
+		}
+		if len(ips) == 0 {
+			continue
+		}
+		name, dns := SafeName(d.Name, 63), SafeName(strings.TrimSuffix(d.DNS, "."), 120)
+		// iOS melaporkan HostName "localhost"; nama MagicDNS (label pertama) lebih bermakna.
+		if label, _, _ := strings.Cut(dns, "."); label != "" && (name == "" || strings.EqualFold(name, "localhost")) {
+			name = label
+		}
+		if name == "" {
+			name = ips[0]
+		}
+		out = append(out, TailDevice{Name: name, DNS: dns, OS: SafeName(d.OS, 20), IPs: ips, Online: d.Online, Self: d.Self})
+	}
+	return out
+}
+
+// SafeName menyisakan huruf, angka, spasi, titik, garis bawah, dan tanda hubung (aman untuk komentar config dan UI).
+func SafeName(s string, n int) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 128 && (r == ' ' || r == '.' || r == '_' || r == '-' || (r >= '0' && r <= '9') || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+			b.WriteRune(r)
+		}
+	}
+	o := strings.TrimSpace(b.String())
+	if len(o) > n {
+		o = o[:n]
+	}
+	return o
+}
+
+// DeviceOf mencari perangkat pemilik IP; nil bila bukan IP tailnet yang dikenal.
+func (s TailnetSnap) DeviceOf(ip string) *TailDevice {
+	p := net.ParseIP(ip)
+	if p == nil {
+		return nil
+	}
+	for i := range s.Devices {
+		for _, x := range s.Devices[i].IPs {
+			if q := net.ParseIP(x); q != nil && q.Equal(p) {
+				return &s.Devices[i]
+			}
+		}
+	}
+	return nil
+}
+
+// NameOf: nama perangkat tailnet untuk IP, atau "" bila tidak dikenal.
+func (s TailnetSnap) NameOf(ip string) string {
+	if d := s.DeviceOf(ip); d != nil {
+		return d.Name
+	}
+	return ""
+}

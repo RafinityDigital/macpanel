@@ -931,7 +931,7 @@ const system: Record<string, string> = {
   "system.yes": "Yes",
   "system.no": "No",
   "system.name": "Name",
-  "system.tab.sec": "Security",
+  "system.tab.sec": "Firewall & ports",
   "system.tab.proc": "Processes",
   "system.tab.disk": "Space and memory",
   "system.tabs.aria": "System sections",

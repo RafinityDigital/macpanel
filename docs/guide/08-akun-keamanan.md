@@ -7,7 +7,7 @@ Menu **Pengaturan** (grup Sistem) memuat:
 - **Gaya**: tujuh tampilan siap pakai di Pengaturan > Tampilan: Studio (abu hangat ala perkakas, satu sinyal jingga), Terakota (sidebar cokelat, aksen tanah liat), Laut Malam (biru tua dan kuningan, angka mono), Kertas Teknis (bawaan, editorial), Bengkel (berani, garis tebal), Ruang Mesin (bernuansa instrumen), dan Kaca Dingin (modern, lembut). Setiap gaya punya versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
 - **Logo dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
-- **Kata sandi**, **perangkat tepercaya**, **2FA**, dan **Token API** (lihat di bawah).
+- **Kata sandi**, **2FA**, dan **Token API** (lihat di bawah). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
 
 Semuanya juga dapat dikendalikan dari Terminal mesin ini:
 ```
@@ -38,8 +38,30 @@ panel user passwd <nama>       # ganti kata sandi; semua sesi dicabut
 Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup memakai nama pengguna dan kata sandi selama 30 hari.
 - Setiap akun memiliki maksimum 10 perangkat tepercaya.
 - Sesi baru dari perangkat tepercaya tetap meminta verifikasi ulang kata sandi untuk aksi berbahaya.
-- Cabut satu atau semua perangkat di **Pengaturan**. Mengganti kata sandi atau menghapus akun mencabut semuanya.
+- Cabut satu atau semua perangkat di halaman **Keamanan**. Mengganti kata sandi atau menghapus akun mencabut semuanya.
 - Risiko: orang yang memegang perangkat tepercaya sekaligus kata sandi dapat masuk tanpa kode 2FA sampai perangkat itu dicabut.
+
+## Halaman Keamanan
+Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke sini.
+
+**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi (dibaca dari User-Agent), nama perangkat di tailnet bila IP-nya milik perangkat yang dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini** dan tidak bisa dikeluarkan dari daftar; gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir dan tercatat di Aktivitas (`session_revoke`, `session_revoke_others`). Nilai yang tidak dikenali ditampilkan `-`, tidak ditebak.
+
+**Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat tailnet, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
+
+**Perangkat tepercaya.** Sama seperti di atas: cabut satu atau semua.
+
+**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac mini ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
+- Perangkat yang sedang Anda pakai tidak bisa dicabut dari daftar (supaya tidak terkunci), dan daftar tidak boleh kosong.
+- Menyimpan meminta kata sandi ulang. Berkas lama disimpan sebagai cadangan bertanggal di folder nginx (10 terbaru), daftar baru ditulis atomik, lalu `nginx -t` dan reload dijalankan. Bila salah satunya gagal, berkas lama dipulihkan otomatis.
+- Perubahan tercatat di Aktivitas (`panel_access_set`, atau `panel_access_enable` saat pertama diaktifkan).
+- Bila panel masih memakai pembatas tailnet umum, kartu berstatus **Belum aktif**: semua perangkat tailnet tercentang, dan tombol **Aktifkan** mengganti pembatas di config panel dengan daftar ini (dengan penjagaan yang sama).
+- Bila daftar perangkat tailnet tidak terbaca, atau config panel tidak dikenali, kartu hanya menampilkan keadaan dan tidak mengubah apa pun.
+- Alamat di daftar yang bukan perangkat tailnet saat ini (mis. perangkat yang sudah dihapus dari tailnet) tampil terpisah dan bisa dipertahankan atau dibuang.
+
+### Peringatan login
+Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi aktif, dikirim ke ponsel:
+- **Percobaan login gagal berulang**: 5 atau lebih kata sandi atau kode 2FA salah dalam 15 menit (semua akun). Bila ada percobaan yang ditolak karena terkunci, peringatannya menjadi penting. Hilang sendiri setelah 15 menit tanpa percobaan baru.
+- **Login dari perangkat baru**: login berhasil dari IP yang belum pernah dipakai akun itu. Hanya sekali per perangkat; login pertama sebuah akun menjadi patokan, dan riwayat login lama dari jejak audit dihitung sebagai perangkat yang sudah dikenal. Tampil 24 jam, atau sampai Anda memilih **Ini saya** di halaman Keamanan.
 
 ## Verifikasi ulang untuk aksi berbahaya
 Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigurasi, dan memasang aplikasi meminta **kata sandi ulang**. Setelah benar, aksi lain berlaku tanpa bertanya lagi selama 15 menit. Tebakan salah kena pembatasan yang sama dengan login. Aksi penghapusan juga meminta Anda mengetik ulang nama.

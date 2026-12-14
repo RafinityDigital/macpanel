@@ -24,6 +24,7 @@ import (
 	"github.com/roqianjas/macpanel/internal/jobs"
 	"github.com/roqianjas/macpanel/internal/netmon"
 	"github.com/roqianjas/macpanel/internal/overview"
+	"github.com/roqianjas/macpanel/internal/panelaccess"
 	"github.com/roqianjas/macpanel/internal/phpruntime"
 	"github.com/roqianjas/macpanel/internal/redis"
 	"github.com/roqianjas/macpanel/internal/services"
@@ -150,6 +151,14 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/me/devices", Level: core.Full, H: auth.Devices},
 		{Method: "GET", Path: "/api/docs", Level: core.Full, H: docs.Docs},
 		{Method: "POST", Path: "/api/me/devices/revoke", Level: core.Full, H: auth.DeviceRevoke},
+		{Method: "GET", Path: "/api/me/sessions", Level: core.Full, H: auth.Sessions},
+		{Method: "POST", Path: "/api/me/sessions/revoke", Level: core.Full, H: auth.SessionRevoke},
+		{Method: "POST", Path: "/api/me/sessions/revoke-others", Level: core.Full, H: auth.SessionRevokeOthers},
+		{Method: "GET", Path: "/api/security/logins", Level: core.Full, H: auth.LoginHistory},
+		{Method: "GET", Path: "/api/security/new-logins", Level: core.Full, H: auth.NewLogins},
+		{Method: "POST", Path: "/api/security/new-logins/ack", Level: core.Full, H: auth.NewLoginAck},
+		{Method: "GET", Path: "/api/security/panel-access", Level: core.Full, H: panelaccess.Status},
+		{Method: "POST", Path: "/api/security/panel-access", Level: core.Full, H: panelaccess.Apply},
 		{Method: "GET", Path: "/api/sys/procs", Level: core.Full, H: system.SysProcs},
 		{Method: "POST", Path: "/api/sys/kill", Level: core.Full, H: system.SysKill},
 		{Method: "GET", Path: "/api/sys/disk", Level: core.Full, H: system.SysDisk},

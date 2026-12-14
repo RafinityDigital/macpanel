@@ -1149,3 +1149,26 @@ tr.row-off td { color: var(--muted); }
 .docker-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .stop-list { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
 
+/* Halaman Keamanan: nama + chip dalam satu baris, IP selalu di bawah nama perangkat, daftar centang perangkat. */
+.stack-tight { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
+.sec-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-weight: 600; }
+.sec-where { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sec-dev { font-weight: 600; overflow-wrap: anywhere; }
+.sec-tbl td.nowrap { white-space: nowrap; }
+.sec-fs { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sec-fs:disabled .check { cursor: default; opacity: .7; }
+.sec-pick .check { align-items: flex-start; width: 100%; padding: var(--s1) 0; }
+.sec-pick .check input { margin-top: 2px; }
+.sec-fixed { cursor: default; }
+.sec-lock { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; margin: 5px 3px 0 4px; color: var(--muted); }
+.sec-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+.sec-foot > p { margin: 0; flex: 1 1 260px; }
+.sec-names { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-weight: 600; }
+.sec-link { justify-content: space-between; }
+.sec-link > p { margin: 0; flex: 1 1 260px; }
+@media (max-width: 760px) {
+  .tbl.sec-tbl { min-width: 0; margin-inline: 0; width: 100%; }
+  .sec-tbl .sec-where { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+  .sec-tbl td.cell-end:empty { display: none; }
+  .sec-foot .row-end { width: 100%; } .sec-foot .row-end .btn { flex: 1 1 auto; }
+}

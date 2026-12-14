@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
 import { UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { Skeleton, Alert, Chip, Field, Modal, statusTone } from "./ui";
@@ -19,6 +19,7 @@ import Profile from "./pages/Profile";
 import Settings, { TwoFactor } from "./pages/Settings";
 import Users from "./pages/Users";
 import Account from "./pages/Account";
+import Security from "./pages/Security";
 import Docs from "./pages/Docs";
 import { dismissJob, elapsedSec, fmtDur, isActive, lastLine, syncActiveJobs, useTrackedJobs } from "./jobs";
 import Overview from "./pages/Overview";
@@ -225,7 +226,7 @@ interface NavItem {
 const GROUPS: { tk: Key; items: NavItem[] }[] = [
   { tk: "nav.overview.group", items: [{ id: "ringkasan", tk: "nav.overview", icon: LayoutDashboard }, { id: "pantau", tk: "nav.monitor", icon: Activity }] },
   { tk: "nav.manage.group", items: [{ id: "website", tk: "nav.websites", icon: Globe }, { id: "aplikasi", tk: "nav.apps", icon: Server }, { id: "database", tk: "nav.databases", icon: Database }, { id: "runtime", tk: "nav.runtimes", icon: Boxes }, { id: "docker", tk: "nav.docker", icon: Container }, { id: "tugas", tk: "nav.tasks", icon: Timer }] },
-  { tk: "nav.system.group", items: [{ id: "sistem", tk: "nav.system", icon: ShieldCheck }, { id: "backup", tk: "nav.backup", icon: DatabaseBackup }, { id: "pembaruan", tk: "nav.updates", icon: Download }, { id: "aktivitas", tk: "nav.activity", icon: History }, { id: "pengaturan", tk: "nav.settings", icon: SettingsIcon }, { id: "pengguna", tk: "nav.users", icon: UsersIcon }, { id: "dokumen", tk: "nav.docs", icon: BookOpen }] },
+  { tk: "nav.system.group", items: [{ id: "sistem", tk: "nav.system", icon: ShieldCheck }, { id: "backup", tk: "nav.backup", icon: DatabaseBackup }, { id: "pembaruan", tk: "nav.updates", icon: Download }, { id: "aktivitas", tk: "nav.activity", icon: History }, { id: "pengaturan", tk: "nav.settings", icon: SettingsIcon }, { id: "keamanan", tk: "nav.security", icon: KeyRound }, { id: "pengguna", tk: "nav.users", icon: UsersIcon }, { id: "dokumen", tk: "nav.docs", icon: BookOpen }] },
 ];
 const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string }];
 
@@ -273,6 +274,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "pembaruan": return <Updates />;
       case "aktivitas": return <ActivityPage />;
       case "pengaturan": return <Settings />;
+      case "keamanan": return <Security />;
       case "pengguna": return <Users />;
       case "profil": return <Profile />;
       case "dokumen": return <Docs sub={route.sub} />;

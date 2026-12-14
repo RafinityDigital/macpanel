@@ -40,7 +40,6 @@ const en: Record<string, string> = {
   "settings.copyAll": "Copy all",
   "settings.copyFail": "Copy failed; copy it manually.",
   "settings.creating": "Creating…",
-  "settings.dev.current": " (this device)",
   "settings.dev.help": "Devices ticked at sign-in only need a password for {days} days. Dangerous actions (delete, view credentials, clone) still ask for your password again. Changing your password revokes them all.",
   "settings.dev.none": "No trusted devices yet. Tick \"Trust this device\" at your next sign-in.",
   "settings.dev.revokeAll": "Revoke all",

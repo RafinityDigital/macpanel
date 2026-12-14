@@ -10,9 +10,9 @@ import (
 // Setiap kode temuan yang dikirim server harus punya terjemahan judul (.t) dan rincian (.d) di kedua bahasa UI;
 // tanpa ini peringatan jatuh ke teks Indonesia di antarmuka English.
 func TestEveryFindingCodeHasUITranslations(t *testing.T) {
-	re := regexp.MustCompile(`"((?:hw|net|exposure)\.[a-z]+(?:\.[a-z]+)*)"`)
+	re := regexp.MustCompile(`"((?:hw|net|exposure|login)\.[a-z]+(?:\.[a-z]+)*)"`)
 	codes := map[string]bool{}
-	for _, f := range []string{"../hardware/findings.go", "../netmon/netmon.go", "../exposure/exposure.go"} {
+	for _, f := range []string{"../hardware/findings.go", "../netmon/netmon.go", "../exposure/exposure.go", "../auth/loginalerts.go"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

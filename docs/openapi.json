@@ -2286,6 +2286,42 @@
         "x-token": false
       }
     },
+    "/api/me/sessions": {
+      "get": {
+        "operationId": "get_api_me_sessions",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/me/sessions/revoke": {
+      "post": {
+        "operationId": "post_api_me_sessions_revoke",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/me/sessions/revoke-others": {
+      "post": {
+        "operationId": "post_api_me_sessions_revoke_others",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/me/tokens": {
       "get": {
         "operationId": "get_api_me_tokens",
@@ -2730,6 +2766,64 @@
         },
         "x-level": "full",
         "x-token": true
+      }
+    },
+    "/api/security/logins": {
+      "get": {
+        "operationId": "get_api_security_logins",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/security/new-logins": {
+      "get": {
+        "operationId": "get_api_security_new_logins",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/security/new-logins/ack": {
+      "post": {
+        "operationId": "post_api_security_new_logins_ack",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/security/panel-access": {
+      "get": {
+        "operationId": "get_api_security_panel_access",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      },
+      "post": {
+        "operationId": "post_api_security_panel_access",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
       }
     },
     "/api/services": {

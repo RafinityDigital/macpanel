@@ -1,0 +1,61 @@
+import { useState } from "react";
+import { errText, fmtTime, get, post } from "../../api";
+import { Alert, Card, Chip, State, useLoad } from "../../ui";
+import { useT } from "../../i18n";
+
+interface Device {
+  id: number;
+  label: string;
+  created: number;
+  last_used: number;
+  expires: number;
+  current: boolean;
+}
+
+/** Perangkat tepercaya (dipindah dari halaman Profil; API tetap /api/me/devices). */
+export default function TrustedDevicesCard() {
+  const t = useT();
+  const q = useLoad(() => get<{ devices: Device[]; days: number }>("/api/me/devices"));
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const revoke = async (body: { id?: number; all?: boolean }) => {
+    setErr("");
+    setBusy(true);
+    try {
+      await post("/api/me/devices/revoke", body);
+      await q.reload();
+    } catch (x) {
+      setErr(errText(x));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const list = q.data?.devices ?? [];
+  return (
+    <Card title={t("settings.dev.title")} action={list.length > 1 ? <button type="button" className="btn" disabled={busy} onClick={() => void revoke({ all: true })}>{t("settings.dev.revokeAll")}</button> : undefined}>
+      <div className="stack">
+        <p className="small muted">{t("settings.dev.help", { days: q.data?.days ?? 30 })}</p>
+        {err && <Alert tone="bad">{err}</Alert>}
+        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyText={t("settings.dev.none")}>
+          <ul className="list">
+            {list.map((d) => (
+              <li key={d.id} className="list-row">
+                <span className="stack-tight">
+                  <span className="sec-name">
+                    {d.label}
+                    {d.current && <Chip tone="info">{t("sec.thisDevice")}</Chip>}
+                  </span>
+                  <span className="small muted">{t("settings.dev.times", { used: fmtTime(d.last_used), until: fmtTime(d.expires) })}</span>
+                </span>
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void revoke({ id: d.id })}>
+                  {t("settings.revoke")}
+                  <span className="sr"> {d.label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </State>
+      </div>
+    </Card>
+  );
+}

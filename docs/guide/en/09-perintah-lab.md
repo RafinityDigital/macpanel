@@ -283,6 +283,7 @@ Memory: macOS uses free RAM as a file cache, so a high "used" figure does not ne
 The panel and remote SSH are reached through the tailnet, so Tailscale is treated separately from levels 1-3.
 
 - `lab tailscale status`: installed or not, system daemon, and tailnet status. Read-only.
+- `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
 - `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to the tailnet (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
 - `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves the tailnet without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through the tailnet unless `--allow-remote-cut` is given.
 - Logging in to the tailnet (`tailscale up`) opens a browser and is never run automatically.

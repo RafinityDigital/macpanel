@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { errText, fmtTime, get, post } from "../api";
-import { Alert, Card, Field, State, useLoad } from "../ui";
+import { ShieldCheck } from "lucide-react";
+import { errText, post } from "../api";
+import { Alert, Card, Field } from "../ui";
 import { useT } from "../i18n";
 
 export default function Account({ forced, onDone }: { forced?: boolean; onDone?: () => void } = {}) {
@@ -30,7 +31,7 @@ export default function Account({ forced, onDone }: { forced?: boolean; onDone?:
   };
   return (
     <div className="stack">
-    {!forced && <Devices />}
+    {!forced && <SecurityLink />}
     <Card title={t("settings.acct.pwTitle")}>
       <form onSubmit={submit} className="stack" autoComplete="off">
         <p className="small muted">{t("settings.acct.pwHelp")}</p>
@@ -50,47 +51,18 @@ export default function Account({ forced, onDone }: { forced?: boolean; onDone?:
   );
 }
 
-interface Device { id: number; label: string; created: number; last_used: number; expires: number; current: boolean }
 
-function Devices() {
+/** Sesi aktif, riwayat login, dan perangkat tepercaya pindah ke halaman Keamanan; Profil hanya menautkan. */
+function SecurityLink() {
   const t = useT();
-  const q = useLoad(() => get<{ devices: Device[]; days: number }>("/api/me/devices"));
-  const [err, setErr] = useState("");
-  const revoke = async (body: { id?: number; all?: boolean }) => {
-    setErr("");
-    try {
-      await post("/api/me/devices/revoke", body);
-      q.reload();
-    } catch (x) {
-      setErr(errText(x));
-    }
-  };
-  const list = q.data?.devices ?? [];
   return (
-    <Card title={t("settings.dev.title")} action={list.length > 0 ? <button className="btn" onClick={() => revoke({ all: true })}>{t("settings.dev.revokeAll")}</button> : undefined}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
-        <div className="stack">
-          <p className="small muted">{t("settings.dev.help", { days: q.data?.days ?? 30 })}</p>
-          {err && <Alert tone="bad">{err}</Alert>}
-          {list.length === 0 ? (
-            <p className="small muted">{t("settings.dev.none")}</p>
-          ) : (
-            <ul className="list">
-              {list.map((d) => (
-                <li key={d.id} className="list-row">
-                  <span>
-                    {d.label}
-                    {d.current ? t("settings.dev.current") : ""}
-                    <br />
-                    <span className="small muted">{t("settings.dev.times", { used: fmtTime(d.last_used), until: fmtTime(d.expires) })}</span>
-                  </span>
-                  <button className="btn" onClick={() => revoke({ id: d.id })}>{t("settings.revoke")}</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </State>
+    <Card title={t("sec.link.title")}>
+      <div className="row sec-link">
+        <p className="small muted">{t("sec.link.body")}</p>
+        <a className="btn" href="#/keamanan">
+          <ShieldCheck size={16} aria-hidden="true" /> {t("sec.link.open")}
+        </a>
+      </div>
     </Card>
   );
 }

@@ -84,9 +84,64 @@ def plan_service(env, act):
     return [step(0, "ts", "sudo", words[act], argv=[brew, "services", act, TS_FORMULA])]
 
 
+def parse_devices(text):
+    """Murni. Keluaran `tailscale status --json` -> perangkat di tailnet (mesin ini dulu), atau None bila bukan JSON yang dikenal.
+
+    Hanya nama, nama DNS, OS, IP Tailscale, dan status online; kunci, endpoint, dan lalu lintas tidak ikut."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("BackendState"), str):
+        return None
+
+    def one(p, me):
+        if not isinstance(p, dict):
+            return None
+        ips = [x for x in (p.get("TailscaleIPs") or []) if isinstance(x, str)][:4]
+        if not ips:
+            return None
+        return {
+            "name": str(p.get("HostName") or "")[:63],
+            "dns": str(p.get("DNSName") or "").rstrip(".")[:120],
+            "os": str(p.get("OS") or "")[:20],
+            "ips": ips,
+            "online": p.get("Online") is True,
+            "self": me,
+        }
+
+    out = [one(d.get("Self"), True)]
+    peers = d.get("Peer") if isinstance(d.get("Peer"), dict) else {}
+    out += sorted((x for x in (one(p, False) for p in peers.values()) if x), key=lambda x: x["name"].lower())
+    return [x for x in out if x][:200]
+
+
+def devices(run=None):
+    """`lab tailscale devices`: daftar perangkat tailnet untuk panel (nama perangkat pada IP sesi dan daftar izin panel)."""
+    import shutil
+    import subprocess
+
+    from labcli.netcheck import ENV, TS_FALLBACK
+
+    exe = shutil.which("tailscale", path=ENV.get("PATH")) or (TS_FALLBACK if os.access(TS_FALLBACK, os.X_OK) else None)
+    if not exe:
+        return {"devices": [], "error": "tailscale tidak ditemukan"}
+    try:
+        r = (run or subprocess.run)([exe, "status", "--json"], env=ENV, capture_output=True, text=True, timeout=8)
+    except subprocess.TimeoutExpired:
+        return {"devices": [], "error": "tailscale status timeout"}
+    got = parse_devices(r.stdout) if r.returncode == 0 else None
+    if got is None:
+        return {"devices": [], "error": "tailscale status gagal atau keluarannya tidak dikenal"}
+    return {"devices": got, "error": None}
+
+
 def tailscale_cmd(a):
     if a.tact == "status":
         print(json.dumps(status()))
+        return None
+    if a.tact == "devices":
+        print(json.dumps(devices()))
         return None
     env = detect()
     if a.tact in ("start", "stop", "restart", "down"):

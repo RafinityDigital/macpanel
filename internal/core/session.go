@@ -11,7 +11,7 @@ import (
 // tokenAllowed: rute yang tidak pernah boleh dipanggil dengan token.
 func TokenAllowed(method, path string) bool {
 	switch {
-	case strings.HasPrefix(path, "/api/auth/"), strings.HasPrefix(path, "/api/me/"):
+	case strings.HasPrefix(path, "/api/auth/"), strings.HasPrefix(path, "/api/me/"), strings.HasPrefix(path, "/api/security/"):
 		return false
 	case strings.HasSuffix(path, "/creds"), strings.HasSuffix(path, "/env"):
 		return false
@@ -148,5 +148,6 @@ func mustChangeOK(p string) bool {
 
 // viewerSelfService: satu-satunya penulisan yang boleh dilakukan akun hanya-baca, semuanya hanya menyangkut akunnya sendiri.
 func viewerSelfService(p string) bool {
-	return p == "/api/auth/logout" || p == "/api/auth/stepup" || p == "/api/me/password" || strings.HasPrefix(p, "/api/me/2fa/") || p == "/api/me/devices/revoke"
+	return p == "/api/auth/logout" || p == "/api/auth/stepup" || p == "/api/me/password" || strings.HasPrefix(p, "/api/me/2fa/") || p == "/api/me/devices/revoke" ||
+		p == "/api/me/sessions/revoke" || p == "/api/me/sessions/revoke-others" || p == "/api/security/new-logins/ack"
 }
