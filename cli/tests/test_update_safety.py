@@ -382,3 +382,25 @@ def test_dry_run_dependency_section_counts_as_extra_change():
     out = uc.parse_dry_run("==> Would upgrade 1 dependency:\ncryptography 50.0.2_2 -> 51.0.1\n==> Would upgrade 1 requested outdated package\nmycli 2.32.1 -> 2.33.2 (104.3MB)\n")
     assert [r["name"] for r in out["requested"]] == ["mycli"]
     assert out["dependents"] == [{"name": "cryptography", "from": "50.0.2_2", "to": "51.0.1"}]
+
+
+def test_mise_attestation_failure_suggests_updating_mise():
+    """Regresi nyata: mise 2026.11.14 menolak pnpm 12.29 (identitas penandatangan baru). Saran harus muncul."""
+    err = "mise ERROR Failed to install aqua:pnpm/pnpm@latest: GitHub artifact attestations verification failed: Verification failed"
+    assert "Perbarui mise dulu" in update.mise_hint(err)
+    assert update.mise_hint("mise ERROR network timeout") == ""
+    assert update.mise_hint("") == ""
+
+
+def test_mise_apply_prints_hint_only_on_failure(monkeypatch, capsys):
+    err = "GitHub artifact attestations verification failed"
+    monkeypatch.setattr(update, "stream_tee", lambda cmd: (1, err))
+    with pytest.raises(SystemExit) as ex:
+        update.apply(SimpleNamespace(target="mise:pnpm", dry_run=False, allow_pinned=False, allow_major=False))
+    assert ex.value.code == 1
+    assert "Perbarui mise dulu" in capsys.readouterr().out
+    monkeypatch.setattr(update, "stream_tee", lambda cmd: (0, err))
+    with pytest.raises(SystemExit) as ex:
+        update.apply(SimpleNamespace(target="mise:pnpm", dry_run=False, allow_pinned=False, allow_major=False))
+    assert ex.value.code == 0
+    assert "Perbarui mise dulu" not in capsys.readouterr().out

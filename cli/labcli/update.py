@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 import urllib.error
@@ -450,6 +451,32 @@ def apply_newver(a, t):
     die("sumber versi baru tidak dikenal")
 
 
+MISE_ATTEST = re.compile(r"attestations? verification failed", re.I)
+
+
+def mise_hint(text):
+    """Saran untuk kegagalan mise yang dikenal. Verifikasi tanda tangan rilis gagal biasanya karena proyeknya mengganti
+    identitas penandatangan (mis. pnpm pindah ke rilis GitHub yang ditandatangani dotcom.releases.github.com) dan mise
+    versi lama belum mengenalinya. Solusinya memperbarui mise, BUKAN mematikan verifikasi."""
+    if MISE_ATTEST.search(text or ""):
+        return "SARAN: verifikasi tanda tangan rilis ditolak oleh mise versi ini. Perbarui mise dulu (Pembaruan > Alat > mise, atau: lab update apply mise), lalu ulangi. Jangan mematikan verifikasi."
+    return ""
+
+
+def stream_tee(cmd):
+    """Seperti stream(), tetapi keluaran juga dikumpulkan (maks 64 KB terakhir) supaya pesan galat bisa dikenali."""
+    p = subprocess.Popen(cmd, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    tail = []
+    size = 0
+    for ln in p.stdout:
+        sys.stdout.write(ln)
+        tail.append(ln)
+        size += len(ln)
+        while size > 65536 and tail:
+            size -= len(tail.pop(0))
+    return p.wait(), "".join(tail)
+
+
 def apply_pin(a):
     name, on = a.target, not a.off
     if not re.fullmatch(r"[a-z0-9][a-z0-9@._+-]{0,59}", name):
@@ -478,7 +505,11 @@ def apply(a):
         if a.dry_run:
             print("dry-run:", MISE, "upgrade", tool)
             return
-        sys.exit(stream([MISE, "upgrade", tool]))
+        rc, text = stream_tee([MISE, "upgrade", tool])
+        hint = mise_hint(text) if rc else ""
+        if hint:
+            print(hint)
+        sys.exit(rc)
     if not re.fullmatch(r"[a-z0-9@._+-]+", t):
         die("nama formula tidak valid")
     items, _ = collect_brew()
