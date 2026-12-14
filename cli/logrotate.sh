@@ -7,6 +7,7 @@ export PATH=/opt/homebrew/bin:$PATH
 LIMIT_KB=${LIMIT_KB:-5120}; KEEP=${KEEP:-5}
 LOGS=(
   /opt/homebrew/var/log/nginx/access.log
+  /opt/homebrew/var/log/nginx/panel-timing.log
   /opt/homebrew/var/log/nginx/error.log
   /opt/homebrew/var/log/netdata/collector.log
   /opt/homebrew/var/log/netdata/daemon.log

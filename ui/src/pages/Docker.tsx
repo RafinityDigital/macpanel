@@ -29,11 +29,13 @@ const ctrFacets = (): Facet<Ctr>[] => [
 export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const t = useT();
   const ov = usePoll(() => get<Ov>("/api/docker"), 6000);
-  const stats = usePoll(() => (ov.data?.status.running ? get<{ stats: Stat[] }>("/api/docker/stats") : Promise.resolve({ stats: [] })), 15000, [ov.data?.status.running]);
   const svc = useServices();
   const auto = svc.data?.services.find((s) => s.id === "docker")?.autostart ?? null;
   const [autoBusy, setAutoBusy] = useState(false);
   const [tab, setTab] = useState("apps");
+  // docker stats butuh ~2 detik per panggilan: hanya diminta saat tab Container terbuka, tiap 30 detik.
+  const wantStats = !!ov.data?.status.running && tab === "container";
+  const stats = usePoll(() => (wantStats ? get<{ stats: Stat[] }>("/api/docker/stats") : Promise.resolve({ stats: [] })), 30000, [wantStats]);
   const [cf, setCf] = useState("all");
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [logOf, setLogOf] = useState<{ title: string; url: GetUrl } | null>(null);

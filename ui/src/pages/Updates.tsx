@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { trackJob } from "../jobs";
@@ -16,7 +16,17 @@ interface Resp {
 
 export default function Updates() {
   const t = useT();
-  const { data, error, loading, reload } = useLoad(() => get<Resp>("/api/updates"));
+  // Server menyimpan hasil cek 30 menit; tombol Cek sekarang dan selesai memperbarui meminta cek segar (?fresh=1).
+  const fresh = useRef(false);
+  const { data, error, loading, reload } = useLoad(() => {
+    const f = fresh.current;
+    fresh.current = false;
+    return get<Resp>(f ? "/api/updates?fresh=1" : "/api/updates");
+  });
+  const recheck = () => {
+    fresh.current = true;
+    void reload();
+  };
   const [tab, setTab] = useState<Tab>("all");
   const [pick, setPick] = useState<U | "libs" | null>(null);
   const [pin, setPin] = useState<U | null>(null);
@@ -30,7 +40,7 @@ export default function Updates() {
         title={t("nav.updates")}
         desc={t("ops.up.desc")}
         action={
-          <button className="btn" onClick={reload} disabled={loading}>
+          <button className="btn" onClick={recheck} disabled={loading}>
             <RefreshCw size={18} aria-hidden="true" className={loading ? "spin" : ""} />
             {loading ? t("ops.checking") : t("ops.up.recheck")}
           </button>
@@ -44,8 +54,8 @@ export default function Updates() {
           {data && <p className="small muted">{t("ops.up.checked", { time: fmtTime(data.checked), pins: data.pins.length ? data.pins.join(", ") : t("ops.none") })}</p>}
         </State>
       </Card>
-      {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} onDone={reload} />}
-      {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={reload} />}
+      {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} onDone={recheck} />}
+      {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={recheck} />}
     </>
   );
 }

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/store"
@@ -78,7 +80,35 @@ func ParseCheck(out string) (Check, error) {
 
 var formulaRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,59}$`)
 
+// CheckTTL: hasil cek pembaruan dipakai ulang selama ini. Cek butuh jaringan (brew, npm) dan beberapa detik,
+// padahal daftar pembaruan jarang berubah dalam hitungan menit. ?fresh=1 (tombol Cek sekarang) selalu memeriksa ulang.
+const CheckTTL = 30 * time.Minute
+
+type checkCache struct {
+	mu   sync.Mutex
+	body map[string]any
+	at   time.Time
+}
+
+// ForgetCheck membuang hasil tersimpan (dipanggil saat pembaruan/pin dijalankan).
+func ForgetCheck(a *core.App) {
+	c := core.Local[checkCache](a, "updates-check")
+	c.mu.Lock()
+	c.body = nil
+	c.mu.Unlock()
+}
+
 func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+	cc := core.Local[checkCache](a, "updates-check")
+	fresh := r.URL.Query().Get("fresh") == "1"
+	cc.mu.Lock()
+	if !fresh && cc.body != nil && a.Now().Sub(cc.at) < CheckTTL {
+		body := cc.body
+		cc.mu.Unlock()
+		core.WriteJSON(w, 200, body)
+		return
+	}
+	cc.mu.Unlock()
 	res := a.RunLabTimeout([]string{"update", "check", "--json"}, "", a.Timeout)
 	if res.Code != 0 {
 		core.WriteError(w, 502, "gagal memeriksa pembaruan")
@@ -89,7 +119,11 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		core.WriteError(w, 502, "keluaran lab update check bukan JSON")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "checked": a.Now().Unix()})
+	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "checked": a.Now().Unix()}
+	cc.mu.Lock()
+	cc.body, cc.at = body, a.Now()
+	cc.mu.Unlock()
+	core.WriteJSON(w, 200, body)
 }
 
 func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -150,6 +184,7 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if in.AllowMajor {
 		args = append(args, "--allow-major")
 	}
+	ForgetCheck(a)
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "update_apply", t, args, ""))
 }
 
@@ -174,5 +209,6 @@ func UpdatesPin(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !in.Pin {
 		args = append(args, "--off")
 	}
+	ForgetCheck(a)
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "update_pin", in.Name, args, ""))
 }

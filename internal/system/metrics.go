@@ -380,9 +380,11 @@ type SystemInfo struct {
 	Nets          []NetNow   `json:"nets"`
 	Top           []ProcInfo `json:"top"`
 	// TopMem: pemakai memori terbesar (RSS) dari keluaran ps yang sama; nama diringkas tanpa digabung.
-	TopMem []ProcInfo     `json:"top_mem"`
-	Backup *BackupInfo    `json:"backup"`
-	Extra  map[string]any `json:"-"`
+	TopMem []ProcInfo  `json:"top_mem"`
+	Backup *BackupInfo `json:"backup"`
+	// BackupUnknown: info backup belum terbaca karena disk lokasinya lambat menjawab (HDD USB bangun/macet). Bukan "belum ada backup".
+	BackupUnknown bool           `json:"backup_unknown,omitempty"`
+	Extra         map[string]any `json:"-"`
 }
 
 type NetNow struct {
@@ -492,9 +494,52 @@ func systemInfo(a *core.App) SystemInfo {
 			}
 		}
 	}
-	si.Backup = backupInfo(a)
+	si.Backup, si.BackupUnknown = backupInfoTimed(a, BackupReadWait)
 	si.Volumes = volumesInfo(a)
 	return si
+}
+
+// BackupReadWait: batas tunggu membaca info backup. Lokasi backup bisa di disk USB yang sedang tidur atau macet;
+// ringkasan sistem dan peringatan (dipegang kunci yang sama) tidak boleh ikut menunggu.
+var BackupReadWait = 3 * time.Second
+
+type bkHolder struct {
+	mu      sync.Mutex
+	last    *BackupInfo
+	has     bool
+	running bool
+}
+
+// backupInfoTimed: baca info backup di goroutine terpisah. Bila lewat batas, kembalikan hasil terakhir yang diketahui;
+// bila belum pernah terbaca, unknown=true (bukan nil yang berarti "belum ada backup"). Pembacaan yang terlambat tetap
+// menyimpan hasilnya untuk panggilan berikutnya, dan hanya satu pembacaan berjalan pada satu waktu.
+func backupInfoTimed(a *core.App, wait time.Duration) (*BackupInfo, bool) {
+	h := core.Local[bkHolder](a, "backup-info")
+	h.mu.Lock()
+	if h.running {
+		v, has := h.last, h.has
+		h.mu.Unlock()
+		return v, !has
+	}
+	h.running = true
+	h.mu.Unlock()
+	ch := make(chan *BackupInfo, 1)
+	go func() {
+		v := backupInfo(a)
+		h.mu.Lock()
+		h.last, h.has, h.running = v, true, false
+		h.mu.Unlock()
+		ch <- v
+	}()
+	select {
+	case v := <-ch:
+		return v, false
+	case <-time.After(wait):
+		h.mu.Lock()
+		v, has := h.last, h.has
+		h.mu.Unlock()
+		return v, !has
+	}
 }
 
 // cachedSystemInfo: ringkasan sistem dengan cache 8 detik; dipakai hSystem dan peringatan.

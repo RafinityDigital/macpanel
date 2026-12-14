@@ -232,7 +232,7 @@ export default function Overview() {
                 <div><dt>{t("ov.disk")}</dt><dd>{fmtBytes(si.disk_total)}</dd></div>
                 <div>
                   <dt>{t("ov.sys.backup")}</dt>
-                  <dd>{si.backup ? `${fmtAgo(now - si.backup.at)}${si.backup.local_only ? t("ov.sys.local") : ""}` : t("ov.sys.nobackup")}</dd>
+                  <dd>{si.backup ? `${fmtAgo(now - si.backup.at)}${si.backup.local_only ? t("ov.sys.local") : ""}` : si.backup_unknown ? t("ov.sys.bkReading") : t("ov.sys.nobackup")}</dd>
                 </div>
               </dl>
               {si.backup?.local_only && <p className="callout">{t("system.ov.bkLocal")}</p>}

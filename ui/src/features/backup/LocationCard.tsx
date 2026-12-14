@@ -8,7 +8,8 @@ import { type BackupLoc, fsLabel, INTERNAL, type LocsResponse, locLabel, pickabl
 
 /** Kartu "Lokasi backup": satu lokasi aktif yang dipilih dari disk yang sedang terbaca (internal atau eksternal). */
 export function useLocations() {
-  return usePoll(() => get<LocsResponse>("/api/backups/locations"), 10000);
+  // Membaca disk eksternal: tiap 60 detik supaya HDD USB tidak terus dibangunkan (Muat ulang di navbar tetap bisa kapan saja).
+  return usePoll(() => get<LocsResponse>("/api/backups/locations"), 60000);
 }
 
 export default function LocationCard({ q, legacyOffsite, onChanged }: { q: ReturnType<typeof useLocations>; legacyOffsite: string; onChanged: () => void }) {

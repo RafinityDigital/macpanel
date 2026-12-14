@@ -214,6 +214,7 @@ const en: Record<string, string> = {
   "ov.sys.backup": "Last backup",
   "ov.sys.local": ", local only",
   "ov.sys.nobackup": "none yet",
+  "ov.sys.bkReading": "not read yet (the backup disk is slow to respond)",
   "ov.svc": "Service status",
   "ov.svc.manage": "Manage",
   "ov.quick": "Quick access",

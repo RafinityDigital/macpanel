@@ -215,6 +215,7 @@ const id: Record<string, string> = {
   "ov.sys.backup": "Backup terakhir",
   "ov.sys.local": ", hanya lokal",
   "ov.sys.nobackup": "belum ada",
+  "ov.sys.bkReading": "belum terbaca (disk lokasi backup lambat menjawab)",
   "ov.svc": "Status layanan",
   "ov.svc.manage": "Kelola",
   "ov.quick": "Akses cepat",

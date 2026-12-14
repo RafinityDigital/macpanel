@@ -162,7 +162,7 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 			}
 		}
 	}
-	if si != nil {
+	if si != nil && !si.BackupUnknown { // info backup belum terbaca (disk lambat): jangan menebak "belum ada backup"
 		switch {
 		case si.Backup != nil && si.Backup.LocMissing:
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Lokasi backup tidak ditemukan", Detail: "Disk " + si.Backup.Loc + " tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.", Link: "#/backup"}, "backup.loc", map[string]any{"disk": si.Backup.Loc}))

@@ -38,6 +38,8 @@ export interface SystemInfo {
   top: ProcInfo[] | null;
   top_mem?: ProcInfo[] | null;
   backup: { at: number; count: number; local_only: boolean; name: string } | null;
+  /** Info backup belum terbaca karena disk lokasinya lambat menjawab; bukan "belum ada backup". */
+  backup_unknown?: boolean;
 }
 export interface NetSeries {
   iface: string;

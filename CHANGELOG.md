@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Load performance (audit): Updates check result is kept 30 minutes (`?fresh=1` on Check now and after upgrade/pin); Docker stats are only polled on the Containers tab, every 30 s (was every 15 s on any tab); backup locations poll every 60 s (was 10 s) so a USB HDD can sleep; backup info for the system summary and alerts is read with a 3 s limit in its own goroutine, keeping the last known value, so a slow or stuck backup disk no longer blocks `/api/system` and `/api/alerts` (shown as "not read yet", no false "no backup" alert).
+
 - Navbar Reload button (Shift+R): re-runs every data hook on the current page (useLoad, usePoll, shared polls) without a browser refresh; old data stays visible, the icon spins, the tooltip shows the last update time; one stuck source is capped at 20 s.
 - Docker page: Stop Docker button in the status row with a dialog listing running containers; start and stop now run as background jobs (`POST /api/docker/power`) instead of a request bound by the 120 s limit. Docker settings (autostart, data location) moved below the content.
 
