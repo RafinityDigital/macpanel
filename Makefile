@@ -67,7 +67,7 @@ cli-check:
 	@$(MAKE) --no-print-directory cli-test
 
 cli-test:
-	@if command -v uv >/dev/null; then uv run --with pytest python -m pytest cli/tests -q; \
+	@if command -v uv >/dev/null; then uv run --with pytest python -m pytest cli/tests -q --ignore=cli/tests/smoke && uv run --with pytest --with pytest-xdist python -m pytest cli/tests/smoke -q -n 8 -p no:cacheprovider; \
 	elif $(PY) -c 'import pytest' 2>/dev/null; then $(PY) -m pytest cli/tests -q; \
 	else echo "pytest tidak tersedia (brew install uv)"; exit 1; fi; rc=$$?; find cli -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true; exit $$rc
 

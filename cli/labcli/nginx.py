@@ -36,6 +36,8 @@ def nginx(a):
 def cert(name, aliases=()):
     if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?", name):
         die("nama situs tidak valid")
+    if not (OPS / "tld").exists():
+        die(f"{OPS / 'tld'} belum ada; jalankan install.sh dulu")
     tld = (OPS / "tld").read_text().strip()
     host = f"{name}.{tld}"
     if not (OPS / f"nginx/sites/{name}.conf").exists():

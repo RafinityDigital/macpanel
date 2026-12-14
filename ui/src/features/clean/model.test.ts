@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, appUsedMb, estimate, group, isStale, parseRun, pressure, runSummary, scanAge, sizeLabel, type Scan } from "./model";
+import { ageLabel, appUsedMb, estimate, group, isOld, isStale, parseRun, pressure, runSummary, scanAge, sizeLabel, type Scan } from "./model";
 
 const row = (id: string, tier: "safe" | "careful" | "show", bytes: number, complete = true) => ({ id, label: id, tier, bytes, complete, why: "", cost: "", paths: [] });
 const scan: Scan = { at: 1000, safe_bytes: 0, careful_bytes: 0, disk_free: 1, rows: [row("a", "safe", 100), row("b", "safe", 50), row("bk:x", "careful", 1000), row("hermes", "show", 99999)] };
@@ -25,6 +25,8 @@ describe("analisis disk", () => {
     expect(scanAge(1000, 1000 + 3 * 86400)).toBe("3 hari lalu");
     expect(isStale(0, 86401)).toBe(true);
     expect(isStale(0, 86400)).toBe(false);
+    expect(isOld(0, 6 * 3600 + 1)).toBe(true);
+    expect(isOld(0, 6 * 3600)).toBe(false);
   });
   it("label umur dan ukuran jujur untuk yang tidak terbaca", () => {
     expect(ageLabel(null)).toBe("umur tidak terbaca");

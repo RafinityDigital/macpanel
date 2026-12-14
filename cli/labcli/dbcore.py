@@ -45,7 +45,10 @@ RESERVED = {"mysql", "sys", "information_schema", "performance_schema", "postgre
 
 def load_root():
     env = {}
-    for ln in (CRED / "db.env").read_text().splitlines():
+    f = CRED / "db.env"
+    if not f.exists():
+        die(f"kredensial root database belum ada ({f}); jalankan install.sh dulu")
+    for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             k, v = ln.split("=", 1)
             env[k.strip()] = v.strip().strip("'\"")

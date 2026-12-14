@@ -143,3 +143,18 @@ def test_row_exposes_autostart_only_for_docker(ld, monkeypatch):
 def test_launchd_disabled_parses_missing_as_enabled(monkeypatch):
     monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R('disabled services = {\n\t"other" => disabled\n}\n'))
     assert sv.launchd_disabled(sv.DK_LABEL) is False
+
+
+@pytest.mark.parametrize("act", ["restart", "start", "stop"])
+def test_brew_service_actions_do_not_touch_docker_autostart_logic(monkeypatch, act):
+    """Regresi: layanan brew (MySQL dkk.) dulu gagal 'UnboundLocalError: manual' karena variabel Docker hanya dibuat di cabang launchd."""
+    calls = []
+    up = act != "stop"
+    monkeypatch.setattr(sv, "sh", lambda cmd, **kw: calls.append(list(cmd)) or _R())
+    monkeypatch.setattr(sv, "snapshot_one", lambda c: (True, ""))
+    monkeypatch.setattr(sv, "probe", lambda c: up)
+    monkeypatch.setattr(sv.time, "sleep", lambda s: None)
+    brew = next(c for c in sv.CATALOG if c["kind"] == "brew" and c["id"].startswith("mysql"))
+    sv.service(A(act, id=brew["id"]))
+    assert calls and calls[0][1:3] == ["services", act]
+    assert not any("launchctl" in c[0] for c in calls)

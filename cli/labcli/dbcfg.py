@@ -80,7 +80,10 @@ def restart_db(eng, svc):
 
 def my_live(eng, k):
     root = {}
-    for ln in (HOME / ".config/macminiops/db.env").read_text().splitlines():
+    f = HOME / ".config/macminiops/db.env"
+    if not f.exists():
+        die(f"kredensial root database belum ada ({f}); jalankan install.sh dulu")
+    for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             a, b = ln.split("=", 1)
             root[a.strip()] = b.strip().strip("'\"")

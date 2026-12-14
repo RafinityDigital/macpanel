@@ -1,0 +1,120 @@
+"""Uji asap semua perintah lab: tiap subcommand (dari parser) dijalankan dengan argumen tiruan di kotak pasir.
+
+Gagal bila ada crash Python (exception tak tertangani), bukan bila perintah menolak dengan pesan (die/argparse).
+Kotak pasir: sandbox-exec menolak tulis di luar folder sementara, jaringan, dan exec program lain; subprocess ditiru
+(run_one.py). HOME dan MACPANEL_HOME diarahkan ke folder sementara. Dilewati bila sandbox-exec tidak ada.
+"""
+
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from labcli import cli  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+RUN = HERE / "run_one.py"
+SANDBOX = shutil.which("sandbox-exec")
+
+# Nilai tiruan per nama argumen posisi (dest). Yang tidak dikenal: "smoketest".
+DUMMY = {
+    "version": "8.4",
+    "ver": "8.4",
+    "php": "8.4",
+    "n": "5",
+    "lines": "5",
+    "port": "18080",
+    "every": "5m",
+    "at": "03:00",
+    "mount": "/Volumes/SmokeDisk",
+    "path": "/tmp/smoketest",
+    "dir": "/tmp/smoketest",
+    "file": "/tmp/smoketest.sql",
+    "domain": "smoketest.lab",
+    "host": "smoketest.lab",
+    "value": "on",
+    "size": "64M",
+    "ttl": "60",
+}
+
+# Crash yang hanya muncul karena tiruan (keluaran subprocess kosong), bukan kondisi nyata. Wajib ada alasan.
+KNOWN = {
+    "appinstall laravel smoketest": "membaca JSON 'lab db creds' (subprocess tiruan mengembalikan teks kosong); rc!=0 sudah ditangani need()",
+}
+
+
+def leaves(p, prefix=()):
+    subs = [a for a in p._actions if isinstance(a, argparse._SubParsersAction)]
+    if not subs:
+        yield prefix, p
+        return
+    for s in subs:
+        for name, sp in s.choices.items():
+            yield from leaves(sp, (*prefix, name))
+
+
+def argv_for(prefix, p):
+    out = list(prefix)
+    for a in p._actions:
+        if a.option_strings or isinstance(a, (argparse._SubParsersAction, argparse._HelpAction)):
+            continue
+        if a.nargs in ("?", "*"):
+            continue
+        v = list(a.choices)[0] if a.choices else DUMMY.get(a.dest, "smoketest")
+        out += [str(v)] * (a.nargs if isinstance(a.nargs, int) else 1)
+    for a in p._actions:  # opsi wajib
+        if a.option_strings and a.required:
+            out += [a.option_strings[-1], str(list(a.choices)[0] if a.choices else DUMMY.get(a.dest, "smoketest"))]
+    return out
+
+
+CASES = [argv_for(pre, p) for pre, p in leaves(cli.build_parser()) if pre]
+
+
+def profile(tmp):
+    py = os.path.realpath(sys.executable)
+    return f"""(version 1)
+(allow default)
+(deny network*)
+(deny process-exec)
+(allow process-exec (literal "{py}") (literal "{sys.executable}"))
+(deny file-write*)
+(allow file-write* (subpath "{tmp}") (subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))
+"""
+
+
+@pytest.mark.skipif(not SANDBOX or sys.platform != "darwin", reason="butuh sandbox-exec (macOS)")
+@pytest.mark.parametrize("seeded", [False, True], ids=["kosong", "terpasang"])
+@pytest.mark.parametrize("argv", CASES, ids=[" ".join(c) for c in CASES])
+def test_command_does_not_crash(tmp_path, argv, seeded):
+    """kosong = mesin baru tanpa konfigurasi; terpasang = berkas dasar ada (kredensial DB tiruan, TLD), supaya jalur lebih dalam ikut teruji."""
+    tmp = os.path.realpath(tmp_path)
+    home = Path(tmp) / "home"
+    (home / "MacPanel/server/scripts").mkdir(parents=True)
+    if seeded:
+        cfg = home / ".config/macminiops"
+        cfg.mkdir(parents=True)
+        (cfg / "db.env").write_text("MARIADB_ROOT_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nPOSTGRES_PASSWORD=x\n")
+        (home / "MacPanel/server/tld").write_text("lab\n")
+        for d in ("nginx/sites", "nginx/snippets", "logs"):
+            (home / "MacPanel/server" / d).mkdir(parents=True)
+        (home / "MacPanel/wwwroot").mkdir(parents=True)
+    env = {"HOME": str(home), "MACPANEL_HOME": str(home / "MacPanel"), "PATH": "/usr/bin:/bin", "TMPDIR": tmp, "LANG": "C.UTF-8"}
+    r = subprocess.run(
+        [SANDBOX, "-p", profile(tmp), sys.executable, str(RUN), *argv],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+        cwd=tmp,
+    )
+    key = " ".join(argv)
+    if key in KNOWN and r.returncode == 99:
+        pytest.xfail(KNOWN[key])
+    assert r.returncode != 99, f"lab {key} crash:\n{r.stderr[-2500:]}"
+    assert r.returncode == 0, f"lab {' '.join(argv)}: rc={r.returncode}\n{r.stderr[-1500:]}"

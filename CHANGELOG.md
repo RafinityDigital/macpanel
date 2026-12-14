@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Tests: service action matrix (every catalog service x start/stop/restart with fake launchctl/brew; fails on the old MySQL bug) and a sandboxed smoke test that runs every `lab` subcommand (212, on a fresh and an installed home) under `sandbox-exec` (no writes outside a temp dir, no network, no exec) with faked subprocesses; any uncaught Python exception fails `make check`. Fixes found by it: DB commands, `dbcfg` and `site cert` now stop with a clear message instead of a traceback when `db.env`/`tld` are missing; `redis info`/`scan` tolerate empty output.
+
+- Fix: restarting/starting/stopping a Homebrew service (MySQL, PHP-FPM, Redis, ...) from the panel failed with `UnboundLocalError: manual` after the action had already run (regression from the Docker start/stop change; the Docker-only variables were defined only in the launchd branch). Regression test added.
+
+- Disk analysis card shows the live free space (same number as the disk picker) with the free space at analysis time as a note, and tags results older than 6 hours, so the two numbers no longer look out of sync.
+
 - Alerts are refreshed by a background warmer every 15 s (computed without holding the cache lock), so `/api/alerts` (navbar, Overview) answers from cache instead of waiting 5-9 s for the system summary, service list, hardware, network and exposure checks. `make deploy` signs the panel binary with the local "MacPanel Local Signing" certificate (`scripts/sign.sh`, never fails the build) so macOS file permissions (external disks, Downloads) survive redeploys. LaunchAgents for the panel, MariaDB, Colima and 9router no longer use `ProcessType=Background`: macOS ran them on efficiency cores with throttled I/O, making every `lab` call from the panel about 3.5x slower (`lab service list` 1.2 s vs 4.6 s, `lab mem top` 1.5 s vs 4.8 s).
 
 - Load performance (audit): Updates check result is kept 30 minutes (`?fresh=1` on Check now and after upgrade/pin); Docker stats are only polled on the Containers tab, every 30 s (was every 15 s on any tab); backup locations poll every 60 s (was 10 s) so a USB HDD can sleep; backup info for the system summary and alerts is read with a 3 s limit in its own goroutine, keeping the last known value, so a slow or stuck backup disk no longer blocks `/api/system` and `/api/alerts` (shown as "not read yet", no false "no backup" alert).

@@ -473,6 +473,7 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
 
 def uninstall_cmd(a):
     env = detect()
+    plan = []
     try:
         if a.level == 4:
             if os.geteuid() == 0:

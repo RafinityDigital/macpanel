@@ -59,6 +59,7 @@ def build(kind, n, a, idx=None):
     typ = getattr(a, "type", "cmd") or "cmd"
     path = ([php_bin(a.php)] if a.php else []) + BASE_PATH
     script_file = None
+    text = ""
     if typ == "shell":
         text = getattr(a, "script_text", "") or ""
         if not text.strip() or "\0" in text or len(text.encode()) > MAX_SCRIPT:

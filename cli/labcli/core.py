@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 HOME = Path.home()
 
@@ -136,7 +137,7 @@ def site_exists(n):
 UID = os.getuid()
 
 
-def die(m, code=1):
+def die(m, code=1) -> NoReturn:
     print("lab:", m, file=sys.stderr)
     sys.exit(code)
 

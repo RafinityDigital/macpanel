@@ -5,7 +5,8 @@ import { cleanCost, cleanLabel, cleanWhy } from "../../serverText";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { useSystem } from "../../data";
 import { CleanHistory } from "./CleanHistory";
 import { DetectedSection } from "./DetectedSection";
 import { InstallerSection } from "./InstallerSection";
@@ -14,7 +15,7 @@ import { LargeFilesSection } from "./LargeFilesSection";
 import { MaintenanceSection } from "./MaintenanceSection";
 import { PurgeSection } from "./PurgeSection";
 import { ProtectButton } from "./ProtectButton";
-import { ageLabel, estimate, group, isBusy, isStale, parseRun, runSummary, scanAge, sizeLabel, skipList, tierBytes, type RunResult, type Scan, type ScanRow } from "./model";
+import { ageLabel, estimate, group, isBusy, isOld, isStale, parseRun, runSummary, scanAge, sizeLabel, skipList, tierBytes, type RunResult, type Scan, type ScanRow } from "./model";
 
 // Ikon: ScanSearch = analisis, ShieldCheck = aman, TriangleAlert = perlu persetujuan, Eye = hanya ditampilkan, Trash2 = hapus, Eraser = bersihkan pilihan.
 
@@ -28,6 +29,7 @@ interface Review {
 export default function CleanSection() {
   const t = useT();
   const q = useLoad(() => get<{ scan: Scan | null }>("/api/clean"));
+  const liveFree = useSystem().data?.disk_free;
   const scan = q.data?.scan ?? null;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
@@ -121,11 +123,21 @@ export default function CleanSection() {
           ) : (
             <>
               <ul className="list">
-                <li className="list-row"><span>{t("system.cl.free")}</span><span className="mono">{fmtBytes(scan.disk_free)}</span></li>
+                {/* Bebas sekarang = angka live (sama dengan pemilih disk); angka saat analisis hanya catatan, bisa sudah basi. */}
+                <li className="list-row">
+                  <span>
+                    {t("system.cl.freeNow")}
+                    {typeof liveFree === "number" && <span className="small muted"> · {t("system.cl.freeAtScan", { size: fmtBytes(scan.disk_free) })}</span>}
+                  </span>
+                  <span className="mono">{fmtBytes(typeof liveFree === "number" ? liveFree : scan.disk_free)}</span>
+                </li>
                 <li className="list-row"><span>{t("system.cl.safeTotal")}</span><span className="mono">{fmtBytes(tierBytes(scan, "safe", wl))}</span></li>
                 <li className="list-row"><span>{t("system.cl.carefulTotal")}</span><span className="mono">{fmtBytes(tierBytes(scan, "careful", wl))}</span></li>
               </ul>
-              <p className="small muted">{t("system.cl.analyzed", { age: scanAge(scan.at, now) })}</p>
+              <p className="small muted">
+                {isOld(scan.at, now) && !isStale(scan.at, now) && <><Chip tone="warn">{t("system.cl.oldTag")}</Chip> </>}
+                {t("system.cl.analyzed", { age: scanAge(scan.at, now) })}
+              </p>
               {isStale(scan.at, now) && <Alert tone="warn">{t("system.cl.stale")}</Alert>}
               {wlBad && <Alert tone="bad">{t("system.cl.wlError")}</Alert>}
             </>

@@ -231,7 +231,7 @@ def redis_cmd(a):
     if not (0 <= a.db <= 15):
         die("db 0-15")
     if a.act == "info":
-        n = rcli_raw(a.db, "DBSIZE")[0]
+        n = (rcli_raw(a.db, "DBSIZE") or ["0"])[0]
         m = {k: v for k, v in (l.split(":", 1) for l in rcli_raw(a.db, "INFO", "memory") if ":" in l and not l.startswith("#"))}
         sz = {}
         for l in rcli_raw(a.db, "INFO", "keyspace"):
@@ -245,7 +245,7 @@ def redis_cmd(a):
             die("pola: huruf, angka, : _ . - * ?")
         keys, cur = [], "0"
         for _ in range(60):
-            out = rcli_raw(a.db, "SCAN", cur, "MATCH", pat, "COUNT", "500")
+            out = rcli_raw(a.db, "SCAN", cur, "MATCH", pat, "COUNT", "500") or ["0"]  # keluaran kosong: anggap selesai
             cur, ks = out[0], out[1:]
             keys += ks
             if cur == "0" or len(keys) >= 200:

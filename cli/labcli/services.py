@@ -291,6 +291,12 @@ def service(a):
             return
         public.off(argparse.Namespace(all=True, name=None))
         return
+    # Docker (Colima) tidak boleh menyala sendiri setelah login/reboot: VM 4 GB RAM. `disable` bertahan melewati reboot,
+    # jadi start harus `enable` dulu dan stop `disable` lagi. Layanan lain tidak diubah perilakunya.
+    # Didefinisikan sebelum percabangan: layanan brew (MySQL, Redis, ...) juga melewati pengecekan di bawah.
+    manual = c["id"] == "docker"
+    was_auto = autostart_on(c) if manual else None
+    tgt = f"gui/{UID}/{c['name']}"
     if c["kind"] == "brew":
         extra = []
         if c["name"] == "mailpit" and a.act in ("start", "restart"):
@@ -300,11 +306,6 @@ def service(a):
         r = sh([BREW, "services", a.act, c["name"], *extra])
     else:
         plist = str(LAUNCH / f"{c['name']}.plist")
-        tgt = f"gui/{UID}/{c['name']}"
-        # Docker (Colima) tidak boleh menyala sendiri setelah login/reboot: VM 4 GB RAM. `disable` bertahan melewati reboot,
-        # jadi start harus `enable` dulu dan stop `disable` lagi. Layanan launchd lain tidak diubah perilakunya.
-        manual = c["id"] == "docker"
-        was_auto = autostart_on(c) if manual else None
         if manual and a.act in ("start", "restart"):
             sh(["/bin/launchctl", "enable", tgt])
         if a.act == "restart":

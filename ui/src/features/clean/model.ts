@@ -125,6 +125,8 @@ export function scanAge(at: number, now: number): string {
 
 /** Hasil analisis lebih dari 1 hari dianggap basi: ukuran bisa sudah berubah. */
 export const isStale = (at: number, now: number) => now - at > 86400;
+/** Hasil lama (> 6 jam): ditandai kecil; lewat sehari baru peringatan isStale. */
+export const isOld = (at: number, now: number) => now - at > 6 * 3600;
 
 export function ageLabel(days: number | null | undefined): string {
   if (days == null) return t("system.cl.noAge");
