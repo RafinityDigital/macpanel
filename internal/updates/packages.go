@@ -24,7 +24,7 @@ var (
 	// brewLineRE: baris Brewfile yang ditampilkan di pratinjau (brew "x" / cask "x", opsi dan komentar boleh, tanpa karakter kendali).
 	brewLineRE = regexp.MustCompile(`^(brew|cask)\s+"[A-Za-z0-9@._+/-]{1,120}"(\s*[,#][ -~]{0,120})?$|^(brew|cask)\s+'[A-Za-z0-9@._+/-]{1,120}'(\s*[,#][ -~]{0,120})?$`)
 	blockOK    = map[string]bool{"": true, "missing": true, "protected": true, "runtime": true, "service": true, "lib": true, "pinned": true, "used": true, "auto": true, "running": true}
-	protectOK  = map[string]bool{"": true, "catalog": true, "database": true, "runtime": true, "core": true, "docker": true, "tunnel": true, "deploy": true, "tools": true, "ext": true, "bundle": true, "code": true}
+	protectOK  = map[string]bool{"": true, "catalog": true, "database": true, "runtime": true, "core": true, "docker": true, "tunnel": true, "deploy": true, "tools": true, "ext": true, "bundle": true, "code": true, "git": true}
 )
 
 // ValidPackage: nama formula/cask yang boleh diteruskan ke lab (sama dengan NAME_RE di lab pkg). "" bila sah.

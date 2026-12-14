@@ -94,10 +94,22 @@ def test_new_code_reference_is_protected_automatically(tmp_path):
 
 def test_gh_protected_only_when_code_calls_it(tmp_path):
     (tmp_path / "d.py").write_text('run(["git", "pull"])\n')
-    kw = dict(prefix=str(tmp_path / "nohb"), catalog={}, exts=set(), bundle=set())
+    kw = dict(prefix=str(tmp_path / "nohb"), catalog={}, exts=set(), bundle=set(), git_bins=set())
     assert "gh" not in pkg.protected_formulas([tmp_path], **kw)
     (tmp_path / "d.py").write_text('run(["gh", "pr", "create"])\n')
     assert pkg.protected_formulas([tmp_path], **kw)["gh"] == "deploy"
+
+
+def test_git_credential_helper_is_protected(tmp_path):
+    """Temuan nyata: git di mesin ini memakai gh sebagai credential helper GitHub. Menghapus gh memutus git push/pull HTTPS."""
+    cfg = "credential.https://github.com.helper \ncredential.https://github.com.helper !/opt/homebrew/bin/gh auth git-credential\n"
+    assert pkg.git_helper_bins(cfg) == {"gh"}
+    assert pkg.git_helper_bins("credential.helper osxkeychain\n") == set()
+    kw = dict(prefix=str(tmp_path / "nohb"), catalog={}, exts=set(), bundle=set())
+    p = pkg.protected_formulas([tmp_path], git_bins=pkg.git_helper_bins(cfg), **kw)
+    assert p["gh"] == "git"
+    assert pkg.block_reason(F("gh"), p) == "protected"
+    assert "gh" not in pkg.protected_formulas([tmp_path], git_bins=set(), **kw)
 
 
 def test_every_homebrew_reference_in_labcli_is_protected():

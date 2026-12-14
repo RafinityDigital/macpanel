@@ -53,7 +53,7 @@ export interface AutoremovePlan {
 /** Kata yang diketik untuk konfirmasi pembersihan pustaka (sama dengan updates.AutoremoveWord di Go). */
 export const AUTOREMOVE_WORD = "autoremove";
 
-export const PROTECT_REASONS = ["catalog", "database", "runtime", "core", "docker", "tunnel", "deploy", "tools", "ext", "bundle", "code"] as const;
+export const PROTECT_REASONS = ["catalog", "database", "runtime", "core", "docker", "tunnel", "deploy", "tools", "ext", "bundle", "code", "git"] as const;
 export const BLOCK_REASONS = ["missing", "protected", "runtime", "service", "lib", "pinned", "used", "auto", "running"] as const;
 
 export type RowAction = { type: "remove" } | { type: "manage"; id: string } | { type: "lock"; key: string };

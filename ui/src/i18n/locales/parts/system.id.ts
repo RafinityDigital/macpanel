@@ -1187,6 +1187,7 @@ const system: Record<string, string> = {
   "system.inv.lock.p.docker": "Dipakai MacPanel (halaman Docker)",
   "system.inv.lock.p.tunnel": "Dipakai MacPanel (tunnel publik)",
   "system.inv.lock.p.deploy": "Dipakai MacPanel (deploy)",
+  "system.inv.lock.p.git": "Dipakai git (login GitHub/credential helper)",
   "system.inv.lock.p.tools": "Dipakai MacPanel (alat bawaan)",
   "system.inv.lock.p.ext": "Dipakai MacPanel (ekstensi PHP)",
   "system.inv.lock.p.bundle": "Dipakai MacPanel (paket bawaan)",

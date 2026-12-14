@@ -1187,6 +1187,7 @@ const system: Record<string, string> = {
   "system.inv.lock.p.docker": "Used by MacPanel (Docker page)",
   "system.inv.lock.p.tunnel": "Used by MacPanel (public tunnel)",
   "system.inv.lock.p.deploy": "Used by MacPanel (deploy)",
+  "system.inv.lock.p.git": "Used by git (GitHub sign-in / credential helper)",
   "system.inv.lock.p.tools": "Used by MacPanel (built-in tool)",
   "system.inv.lock.p.ext": "Used by MacPanel (PHP extensions)",
   "system.inv.lock.p.bundle": "Used by MacPanel (bundled package)",

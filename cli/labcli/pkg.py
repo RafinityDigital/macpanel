@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -56,7 +57,8 @@ STATIC = {
     "lima": "docker",
     "cloudflared": "tunnel",
 }
-REASONS = ("catalog", "database", "runtime", "core", "docker", "tunnel", "deploy", "tools", "ext", "bundle", "code")
+REASONS = ("catalog", "database", "runtime", "core", "docker", "tunnel", "deploy", "tools", "ext", "bundle", "code", "git")
+GIT_BIN_RE = re.compile(r"(?:/opt/homebrew/(?:bin|opt)/)([a-z0-9][a-z0-9@._+-]{0,59})")
 
 
 def _clean(n):
@@ -133,7 +135,25 @@ def bundle_formulas():
     return set(uninstall.FORMULAS) | set(uninstall.DOCKER_FORMULAS)
 
 
-def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=(), bundle=None):
+def git_helper_bins(text=None):
+    """Nama binari Homebrew yang dipakai konfigurasi git global sebagai helper (credential.*helper, core.sshCommand,
+    gpg.program). Contoh nyata: credential.https://github.com.helper = '!/opt/homebrew/bin/gh auth git-credential';
+    menghapus gh membuat git push/pull HTTPS ke GitHub gagal. text = keluaran `git config --get-regexp` (untuk tes)."""
+    if text is None:
+        try:
+            r = subprocess.run(
+                ["/usr/bin/git", "config", "--global", "--get-regexp", r"^(credential\..*helper|core\.sshcommand|gpg\.program)$"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+            text = r.stdout
+        except (OSError, subprocess.SubprocessError):
+            text = ""
+    return {m.group(1) for m in GIT_BIN_RE.finditer(text or "")}
+
+
+def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=(), bundle=None, git_bins=None):
     """{nama paket: alasan} untuk semua paket yang dipakai MacPanel. Satu-satunya sumber daftar terlindungi.
 
     Alasan (kode untuk UI): catalog (layanan di halaman Aplikasi), database, runtime (php*, mise), core (nginx, DNS, sertifikat,
@@ -166,6 +186,11 @@ def protected_formulas(dirs=None, prefix=PREFIX, catalog=None, exts=None, names=
         add(n, "ext")
     for n in sorted(bundle):
         add(n, "bundle")
+    for n in sorted(git_helper_bins() if git_bins is None else git_bins):
+        add(n, "git")
+        own = owner_of(os.path.join(prefix, "bin", n), prefix)
+        if own:
+            add(own, "git")
     for n in sorted(refs):
         add(n, "code")
         for sub in ("bin", "opt"):
