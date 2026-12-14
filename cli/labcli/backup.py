@@ -99,7 +99,10 @@ def bk_names():
     root = loc.root_of(loc.active())
     if not loc.is_mounted(loc.active()) or not root.is_dir():
         return []
-    return sorted((p.name for p in root.iterdir() if BK_NAME.match(p.name) and p.is_dir() and not p.is_symlink()), reverse=True)
+    try:
+        return sorted((p.name for p in root.iterdir() if BK_NAME.match(p.name) and p.is_dir() and not p.is_symlink()), reverse=True)
+    except OSError:  # folder lokasi tak terbaca: sama dengan tidak terpasang, tidak ada yang boleh dipangkas
+        return []
 
 
 def bk_age_days(name):
@@ -132,7 +135,10 @@ def bk_remove(name):
     p = hit[1]
     if p.is_symlink() or not p.is_dir() or p.resolve().parent != loc.root_of(hit[0]).resolve():
         die("backup tidak ada")
-    shutil.rmtree(p)
+    try:
+        shutil.rmtree(p)
+    except OSError as e:
+        die(f"gagal menghapus backup {name}: {e.strerror or e}")
     idx.forget(name)
 
 

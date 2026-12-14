@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix: large-file search could hang indefinitely (seen: 17+ min) when macOS showed a permission dialog for the Photos library; media libraries (`.photoslibrary`, Music, TV) are now skipped and the scan has a hard 90 s limit in its own thread, returning a partial result marked incomplete with the folder it was stuck on.
+
+- Tests: matrices for worker/cron (138 cases), PHP per site (71), DB per engine (26) and backup per location (92). Fixes found by them: `lab php status` showed no version for sites on PHP 8.6; `lab site add --apache --php 8.6` was rejected; an unreadable or slow backup location (permission denied / EINTR) was treated as empty, so `backup list` dropped its catalog rows; `backup prune` crashed and `backup delete` showed a traceback on such a location. Known gap: `lab php default 8.6` is still rejected (the shell shim maps versions by hand), recorded as a strict xfail.
+
 - Tests: service action matrix (every catalog service x start/stop/restart with fake launchctl/brew; fails on the old MySQL bug) and a sandboxed smoke test that runs every `lab` subcommand (212, on a fresh and an installed home) under `sandbox-exec` (no writes outside a temp dir, no network, no exec) with faked subprocesses; any uncaught Python exception fails `make check`. Fixes found by it: DB commands, `dbcfg` and `site cert` now stop with a clear message instead of a traceback when `db.env`/`tld` are missing; `redis info`/`scan` tolerate empty output.
 
 - Fix: restarting/starting/stopping a Homebrew service (MySQL, PHP-FPM, Redis, ...) from the panel failed with `UnboundLocalError: manual` after the action had already run (regression from the Docker start/stop change; the Docker-only variables were defined only in the launchd branch). Regression test added.

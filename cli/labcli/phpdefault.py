@@ -159,7 +159,7 @@ def which(cwd=None):
     return {"version": parts[0], "reason": parts[1], "binary": parts[2]}
 
 
-SOCK_RE = re.compile(r"php-fpm-dev-(8\.[2-5])\.sock")
+SOCK_RE = re.compile(r"php-fpm-dev-(\d+\.\d+)\.sock")  # seri apa pun (8.6 dst.), sama dengan laravel/clean
 ROOT_RE = re.compile(r"^\s*root\s+([^;]+);", re.M)
 
 

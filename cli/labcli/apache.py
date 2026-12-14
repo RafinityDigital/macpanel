@@ -15,7 +15,7 @@ SITES = APACHE_DIR / "sites"
 CONF = APACHE_DIR / "httpd.conf"
 NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
 HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$")
-PHP_RE = re.compile(r"^8\.[2-5]$")
+PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}$")  # seri apa pun yang terpasang (8.6 dst.); sama dengan validasi addsite.sh
 
 MODULES = [
     "mpm_event", "authz_core", "mime", "log_config", "setenvif", "headers", "unixd", "dir", "alias",
@@ -79,7 +79,7 @@ def vhost_text(host, directory, php=None):
     if not d.startswith("/") or any(c in d for c in '"\n\r\0 ') or ".." in Path(d).parts:
         die("direktori tidak valid (harus path absolut tanpa spasi atau tanda kutip)")
     if php is not None and not PHP_RE.fullmatch(php):
-        die("versi PHP harus 8.2 sampai 8.5")
+        die("versi PHP harus mayor.minor, mis. 8.4")
     fpm = ""
     if php:
         fpm = f'  <FilesMatch "\\.php$">\n    SetHandler "proxy:unix:{BREW_PREFIX}/var/run/php-fpm-dev-{php}.sock|fcgi://localhost"\n  </FilesMatch>\n'

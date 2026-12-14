@@ -1,5 +1,6 @@
 import json
 import os
+import time
 
 import pytest
 from labcli import cleanlarge
@@ -164,8 +165,8 @@ def test_cli_large_prints_json_and_persists(home, monkeypatch, capsys):
     monkeypatch.setattr(cleanlarge, "HOME", home)
     monkeypatch.setattr(cleanlarge, "MIN_BYTES", 2 * MB)
     monkeypatch.setattr(cleanlarge, "LARGE_FILE", home / "cfg/large.json")
-    real = cleanlarge.scan
-    monkeypatch.setattr(cleanlarge, "scan", lambda: real(home, min_bytes=2 * MB, now=NOW))
+    real = cleanlarge.scan_bounded
+    monkeypatch.setattr(cleanlarge, "scan_bounded", lambda: real(home=home, min_bytes=2 * MB, now=NOW))
     assert clean.clean_cmd(types.SimpleNamespace(cact="large", lact="last")) is None
     assert json.loads(capsys.readouterr().out) is None
     clean.clean_cmd(types.SimpleNamespace(cact="large", lact="scan"))
@@ -180,3 +181,35 @@ def test_threshold_is_inclusive_at_the_exact_allocated_size(home):
     exact = os.stat(f).st_blocks * 512
     assert paths(cleanlarge.scan(home, min_bytes=exact, now=NOW)) == ["~/pas.bin"]
     assert paths(cleanlarge.scan(home, min_bytes=exact + 1, now=NOW)) == []
+
+
+def test_media_libraries_are_skipped_without_opening_them(home, monkeypatch):
+    """Photos Library memicu dialog izin macOS dan menahan proses: jangan pernah dibuka."""
+    lib = home / "Pictures/Photos Library.photoslibrary/originals"
+    lib.mkdir(parents=True)
+    opened = []
+    real = cleanlarge.os.scandir
+    monkeypatch.setattr(cleanlarge.os, "scandir", lambda p: opened.append(str(p)) or real(p))
+    cleanlarge.scan(home=home, min_bytes=1)
+    assert not any("photoslibrary" in p for p in opened)
+
+
+def test_scan_bounded_returns_partial_result_when_a_folder_open_hangs(home, monkeypatch):
+    """Dialog izin yang tidak dijawab = os.scandir tertahan selamanya; hasil parsial harus kembali dalam batas keras."""
+    import threading
+
+    gate = threading.Event()
+    real = cleanlarge.os.scandir
+
+    def slow(p):
+        if str(p).endswith("macet"):
+            gate.wait(5)
+        return real(p)
+
+    (home / "macet").mkdir()
+    monkeypatch.setattr(cleanlarge.os, "scandir", slow)
+    t = time.monotonic()
+    d = cleanlarge.scan_bounded(hard=0.3, home=home, min_bytes=1)
+    gate.set()
+    assert time.monotonic() - t < 2
+    assert d["complete"] is False and d["stuck"] == "~/macet"

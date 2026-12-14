@@ -803,11 +803,14 @@ def clean_cmd(a):
         from labcli import cleanlarge
 
         if a.lact == "scan":
-            d = cleanlarge.scan()
+            d = cleanlarge.scan_bounded()
             cleanlarge.save(d)
         else:
             d = cleanlarge.load()
         print(json.dumps(d))
+        if d and d.get("stuck"):  # thread pemindai tertahan di syscall: keluar paksa setelah hasil parsial tersimpan
+            sys.stdout.flush()
+            os._exit(0)
         return None
     if a.cact == "optimize":
         from labcli import cleanopt

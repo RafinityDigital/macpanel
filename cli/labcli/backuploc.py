@@ -154,7 +154,8 @@ def scan_root(loc):
     if not root.is_dir() or root.is_symlink():
         return []
     rows = []
-    for d in sorted(root.glob("20*"), reverse=True)[:MAX_PER_LOC]:
+    # iterdir, bukan glob: glob menelan OSError dan mengembalikan daftar kosong, sehingga folder yang tak terbaca terlihat "kosong"
+    for d in sorted((p for p in root.iterdir() if p.name.startswith("20")), reverse=True)[:MAX_PER_LOC]:
         if not NAME_RE.match(d.name) or d.is_symlink() or not d.is_dir():
             continue
         fs = [f for f in d.iterdir() if f.is_file()]
@@ -168,7 +169,11 @@ def refresh():
     items = cat["items"]
     for loc in {INTERNAL, active()} | {i["loc"] for i in items}:
         if is_mounted(loc):
-            items = [i for i in items if i["loc"] != loc] + scan_root(loc)
+            try:
+                rows = scan_root(loc)
+            except OSError:  # izin ditolak / disk lambat (EINTR) / I/O: baris katalog lama lokasi ini dipertahankan
+                continue
+            items = [i for i in items if i["loc"] != loc] + rows
     cat["items"] = sorted(items, key=lambda i: (i["name"], i["loc"]), reverse=True)
     save_catalog(cat)
     return cat

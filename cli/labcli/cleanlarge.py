@@ -19,18 +19,26 @@ MIN_BYTES = 200 * 1000 * 1000
 MAX_ROWS = 50
 TIME_LIMIT = 60.0
 SKIP_TOP = ("Library", ".Trash")
+# Pustaka media yang dilindungi macOS (izin Photos/Music): membukanya memunculkan dialog izin dan menahan proses
+# sampai dijawab. Isinya dikelola aplikasinya, bukan file yang Anda hapus manual, jadi dilewati.
+SKIP_SUFFIX = (".photoslibrary", ".musiclibrary", ".tvlibrary", ".photolibrary", ".aplibrary", ".migratedphotolibrary")
+# Batas keras: panggilan buka-folder yang tertahan (dialog izin, disk macet) tidak bisa dipotong oleh pengecekan waktu biasa.
+HARD_LIMIT = 90.0
 
 
 def _clean_name(rel):
     return "".join(c if c.isprintable() else "?" for c in rel)
 
 
-def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, now=None, clock=time.monotonic):
-    """Hasil: dict(at, rows, total, dirs, unreadable, complete). Hanya membaca."""
+def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, now=None, clock=time.monotonic, state=None):
+    """Hasil: dict(at, rows, total, dirs, unreadable, complete). Hanya membaca.
+    state (opsional): dict yang diisi selama berjalan (rows, unreadable, dirs, cur) supaya scan_bounded bisa memakai hasil parsial."""
     home = Path(home or HOME)
     now = now if now is not None else time.time()
     t0 = clock()
     rows, unreadable, dirs, complete = [], [], 0, True
+    if state is not None:
+        state.update(rows=rows, unreadable=unreadable, dirs=0, cur=None, home=home, now=now)
     try:
         dev = os.stat(home).st_dev
     except OSError:
@@ -41,6 +49,8 @@ def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, no
             complete = False
             break
         d = stack.pop()
+        if state is not None:
+            state["cur"], state["dirs"] = d, dirs
         try:
             it = list(os.scandir(d))
         except OSError:
@@ -55,7 +65,7 @@ def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, no
                 if e.is_symlink():
                     continue
                 if e.is_dir(follow_symlinks=False):
-                    if d == home and e.name in SKIP_TOP:
+                    if (d == home and e.name in SKIP_TOP) or e.name.lower().endswith(SKIP_SUFFIX):
                         continue
                     if e.stat(follow_symlinks=False).st_dev != dev:
                         continue
@@ -68,7 +78,11 @@ def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, no
                         rows.append(dict(path="~/" + _clean_name(rel), bytes=size, age_days=max(0, int((now - st.st_mtime) // 86400))))
             except OSError:
                 continue
-    rows.sort(key=lambda r: -r["bytes"])
+    return _result(rows, unreadable, dirs, complete, now, max_rows)
+
+
+def _result(rows, unreadable, dirs, complete, now, max_rows=MAX_ROWS):
+    rows = sorted(rows, key=lambda r: -r["bytes"])
     kept = rows[:max_rows]
     return dict(
         at=int(now),
@@ -79,6 +93,28 @@ def scan(home=None, min_bytes=MIN_BYTES, limit=TIME_LIMIT, max_rows=MAX_ROWS, no
         complete=complete,
         truncated=len(rows) > max_rows,
     )
+
+
+def scan_bounded(hard=HARD_LIMIT, **kw):
+    """scan() di thread terpisah dengan batas keras. Bila thread tertahan (dialog izin macOS, disk macet), kembalikan
+    hasil parsial bertanda complete=False plus folder yang tertahan, alih-alih menggantung tanpa batas.
+    Pemanggil yang mendapat stuck harus keluar dengan os._exit (thread yang tertahan di syscall tidak bisa dihentikan)."""
+    import threading
+
+    st, box = {}, {}
+    th = threading.Thread(target=lambda: box.setdefault("r", scan(state=st, **kw)), daemon=True)
+    th.start()
+    th.join(hard)
+    if "r" in box:
+        return box["r"]
+    home, cur = st.get("home"), st.get("cur")
+    d = _result(list(st.get("rows", [])), list(st.get("unreadable", [])), st.get("dirs", 0), False, st.get("now", time.time()), kw.get("max_rows", MAX_ROWS))
+    if home is not None and cur is not None:
+        try:
+            d["stuck"] = "~/" + _clean_name(os.path.relpath(cur, home))
+        except ValueError:
+            d["stuck"] = _clean_name(str(cur))
+    return d
 
 
 def save(data, path=None):
