@@ -124,6 +124,7 @@ var routeVals = map[string]map[string]string{
 	"/api/sites/{name}/deploy":                     {},
 	"/api/exposure/allow":                          {"entry": `"foo:9999"`},
 	"/api/exposure/revoke":                         {"entry": `"foo:9999"`},
+	"/api/packages/autoremove":                     {"confirm": `"autoremove"`, "expect": `"abcdef012345"`},
 }
 
 var validVals = map[string]string{

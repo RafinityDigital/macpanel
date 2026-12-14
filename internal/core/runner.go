@@ -247,6 +247,12 @@ const ExitPartial = 3
 var PartialActions = map[string]bool{"update_apply": true}
 
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
+	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)
+}
+
+// StartAsyncThen = StartAsync dengan after (opsional) yang dipanggil setelah lab selesai dan SEBELUM job ditandai selesai,
+// mis. membuang cache bacaan supaya UI yang memuat ulang begitu job selesai mendapat data baru.
+func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args []string, stdin string, after func()) int64 {
 	// Aksi panjang berbagi satu kunci: yang datang belakangan benar-benar antre, jadi statusnya "antre" sampai kunci didapat.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
 	a.Store.Audit(ss.User, action, detail+" -> mulai", ip, a.Now())
@@ -259,6 +265,9 @@ func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []st
 		res := a.runLab(args, stdin, a.LongTimeout, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
 		a.MutGen.Add(1)
 		a.Mu.Unlock()
+		if after != nil {
+			after()
+		}
 		st := StatusOf(res)
 		if st == "gagal" && res.Code == ExitPartial && PartialActions[action] {
 			st = store.JobPartial

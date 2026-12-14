@@ -494,10 +494,26 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Security | Status of the firewall, SSH, disk encryption, and the ports currently listening |
 | Processes | Running development processes; can be stopped with SIGTERM (system processes are protected) |
 | Disk | Usage per folder |
+| Installed | Every Homebrew package (formulas and Mac apps): version, type, pin, used by; remove tools you no longer need |
 | DNS | dnsmasq status and the resolution of each site (read-only) |
 | Docker | Docker status if installed (read-only) |
 
 Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
+
+### Removing packages from the Installed tab
+The **Action** column of each row shows one of three things:
+
+- **Remove**: only for CLI tools and Mac apps you installed yourself that no other package uses, that are not pinned, and whose service is not running.
+- **Manage in Apps**: services listed on the Apps page. Services are not removed from this tab.
+- **A lock with the reason**: for example *Used by MacPanel* (web server, databases, PHP, Docker, DNS, Tailscale, tunnel, tools MacPanel calls), *Pinned*, *Still used by other packages*, or *Library*.
+
+The *Used by MacPanel* list is computed from MacPanel's own code, so a tool that a MacPanel feature starts using is locked automatically.
+
+Before removing, the panel shows a preview: the package removed, about how much space comes back, libraries that become unused, and the Brewfile line that is removed too. You then type the package name and enter your password again. Removal is never forced: if the package turns out to be in use, Homebrew refuses. For Mac apps, app data and settings are kept. If the package is listed in the Brewfile, its line is removed after the removal succeeds, and a copy `Brewfile.bak-<time>` is kept next to it.
+
+Libraries are not removed one by one. When some libraries are no longer used, a **Clean up unused libraries (N)** button appears. It shows the list and sizes, then runs `brew autoremove` after confirmation (type `autoremove`). If the list contains a package MacPanel uses, the cleanup is refused. If installed packages use those libraries, they are checked with `brew linkage --test` afterwards.
+
+From a terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
 The **Updates** menu shows everything that can be updated, split into tabs named like the side menu:
@@ -890,7 +906,11 @@ lab backup dest status|set|clear              # offsite destination (--dir /Volu
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
 lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up) and CLI tools; exit code 3 = partial success
-lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated (read-only)
+lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
+lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
+lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)
+lab pkg autoremove [--json]                  # preview unused libraries (brew autoremove --dry-run) with sizes
+lab pkg autoremove --yes --expect <code>     # run; refused when the list changed or contains a package MacPanel uses
 lab update apply newver:mise:<alat>@<seri>   # install a new series side by side (node@28, python@3.15); default unchanged
 lab update apply newver:php:<seri>           # new PHP series (e.g. 8.7): the old series is moved to php@X.Y, all FPMs side by side
 lab update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version

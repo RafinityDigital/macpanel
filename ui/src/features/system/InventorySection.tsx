@@ -1,21 +1,26 @@
-import { useMemo, useRef } from "react";
-import { ExternalLink, RotateCw } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { Eraser, ExternalLink, Lock, RotateCw, Settings2, Trash2 } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListSearch, Pager, useListView } from "../list/ListTools";
 import { safeHref } from "../updates/model";
-import { INV_KINDS, invSummary, invText, usedByText, type InvRow } from "./inventory";
+import { INV_KINDS, invSummary, invText, rowAction, usedByText, type InvRow } from "./inventory";
+import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
 
-/** Tab Sistem > Terpasang: semua paket Homebrew (formula + cask), hanya baca. Padanan CLI: lab update inventory. */
+/** Tab Sistem > Terpasang: semua paket Homebrew (formula + cask). Hapus alat/aplikasi Mac dan bersihkan pustaka yatim.
+ *  Padanan CLI: lab update inventory, lab pkg remove, lab pkg autoremove. */
 export default function InventorySection() {
   const t = useT();
   const fresh = useRef(false);
   const q = useLoad(() => {
     const f = fresh.current;
     fresh.current = false;
-    return get<{ items: InvRow[]; checked: number }>(f ? "/api/updates/inventory?fresh=1" : "/api/updates/inventory");
+    return get<{ items: InvRow[]; checked: number; autoremove?: string[] }>(f ? "/api/updates/inventory?fresh=1" : "/api/updates/inventory");
   });
+  const [removing, setRemoving] = useState<InvRow | null>(null);
+  const [cleaning, setCleaning] = useState(false);
+  const orphans = q.data?.autoremove?.length ?? 0;
   const rows = useMemo(() => q.data?.items ?? [], [q.data]);
   const facets = useMemo(
     () => [
@@ -42,6 +47,13 @@ export default function InventorySection() {
     >
       <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && rows.length === 0} emptyText={t("system.inv.empty")} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { total: sum.total, outdated: sum.outdated, pinned: sum.pinned, auto: sum.auto })}</p>
+        {orphans > 0 && (
+          <div className="row">
+            <button className="btn btn-sm" onClick={() => setCleaning(true)}>
+              <Eraser size={16} aria-hidden="true" /> {t("system.inv.ar.btn", { n: orphans })}
+            </button>
+          </div>
+        )}
         <FilterTabs lv={lv} label={t("system.inv.filter")} />
         <ListSearch lv={lv} label={t("system.inv.search")} hint={t("system.inv.searchHint")} />
         {lv.filteredCount === 0 ? (
@@ -57,12 +69,14 @@ export default function InventorySection() {
                   <th scope="col">{t("system.inv.col.kind")}</th>
                   <th scope="col">{t("system.inv.col.status")}</th>
                   <th scope="col">{t("system.inv.col.usedBy")}</th>
+                  <th scope="col">{t("system.inv.col.action")}</th>
                 </tr>
               </thead>
               <tbody>
                 {lv.view.rows.map((r) => {
                   const ub = usedByText(r);
                   const href = safeHref(r.homepage);
+                  const act = rowAction(r);
                   return (
                     <tr key={`${r.cask ? "c" : "f"}:${r.name}`}>
                       <td data-label={t("system.inv.col.name")}>
@@ -107,6 +121,23 @@ export default function InventorySection() {
                           <span className="muted">-</span>
                         )}
                       </td>
+                      <td data-label={t("system.inv.col.action")}>
+                        {act.type === "remove" ? (
+                          <button className="btn btn-sm btn-danger-ghost" onClick={() => setRemoving(r)}>
+                            <Trash2 size={16} aria-hidden="true" /> {t("system.inv.rm")}
+                            <span className="sr"> {r.name}</span>
+                          </button>
+                        ) : act.type === "manage" ? (
+                          <a className="btn btn-sm" href="#/aplikasi">
+                            <Settings2 size={16} aria-hidden="true" /> {t("system.inv.manage")}
+                            <span className="sr"> {r.name}</span>
+                          </a>
+                        ) : (
+                          <span className="small muted with-icon">
+                            <Lock size={14} aria-hidden="true" /> {t(act.key)}
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -117,6 +148,8 @@ export default function InventorySection() {
         <Pager lv={lv} />
         {q.data && <p className="small muted">{t("system.inv.foot", { time: fmtTime(q.data.checked) })}</p>}
       </State>
+      {removing && <RemovePackageDialog row={removing} onClose={() => setRemoving(null)} onDone={reload} />}
+      {cleaning && <AutoremoveDialog onClose={() => setCleaning(false)} onDone={reload} />}
     </Card>
   );
 }

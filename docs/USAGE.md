@@ -494,10 +494,26 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Keamanan | Status firewall, SSH, enkripsi disk, dan port yang sedang mendengarkan |
 | Proses | Proses pengembangan yang berjalan; dapat dihentikan dengan SIGTERM (proses sistem dilindungi) |
 | Disk | Pemakaian per folder |
+| Terpasang | Semua paket Homebrew (formula dan aplikasi Mac): versi, jenis, pin, dipakai oleh; hapus alat yang tidak dipakai lagi |
 | DNS | Status dnsmasq dan resolusi tiap situs (hanya baca) |
 | Docker | Status Docker bila terpasang (hanya baca) |
 
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
+
+### Menghapus paket dari tab Terpasang
+Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
+
+- **Hapus**: hanya untuk alat CLI dan aplikasi Mac yang Anda pasang sendiri, tidak dipakai paket lain, tidak di-pin, dan layanannya tidak berjalan.
+- **Kelola di Aplikasi**: layanan yang ada di halaman Aplikasi. Layanan tidak dihapus dari tab ini.
+- **Gembok dengan alasan**: misalnya *Dipakai MacPanel* (web server, database, PHP, Docker, DNS, Tailscale, tunnel, alat yang dipanggil MacPanel), *Di-pin*, *Masih dipakai paket lain*, atau *Pustaka*.
+
+Daftar *Dipakai MacPanel* dihitung dari kode MacPanel sendiri, jadi alat yang baru dipakai fitur MacPanel otomatis ikut terkunci.
+
+Sebelum menghapus, panel menampilkan pratinjau: paket yang dihapus, perkiraan ruang yang kembali, pustaka yang jadi tak terpakai, dan baris Brewfile yang ikut dihapus. Anda lalu mengetik nama paket dan memasukkan kata sandi ulang. Penghapusan tidak dipaksa: bila ternyata masih dipakai, Homebrew menolak. Untuk aplikasi Mac, data dan pengaturan aplikasi tetap ada. Bila paket tercatat di Brewfile, barisnya dihapus setelah penghapusan berhasil, dan salinan `Brewfile.bak-<waktu>` disimpan di sebelahnya.
+
+Pustaka tidak dihapus satu per satu. Bila ada pustaka yang tidak dipakai lagi, muncul tombol **Bersihkan pustaka tak terpakai (N)**. Tombol ini menampilkan daftar dan ukurannya, lalu menjalankan `brew autoremove` setelah konfirmasi (ketik `autoremove`). Bila daftar berisi paket yang dipakai MacPanel, pembersihan ditolak. Bila ada paket terpasang yang memakai pustaka itu, paket tersebut diperiksa dengan `brew linkage --test` sesudahnya.
+
+Dari terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
 Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab dengan nama yang sama dengan menu samping:
@@ -890,7 +906,11 @@ lab backup dest status|set|clear              # tujuan offsite (--dir /Volumes/<
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
 lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major untuk npm (data dicadangkan) dan alat CLI; kode keluar 3 = sebagian berhasil
-lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang (hanya baca)
+lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang, boleh dihapus/alasan terkunci (hanya baca)
+lab pkg remove <nama> [--cask] [--json]      # rencana hapus satu alat CLI atau aplikasi Mac: ukuran, pustaka yatim, baris Brewfile (hanya baca)
+lab pkg remove <nama> [--cask] --yes         # jalankan: cek diulang, brew uninstall tanpa --force/--zap, lalu baris Brewfile dihapus (cadangan .bak-<waktu>)
+lab pkg autoremove [--json]                  # pratinjau pustaka tak terpakai (brew autoremove --dry-run) beserta ukuran
+lab pkg autoremove --yes --expect <kode>     # jalankan; ditolak bila daftar berubah atau berisi paket yang dipakai MacPanel
 lab update apply newver:mise:<alat>@<seri>   # pasang seri baru berdampingan (node@28, python@3.15); default tidak berubah
 lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri lama dilepas ke php@X.Y, semua FPM berdampingan
 lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor

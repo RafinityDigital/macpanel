@@ -53,6 +53,7 @@ from labcli.laravel import run as laravel_run
 from labcli.nginx import nginx
 from labcli.php import php
 from labcli.phpdefault import php_default
+from labcli.pkg import pkg_cmd
 from labcli.proxysrc import egress_cmd
 from labcli.public import public
 from labcli.redis import redis_cmd
@@ -275,6 +276,21 @@ def reg_sys(top):
     q.add_argument("--allow-pinned", action="store_true")
     q.add_argument("--allow-major", action="store_true", help="aplikasi npm dan alat CLI Homebrew: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)")
     q.add_argument("--dry-run", action="store_true")
+
+
+def reg_pkg(top):
+    pk = top.add_parser("pkg", help="hapus paket Homebrew (alat CLI, aplikasi Mac) dengan aman dan bersihkan pustaka yatim").add_subparsers(dest="act", required=True)
+    q = pk.add_parser("remove", help="hapus satu alat CLI atau aplikasi Mac (cask); tanpa --yes hanya rencana")
+    q.add_argument("name")
+    q.add_argument("--cask", action="store_true", help="paket berupa aplikasi Mac (cask); data dan preferensinya tidak dihapus")
+    q.add_argument("--dry-run", action="store_true", help="hanya rencana (bawaan bila tanpa --yes)")
+    q.add_argument("--yes", action="store_true", help="jalankan setelah semua cek kelayakan diulang")
+    q.add_argument("--json", action="store_true")
+    q = pk.add_parser("autoremove", help="hapus pustaka yang tidak dipakai lagi (brew autoremove); tanpa --yes hanya pratinjau")
+    q.add_argument("--dry-run", action="store_true", help="hanya pratinjau (bawaan bila tanpa --yes)")
+    q.add_argument("--yes", action="store_true", help="jalankan")
+    q.add_argument("--expect", default=None, help="kode daftar dari pratinjau; ditolak bila daftar sudah berubah")
+    q.add_argument("--json", action="store_true")
 
 
 def reg_dev(top):
@@ -564,6 +580,7 @@ def build_parser():
     reg_laravel(top)
     reg_domain(top)
     reg_sys(top)
+    reg_pkg(top)
     reg_dev(top)
     reg_docker(top)
     return ap
@@ -622,6 +639,7 @@ HANDLERS = {
     "public": public,
     "service": service,
     "app": app,
+    "pkg": pkg_cmd,
     "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory}.get(a.act, apply)(a),
     "ext": lambda a: ext_list(a.php) if a.act == "list" else ext_act(a),
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),

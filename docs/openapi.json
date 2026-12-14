@@ -2426,6 +2426,54 @@
         "x-token": false
       }
     },
+    "/api/packages/autoremove": {
+      "post": {
+        "operationId": "post_api_packages_autoremove",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/packages/autoremove/preview": {
+      "post": {
+        "operationId": "post_api_packages_autoremove_preview",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/packages/remove": {
+      "post": {
+        "operationId": "post_api_packages_remove",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/packages/remove/preview": {
+      "post": {
+        "operationId": "post_api_packages_remove_preview",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/php": {
       "get": {
         "operationId": "get_api_php",

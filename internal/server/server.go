@@ -321,6 +321,10 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/updates/inventory", Level: core.Full, H: updates.UpdatesInventory},
 		{Method: "POST", Path: "/api/updates/apply", Level: core.Full, H: updates.UpdatesApply},
 		{Method: "POST", Path: "/api/updates/pin", Level: core.Full, H: updates.UpdatesPin},
+		{Method: "POST", Path: "/api/packages/remove/preview", Level: core.Full, H: updates.PackageRemovePreview},
+		{Method: "POST", Path: "/api/packages/remove", Level: core.Full, H: updates.PackageRemove},
+		{Method: "POST", Path: "/api/packages/autoremove/preview", Level: core.Full, H: updates.PackageAutoremovePreview},
+		{Method: "POST", Path: "/api/packages/autoremove", Level: core.Full, H: updates.PackageAutoremove},
 	}
 }
 

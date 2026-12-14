@@ -90,10 +90,26 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Security | Status of the firewall, SSH, disk encryption, and the ports currently listening |
 | Processes | Running development processes; can be stopped with SIGTERM (system processes are protected) |
 | Disk | Usage per folder |
+| Installed | Every Homebrew package (formulas and Mac apps): version, type, pin, used by; remove tools you no longer need |
 | DNS | dnsmasq status and the resolution of each site (read-only) |
 | Docker | Docker status if installed (read-only) |
 
 Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
+
+### Removing packages from the Installed tab
+The **Action** column of each row shows one of three things:
+
+- **Remove**: only for CLI tools and Mac apps you installed yourself that no other package uses, that are not pinned, and whose service is not running.
+- **Manage in Apps**: services listed on the Apps page. Services are not removed from this tab.
+- **A lock with the reason**: for example *Used by MacPanel* (web server, databases, PHP, Docker, DNS, Tailscale, tunnel, tools MacPanel calls), *Pinned*, *Still used by other packages*, or *Library*.
+
+The *Used by MacPanel* list is computed from MacPanel's own code, so a tool that a MacPanel feature starts using is locked automatically.
+
+Before removing, the panel shows a preview: the package removed, about how much space comes back, libraries that become unused, and the Brewfile line that is removed too. You then type the package name and enter your password again. Removal is never forced: if the package turns out to be in use, Homebrew refuses. For Mac apps, app data and settings are kept. If the package is listed in the Brewfile, its line is removed after the removal succeeds, and a copy `Brewfile.bak-<time>` is kept next to it.
+
+Libraries are not removed one by one. When some libraries are no longer used, a **Clean up unused libraries (N)** button appears. It shows the list and sizes, then runs `brew autoremove` after confirmation (type `autoremove`). If the list contains a package MacPanel uses, the cleanup is refused. If installed packages use those libraries, they are checked with `brew linkage --test` afterwards.
+
+From a terminal: `lab pkg remove <name> [--cask]` shows the plan; add `--yes` to run it. `lab pkg autoremove` works the same way.
 
 ## Updates
 The **Updates** menu shows everything that can be updated, split into tabs named like the side menu:

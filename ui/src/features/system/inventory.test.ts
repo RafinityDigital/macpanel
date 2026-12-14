@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { INV_KINDS, invSummary, invText, usedByText, type InvRow } from "./inventory";
+import { BLOCK_REASONS, INV_KINDS, PROTECT_REASONS, invSummary, invText, kbBytes, lockKey, rowAction, usedByText, type InvRow } from "./inventory";
+import id from "../../i18n/locales/parts/system.id";
 
 const r = (name: string, kind: InvRow["kind"], extra: Partial<InvRow> = {}): InvRow => ({ name, version: "1", kind, service: false, cask: false, pinned: false, on_request: true, used_by: [], used_by_count: 0, outdated: false, latest: "", desc: "", ...extra });
 
@@ -26,5 +27,36 @@ describe("inventaris paket terpasang", () => {
     const many = r("openssl@3", "lib", { used_by: ["a", "b", "c", "d"], used_by_count: 25 });
     expect(usedByText(many)).toEqual({ names: ["a", "b", "c"], more: 22 });
     expect(usedByText(ROWS[4]!)).toEqual({ names: ["mysql@8.4", "netdata"], more: 0 });
+  });
+});
+
+describe("kolom aksi tab Terpasang", () => {
+  it("Hapus hanya untuk alat dan aplikasi Mac yang layak", () => {
+    expect(rowAction(r("bat", "tool", { removable: true }))).toEqual({ type: "remove" });
+    expect(rowAction(r("bruno", "app", { cask: true, removable: true }))).toEqual({ type: "remove" });
+    // Pustaka, runtime, layanan: tidak pernah tombol Hapus walau datanya bilang removable.
+    expect(rowAction(r("zlib", "lib", { removable: true })).type).toBe("lock");
+    expect(rowAction(r("php", "runtime", { removable: true })).type).toBe("lock");
+    expect(rowAction(r("gost", "app", { service: true, removable: true })).type).toBe("lock");
+  });
+  it("terlindungi selalu gembok dengan alasan, walau removable", () => {
+    expect(rowAction(r("git", "tool", { removable: true, protected_reason: "deploy" }))).toEqual({ type: "lock", key: "system.inv.lock.p.deploy" });
+    expect(rowAction(r("x", "tool", { removable: true, block: "pinned" }))).toEqual({ type: "lock", key: "system.inv.lock.b.pinned" });
+  });
+  it("layanan di katalog mendapat tautan ke halaman Aplikasi", () => {
+    expect(rowAction(r("nginx", "app", { service: true, protected_reason: "catalog", app_id: "nginx" }))).toEqual({ type: "manage", id: "nginx" });
+  });
+  it("kode tak dikenal jadi gembok umum", () => {
+    expect(lockKey("hacker", "")).toBe("system.inv.lock.p.code");
+    expect(lockKey("", "weird")).toBe("system.inv.lock.b.protected");
+  });
+  it("setiap alasan punya teks", () => {
+    for (const p of PROTECT_REASONS) expect(id[`system.inv.lock.p.${p}`], p).toBeTruthy();
+    for (const b of BLOCK_REASONS) expect(id[`system.inv.lock.b.${b}`], b).toBeTruthy();
+  });
+  it("ukuran KB ke byte", () => {
+    expect(kbBytes(2)).toBe(2048);
+    expect(kbBytes(-1)).toBe(0);
+    expect(kbBytes(undefined)).toBe(0);
   });
 });

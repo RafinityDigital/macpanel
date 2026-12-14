@@ -90,10 +90,26 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Keamanan | Status firewall, SSH, enkripsi disk, dan port yang sedang mendengarkan |
 | Proses | Proses pengembangan yang berjalan; dapat dihentikan dengan SIGTERM (proses sistem dilindungi) |
 | Disk | Pemakaian per folder |
+| Terpasang | Semua paket Homebrew (formula dan aplikasi Mac): versi, jenis, pin, dipakai oleh; hapus alat yang tidak dipakai lagi |
 | DNS | Status dnsmasq dan resolusi tiap situs (hanya baca) |
 | Docker | Status Docker bila terpasang (hanya baca) |
 
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
+
+### Menghapus paket dari tab Terpasang
+Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
+
+- **Hapus**: hanya untuk alat CLI dan aplikasi Mac yang Anda pasang sendiri, tidak dipakai paket lain, tidak di-pin, dan layanannya tidak berjalan.
+- **Kelola di Aplikasi**: layanan yang ada di halaman Aplikasi. Layanan tidak dihapus dari tab ini.
+- **Gembok dengan alasan**: misalnya *Dipakai MacPanel* (web server, database, PHP, Docker, DNS, Tailscale, tunnel, alat yang dipanggil MacPanel), *Di-pin*, *Masih dipakai paket lain*, atau *Pustaka*.
+
+Daftar *Dipakai MacPanel* dihitung dari kode MacPanel sendiri, jadi alat yang baru dipakai fitur MacPanel otomatis ikut terkunci.
+
+Sebelum menghapus, panel menampilkan pratinjau: paket yang dihapus, perkiraan ruang yang kembali, pustaka yang jadi tak terpakai, dan baris Brewfile yang ikut dihapus. Anda lalu mengetik nama paket dan memasukkan kata sandi ulang. Penghapusan tidak dipaksa: bila ternyata masih dipakai, Homebrew menolak. Untuk aplikasi Mac, data dan pengaturan aplikasi tetap ada. Bila paket tercatat di Brewfile, barisnya dihapus setelah penghapusan berhasil, dan salinan `Brewfile.bak-<waktu>` disimpan di sebelahnya.
+
+Pustaka tidak dihapus satu per satu. Bila ada pustaka yang tidak dipakai lagi, muncul tombol **Bersihkan pustaka tak terpakai (N)**. Tombol ini menampilkan daftar dan ukurannya, lalu menjalankan `brew autoremove` setelah konfirmasi (ketik `autoremove`). Bila daftar berisi paket yang dipakai MacPanel, pembersihan ditolak. Bila ada paket terpasang yang memakai pustaka itu, paket tersebut diperiksa dengan `brew linkage --test` sesudahnya.
+
+Dari terminal: `lab pkg remove <nama> [--cask]` menampilkan rencana; tambahkan `--yes` untuk menjalankan. `lab pkg autoremove` bekerja dengan cara yang sama.
 
 ## Pembaruan
 Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab dengan nama yang sama dengan menu samping:

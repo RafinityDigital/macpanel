@@ -204,6 +204,10 @@ export type PostPath =
   | "/api/me/tokens/revoke"
   | "/api/notify"
   | "/api/notify/test"
+  | "/api/packages/autoremove"
+  | "/api/packages/autoremove/preview"
+  | "/api/packages/remove"
+  | "/api/packages/remove/preview"
   | "/api/php/default"
   | `/api/php/${string}/ext/${string}/${string}`
   | `/api/php/${string}/ini`

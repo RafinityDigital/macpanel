@@ -343,6 +343,12 @@ type InvRow struct {
 	Latest    string   `json:"latest"`
 	Desc      string   `json:"desc"`
 	Homepage  string   `json:"homepage,omitempty"`
+	// Kolom aksi (lab pkg): Removable = tombol Hapus; Block = alasan terkunci; ProtectedReason = dipakai MacPanel (gembok);
+	// AppID = id katalog halaman Aplikasi (tautan Kelola). Lab mengulang semua cek saat eksekusi.
+	Removable       bool   `json:"removable"`
+	Block           string `json:"block,omitempty"`
+	ProtectedReason string `json:"protected_reason,omitempty"`
+	AppID           string `json:"app_id,omitempty"`
 }
 
 var invKindOK = map[string]bool{"app": true, "runtime": true, "tool": true, "lib": true}
@@ -370,9 +376,27 @@ func ParseInventory(out string) ([]InvRow, error) {
 			r.Desc = r.Desc[:160]
 		}
 		r.UsedBy = append([]string{}, names(r.UsedBy)...)
+		sanitizeInv(&r)
 		rows = append(rows, r)
 	}
 	return rows, nil
+}
+
+// ParseInventoryOrphans: nama pustaka yang akan dihapus brew autoremove (kunci "autoremove" keluaran inventory), maks 200.
+func ParseInventoryOrphans(out string) []string {
+	var raw struct {
+		Autoremove []string `json:"autoremove"`
+	}
+	res := []string{}
+	if json.Unmarshal([]byte(out), &raw) != nil {
+		return res
+	}
+	for _, n := range raw.Autoremove {
+		if fullNameRE.MatchString(n) && len(res) < 200 {
+			res = append(res, n)
+		}
+	}
+	return res
 }
 
 // UpdatesInventory: semua paket Homebrew terpasang (hanya baca), disimpan CheckTTL seperti cek pembaruan; ?fresh=1 membaca ulang.
@@ -397,7 +421,7 @@ func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 		core.WriteError(w, 502, "keluaran lab update inventory bukan JSON")
 		return
 	}
-	body := map[string]any{"items": rows, "checked": a.Now().Unix()}
+	body := map[string]any{"items": rows, "checked": a.Now().Unix(), "autoremove": ParseInventoryOrphans(res.Out)}
 	cc.mu.Lock()
 	cc.body, cc.at = body, a.Now()
 	cc.mu.Unlock()

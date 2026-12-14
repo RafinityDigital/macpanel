@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from labcli import php as phpmod
+from labcli import pkg as pkgmod
 from labcli import services as svcmod
 from labcli import updatecheck as uc
 from labcli.core import BREW, ENV, MISE, OPS, ROOT, UID, die, sh, stream
@@ -624,12 +625,17 @@ def inventory(a):
     """`lab update inventory [--json]`: semua paket Homebrew terpasang (formula + cask), hanya baca."""
     info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
     leaves = set(sh([BREW, "leaves"]).stdout.split())
-    svc = {ln.split()[0] for ln in sh([BREW, "services", "list"]).stdout.splitlines()[1:] if ln.split()}
+    sl = sh([BREW, "services", "list"]).stdout
+    svc = pkgmod.services_names(sl)
     pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
     items = uc.inventory_items(info, svc, leaves, pins)
+    # Kolom aksi tab Terpasang: boleh dihapus, alasan terkunci, dan link ke halaman Aplikasi (lab pkg menghitung ulang saat eksekusi).
+    pkgmod.annotate(items, info, started=pkgmod.services_started(sl), svc_names=svc, leaves=leaves, pins=pins)
+    r = sh([BREW, "autoremove", "--dry-run"])
+    orphans = pkgmod.parse_autoremove((r.stdout or "") + "\n" + (r.stderr or ""))[:200]
     if getattr(a, "json", False):
         counts = {k: sum(1 for i in items if i["kind"] == k) for k in uc.INV_KINDS}
-        print(json.dumps(dict(checked=int(time.time()), items=items, counts=counts)))
+        print(json.dumps(dict(checked=int(time.time()), items=items, counts=counts, autoremove=orphans)))
         return
     for i in items:
         flags = " ".join(x for x in ("PIN" if i["pinned"] else "", "usang" if i["outdated"] else "", "otomatis" if not i["on_request"] else "") if x)
