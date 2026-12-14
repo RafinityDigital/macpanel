@@ -37,6 +37,7 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Cari** (`Ctrl K` atau `Cmd K`): lompat ke halaman, situs, layanan, database, tugas, atau dokumen.
 - **Peringatan** (lonceng): badge jumlah peringatan aktif, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. Tanpa peringatan, daftar menampilkan "Semua normal".
+- **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa me-refresh browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
 - **Proses**: semua proses latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Proses terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan.
 - **Tema**: terang, gelap, atau mengikuti sistem.
 - **Profil**: nama, avatar, bahasa, dan keluar.
@@ -1067,6 +1068,8 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 - Dari terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
 
 ## Menghentikan Docker
+
+Di halaman Docker, tombol **Matikan Docker** ada di baris status (kanan chip versi dan jumlah container). Dialognya menyebut container yang sedang berjalan dan ikut berhenti. Nyalakan dan matikan berjalan sebagai job di latar (boot VM bisa 1 sampai 5 menit), jadi tidak terputus oleh batas waktu permintaan; progresnya ada di menu Proses.
 
 Saat Anda menekan **Stop** atau **Restart** pada Docker di halaman Aplikasi, dialog menampilkan apa yang ikut berhenti: berapa container yang berjalan, proyek Compose atau container lepas apa saja, dan situs nginx yang bergantung padanya. Daftar dibagi per halaman (5 baris) supaya dialog tidak memanjang. Daftar hanya membaca, jadi bila gagal terbaca penghentian tetap bisa dilanjutkan.
 

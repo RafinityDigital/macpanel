@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Navbar Reload button (Shift+R): re-runs every data hook on the current page (useLoad, usePoll, shared polls) without a browser refresh; old data stays visible, the icon spins, the tooltip shows the last update time; one stuck source is capped at 20 s.
+- Docker page: Stop Docker button in the status row with a dialog listing running containers; start and stop now run as background jobs (`POST /api/docker/power`) instead of a request bound by the 120 s limit. Docker settings (autostart, data location) moved below the content.
+
 - Space and memory loads faster: internal folder usage (`du`, ~20 s, mostly `~/.hermes` with ~570k files) is no longer run on every page open. `GET /api/sys/disk` returns the saved result instantly (`lab sys disk --cached`, free space read live) and shows when it was counted; Recount runs as a background job (`POST /api/sys/disk/recount`). `du` per folder now runs in parallel (~20 s to ~13 s).
 
 - Docker data location: card on the Docker page and `lab docker location status|move|forget-backup` to keep the Colima data disk on Internal or a mounted external APFS disk (targets from the live volume list; exFAT, read-only, and short-space disks shown with a reason). Move is a background job: stop Docker, copy, byte compare, switch (symlink for external), start, check containers; rolls back if Docker fails to start; the old location is kept as a backup that is only deleted on request (typed confirmation, step-up).

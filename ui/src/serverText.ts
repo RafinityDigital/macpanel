@@ -37,6 +37,7 @@ export const SERVER_ERRORS: Record<string, string> = {
   "referensi image tidak valid": "err.docker.13",
   "ketik ulang image untuk konfirmasi": "err.docker.14",
   "nama proyek tidak valid": "err.docker.15",
+  "aksi harus start atau stop": "err.docker.21",
   "tujuan harus internal atau disk eksternal di /Volumes": "err.docker.19",
   "ketik hapus untuk menghapus cadangan": "err.docker.20",
   "aksi: up atau down": "err.docker.16",

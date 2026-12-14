@@ -1140,4 +1140,12 @@ tr.row-off td { color: var(--muted); }
 .loc-txt .small { overflow-wrap: anywhere; }
 .loc-bak { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-ctl); }
 .loc-bak p { margin: 0; }
+/* Tombol Muat ulang di navbar: ikon berputar selama data dimuat (berhenti bila pengguna memilih gerak dikurangi). */
+.refresh-btn.busy svg { animation: spin 1s linear infinite; }
+.refresh-btn:disabled { opacity: 1; cursor: progress; }
+@media (prefers-reduced-motion: reduce) { .refresh-btn.busy svg { animation: none; } }
+/* Halaman Docker: baris status (chip kiri, tombol Matikan kanan). */
+.docker-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.docker-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.stop-list { margin: 0; padding-left: 20px; display: grid; gap: 2px; }
 

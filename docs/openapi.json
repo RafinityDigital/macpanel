@@ -1698,6 +1698,18 @@
         "x-token": true
       }
     },
+    "/api/docker/power": {
+      "post": {
+        "operationId": "post_api_docker_power",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/docker/stats": {
       "get": {
         "operationId": "get_api_docker_stats",

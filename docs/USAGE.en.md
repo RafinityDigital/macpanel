@@ -37,6 +37,7 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
 - **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
+- **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as recounting disk usage or scans keep their own buttons.
 - **Processes**: all background processes (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Processes keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter.
 - **Theme**: light, dark, or follow the system.
 - **Profile**: name, avatar, language, and sign out.
@@ -1067,6 +1068,8 @@ The **Docker data location** card shows which disk holds images, containers, and
 - From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
+
+On the Docker page, **Stop Docker** sits in the status row (right of the version and container chips). Its dialog lists the running containers that will stop. Start and stop run as background jobs (booting the VM can take 1 to 5 minutes), so they are not cut off by the request time limit; progress shows in the Processes menu.
 
 When you press **Stop** or **Restart** on Docker in the Apps page, the dialog lists what stops with it: how many containers are running, which Compose projects or standalone containers they belong to, and the nginx sites that depend on them. The list is paged (5 rows) so the dialog does not grow tall. It is read-only, so if it cannot be read you can still continue with the stop.
 

@@ -60,17 +60,26 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
     setAutoBusy(false);
   };
-  const [starting, setStarting] = useState(false);
-  const startDocker = async () => {
+  // Nyalakan/matikan VM Colima sebagai job di latar: boot bisa 1 sampai 5 menit, jadi tidak terikat batas request.
+  const [power, setPower] = useState<"start" | "stop" | null>(null);
+  const [askStop, setAskStop] = useState(false);
+  const starting = power === "start";
+  const runPower = async (action: "start" | "stop") => {
     setNote(null);
-    setStarting(true);
+    setPower(action);
     try {
-      await post("/api/services/docker/start", {});
-      setNote({ tone: "ok", text: t("dev.docker.started") });
-    } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
-    setStarting(false);
-    ov.reload();
+      const r = await post<{ job: number }>("/api/docker/power", { action });
+      trackJob(r.job, t(action === "start" ? "dev.docker.start" : "dev.docker.stop"), (j) => {
+        setPower(null);
+        setNote(j.status === "ok" ? { tone: "ok", text: t(action === "start" ? "dev.docker.started" : "dev.docker.stopped") } : { tone: "bad", text: t("dev.docker.powerFail") });
+        ov.reload();
+      });
+    } catch (x) {
+      setNote({ tone: "bad", text: errText(x) });
+      setPower(null);
+    }
   };
+  const startDocker = () => runPower("start");
   const compose = async (p: Proj, a: "up" | "down") => {
     setNote(null);
     try {
@@ -91,8 +100,6 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     <>
       <PageHead title="Docker" desc={t("dev.docker.desc")} />
       <State loading={ov.loading && !ov.data} error={ov.error} onRetry={ov.reload}>
-        {st?.installed && <Autostart on={auto} busy={autoBusy} onChange={setAuto} />}
-        {st?.installed && <DataLocation />}
         {st && !st.installed && (
           <Card title={t("dev.docker.notInstalled")}>
             <p className="small muted">{t("dev.docker.colima")}</p>
@@ -112,11 +119,33 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
         {st?.running && ov.data && (
           <>
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            <div className="stats" style={{ display: "flex", gap: 12, flexWrap: "wrap", margin: "0 0 12px" }}>
-              <Chip tone="ok">{t("dev.docker.runningVer", { version: st.version })}</Chip>
-              <Chip tone="mute">{t("dev.docker.activeCtr", { up: st.running_containers, total: st.containers })}</Chip>
-              <Chip tone="mute">{t("dev.docker.imgCount", { n: st.images })}</Chip>
+            <div className="docker-bar">
+              <div className="docker-chips">
+                <Chip tone="ok">{t("dev.docker.runningVer", { version: st.version })}</Chip>
+                <Chip tone="mute">{t("dev.docker.activeCtr", { up: st.running_containers, total: st.containers })}</Chip>
+                <Chip tone="mute">{t("dev.docker.imgCount", { n: st.images })}</Chip>
+              </div>
+              <button className="btn" disabled={power !== null} onClick={() => setAskStop(true)}>
+                <Square size={14} aria-hidden="true" /> {power === "stop" ? t("dev.docker.stopping") : t("dev.docker.stop")}
+              </button>
             </div>
+            {askStop && (
+              <Modal title={t("dev.docker.stopTitle")} onClose={() => setAskStop(false)}>
+                <div className="stack">
+                  <p>{st.running_containers > 0 ? t("dev.docker.stopBody", { n: st.running_containers }) : t("dev.docker.stopBodyNone")}</p>
+                  {ov.data.containers.filter((c) => c.state === "running").length > 0 && (
+                    <ul className="small mono stop-list">
+                      {ov.data.containers.filter((c) => c.state === "running").map((c) => <li key={c.id}>{c.name}</li>)}
+                    </ul>
+                  )}
+                  <p className="small muted">{t("dev.docker.stopNote")}</p>
+                  <div className="row-end">
+                    <button className="btn" onClick={() => setAskStop(false)}>{t("common.cancel")}</button>
+                    <button className="btn btn-danger" onClick={() => { setAskStop(false); void runPower("stop"); }}>{t("dev.docker.stop")}</button>
+                  </div>
+                </div>
+              </Modal>
+            )}
             <Tabs label={t("dev.docker.sections")} value={tab} onChange={setTab} tabs={[{ id: "apps", label: t("dev.docker.tab.apps") }, { id: "container", label: t("dev.docker.tab.ctr") }, { id: "compose", label: t("dev.docker.tab.compose") }, { id: "image", label: t("dev.docker.tab.img") }]} />
             {tab === "apps" && <AppCatalog dockerRunning={!!st?.running} />}
             {tab === "container" && (
@@ -248,6 +277,9 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             )}
           </>
         )}
+        {/* Pengaturan Docker di bawah: status dan isi (container, aplikasi) lebih sering dipakai */}
+        {st?.installed && <Autostart on={auto} busy={autoBusy} onChange={setAuto} />}
+        {st?.installed && <DataLocation />}
       </State>
       {logOf && <LogDialog title={logOf.title} url={logOf.url} onClose={() => setLogOf(null)} />}
       {pull && <PullDialog onClose={() => setPull(false)} onDone={ov.reload} />}

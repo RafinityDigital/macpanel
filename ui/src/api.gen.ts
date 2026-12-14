@@ -163,6 +163,7 @@ export type PostPath =
   | "/api/docker/images/remove"
   | "/api/docker/location/forget-backup"
   | "/api/docker/location/move"
+  | "/api/docker/power"
   | "/api/doh/off"
   | "/api/doh/on"
   | "/api/doh/test"

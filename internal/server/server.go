@@ -167,6 +167,7 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/docker/images/pull", Level: core.Full, H: docker.DockerPull},
 		{Method: "POST", Path: "/api/docker/images/remove", Level: core.Full, H: docker.DockerImageRemove},
 		{Method: "POST", Path: "/api/docker/images/prune", Level: core.Full, H: docker.DockerPrune},
+		{Method: "POST", Path: "/api/docker/power", Level: core.Full, H: docker.DockerPower},
 		{Method: "GET", Path: "/api/docker/location", Level: core.Full, H: docker.DockerLocation},
 		{Method: "POST", Path: "/api/docker/location/move", Level: core.Full, H: docker.DockerLocationMove},
 		{Method: "POST", Path: "/api/docker/location/forget-backup", Level: core.Full, H: docker.DockerLocationForget},

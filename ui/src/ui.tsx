@@ -3,6 +3,7 @@ import { ScrollRow, TabIcon } from "./tabicons";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X } from "lucide-react";
 import { errText } from "./api";
+import { useRefreshable } from "./refresh";
 
 /** useLoad: muat data dengan status memuat/galat/kosong yang konsisten (R-27). */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -26,6 +27,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   useEffect(() => {
     void reload();
   }, deps);
+  useRefreshable(reload);
   return { data, error, loading, reload };
 }
 
@@ -155,6 +157,7 @@ export function usePoll<T>(fn: () => Promise<T>, everyMs: number, deps: unknown[
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [everyMs, ...deps]);
+  useRefreshable(reload);
   return { data, error, loading, reload };
 }
 

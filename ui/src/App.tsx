@@ -12,6 +12,7 @@ import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
 import ProcessMenu from "./features/jobs/ProcessMenu";
 import AlertMenu from "./features/alerts/AlertMenu";
+import RefreshButton from "./features/refresh/RefreshButton";
 import { setMe } from "./features/profile/avatar";
 import { applyMe, clearMe, type MeResp } from "./session";
 import Profile from "./pages/Profile";
@@ -326,6 +327,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           <GlobalSearch role={role} />
           <span className="top-info" />
           <div className="top-actions">
+            <RefreshButton />
             <AlertMenu />
             <ProcessMenu />
             <button className="btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>

@@ -38,6 +38,8 @@ The **Docker data location** card shows which disk holds images, containers, and
 
 ## Stopping Docker
 
+On the Docker page, **Stop Docker** sits in the status row (right of the version and container chips). Its dialog lists the running containers that will stop. Start and stop run as background jobs (booting the VM can take 1 to 5 minutes), so they are not cut off by the request time limit; progress shows in the Processes menu.
+
 When you press **Stop** or **Restart** on Docker in the Apps page, the dialog lists what stops with it: how many containers are running, which Compose projects or standalone containers they belong to, and the nginx sites that depend on them. The list is paged (5 rows) so the dialog does not grow tall. It is read-only, so if it cannot be read you can still continue with the stop.
 
 Once Docker is stopped, sites running inside it answer with an error (502) until Docker is started again. The panel recognises them through the loopback ports in the project's compose file and raises a **"<site> is waiting for Docker"** warning (not a site failure) linking to the Docker page. A site that fails while Docker is running is still flagged Critical. Containers with an automatic restart policy (`unless-stopped`) come back on their own when Docker starts.

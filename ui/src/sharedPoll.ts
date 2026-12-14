@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer } from "react";
 import { errText } from "./api";
+import { registerRefresh } from "./refresh";
 
 /**
  * Polling yang dibagi per kunci: halaman dan header yang membaca data yang sama (layanan, peringatan, sistem) memakai SATU permintaan dan SATU timer,
@@ -62,6 +63,7 @@ export function useSharedPoll<T>(key: string, fn: () => Promise<T>, everyMs: num
     const cur = entry(key, fn, everyMs);
     cur.every = Math.min(cur.every, everyMs);
     cur.subs.add(force);
+    const unreg = registerRefresh(() => load(cur)); // tombol Muat ulang navbar; inflight yang sama dipakai bersama
     if (Date.now() - cur.at > FRESH_MS) void load(cur);
     if (!cur.timer) {
       cur.timer = setInterval(() => {
@@ -69,6 +71,7 @@ export function useSharedPoll<T>(key: string, fn: () => Promise<T>, everyMs: num
       }, cur.every);
     }
     return () => {
+      unreg();
       cur.subs.delete(force);
       if (!cur.subs.size && cur.timer) {
         clearInterval(cur.timer);
