@@ -153,6 +153,7 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/sys/procs", Level: core.Full, H: system.SysProcs},
 		{Method: "POST", Path: "/api/sys/kill", Level: core.Full, H: system.SysKill},
 		{Method: "GET", Path: "/api/sys/disk", Level: core.Full, H: system.SysDisk},
+		{Method: "POST", Path: "/api/sys/disk/recount", Level: core.Full, H: system.SysDiskRecount},
 		{Method: "GET", Path: "/api/sys/vol", Level: core.Full, H: system.SysVol},
 		{Method: "POST", Path: "/api/sys/vol/scan", Level: core.Full, H: system.SysVolScan},
 		{Method: "GET", Path: "/api/sys/volumes", Level: core.Full, H: system.SysVolumes},

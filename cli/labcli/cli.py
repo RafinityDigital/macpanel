@@ -443,8 +443,11 @@ def reg_dev(top):
     mm = top.add_parser("mem", help="ringkasan memori dan saran penghematan").add_subparsers(dest="mact", required=True)
     mm.add_parser("top")
     sy = top.add_parser("sys").add_subparsers(dest="act", required=True)
-    for x in ("procs", "disk", "security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
+    for x in ("procs", "security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
         sy.add_parser(x)
+    sy.add_parser("disk", help="pemakaian per folder di disk internal (du); hasil disimpan").add_argument(
+        "--cached", action="store_true", help="tampilkan hasil tersimpan (seketika); hitung hanya bila belum ada"
+    )
     vo = sy.add_parser("vol", help="pemakaian per folder dan file besar di disk eksternal (hanya membaca)").add_subparsers(dest="vact", required=True)
     vo.add_parser("scan", help="telusuri satu disk eksternal yang terpasang (maks 180 detik) dan simpan hasilnya").add_argument("mount", help="titik pasang, mis. /Volumes/NamaDisk")
     vo.add_parser("last", help="semua hasil tersimpan (JSON)")

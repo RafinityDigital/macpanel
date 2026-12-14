@@ -224,6 +224,7 @@ export type PostPath =
   | `/api/sites/${string}/settings`
   | `/api/sites/${string}/ssl/renew`
   | `/api/sites/${string}/${string}`
+  | "/api/sys/disk/recount"
   | "/api/sys/kill"
   | "/api/sys/vol/scan"
   | `/api/tasks/${string}`

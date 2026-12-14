@@ -3430,6 +3430,18 @@
         "x-token": true
       }
     },
+    "/api/sys/disk/recount": {
+      "post": {
+        "operationId": "post_api_sys_disk_recount",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/sys/dns": {
       "get": {
         "operationId": "get_api_sys_dns",

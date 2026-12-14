@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Space and memory loads faster: internal folder usage (`du`, ~20 s, mostly `~/.hermes` with ~570k files) is no longer run on every page open. `GET /api/sys/disk` returns the saved result instantly (`lab sys disk --cached`, free space read live) and shows when it was counted; Recount runs as a background job (`POST /api/sys/disk/recount`). `du` per folder now runs in parallel (~20 s to ~13 s).
+
 - Docker data location: card on the Docker page and `lab docker location status|move|forget-backup` to keep the Colima data disk on Internal or a mounted external APFS disk (targets from the live volume list; exFAT, read-only, and short-space disks shown with a reason). Move is a background job: stop Docker, copy, byte compare, switch (symlink for external), start, check containers; rolls back if Docker fails to start; the old location is kept as a backup that is only deleted on request (typed confirmation, step-up).
 
 - Space and memory layout: one focus per disk choice (All = capacity overview with View contents + memory; Internal = folder usage + cleanup + memory; external = one disk card). External disk card has a capacity summary and Folders / Large files tabs instead of one long stacked list; shared usage rows with share of used space; large files show the file name first with folder and age below, fixed size column, icon copy button (disabled for masked names, one footnote), phone layout gives names a full line.

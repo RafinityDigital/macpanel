@@ -262,6 +262,7 @@ const server: Record<string, string> = {
   "audit.act.job_delete_many": "Riwayat proses dihapus massal",
   "audit.act.audit_prune": "Log audit lama dipangkas",
   "audit.act.clean_scan": "Pemindaian pembersihan",
+  "audit.act.disk_recount": "Hitung pemakaian disk internal",
   "audit.act.docker_move": "Pindah lokasi data Docker",
   "audit.act.docker_backup_forget": "Hapus cadangan data Docker",
   "audit.act.vol_scan": "Hitung isi disk eksternal",

@@ -14,7 +14,17 @@ func SysProcs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sess
 }
 
 func SysDisk(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.LabJSON(a, w, []string{"sys", "disk"}, 120e9, "gagal menghitung pemakaian disk")
+	core.LabJSON(a, w, []string{"sys", "disk", "--cached"}, 120e9, "gagal menghitung pemakaian disk")
+}
+
+// SysDiskRecount: POST /api/sys/disk/recount. Menghitung ulang pemakaian per folder (du, belasan detik) sebagai job;
+// GET /api/sys/disk menampilkan hasil tersimpan seketika supaya tab Ruang dan memori tidak menunggu du.
+func SysDiskRecount(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct{}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "disk_recount", "", []string{"sys", "disk"}, ""))
 }
 
 // SysVolumes: semua disk/volume yang terpasang (internal, eksternal, jaringan).

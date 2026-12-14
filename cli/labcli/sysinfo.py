@@ -111,10 +111,52 @@ def sys_disk():
     ):
         if p.exists():
             items.append((lab, p))
-    rows = [dict(name=n, kb=du_kb(p)) for n, p in items[:60]]
+    from concurrent.futures import ThreadPoolExecutor
+
+    # du per folder berjalan paralel: total waktu = folder terlambat (biasanya ~/.hermes dengan ratusan ribu file), bukan jumlahnya
+    items = items[:60]
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        sizes = list(ex.map(lambda it: du_kb(it[1]), items))
+    rows = [dict(name=n, kb=kb) for (n, _p), kb in zip(items, sizes)]
     rows = sorted([r for r in rows if r["kb"] is not None], key=lambda r: -r["kb"])[:30]
     st = shutil.disk_usage("/System/Volumes/Data")
-    print(json.dumps(dict(rows=rows, total=st.total, free=st.free)))
+    out = dict(rows=rows, total=st.total, free=st.free, at=int(time.time()))
+    save_disk_cache(out)
+    print(json.dumps(out))
+
+
+DISK_CACHE = HOME / ".config/macminiops/sys-disk.json"
+
+
+def save_disk_cache(d, p=None):
+    p = Path(p or DISK_CACHE)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, p)
+
+
+def load_disk_cache(p=None):
+    """Hasil hitung terakhir, atau None bila belum ada/rusak. Angka ruang kosong selalu dibaca ulang (murah)."""
+    try:
+        d = json.loads(Path(p or DISK_CACHE).read_text())
+    except (OSError, ValueError):
+        return None
+    if not isinstance(d, dict) or not isinstance(d.get("rows"), list) or not isinstance(d.get("at"), int):
+        return None
+    if not all(isinstance(r, dict) and isinstance(r.get("name"), str) and isinstance(r.get("kb"), int) for r in d["rows"]):
+        return None
+    st = shutil.disk_usage("/System/Volumes/Data")
+    return dict(d, total=st.total, free=st.free)
+
+
+def sys_disk_cached():
+    """Untuk panel: tampilkan hasil tersimpan seketika; hitung langsung hanya bila belum pernah ada."""
+    d = load_disk_cache()
+    if d is None:
+        return sys_disk()
+    print(json.dumps(d))
 
 
 def sys_security():
@@ -288,7 +330,7 @@ def sysx(a):
     if a.act == "kill":
         return sys_kill(a.pid)
     if a.act == "disk":
-        return sys_disk()
+        return sys_disk_cached() if getattr(a, "cached", False) else sys_disk()
     if a.act == "security":
         return sys_security()
     if a.act == "docker":

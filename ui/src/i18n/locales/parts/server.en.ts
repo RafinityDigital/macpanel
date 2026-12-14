@@ -262,6 +262,7 @@ const server: Record<string, string> = {
   "audit.act.job_delete_many": "Process history deleted in bulk",
   "audit.act.audit_prune": "Old audit log trimmed",
   "audit.act.clean_scan": "Cleanup scan",
+  "audit.act.disk_recount": "Count internal disk usage",
   "audit.act.docker_move": "Move Docker data location",
   "audit.act.docker_backup_forget": "Delete Docker data backup",
   "audit.act.vol_scan": "Count external disk contents",
