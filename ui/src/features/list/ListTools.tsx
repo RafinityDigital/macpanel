@@ -86,7 +86,8 @@ export function ListSearch<T>({ lv, label, hint, minItems = 8 }: { lv: ListView<
           <input id={id} type="search" value={lv.q} onChange={(e) => lv.setQ(e.target.value)} maxLength={80} autoComplete="off" placeholder={hint ?? t("list.hint")} />
         </div>
       </div>
-      <p className="small muted" role="status" aria-live="polite">
+      {/* Hasil 0: empty state di bawah sudah menjelaskannya; ringkasan tetap diumumkan pembaca layar, tetapi tidak ditampilkan dua kali. */}
+      <p className={lv.filteredCount === 0 ? "sr" : "small muted"} role="status" aria-live="polite">
         {summary(lv.view, lv.allCount, lv.searching)}
       </p>
     </div>
