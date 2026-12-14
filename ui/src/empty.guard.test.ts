@@ -61,6 +61,14 @@ describe("keadaan kosong memakai EmptyState", () => {
     expect(block).toMatch(/var\(--warn\)/);
   });
 
+  it("varian ringkas: tombol aksi di kanan baris, teks tidak dibatasi lebar (tombol tidak 'mengambang di tengah' kartu lebar)", () => {
+    const css = read("src/styles.css");
+    const rule = (sel: string) => (css.match(new RegExp(`^${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`, "m")) ?? ["", ""])[1];
+    expect(rule(".es-compact .es-act")).toMatch(/margin-left:\s*auto/);
+    expect(rule(".es-compact .es-act")).toMatch(/justify-content:\s*flex-end/);
+    expect(rule(".es-compact .es-main")).toMatch(/max-width:\s*none/);
+  });
+
   it("komponen EmptyState: ikon aria-hidden, judul <p> (bukan heading), role=status hanya untuk ok/search", () => {
     const src = read("src/features/ui/EmptyState.tsx");
     expect(src).toMatch(/className="es-ic" aria-hidden="true"/);

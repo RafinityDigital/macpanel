@@ -1066,8 +1066,9 @@ tr.row-off td { color: var(--muted); }
 .es-act { justify-content: center; margin-top: var(--s1); }
 .es-compact { display: flex; flex-wrap: wrap; align-items: center; justify-items: start; gap: var(--s2) var(--s3); padding: var(--s3); text-align: left; }
 .es-compact .es-ic { width: 36px; height: 36px; }
-.es-compact .es-main { flex: 1 1 200px; }
-.es-compact .es-act { justify-content: flex-start; margin-top: 0; }
+.es-compact .es-main { flex: 1 1 200px; max-width: none; }
+/* Aksi selalu di kanan baris (sejajar tombol kartu lain); saat terbungkus ke baris sendiri tetap rata kanan. */
+.es-compact .es-act { justify-content: flex-end; margin-top: 0; margin-left: auto; }
 .card > .es-compact, .modal .es-compact { background: transparent; }
 /* Menu Peringatan di header: pakai kerangka popover Proses; badge merah bila ada yang penting, kuning bila hanya perhatian. */
 /* Teks badge = warna permukaan: putih di tema terang (warna status gelap), gelap di tema gelap (warna status terang). */
