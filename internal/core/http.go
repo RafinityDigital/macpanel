@@ -24,8 +24,10 @@ func WriteJSON(w http.ResponseWriter, code int, v any) {
 	json.NewEncoder(w).Encode(v)
 }
 
+// WriteError menjawab {"error": msg} plus "code"/"args" dari katalog ErrTexts supaya UI bisa menerjemahkannya.
+// Pesan literal baru wajib didaftarkan di errtexts.go (dijaga TestErrTextsCoverWriteError).
 func WriteError(w http.ResponseWriter, code int, msg string) {
-	WriteJSON(w, code, map[string]string{"error": msg})
+	WriteJSON(w, code, ErrBody(msg))
 }
 
 func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {

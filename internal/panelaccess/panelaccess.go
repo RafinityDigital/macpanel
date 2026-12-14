@@ -329,7 +329,9 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	if err := applyFiles(a, existed, old, content, conf, newConf); err != nil {
 		var ae applyErr
 		if errors.As(err, &ae) {
-			core.WriteJSON(w, 422, map[string]string{"error": ae.msg, "output": core.Scrub(ae.out)})
+			body := core.ErrBody(ae.msg)
+			body["output"] = core.Scrub(ae.out)
+			core.WriteJSON(w, 422, body)
 			return
 		}
 		core.WriteError(w, 500, err.Error())

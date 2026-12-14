@@ -1,4 +1,5 @@
-// Command genapi menulis (atau memeriksa) docs/openapi.json dan ui/src/api.gen.ts dari tabel rute Go.
+// Command genapi menulis (atau memeriksa) docs/openapi.json dan ui/src/api.gen.ts dari tabel rute Go, serta kamus id
+// pesan galat server (ui/src/i18n/locales/parts/err.id.ts) dari internal/core/errtexts.go.
 //
 //	go run ./cmd/genapi          tulis berkas
 //	go run ./cmd/genapi -check   gagal (exit 1) bila berkas di disk berbeda dari yang seharusnya
@@ -11,6 +12,7 @@ import (
 	"os"
 
 	"github.com/roqianjas/macpanel/internal/apispec"
+	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/server"
 )
 
@@ -27,9 +29,9 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genapi:", err)
 		os.Exit(2)
 	}
-	files := map[string][]byte{"docs/openapi.json": spec, "ui/src/api.gen.ts": apispec.TypeScript(ops)}
+	files := map[string][]byte{"docs/openapi.json": spec, "ui/src/api.gen.ts": apispec.TypeScript(ops), errDictPath: errDictID()}
 	bad := false
-	for _, name := range []string{"docs/openapi.json", "ui/src/api.gen.ts"} {
+	for _, name := range []string{"docs/openapi.json", "ui/src/api.gen.ts", errDictPath} {
 		want := files[name]
 		if *check {
 			got, err := os.ReadFile(name)
@@ -43,8 +45,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, "genapi:", err)
 			os.Exit(2)
 		}
-		fmt.Printf("ditulis: %s (%d operasi)\n", name, len(ops))
+		fmt.Printf("ditulis: %s\n", name)
 	}
+	fmt.Printf("%d operasi API, %d pesan galat\n", len(ops), len(core.ErrTexts))
 	if bad {
 		os.Exit(1)
 	}

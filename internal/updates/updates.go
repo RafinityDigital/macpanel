@@ -309,14 +309,7 @@ func UpdatesPlan(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 	}
 	res := a.RunLabTimeout([]string{"update", "plan", t, "--json"}, "", a.Timeout)
 	if res.Code != 0 {
-		msg := strings.TrimSpace(core.Scrub(res.Out))
-		if i := strings.LastIndex(msg, "lab: "); i >= 0 {
-			msg = msg[i+5:]
-		}
-		if len(msg) > 300 || msg == "" {
-			msg = "gagal menyusun rencana"
-		}
-		core.WriteError(w, 422, msg)
+		core.WriteError(w, 422, labError(res, "gagal menyusun rencana"))
 		return
 	}
 	p, err := ParsePlan(res.Out)

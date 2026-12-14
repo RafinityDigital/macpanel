@@ -713,6 +713,10 @@ textarea.mono { width: 100%; }
 .job-name { display: block; font-weight: 600; }
 .job-raw { display: block; font-weight: 400; margin-top: var(--s1); overflow-wrap: anywhere; }
 .job-out { margin: 0; max-height: 50vh; overflow: auto; background: var(--bg); padding: var(--s3); border-radius: var(--r-s); font: var(--t-xs)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.job-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.job-sum li { overflow-wrap: anywhere; }
+.job-sum-compact { margin-top: var(--s2); }
+.job-sum-compact li { padding: 6px 10px; font-size: var(--t-xs); }
 .job-table th[scope=row] { min-width: 220px; }
 @media (max-width: 760px) { .job-table th[scope=row] { min-width: 0; } .job-table .col-low { display: none; } }
 

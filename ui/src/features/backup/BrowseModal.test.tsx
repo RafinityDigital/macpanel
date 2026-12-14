@@ -246,7 +246,7 @@ describe("penjelajah isi backup", () => {
     auto = () => new Error("arsip tidak ada (disk lokasinya mungkin sedang tidak terpasang)");
     render(<BrowseModal name="20261208-104507" onClose={() => {}} />);
     await waitFor(() => expect(document.querySelector(".state-bad")).toBeTruthy());
-    expect(document.querySelector(".state-bad")!.textContent).toMatch(/not available.*unplugged|tidak tersedia.*dicabut/);
+    expect(document.querySelector(".state-bad")!.textContent).toMatch(/not available.*unplugged|arsip tidak ada.*tidak terpasang/i);
     auto = () => tree[""];
     fireEvent.click(screen.getByRole("button", { name: /Retry|Coba lagi/ }));
     await waitFor(() => expect(names()).toEqual(["MacPanel"]));

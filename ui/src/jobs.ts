@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { get } from "./api";
 import { t } from "./i18n";
+import { jobStatusText, summaryLine, type SumLine } from "./serverText";
 
 export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus" | "sebagian";
 
@@ -74,15 +75,37 @@ export function fmtDur(sec: number): string {
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
 
-/** Nama aksi mentah ("docker_app_install phpmyadmin") menjadi kalimat bila ada terjemahannya; bila tidak, tampil apa adanya. */
+/** Nama aksi mentah ("docker_app_install phpmyadmin") menjadi kalimat bila ada terjemahannya; bila tidak, tampil apa adanya.
+ *  Aksi yang sama dengan arti berbeda saat ada detail (docker_start tanpa detail = Docker, dengan detail = container) memakai kunci .with. */
 export function jobLabel(action: string): string {
   const sp = action.indexOf(" ");
   const act = sp < 0 ? action : action.slice(0, sp);
   const detail = sp < 0 ? "" : action.slice(sp + 1);
-  const key = `job.${act}`;
+  const withKey = `job.${act}.with`;
+  const key = detail && t(withKey) !== withKey ? withKey : `job.${act}`;
   const s = t(key, { detail });
   return s === key ? action : s.trim();
 }
+
+/** Baris ringkasan hasil (OK:/GAGAL:/PERINGATAN KERAS:/...) dari keluaran job, diterjemahkan; paling banyak `max` baris terakhir.
+ *  Keluaran mentah lab tetap ditampilkan apa adanya di bawahnya. */
+export function jobSummary(out: string, max = 4): SumLine[] {
+  const rows: SumLine[] = [];
+  for (const l of out.split("\n")) {
+    const s = summaryLine(l);
+    if (s) rows.push(s);
+  }
+  return rows.slice(-max);
+}
+
+/** Baris terakhir untuk progres singkat: baris ringkasan ikut diterjemahkan, baris lain apa adanya. */
+export function lastLineText(out: string): string {
+  const l = lastLine(out);
+  const s = l ? summaryLine(l) : null;
+  return s ? `${s.label}: ${s.text}` : l;
+}
+
+export { jobStatusText };
 
 /** Satu baris terakhir yang berisi sesuatu, untuk menampilkan progres singkat. */
 export function lastLine(out: string): string {

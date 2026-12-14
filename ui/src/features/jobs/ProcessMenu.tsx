@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { fmtTime, get } from "../../api";
-import { elapsedSec, fmtDur, isActive, jobLabel, lastLine, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
+import { elapsedSec, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
@@ -143,7 +143,7 @@ export default function ProcessMenu() {
             )}
             {shown.map((j) => {
               const live = tracked.find((x) => x.id === j.id);
-              const line = isActive(j.status) && live ? lastLine(live.output) : "";
+              const line = isActive(j.status) && live ? lastLineText(live.output) : "";
               return (
                 <button key={j.id} type="button" className="proc-row" onClick={() => { setOpen(false); setDetail(j.id); }}>
                   <span className="proc-main">

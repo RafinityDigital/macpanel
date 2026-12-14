@@ -1,16 +1,33 @@
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { fmtTime, get } from "../../api";
-import { fmtDur, isActive, jobLabel, serverNow, type JobRowInfo } from "../../jobs";
+import { fmtDur, isActive, jobLabel, jobStatusText, jobSummary, serverNow, type JobRowInfo } from "../../jobs";
 import { Chip, EmptyState, Modal, State, statusTone, usePoll } from "../../ui";
 import { useT } from "../../i18n";
 
 type Job = JobRowInfo;
 
 export function StatusChip({ s }: { s: string }) {
+  useT(); // ikut berganti saat bahasa berubah
+  return <Chip tone={statusTone(s)} busy={s === "berjalan"}>{jobStatusText(s)}</Chip>;
+}
+
+const SUM_TONE = { ok: "ok", done: "ok", fail: "bad", failStep: "bad", strong: "bad", partial: "warn", warn: "warn", tip: "warn" } as const;
+
+/** Baris ringkasan hasil (OK:/GAGAL:/PERINGATAN:/SARAN:) dari keluaran lab dalam bahasa UI. Keluaran mentah tetap ditampilkan terpisah. */
+export function JobSummary({ output, compact }: { output: string; compact?: boolean }) {
   const t = useT();
-  const text = s === "berjalan" ? t("svc.state.running") : s === "antre" ? t("tray.queued") : s === "ok" ? t("tray.done") : s;
-  return <Chip tone={statusTone(s)} busy={s === "berjalan"}>{text}</Chip>;
+  const rows = jobSummary(output, compact ? 2 : 4);
+  if (!rows.length) return null;
+  return (
+    <ul className={`job-sum${compact ? " job-sum-compact" : ""}`} aria-label={t("job.sum.title")}>
+      {rows.map((r, i) => (
+        <li key={i} className={`alert alert-${SUM_TONE[r.kind]}`} title={r.raw}>
+          <strong>{r.label}:</strong> {r.text}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 /** Lama proses: selesai = ended-started; masih jalan = sampai sekarang (jam server); antre = "-". */
@@ -52,6 +69,7 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
             </dl>
             {j.status === "terputus" && <p className="alert alert-warn" role="status">{t("ops.job.interrupted")}</p>}
             {j.status === "antre" && <p className="small muted">{t("tray.queuedNote")}</p>}
+            {j.output && <JobSummary output={j.output} />}
             {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{j.output}</pre> : live ? <p className="muted">{t("ops.job.waitOut")}</p> : <EmptyState kind="start" compact title={t("ops.job.noOutput")} />}
             <div className="row">
               {j.output && (

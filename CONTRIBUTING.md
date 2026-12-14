@@ -21,7 +21,7 @@ make quick        # faster loop
 1. `make check` passes (CI is not available; this is the gate).
 2. New logic has a test, and for security-relevant code you broke it on purpose once to confirm a test fails (mutation check).
 3. UI: all text goes through `t()` (`ui/src/i18n`), every input has a `placeholder`, light and dark themes work, touch targets are at least 44 px, no layout overflow at 1280 / 390 / 320 px.
-4. If the OpenAPI surface changed: `make gen-api`. If `docs/guide/` changed: `make usage`.
+4. If the OpenAPI surface or the server error catalog (`internal/core/errtexts.go`) changed: `make gen-api`, then add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`.
 5. Note user-visible changes in `CHANGELOG.md`.
 
 ## Adding a language

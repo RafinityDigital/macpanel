@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { LOCALES, setLang } from "../../i18n";
-import { appDesc, appNotes, SERVER_ERRORS } from "../../serverText";
+import { appDesc, appNotes, matchServerText } from "../../serverText";
 import { errText, ApiError } from "../../api";
 import { appSearchText } from "./appModel";
 
@@ -23,23 +23,22 @@ const apps = () =>
 describe("teks Docker dua bahasa", () => {
   afterEach(() => setLang("id"));
 
-  it("setiap pesan WriteError di internal/docker terdaftar dan punya terjemahan en dan id", () => {
+  it("setiap pesan WriteError di internal/docker punya kode err.* dengan terjemahan en dan id", () => {
     const msgs = goMessages();
     expect(msgs.length).toBeGreaterThanOrEqual(15);
     for (const m of msgs) {
-      const k = SERVER_ERRORS[m];
-      expect(k, `pesan belum terdaftar: ${m}`).toBeTruthy();
+      const k = matchServerText("err.", m)?.key ?? "";
+      expect(k, `pesan belum terdaftar: ${m}`).toMatch(/^err\./);
       for (const l of ["en", "id"] as const) expect(LOCALES[l].messages[k], `${l}: ${k}`).toBeTruthy();
     }
-    for (const text of Object.keys(SERVER_ERRORS)) expect(msgs, `tabel memuat pesan yang tidak ada di kode: ${text}`).toContain(text);
   });
 
   it("errText menerjemahkan pesan server menurut bahasa UI dan membiarkan pesan tak dikenal", () => {
     const e = new ApiError(400, "versi tidak valid", null);
     setLang("en");
-    expect(errText(e)).toBe("Invalid version");
+    expect(errText(e)).toBe("invalid version");
     expect(errText(new ApiError(500, "pesan baru yang belum ada", null))).toBe("pesan baru yang belum ada");
-    expect(errText(new ApiError(422, "versi tidak valid", { output: "docker: boom" }))).toBe("Invalid version\ndocker: boom");
+    expect(errText(new ApiError(422, "versi tidak valid", { output: "docker: boom" }))).toBe("invalid version\ndocker: boom");
     setLang("id");
     expect(errText(e)).toBe("versi tidak valid");
   });

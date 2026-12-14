@@ -1,6 +1,6 @@
 import type { GetUrl, PostUrl } from "./api.gen";
 import { localeTag } from "./i18n";
-import { errMsg } from "./serverText";
+import { errFromBody, jobStatusText } from "./serverText";
 
 export class ApiError extends Error {
   status: number;
@@ -44,10 +44,14 @@ async function send(method: string, path: string, body?: unknown): Promise<{ res
   return { res, data };
 }
 
+/** Server meminta verifikasi kata sandi ulang: kode stabil, atau teks lama untuk server tanpa kode. */
+const needsStepUp = (status: number, data: any) =>
+  status === 403 && (data?.code === "err.core.password_reverification_required" || (typeof data?.error === "string" && data.error.includes("kata sandi ulang")));
+
 /** Semua panggilan ke server. Bila server meminta verifikasi kata sandi ulang, tampilkan dialog lalu ulangi sekali. */
 export async function api<T = any>(method: string, path: string, body?: unknown): Promise<T> {
   let { res, data } = await send(method, path, body);
-  if (res.status === 403 && typeof data?.error === "string" && data.error.includes("kata sandi ulang") && stepUp) {
+  if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await send(method, path, body));
   }
   if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(UNAUTH));
@@ -69,7 +73,7 @@ export async function upload<T = any>(path: string, file: File): Promise<T> {
     return { res, data };
   };
   let { res, data } = await once();
-  if (res.status === 403 && typeof data?.error === "string" && data.error.includes("kata sandi ulang") && stepUp) {
+  if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await once());
   }
   if (res.status === 401) window.dispatchEvent(new Event(UNAUTH));
@@ -82,11 +86,13 @@ export async function upload<T = any>(path: string, file: File): Promise<T> {
 export const get = <T = any>(p: GetUrl) => api<T>("GET", p);
 export const post = <T = any>(p: PostUrl, b: unknown = {}) => api<T>("POST", p, b);
 
-/** Pesan galat yang aman ditampilkan, termasuk keluaran aksi (422). */
+/** Pesan galat yang aman ditampilkan, termasuk keluaran aksi (422). Kode galat server diterjemahkan ke bahasa UI;
+ *  aksi yang gagal (job tercatat, tanpa field error) memakai status job sebagai judul, keluaran lab apa adanya di bawahnya. */
 export function errText(e: unknown): string {
   if (e instanceof ApiError) {
     const out = typeof e.data?.output === "string" ? e.data.output.trim() : "";
-    const msg = errMsg(e.message);
+    const st = !e.data?.error && typeof e.data?.status === "string" ? jobStatusText(e.data.status) : "";
+    const msg = st || errFromBody(e.data, e.message);
     return out ? `${msg}\n${out}` : msg;
   }
   return e instanceof Error ? e.message : String(e);

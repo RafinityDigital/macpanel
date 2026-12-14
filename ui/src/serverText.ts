@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import { LOCALES, currentLang } from "./i18n";
+import { LOCALES, currentLang, DEFAULT_LANG } from "./i18n";
 
 /** Teks yang dibuat server: terjemahkan lewat kunci stabil (id layanan, kode peringatan); bila belum ada terjemahannya pakai teks server apa adanya. */
 const has = (k: string) => k in (LOCALES[currentLang()]?.messages ?? {});
@@ -19,41 +19,125 @@ export const cleanLabel = (r: CleanRow) => (has(ck(r.id, "l")) ? t(ck(r.id, "l")
 export const cleanWhy = (r: CleanRow) => (has(ck(r.id, "w")) ? t(ck(r.id, "w")) : (r.why ?? ""));
 export const cleanCost = (r: CleanRow) => (has(ck(r.id, "c")) ? t(ck(r.id, "c")) : (r.cost ?? ""));
 
-/** Pesan galat server (teks Indonesia apa adanya) -> kunci terjemahan. Dijaga tes: setiap pesan WriteError di internal/docker harus ada di sini. */
-export const SERVER_ERRORS: Record<string, string> = {
-  "id aplikasi tidak valid": "err.docker.0",
-  "gagal membaca katalog aplikasi": "err.docker.1",
-  "gagal membaca daftar versi (periksa koneksi ke GitHub)": "err.docker.2",
-  "versi tidak valid": "err.docker.3",
-  "ketik ulang id aplikasi untuk menghapus data": "err.docker.4",
-  "URL tidak valid: wajib https, tanpa kredensial": "err.docker.5",
-  "id sumber tidak valid": "err.docker.6",
-  "permintaan tidak valid": "err.docker.7",
-  "nama container tidak valid": "err.docker.8",
-  "gagal membaca log container": "err.docker.9",
-  "aksi: start, stop, restart, remove": "err.docker.10",
-  "ketik ulang nama container untuk konfirmasi": "err.docker.11",
-  "referensi image tidak valid (mis. nginx:1.27 atau postgres:17)": "err.docker.12",
-  "referensi image tidak valid": "err.docker.13",
-  "ketik ulang image untuk konfirmasi": "err.docker.14",
-  "nama proyek tidak valid": "err.docker.15",
-  "aksi harus start atau stop": "err.docker.21",
-  "tujuan harus internal atau disk eksternal di /Volumes": "err.docker.19",
-  "ketik hapus untuk menghapus cadangan": "err.docker.20",
-  "aksi: up atau down": "err.docker.16",
-  "gagal membaca log proyek": "err.docker.17",
-  "gagal membaca Docker": "err.docker.18",
-};
-/** Pesan galat non-Docker yang dikirim server (backup offsite). Dijaga serverText.test.ts. */
-export const OTHER_ERRORS: Record<string, string> = {
-  "disk tujuan tidak terpasang atau salinan hilang": "err.backup.0",
-  "arsip tidak ada (disk lokasinya mungkin sedang tidak terpasang)": "err.backup.1",
-  "gagal membaca isi arsip": "err.backup.2",
-};
-export const errMsg = (msg: string) => {
-  const k = SERVER_ERRORS[msg] ?? OTHER_ERRORS[msg];
-  return k && has(k) ? t(k) : msg;
-};
+// ---------- teks server mentah -> kunci ----------
+// Kamus bahasa dasar (id) memuat teks server apa adanya: err.* dibuat `make gen-api` dari katalog Go (internal/core/errtexts.go),
+// jobsum.* adalah baris ringkasan lab tanpa awalannya. {x} = bagian yang berubah. Indeks balik ini mencocokkan teks mentah ke kunci.
+
+interface Pattern { key: string; re: RegExp; names: string[]; fixed: number }
+interface Index { exact: Map<string, string>; pats: Pattern[] }
+const indexes = new Map<string, Index>();
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+function index(prefix: string): Index {
+  const hit = indexes.get(prefix);
+  if (hit) return hit;
+  const idx: Index = { exact: new Map(), pats: [] };
+  for (const [key, msg] of Object.entries(LOCALES[DEFAULT_LANG].messages)) {
+    if (!key.startsWith(prefix)) continue;
+    const names: string[] = [];
+    let src = "";
+    let prev = 0;
+    let fixed = 0;
+    for (const m of msg.matchAll(/\{(\w+)\}/g)) {
+      const at = m.index ?? 0;
+      src += esc(msg.slice(prev, at)) + "([\\s\\S]*?)";
+      fixed += at - prev;
+      names.push(m[1]);
+      prev = at + m[0].length;
+    }
+    if (!names.length) {
+      idx.exact.set(msg, key);
+      continue;
+    }
+    src += esc(msg.slice(prev));
+    fixed += msg.length - prev;
+    idx.pats.push({ key, re: new RegExp(`^${src}$`), names, fixed });
+  }
+  idx.pats.sort((a, b) => b.fixed - a.fixed); // pola paling spesifik dulu, sama dengan core.ErrCode di Go
+  indexes.set(prefix, idx);
+  return idx;
+}
+
+/** Cocokkan teks mentah server ke kunci berawalan prefix ("err." atau "jobsum."). null bila tidak dikenal. */
+export function matchServerText(prefix: string, text: string): { key: string; args: Record<string, string> } | null {
+  const idx = index(prefix);
+  const k = idx.exact.get(text);
+  if (k) return { key: k, args: {} };
+  for (const p of idx.pats) {
+    const m = p.re.exec(text);
+    if (!m) continue;
+    const args: Record<string, string> = {};
+    p.names.forEach((n, i) => {
+      args[n] = m[i + 1];
+    });
+    return { key: p.key, args };
+  }
+  return null;
+}
+
+/** Argumen yang sendiri berupa pesan server (mis. "ditolak kebijakan: {err}") ikut diterjemahkan, paling dalam dua tingkat.
+ *  Argumen bernama status adalah status job ("job masih {status}"). */
+function trArgs(args: Record<string, string | number> | undefined, depth: number): Record<string, string | number> {
+  const out: Record<string, string | number> = {};
+  for (const [k, v] of Object.entries(args ?? {})) {
+    if (k === "status" && typeof v === "string" && has(`job.status.${v}`)) out[k] = t(`job.status.${v}`).toLowerCase();
+    else out[k] = typeof v === "string" && depth < 2 ? errMsgAt(v, depth + 1) : v;
+  }
+  return out;
+}
+
+function errMsgAt(msg: string, depth: number): string {
+  const m = matchServerText("err.", msg);
+  return m && has(m.key) ? t(m.key, trArgs(m.args, depth)) : msg;
+}
+
+/** Pesan galat server (teks Indonesia mentah) dalam bahasa UI; pesan yang tidak dikenal (keluaran lab/OS) tampil apa adanya. */
+export const errMsg = (msg: string) => errMsgAt(msg, 0);
+
+/** Badan JSON galat server: pakai "code"/"args" bila ada terjemahannya, selain itu cocokkan teks "error" (atau fallback). */
+export function errFromBody(data: { error?: unknown; code?: unknown; args?: unknown } | null | undefined, fallback: string): string {
+  const code = typeof data?.code === "string" ? data.code : "";
+  const args = data?.args && typeof data.args === "object" ? (data.args as Record<string, string>) : undefined;
+  if (code.startsWith("err.") && has(code)) return t(code, trArgs(args, 0));
+  return errMsg(typeof data?.error === "string" && data.error ? data.error : fallback);
+}
+
+// ---------- status dan ringkasan job ----------
+/** Status job dari server (antre, berjalan, ok, gagal, timeout, terputus, sebagian) dalam bahasa UI; status tak dikenal apa adanya. */
+export const jobStatusText = (s: string) => (has(`job.status.${s}`) ? t(`job.status.${s}`) : s);
+
+/** Awalan baris ringkasan lab yang dikenali, dari yang paling panjang. Isi log di sekitarnya tidak diubah. */
+const SUM_PREFIX: [string, string][] = [
+  ["GAGAL pada langkah", "failStep"],
+  ["SEBAGIAN BERHASIL.", "partial"],
+  ["PERINGATAN KERAS:", "strong"],
+  ["PERINGATAN:", "warn"],
+  ["SELESAI:", "done"],
+  ["GAGAL:", "fail"],
+  ["SARAN:", "tip"],
+  ["OK:", "ok"],
+];
+export type SumKind = "ok" | "done" | "fail" | "failStep" | "partial" | "warn" | "strong" | "tip";
+export interface SumLine { kind: SumKind; label: string; text: string; raw: string }
+
+/** Satu baris keluaran lab -> baris ringkasan terjemahan bila berawalan OK:/GAGAL:/PERINGATAN (KERAS):/SARAN:/SELESAI:.
+ *  Argumen berupa kata tetap dari lab (paket, pustaka) diterjemahkan lewat job.word.*, argumen lain lewat errMsg. */
+export function summaryLine(line: string): SumLine | null {
+  const raw = line.trim();
+  for (const [p, kind] of SUM_PREFIX) {
+    if (!raw.startsWith(p)) continue;
+    const body = raw.slice(p.length).trim();
+    const m = body ? matchServerText("jobsum.", body) : null;
+    let text = body;
+    if (m && has(m.key)) {
+      const args = trArgs(m.args, 0);
+      for (const [k, v] of Object.entries(m.args)) if (has(`job.word.${v}`)) args[k] = t(`job.word.${v}`);
+      text = t(m.key, args);
+    }
+    return { kind: kind as SumKind, label: t(`job.sum.${kind}`), text, raw };
+  }
+  return null;
+}
 
 export interface AppText { id: string; desc: string; notes?: string }
 /** Aplikasi katalog bawaan: deskripsi dan catatan lewat id; aplikasi dari sumber katalog lain memakai teks aslinya. */

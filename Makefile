@@ -47,7 +47,8 @@ test:
 race:
 	$(GO) test -race -count=1 -timeout 30m ./...
 
-# Spesifikasi OpenAPI dan tipe path UI diturunkan dari tabel rute Go. Edit rute lalu jalankan `make gen-api`.
+# Spesifikasi OpenAPI dan tipe path UI diturunkan dari tabel rute Go, kamus id pesan galat (err.id.ts) dari
+# internal/core/errtexts.go. Edit rute atau katalog pesan lalu jalankan `make gen-api`.
 gen-api:
 	$(GO) run ./cmd/genapi
 

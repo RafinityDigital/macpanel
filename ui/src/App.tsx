@@ -21,7 +21,8 @@ import Users from "./pages/Users";
 import Account from "./pages/Account";
 import Security from "./pages/Security";
 import Docs from "./pages/Docs";
-import { dismissJob, elapsedSec, fmtDur, isActive, lastLine, syncActiveJobs, useTrackedJobs } from "./jobs";
+import { dismissJob, elapsedSec, fmtDur, isActive, jobStatusText, lastLineText, syncActiveJobs, useTrackedJobs } from "./jobs";
+import { JobSummary } from "./features/jobs/JobDetail";
 import Overview from "./pages/Overview";
 import Monitoring from "./pages/Monitoring";
 import Sites from "./pages/Sites";
@@ -192,12 +193,12 @@ function JobTray() {
   return (
     <div className="tray" aria-live="polite" aria-label={t("tray.aria")}>
       {shown.map((j) => {
-        const live = isActive(j.status) ? lastLine(j.output) : "";
+        const live = isActive(j.status) ? lastLineText(j.output) : "";
         return (
           <div key={j.id} className="tray-item">
             <div className="tray-top">
               <Chip tone={statusTone(j.status)} busy={j.status === "berjalan"}>
-                {j.status === "berjalan" ? t("svc.state.running") : j.status === "antre" ? t("tray.queued") : j.status === "ok" ? t("tray.done") : j.status}
+                {jobStatusText(j.status)}
               </Chip>
               <span className="tray-label">{j.label}</span>
               {isActive(j.status) && elapsedSec(j) > 0 && <span className="tray-time mono small muted">{fmtDur(elapsedSec(j))}</span>}
@@ -207,6 +208,7 @@ function JobTray() {
             </div>
             {j.status === "antre" && <p className="small muted tray-note">{t("tray.queuedNote")}</p>}
             {live && <p className="mono small muted tray-live" title={live}>{live}</p>}
+            {!isActive(j.status) && j.status !== "ok" && j.output && <JobSummary output={j.output} compact />}
             {!isActive(j.status) && j.status !== "ok" && j.output && <pre className="tray-out">{j.output.slice(-600)}</pre>}
           </div>
         );
