@@ -100,6 +100,8 @@ export type GetPath =
   | `/api/tasks/${string}`
   | `/api/tasks/${string}/${string}/logs`
   | "/api/updates"
+  | "/api/updates/inventory"
+  | "/api/updates/plan"
   | "/api/users"
   | "/api/warp"
   | "/api/warp/apps"

@@ -12,6 +12,8 @@ import (
 const (
 	JobQueued  = "antre"
 	JobRunning = "berjalan"
+	// JobPartial: sebagian berhasil (lab keluar dengan kode 3 pada aksi yang mendukungnya, mis. update_apply).
+	JobPartial = "sebagian"
 )
 
 var layerRE = regexp.MustCompile(`^\s*([0-9a-f]{12})\s+(?:Pulling fs layer|Waiting|Downloading|Verifying Checksum|Download complete|Extracting|Pull complete|Already exists)\b`)
@@ -154,7 +156,8 @@ func (s *Store) PruneJobs(before int64, keepMin int) (int64, error) {
 }
 
 // Status job yang dihitung gagal: kode keluar bukan 0, melewati batas waktu, atau terputus karena panel berhenti.
-var JobFailedStatuses = []string{"gagal", "timeout", "terputus"}
+// "sebagian" ikut dihitung: hasilnya perlu dibaca dan ditindaklanjuti.
+var JobFailedStatuses = []string{"gagal", "timeout", "terputus", JobPartial}
 
 // DeleteJob menghapus satu job yang sudah selesai. false bila tidak ada atau masih antre/berjalan (keluarannya masih ditulis).
 func (s *Store) DeleteJob(id int64) (bool, error) {
@@ -173,7 +176,7 @@ func (s *Store) DeleteJobs(scope string) (int64, error) {
 	var err error
 	switch scope {
 	case "failed":
-		r, err = s.DB.Exec("DELETE FROM jobs WHERE status IN (?,?,?)", JobFailedStatuses[0], JobFailedStatuses[1], JobFailedStatuses[2])
+		r, err = s.DB.Exec("DELETE FROM jobs WHERE status IN (?,?,?,?)", JobFailedStatuses[0], JobFailedStatuses[1], JobFailedStatuses[2], JobFailedStatuses[3])
 	case "done":
 		r, err = s.DB.Exec("DELETE FROM jobs WHERE status NOT IN (?,?)", JobRunning, JobQueued)
 	default:

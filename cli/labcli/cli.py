@@ -65,7 +65,7 @@ from labcli.site import site
 from labcli.sysinfo import sysx
 from labcli.tailscale import tailscale_cmd
 from labcli.uninstall import uninstall_cmd
-from labcli.update import apply, apply_pin, check
+from labcli.update import apply, apply_pin, check, inventory, plan
 from labcli.warp import warp_cmd
 from labcli.worker import TYPES, run
 
@@ -262,13 +262,18 @@ def reg_sys(top):
     u = top.add_parser("update").add_subparsers(dest="act", required=True)
     q = u.add_parser("check")
     q.add_argument("--json", action="store_true", help="keluaran JSON terstruktur (dipakai panel)")
+    q = u.add_parser("plan", help="rencana lengkap sebelum apply: yang diminta, dependent yang ikut, pin dilepas sementara, layanan di-restart")
+    q.add_argument("target")
+    q.add_argument("--json", action="store_true")
+    q = u.add_parser("inventory", help="semua paket Homebrew terpasang (formula + cask): jenis, pin, dipakai oleh, usang")
+    q.add_argument("--json", action="store_true")
     q = u.add_parser("pin", help="pin atau lepas pin sebuah formula Homebrew (tidak ikut brew upgrade)")
     q.add_argument("target")
     q.add_argument("--off", action="store_true")
     q = u.add_parser("apply")
     q.add_argument("target")
     q.add_argument("--allow-pinned", action="store_true")
-    q.add_argument("--allow-major", action="store_true", help="aplikasi npm saja: izinkan versi mayor (data dicadangkan, rollback bila tidak sehat)")
+    q.add_argument("--allow-major", action="store_true", help="aplikasi npm dan alat CLI Homebrew: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)")
     q.add_argument("--dry-run", action="store_true")
 
 
@@ -617,7 +622,7 @@ HANDLERS = {
     "public": public,
     "service": service,
     "app": app,
-    "update": lambda a: check(a) if a.act == "check" else (apply_pin(a) if a.act == "pin" else apply(a)),
+    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory}.get(a.act, apply)(a),
     "ext": lambda a: ext_list(a.php) if a.act == "list" else ext_act(a),
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,

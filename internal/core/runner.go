@@ -240,6 +240,12 @@ func StatusOf(res Result) string {
 }
 
 // StartAsync menjalankan aksi lama (install, update) di latar belakang; klien memantau lewat GET /api/jobs/{id}.
+// ExitPartial: kode keluar lab untuk "sebagian berhasil" (mis. sebagian paket naik, tetapi ada yang tertinggal atau rusak).
+// Hanya aksi di PartialActions yang memakai arti ini; aksi lain tetap "gagal" untuk kode bukan 0.
+const ExitPartial = 3
+
+var PartialActions = map[string]bool{"update_apply": true}
+
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
 	// Aksi panjang berbagi satu kunci: yang datang belakangan benar-benar antre, jadi statusnya "antre" sampai kunci didapat.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
@@ -254,6 +260,9 @@ func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []st
 		a.MutGen.Add(1)
 		a.Mu.Unlock()
 		st := StatusOf(res)
+		if st == "gagal" && res.Code == ExitPartial && PartialActions[action] {
+			st = store.JobPartial
+		}
 		a.Store.FinishJob(id, st, res.Code, res.Out, a.Now())
 		a.Store.Audit(user, action, detail+" -> "+st, ip, a.Now())
 	}()

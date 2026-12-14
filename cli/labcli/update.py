@@ -12,8 +12,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from labcli import php as phpmod
+from labcli import services as svcmod
 from labcli import updatecheck as uc
-from labcli.core import BREW, MISE, OPS, ROOT, UID, die, sh, stream
+from labcli.core import BREW, ENV, MISE, OPS, ROOT, UID, die, sh, stream
 from labcli.runtime import TOOLS
 from labcli.services import NR_NPM
 
@@ -25,13 +26,42 @@ NPM_DATA = {"9router": HOME / ".9router"}
 DATA_SKIP = ("runtime", "logs")
 
 
+# Kode keluar "sebagian berhasil": sebagian target naik, tetapi ada yang tertinggal, rusak, atau layanan bermasalah.
+# Panel memetakan kode ini (hanya untuk update_apply) ke status job "sebagian".
+EXIT_PARTIAL = 3
+
+_GRAPH = {}
+
+
+def brew_graph():
+    """Graf dependensi terpasang dari `brew info --json=v2 --installed` (sekali per proses)."""
+    if "g" not in _GRAPH:
+        _GRAPH["g"] = uc.brew_graph(uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout))
+    return _GRAPH["g"]
+
+
+def pin_links(pins, graph, libs):
+    """{pin: set(formula yang pustakanya di-link langsung)} untuk pin yang memakai salah satu pustaka; None = tidak terbaca."""
+    want = {p for lib in libs for p in graph.get("used_by_all", {}).get(lib, ()) if p in pins}
+    out = {}
+    for p in sorted(want):
+        r = sh([BREW, "linkage", p])
+        out[p] = uc.parse_linkage(r.stdout) if r.returncode == 0 and "Homebrew libraries" in (r.stdout or "") else None
+    return out
+
+
 def collect_brew():
-    """(item_homebrew, pins). Keluaran brew bisa diawali baris '==> ...', jadi JSON diambil mulai kurung kurawal pertama."""
+    """(item_homebrew, pins). Keluaran brew bisa diawali baris '==> ...', jadi JSON diambil mulai kurung kurawal pertama.
+    Pustaka ditandai penjaga pin: dipakai oleh formula ter-pin yang me-link-nya -> ikut diperbarui bersama atau dilewati."""
     pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
     out = uc.json_from(sh([BREW, "outdated", "--json=v2"]).stdout)
     leaves = set(sh([BREW, "leaves"]).stdout.split())
     svc = {ln.split()[0] for ln in sh([BREW, "services", "list"]).stdout.splitlines()[1:] if ln.split()}
-    return uc.brew_items(out, pins, svc, leaves), pins
+    g = brew_graph()
+    items = uc.brew_items(out, pins, svc, leaves, g)
+    libs = [i["name"] for i in items if i["kind"] == "lib" and not i.get("skip")]
+    uc.guard_libs(items, pins, g, pin_links(pins, g, libs))
+    return items, pins
 
 
 def collect(with_net=True):
@@ -70,7 +100,11 @@ def check(a):
     print("Homebrew:" if brew else "Homebrew: semua terbaru")
     for i in brew:
         tag = "PIN" if i["pinned"] else ""
-        print(f"  {i['name']:18} {i['from']} -> {i['to']}  {tag} {'(MAYOR: butuh dump/restore)' if i['major'] else ''}  [{i['kind']}]")
+        why = {"blocked": f"(dilewati: dipakai oleh {', '.join(i.get('blocked_by', []))} yang di-pin)", "major": "(MAYOR: dilewati)", "pinned": "(di-pin)"}.get(i.get("skip", ""), "")
+        if not why and i["major"]:
+            why = "(MAYOR: --allow-major)" if i["kind"] == "tool" else f"(MAYOR: lewat halaman {i.get('action_page', '-')})"
+        used = f" dipakai oleh: {', '.join(i['used_by'][:4])}" if i["kind"] == "lib" and i.get("used_by") else ""
+        print(f"  {i['name']:18} {i['from']} -> {i['to']}  {tag} {why}  [{i['kind']}]{used}")
     mise = [i for i in items if i["source"] == "mise"]
     print("mise:" if mise else "mise: semua terbaru")
     for i in mise:
@@ -84,12 +118,7 @@ def check(a):
     if errors:
         print("Gagal diperiksa:", ", ".join(errors))
     print("Pin aktif:", ", ".join(pins) or "-")
-    print("Catatan: PostgreSQL/MySQL di-pin. Update patch: lab update apply <formula> --allow-pinned. Mayor: manual lewat dump.")
-
-
-def services_of(name):
-    out = sh([BREW, "services", "list"]).stdout.splitlines()
-    return [ln.split()[0] for ln in out if ln.split() and ln.split()[0] == name and "started" in ln]
+    print("Catatan: PostgreSQL/MySQL di-pin. Update patch: lab update apply <formula> --allow-pinned. Rencana lengkap: lab update plan <target>.")
 
 
 def _backup_or_die():
@@ -211,20 +240,176 @@ def restore_data(bk, dst):
 
 def apply_libs(a):
     items, _ = collect_brew()
-    libs = [i for i in items if i["kind"] == "lib"]
-    ok = [i for i in libs if not i["major"] and not i["pinned"]]
-    skip = len(libs) - len(ok)
+    ok, co, skipped = uc.lib_plan(items)
     if not ok:
-        die("tidak ada pustaka usang yang aman diperbarui" + (f" ({skip} berganti mayor, dilewati)" if skip else ""))
-    names = [i["name"] for i in ok]
-    print(f"rencana: backup -> brew upgrade {len(names)} pustaka: {', '.join(names)}" + (f" (dilewati {skip} mayor)" if skip else ""))
+        die("tidak ada pustaka usang yang aman diperbarui" + (f" ({len(skipped)} dilewati: {_skip_text(skipped)})" if skipped else ""))
+    rows = {i["name"]: i for i in items}
+    print(f"rencana: backup -> brew upgrade {len(ok)} pustaka: {', '.join(ok)}")
+    if co:
+        pairs = ", ".join(f"{p} {rows[p]['from']} -> {rows[p]['to']}" for p in co)
+        print(f"  ikut diperbarui (pin dilepas sementara lalu dipasang lagi): {pairs}")
+    if skipped:
+        print(f"  dilewati {len(skipped)}: {_skip_text(skipped)}")
     if a.dry_run:
         return
     _backup_or_die()
-    _log(f"lib:all {len(names)} pustaka: {' '.join(names)}")
-    if stream([BREW, "upgrade", *names]):
-        die("brew upgrade pustaka gagal. Cek: brew doctor. Backup ada di ~/MacPanel/backup/staging")
-    print(f"OK: {len(names)} pustaka diperbarui")
+    _log(f"lib:all {len(ok)} pustaka: {' '.join(ok)}" + (f" + pin {' '.join(co)}" if co else ""))
+    rc = brew_upgrade(ok, co, label="pustaka")
+    if rc:
+        sys.exit(rc)
+
+
+def _skip_text(skipped):
+    def one(s):
+        if s["reason"] == "blocked":
+            return f"{s['name']} (dipakai oleh {', '.join(s['blocked_by'])} yang di-pin, belum ada versi yang dibangun ulang)"
+        return f"{s['name']} ({'versi mayor' if s['reason'] == 'major' else 'di-pin'})"
+
+    return "; ".join(one(s) for s in skipped)
+
+
+# ---- eksekutor brew upgrade bersama: pin, linkage, cleanup, restart layanan, penjaga bind
+
+
+def started_services():
+    out = sh([BREW, "services", "list"]).stdout.splitlines()[1:]
+    return {ln.split()[0] for ln in out if len(ln.split()) > 1 and ln.split()[1] == "started"}
+
+
+def brew_versions():
+    return {ln.split()[0]: ln.split()[-1] for ln in sh([BREW, "list", "--versions"]).stdout.splitlines() if ln.split()}
+
+
+def outdated_names():
+    d = uc.json_from(sh([BREW, "outdated", "--json=v2"]).stdout)
+    return {f.get("name") for f in d.get("formulae", [])}
+
+
+def listeners(name):
+    """Alamat dengar TCP proses layanan brew (PID dari launchd sh.brew.<f>). Kosong bila tidak terbaca."""
+    r = sh(["/bin/launchctl", "list", f"sh.brew.{name}"])
+    m = re.search(r'"PID" = (\d+);', r.stdout or "")
+    if not m:
+        return set()
+    return uc.parse_lsof_listen(sh(["/usr/sbin/lsof", "-nP", "-a", "-p", m.group(1), "-iTCP", "-sTCP:LISTEN", "-Fn"]).stdout)
+
+
+def linkage_broken(names):
+    if not names:
+        return set()
+    return uc.broken_from_linkage_test(sh([BREW, "linkage", "--test", *sorted(names)]).stdout)
+
+
+def restart_checked(name, before):
+    """Restart lewat jalur lab (plist kustom dipertahankan), lalu pastikan jalan dan bind tidak melebar.
+    Mengembalikan (ok, pesan)."""
+    svcmod.restart_brew(name)
+    time.sleep(5)
+    if name not in started_services():
+        return False, f"{name}: TIDAK berjalan setelah restart"
+    wide = uc.bind_widened(before, listeners(name))
+    if not wide:
+        return True, f"{name}: restart, berjalan" + (f" ({', '.join(sorted(before))})" if before else "")
+    print(f"PERINGATAN KERAS: {name} kini mendengar di {', '.join(wide)} (sebelumnya hanya {', '.join(sorted(before))}). Memulihkan lewat lab ...")
+    svcmod.restart_brew(name)
+    time.sleep(5)
+    wide = uc.bind_widened(before, listeners(name))
+    if not wide:
+        return False, f"{name}: bind sempat melebar, sudah DIPULIHKAN ke {', '.join(sorted(before))}; periksa config layanan"
+    sh([BREW, "services", "stop", name])
+    return False, f"{name}: BIND MELEBAR ke {', '.join(wide)} dan tidak bisa dipulihkan; layanan DIHENTIKAN agar tidak terbuka ke LAN"
+
+
+def brew_upgrade(names, pinned_co, label="paket"):
+    """brew upgrade bersama dengan pengaman. Mengembalikan kode keluar: 0 berhasil, EXIT_PARTIAL sebagian, 1 gagal.
+
+    1. pin yang ikut diperbarui dilepas, lalu SELALU dipasang lagi (finally);
+    2. HOMEBREW_NO_INSTALL_CLEANUP=1: keg lama tidak dihapus sebelum dependent terbukti sehat;
+    3. hasil dinilai dari versi terpasang dan brew outdated, bukan dari kode keluar brew saja;
+    4. `brew linkage --test` pada semua dependent terpasang dari yang naik; yang rusak diperbaiki (upgrade/reinstall)
+       kecuali di-pin (dilaporkan keras); cleanup hanya bila semua sehat;
+    5. layanan berstatus started yang ikut berubah di-restart lewat jalur lab; bind dibandingkan sebelum/sesudah."""
+    g = brew_graph()
+    started = started_services()
+    binds = {n: listeners(n) for n in sorted(started)}
+    before = brew_versions()
+    env = dict(ENV, HOMEBREW_NO_INSTALL_CLEANUP="1")
+    unpinned, problems = [], []
+    rc, want = 1, list(names)
+    try:
+        for p in pinned_co:
+            if sh([BREW, "unpin", p]).returncode == 0:
+                unpinned.append(p)
+            else:
+                problems.append(f"{p}: gagal melepas pin, tidak ikut diperbarui")
+        want = [*names, *unpinned]
+        rc = stream([BREW, "upgrade", *want], env=env)
+    finally:
+        for p in unpinned:
+            if sh([BREW, "pin", p]).returncode != 0:
+                print(f"PERINGATAN KERAS: pin {p} GAGAL dipasang lagi. Jalankan: brew pin {p}")
+                problems.append(f"{p}: pin gagal dipasang lagi")
+    after = brew_versions()
+    changed = {n for n, v in after.items() if before.get(n) != v}
+    left = sorted(set(want) & outdated_names())
+    done = [n for n in want if n in changed]
+    print(f"\nHasil brew upgrade (kode keluar {rc}): {len(done)}/{len(want)} {label} naik")
+    for n in want:
+        print(f"  {n}: {before.get(n, '-')} -> {after.get(n, '-')}" + ("" if n in changed else " (TIDAK berubah)"))
+    extra = sorted(changed - set(want))
+    if extra:
+        print(f"  ikut diperbarui oleh brew ({len(extra)}): " + ", ".join(f"{n} {before.get(n, '-')} -> {after[n]}" for n in extra))
+    # Linkage: dependent terpasang (rekursif) dari semua yang berubah, ditambah yang berubah sendiri.
+    used_all = g.get("used_by_all", {})
+    check = set(changed) | {d for n in changed for d in used_all.get(n, ())}
+    check &= set(after)
+    broken = linkage_broken(check)
+    repaired = set()
+    if broken:
+        print(f"Linkage rusak setelah upgrade: {', '.join(sorted(broken))}")
+        pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
+        old = outdated_names()
+        for n in sorted(broken):
+            if n in pins:
+                print(f"PERINGATAN KERAS: {n} di-pin dan linkage-nya rusak. Perbaiki: brew unpin {n} && brew upgrade {n} && brew pin {n}")
+                problems.append(f"{n}: rusak dan di-pin")
+                continue
+            r = stream([BREW, "upgrade" if n in old else "reinstall", n], env=env)
+            print(f"  perbaikan {n}: {'upgrade' if n in old else 'reinstall'} -> kode {r}")
+            repaired.add(n)
+        broken = linkage_broken(check)
+        for n in sorted(broken):
+            if f"{n}: rusak dan di-pin" not in problems:
+                problems.append(f"{n}: linkage masih rusak")
+    print(f"Linkage {len(check)} paket: " + ("semua sehat" if not broken else f"RUSAK {', '.join(sorted(broken))}"))
+    if not broken and changed:
+        sh([BREW, "cleanup", *sorted(changed | repaired)], env=ENV)
+        print("Keg lama dibersihkan (brew cleanup) setelah linkage lolos.")
+    elif broken:
+        print("Keg lama TIDAK dibersihkan supaya program yang masih me-link versi lama tetap jalan.")
+    final = brew_versions()
+    changed |= {n for n, v in final.items() if after.get(n) != v}
+    for v in sorted({phpmod.version_of_formula(n) for n in changed} - {None}):
+        # Homebrew mengembalikan www.conf bawaan (TCP 127.0.0.1:9000) saat upgrade PHP; tanpa ini FPM berebut port dan situs 502.
+        for step in phpmod.prepare_fpm(v):
+            print(f"  FPM {v}: {step}")
+    for n in sorted(started & changed):
+        ok, msg = restart_checked(n, binds.get(n, set()))
+        print(("  " if ok else "  MASALAH: ") + msg)
+        if not ok:
+            problems.append(msg)
+    if left:
+        problems.append(f"belum naik: {', '.join(left)}")
+    if not done and want:
+        print(f"GAGAL: tidak ada {label} yang naik. Cek: brew doctor. Backup ada di ~/MacPanel/backup/staging")
+        return 1
+    if problems:
+        print("SEBAGIAN BERHASIL. Perlu perhatian:")
+        for p in problems:
+            print(f"  - {p}")
+        return EXIT_PARTIAL
+    print(f"OK: {len(done)} {label} diperbarui" + (f", {len(extra)} dependent ikut" if extra else ""))
+    return 0
 
 
 def apply_newver(a, t):
@@ -295,41 +480,125 @@ def apply(a):
     if not re.fullmatch(r"[a-z0-9@._+-]+", t):
         die("nama formula tidak valid")
     items, _ = collect_brew()
-    row = next((i for i in items if i["name"] == t), None)
+    p = formula_plan(t, items, getattr(a, "allow_major", False), a.allow_pinned)
+    row = p["row"]
+    cur, new = row["from"], row["to"]
+    co = p["pinned"]
+    print(
+        f"rencana: backup -> {'unpin -> ' if co else ''}upgrade {t} {cur} -> {new}"
+        + (f" (bersama {', '.join(x for x in co if x != t)})" if [x for x in co if x != t] else "")
+        + f"{' -> pin lagi' if co else ''} -> cek linkage -> restart layanan yang berubah"
+    )
+    if row["major"]:
+        print(f"PERINGATAN: versi mayor {cur} -> {new}. Baca catatan rilis dulu" + (f": {row['homepage']}" if row.get("homepage") else "."))
+    if a.dry_run:
+        return
+    _backup_or_die()
+    _log(f"{t} {cur} -> {new}" + (" (mayor)" if row["major"] else ""))
+    rc = brew_upgrade(p["names"], co, label="paket")
+    if rc:
+        sys.exit(rc)
+
+
+def formula_plan(t, items, allow_major=False, allow_pinned=False):
+    """Rencana upgrade satu formula: {row, names (tanpa pin), pinned (dilepas sementara)}. die() bila tidak boleh.
+    `brew upgrade t` juga menaikkan dependensinya yang usang, jadi penjaga pin pustaka berlaku juga di sini."""
+    row = next((i for i in items if i["name"] == t and i["source"] == "homebrew"), None)
     if not row:
         die(f"{t} tidak usang (atau tidak terpasang)")
     if row["kind"] == "lib":
         die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
     cur, new = row["from"], row["to"]
     if row["major"]:
-        die(f"{cur} -> {new} berganti versi mayor: tidak otomatis (dump, pasang, restore)")
-    pinned = row["pinned"]
-    if pinned and not a.allow_pinned:
+        if row["kind"] != "tool":
+            page = {"runtime": "Runtime", "database": "Database", "aplikasi": "Aplikasi"}.get(row.get("action_page", ""), "terkait")
+            die(f"{cur} -> {new} berganti versi mayor: tidak otomatis. Tangani di halaman {page} (pasang berdampingan, dump/restore untuk database)")
+        if not allow_major:
+            die(f"{cur} -> {new} berganti versi mayor: baca catatan rilis, lalu ulangi dengan --allow-major")
+    if row["pinned"] and not allow_pinned:
         die(f"{t} di-pin; tambahkan --allow-pinned bila yakin (hanya patch/minor)")
-    svc = services_of(t)
-    print(f"rencana: backup -> {'unpin -> ' if pinned else ''}upgrade {t} {cur} -> {new}{' -> pin' if pinned else ''}{' -> restart service' if svc else ''}")
-    if a.dry_run:
+    deps = brew_graph().get("deps_all", {}).get(t, set())
+    libs = [i for i in items if i["kind"] == "lib" and i["name"] in deps]
+    blocked = [i for i in libs if i.get("skip") == "blocked"]
+    if blocked:
+        die(
+            "upgrade "
+            + t
+            + " ikut menaikkan pustaka yang dipakai formula ter-pin tanpa versi pengganti: "
+            + _skip_text([dict(name=i["name"], reason=i["skip"], blocked_by=i.get("blocked_by", []), used_by=i.get("used_by", [])) for i in blocked])
+        )
+    co = sorted({p for i in libs for p in i.get("with_pinned", [])} | ({t} if row["pinned"] else set()))
+    return dict(row=row, names=[] if row["pinned"] else [t], pinned=co, libs=[i["name"] for i in libs])
+
+
+# ---- rencana transparan dan inventaris (hanya baca)
+
+
+def plan(a):
+    """`lab update plan <target> [--json]`: semua yang akan berubah sebelum konfirmasi. Hanya membaca; `brew upgrade --dry-run`
+    tidak mengubah paket terpasang (hanya mengunduh manifes bottle ke cache)."""
+    t = a.target
+    items, _ = collect_brew() if not t.startswith(("npm:", "mise:")) else ([], set())
+    rows = {i["name"]: i for i in items}
+    res = dict(target=t, requested=[], dependents=[], pinned=[], restart=[], skipped=[], libs=[], notes=[])
+
+    def ver(n):
+        r = rows.get(n)
+        return dict(name=n, **{"from": r["from"], "to": r["to"]}) if r else dict(name=n, **{"from": "", "to": ""})
+
+    names, co = [], []
+    if t == "lib:all":
+        names, co, skipped = uc.lib_plan(items)
+        res["skipped"] = skipped
+        if not names:
+            res["notes"].append("nothing")
+    elif t.startswith(("npm:", "mise:", "newver:")) or t == "panel":
+        res["notes"].append("simple")
+    else:
+        if not re.fullmatch(r"[a-z0-9@._+-]+", t):
+            die("nama formula tidak valid")
+        p = formula_plan(t, items, allow_major=True, allow_pinned=True)
+        names, co = p["names"], p["pinned"]
+        res["libs"] = p["libs"]
+    res["requested"] = [ver(n) for n in names]
+    res["pinned"] = [ver(n) for n in co]
+    if names:
+        r = sh([BREW, "upgrade", "--dry-run", *names])
+        dry = uc.parse_dry_run((r.stdout or "") + "\n" + (r.stderr or ""))
+        req = {x["name"] for x in res["requested"]}
+        res["dependents"] = [d for d in dry["dependents"] if d["name"] not in req and d["name"] not in co]
+        # Dependensi usang yang ikut naik bersama formula yang diminta (brew mendaftarnya sebagai 'requested' juga).
+        res["dependents"] += [d for d in dry["requested"] if d["name"] not in req and d["name"] not in co and all(d["name"] != x["name"] for x in res["dependents"])]
+        if dry["pinned_skipped"]:
+            res["notes"].append("pinned-skipped:" + ",".join(dry["pinned_skipped"]))
+        if r.returncode:
+            res["notes"].append("dry-run-failed")
+    touched = {x["name"] for x in res["requested"] + res["pinned"] + res["dependents"]}
+    res["restart"] = sorted(started_services() & touched) if touched else []
+    if getattr(a, "json", False):
+        print(json.dumps(res))
         return
-    _backup_or_die()
-    _log(f"{t} {cur} -> {new}")
-    if pinned:
-        sh([BREW, "unpin", t], check=True)
-    try:
-        rc = stream([BREW, "upgrade", t])
-    finally:
-        if pinned:
-            sh([BREW, "pin", t])
-    if rc:
-        die("brew upgrade gagal (pin dikembalikan). Versi lama masih di Cellar bila tersisa: brew info " + t)
-    pv = phpmod.version_of_formula(t)
-    if pv:
-        # Homebrew mengembalikan www.conf bawaan (TCP 127.0.0.1:9000) saat upgrade PHP; tanpa ini FPM berebut port dan situs 502.
-        for step in phpmod.prepare_fpm(pv):
-            print(f"  FPM {pv}: {step}")
-    if svc:
-        sh([BREW, "services", "restart", t])
-        time.sleep(5)
-        if not services_of(t):
-            die(f"{t} tidak berjalan setelah update! Cek log. Backup ada di ~/MacPanel/backup/staging")
-    now = sh([BREW, "list", "--versions", t]).stdout.strip()
-    print(f"OK: {now}" + (" | service jalan" if svc else ""))
+    print(f"Rencana {t}:")
+    for k, label in (("requested", "diminta"), ("pinned", "pin dilepas sementara lalu dipasang lagi"), ("dependents", "ikut diperbarui oleh brew")):
+        if res[k]:
+            print(f"  {label}: " + ", ".join(f"{x['name']} {x['from']} -> {x['to']}" for x in res[k]))
+    if res["skipped"]:
+        print(f"  dilewati: {_skip_text(res['skipped'])}")
+    print(f"  restart layanan: {', '.join(res['restart']) or '-'}")
+
+
+def inventory(a):
+    """`lab update inventory [--json]`: semua paket Homebrew terpasang (formula + cask), hanya baca."""
+    info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
+    leaves = set(sh([BREW, "leaves"]).stdout.split())
+    svc = {ln.split()[0] for ln in sh([BREW, "services", "list"]).stdout.splitlines()[1:] if ln.split()}
+    pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
+    items = uc.inventory_items(info, svc, leaves, pins)
+    if getattr(a, "json", False):
+        counts = {k: sum(1 for i in items if i["kind"] == k) for k in uc.INV_KINDS}
+        print(json.dumps(dict(checked=int(time.time()), items=items, counts=counts)))
+        return
+    for i in items:
+        flags = " ".join(x for x in ("PIN" if i["pinned"] else "", "usang" if i["outdated"] else "", "otomatis" if not i["on_request"] else "") if x)
+        used = f" dipakai oleh: {', '.join(i['used_by'][:5])}" if i["kind"] == "lib" and i["used_by"] else ""
+        print(f"{i['name']:28} {i['version']:16} {i['kind']:8} {flags}{used}")

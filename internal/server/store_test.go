@@ -1696,25 +1696,30 @@ func TestNewSessionPrunesAbandonedSessions(t *testing.T) {
 	}
 }
 
-func TestUpdatesApplyAllowMajorOnlyForNpmApps(t *testing.T) {
+func TestUpdatesApplyAllowMajorScope(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	o.Stepup()
 	before := o.Calls()
-	for _, tg := range []string{"mycli", "postgresql@17", "mise:pnpm", "lib:all", "newver:php:8.6"} {
+	for _, tg := range []string{"mise:pnpm", "lib:all", "newver:php:8.6", "newver:mise:node@28"} {
 		b := `{"target":"` + tg + `","confirm":"` + tg + `","allow_major":true}`
 		if c, _ := o.Post("/api/updates/apply", b); c != 400 {
-			t.Errorf("allow_major di luar npm harus 400: %s -> %d", tg, c)
+			t.Errorf("allow_major untuk %s harus 400 -> %d", tg, c)
 		}
 	}
 	if o.Calls() != before {
 		t.Fatal("lab terpanggil untuk allow_major yang ditolak")
 	}
-	c, b := o.Post("/api/updates/apply", `{"target":"npm:9router","confirm":"npm:9router","allow_major":true}`)
-	if c != 202 {
-		t.Fatalf("%d %s", c, b)
-	}
-	o.WaitJob(testenv.JobID(t, b))
-	if !strings.Contains(o.Calls(), "CALL:[update][apply][npm:9router][--allow-major]") {
-		t.Fatalf("argv: %s", o.Calls())
+	// npm (rollback data) dan formula tunggal (lab membatasi lagi ke alat CLI) boleh meminta allow_major.
+	for _, tg := range []string{"npm:9router", "ripgrep"} {
+		o.Now = o.Now.Add(store.StepupTTL + time.Second)
+		o.Stepup()
+		c, b := o.Post("/api/updates/apply", `{"target":"`+tg+`","confirm":"`+tg+`","allow_major":true}`)
+		if c != 202 {
+			t.Fatalf("%s: %d %s", tg, c, b)
+		}
+		o.WaitJob(testenv.JobID(t, b))
+		if !strings.Contains(o.Calls(), "CALL:[update][apply]["+tg+"][--allow-major]") {
+			t.Fatalf("argv: %s", o.Calls())
+		}
 	}
 }

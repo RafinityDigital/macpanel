@@ -257,7 +257,10 @@ case "$1 $2" in
 "job list") printf 'NAMA                    STATUS        PID     EXIT  JADWAL/CMD\ntick                    terjadwal     -       0     tiap 60s  /opt/homebrew/bin/php tick.php\nharian                  terjadwal     -       -     harian 03:15  /opt/homebrew/bin/php x.php\n';;
 "php install") [ -f "$D/fail" ] && { echo "boom"; exit 2; }; [ -f "$D/slow" ] && sleep 30; printf 'START\n' >> "$D/order.log"; sleep 0.3; printf 'END\n' >> "$D/order.log"; echo "ok php install";;
 "worker logs"|"job logs") echo "baris log token=RAHASIA123";;
-*) [ -f "$D/slow" ] && sleep 30; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; echo "ok $1 $2";;
+"update plan") [ "$3" = "zz-refused" ] && { echo "lab: zz-refused di-pin; tambahkan --allow-pinned" >&2; exit 1; }; printf '{"target":"x","requested":[{"name":"protobuf","from":"36.2","to":"37.0"},{"name":"a;b","from":"1","to":"2"}],"dependents":[{"name":"netdata","from":"2.13.0","to":"2.13.0_1"}],"pinned":[{"name":"mysql@8.4","from":"8.4.13.1","to":"8.4.13.1_1"}],"restart":["mysql@8.4","netdata","$(id)"],"skipped":[{"name":"cryptography","reason":"major","blocked_by":[],"used_by":["mycli"]},{"name":"x","reason":"evil"}],"notes":["pinned-skipped:mysql@8.4","<script>"]}\n';;
+"update inventory") printf '{"checked":1,"items":[{"name":"protobuf","version":"37.0","kind":"lib","service":false,"cask":false,"pinned":false,"on_request":false,"used_by":["mysql@8.4","netdata","bad name"],"used_by_count":2,"outdated":false,"latest":"","desc":"Protocol buffers","homepage":"https://protobuf.dev/"},{"name":"mailpit","version":"1.35.0","kind":"app","service":true,"cask":false,"pinned":false,"on_request":true,"used_by":[],"used_by_count":0,"outdated":true,"latest":"1.35.1","desc":"SMTP","homepage":"javascript:alert(1)"},{"name":"x;y","version":"1","kind":"tool"},{"name":"ok","version":"1","kind":"hacker"}]}\n';;
+"update apply") [ "$3" = "zz-partial" ] && { echo "SEBAGIAN BERHASIL"; exit 3; }; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; echo "ok $1 $2";;
+*) [ -f "$D/slow" ] && sleep 30; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; [ -f "$D/exit3" ] && { echo "tiga"; exit 3; }; echo "ok $1 $2";;
 esac`
 
 func NewP3Env(t *testing.T) *opsEnv {

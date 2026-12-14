@@ -3824,9 +3824,33 @@
         "x-token": true
       }
     },
+    "/api/updates/inventory": {
+      "get": {
+        "operationId": "get_api_updates_inventory",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/updates/pin": {
       "post": {
         "operationId": "post_api_updates_pin",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/updates/plan": {
+      "get": {
+        "operationId": "get_api_updates_plan",
         "responses": {
           "200": {
             "description": "OK"

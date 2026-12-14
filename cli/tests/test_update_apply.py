@@ -158,13 +158,107 @@ def test_npm_install_failure_restores_and_never_restarts(env):
 
 def brew_rows(*rows):
     base = dict(source="homebrew", pinned=False)
-    return [dict(base, kind=k, name=n, **{"from": f, "to": t}, major=m, upgradable=False, target=n, note="") for k, n, f, t, m in rows], set()
+    return [dict(base, kind=k, name=n, **{"from": f, "to": t}, major=m, upgradable=False, target=n, note="", **({"skip": "major"} if m and k == "lib" else {})) for k, n, f, t, m in rows], set()
+
+
+class FakeBrew:
+    """Keadaan Homebrew tiruan untuk eksekutor brew_upgrade: versi terpasang, layanan started, pin, linkage, listener."""
+
+    def __init__(self, versions, started=(), pins=(), outdated_to=None, used_by_all=None):
+        self.versions = dict(versions)
+        self.started = set(started)
+        self.pins = set(pins)
+        self.to = dict(outdated_to or {})  # nama -> versi baru yang tersedia
+        self.used_by_all = used_by_all or {}
+        self.broken = set()  # rusak setelah upgrade (diisi oleh tes)
+        self.fix_on_repair = True
+        self.binds = {}  # nama -> set alamat (sebelum)
+        self.binds_after = {}  # nama -> set alamat setelah restart pertama
+        self.restarts = []
+        self.upgrade_rc = 0
+        self.pin_ops = []
+        self.ignore = set()  # target yang tidak berhasil naik
+        self.cleanups = []
+        self.env_seen = []
+        self.also = {}
+        self.raise_on_upgrade = False
+
+    def upgrade(self, names, env=None):
+        self.env_seen.append(dict(env or {}))
+        for n in names:
+            if n in self.pins:
+                continue  # brew tidak menaikkan formula ter-pin
+            if n in self.to and n not in self.ignore:
+                self.versions[n] = self.to.pop(n)
+                for d in self.also.get(n, ()):  # dependent yang ikut dinaikkan brew
+                    if d in self.to and d not in self.pins:
+                        self.versions[d] = self.to.pop(d)
+        if self.raise_on_upgrade:
+            raise KeyboardInterrupt
+        return self.upgrade_rc
 
 
 @pytest.fixture
-def libs(env, monkeypatch):
+def fake(env, monkeypatch):
+    fb = FakeBrew({})
+    base_sh, base_stream = update.sh, update.stream
+
+    def sh(cmd, **kw):
+        c = list(map(str, cmd))
+        if c[1:2] == ["unpin"]:
+            fb.pin_ops.append(("unpin", c[2]))
+            fb.pins.discard(c[2])
+        elif c[1:2] == ["pin"]:
+            fb.pin_ops.append(("pin", c[2]))
+            fb.pins.add(c[2])
+        elif c[1:3] == ["list", "--pinned"]:
+            return SimpleNamespace(stdout="\n".join(sorted(fb.pins)), stderr="", returncode=0)
+        elif c[1:2] == ["cleanup"]:
+            fb.cleanups.append(c[2:])
+        elif c[1:3] == ["services", "stop"]:
+            fb.started.discard(c[3])
+            fb.restarts.append(("stop", c[3]))
+        return base_sh(cmd, **kw)
+
+    def stream(cmd, **kw):
+        c = list(map(str, cmd))
+        env.calls.append(c)
+        if c[1:2] == ["upgrade"] and "--dry-run" not in c:
+            return fb.upgrade(c[2:], kw.get("env"))
+        if c[1:2] == ["reinstall"] or c[1:2] == ["upgrade"]:
+            if fb.fix_on_repair:
+                fb.broken.discard(c[2])
+            return 0
+        return base_stream(cmd, **kw)
+
+    def restart(name):
+        fb.restarts.append(("restart", name))
+        if fb.binds_after.get(name) is not None and fb.restarts.count(("restart", name)) == 1:
+            fb.binds[name + ":now"] = fb.binds_after[name]
+        else:
+            fb.binds[name + ":now"] = fb.binds.get(name, set())
+        return SimpleNamespace(stdout="", stderr="", returncode=0)
+
+    monkeypatch.setattr(update, "sh", sh)
+    monkeypatch.setattr(update, "stream", stream)
+    monkeypatch.setattr(update, "brew_versions", lambda: dict(fb.versions))
+    monkeypatch.setattr(update, "started_services", lambda: set(fb.started))
+    monkeypatch.setattr(update, "outdated_names", lambda: set(fb.to) | {n for n in fb.ignore})
+    monkeypatch.setattr(update, "listeners", lambda n: set(fb.binds.get(n + ":now", fb.binds.get(n, set()))))
+    monkeypatch.setattr(update, "linkage_broken", lambda names: set(fb.broken) & set(names))
+    monkeypatch.setattr(update, "brew_graph", lambda: {"used_by_all": fb.used_by_all, "deps_all": {}})
+    monkeypatch.setattr(update.svcmod, "restart_brew", restart)
+    monkeypatch.setattr(update.time, "sleep", lambda s: None)
+    fb.calls = env.calls
+    return fb
+
+
+@pytest.fixture
+def libs(env, fake, monkeypatch):
     items = brew_rows(("lib", "nss", "3.1", "3.2", False), ("lib", "libpq", "18", "19", True), ("tool", "gh", "2.1", "2.2", False), ("lib", "zstd", "1.5", "1.6", False))
     monkeypatch.setattr(update, "collect_brew", lambda: items)
+    fake.versions.update(nss="3.1", zstd="1.5", libpq="18", gh="2.1")
+    fake.to.update(nss="3.2", zstd="1.6", libpq="19", gh="2.2")
     return env
 
 
@@ -200,7 +294,7 @@ def test_single_lib_and_major_formula_refused(libs):
 
 
 @pytest.fixture
-def fpm(env, monkeypatch, tmp_path):
+def fpm(env, fake, monkeypatch, tmp_path):
     from labcli import php as phpmod
 
     etc = tmp_path / "etc"
@@ -214,9 +308,10 @@ def fpm(env, monkeypatch, tmp_path):
     monkeypatch.setattr(phpmod, "sh", lambda cmd, **kw: tests.append(list(map(str, cmd))) or SimpleNamespace(stdout="", stderr="", returncode=0))
     row = dict(source="homebrew", pinned=False, kind="runtime", name="php@8.3", major=False, upgradable=True, target="php@8.3", note="", **{"from": "8.3.36", "to": "8.3.37"})
     monkeypatch.setattr(update, "collect_brew", lambda: ([row], set()))
-    monkeypatch.setattr(update, "services_of", lambda n: [n])
-    monkeypatch.setattr(update.time, "sleep", lambda s: None)
-    return SimpleNamespace(dir=d, tests=tests, env=env)
+    fake.versions.update({"php@8.3": "8.3.36", "nginx": "1.1"})
+    fake.to.update({"php@8.3": "8.3.37", "nginx": "1.2"})
+    fake.started |= {"php@8.3", "nginx"}
+    return SimpleNamespace(dir=d, tests=tests, env=env, fake=fake)
 
 
 def test_php_upgrade_disables_www_conf_before_restart_and_keeps_pool_tuning(fpm):
@@ -224,10 +319,8 @@ def test_php_upgrade_disables_www_conf_before_restart_and_keeps_pool_tuning(fpm)
     assert not (fpm.dir / "www.conf").exists() and (fpm.dir / "www.conf.disabled").exists()
     assert "pm.max_children = 99" in (fpm.dir / "dev.conf").read_text()
     assert any(c[-1] == "-t" for c in fpm.tests)
-    calls = fpm.env.calls
-    up = next(i for i, c in enumerate(calls) if c[1:3] == ["upgrade", "php@8.3"])
-    rs = next(i for i, c in enumerate(calls) if c[1:3] == ["services", "restart"])
-    assert up < rs
+    assert any(c[1:3] == ["upgrade", "php@8.3"] for c in fpm.env.calls)
+    assert fpm.fake.restarts == [("restart", "php@8.3")], "restart lewat jalur lab, setelah upgrade dan prepare_fpm"
 
 
 def test_php_upgrade_config_test_failure_stops_before_restart(fpm, monkeypatch):
@@ -236,7 +329,7 @@ def test_php_upgrade_config_test_failure_stops_before_restart(fpm, monkeypatch):
     monkeypatch.setattr(phpmod, "sh", lambda cmd, **kw: SimpleNamespace(stdout="", stderr="boom", returncode=1))
     with pytest.raises(SystemExit):
         update.apply(args("php@8.3"))
-    assert not any(c[1:3] == ["services", "restart"] for c in fpm.env.calls)
+    assert fpm.fake.restarts == []
 
 
 def test_non_php_upgrade_never_touches_fpm_config(fpm, monkeypatch):

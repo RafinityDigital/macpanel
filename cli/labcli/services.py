@@ -298,12 +298,7 @@ def service(a):
     was_auto = autostart_on(c) if manual else None
     tgt = f"gui/{UID}/{c['name']}"
     if c["kind"] == "brew":
-        extra = []
-        if c["name"] == "mailpit" and a.act in ("start", "restart"):
-            extra = [f"--file={mailpit_plist()}"]
-        if c["name"] == "httpd" and a.act in ("start", "restart"):
-            extra = [f"--file={httpd_plist()}"]
-        r = sh([BREW, "services", a.act, c["name"], *extra])
+        r = sh(brew_service_argv(a.act, c["name"]))
     else:
         plist = str(LAUNCH / f"{c['name']}.plist")
         if manual and a.act in ("start", "restart"):
@@ -341,6 +336,23 @@ def service(a):
     if now != want:
         die(f"perintah {a.act} dikirim, tetapi {c['label']} {'belum berjalan' if want else 'masih berjalan'}")
     print(f"OK: {c['label']} {'berjalan' if now else 'berhenti'}")
+
+
+# Layanan brew yang memakai plist sendiri (bind loopback). `brew services start|restart <f>` TANPA --file menulis ulang
+# ~/Library/LaunchAgents/sh.brew.<f>.plist dari formula bawaan (mailpit/httpd lalu mendengar di semua antarmuka).
+# Karena itu setiap start/restart layanan brew dari lab (termasuk alur update) WAJIB lewat brew_service_argv/restart_brew.
+CUSTOM_PLIST = {"mailpit": lambda: mailpit_plist(), "httpd": lambda: httpd_plist()}
+
+
+def brew_service_argv(act, name):
+    """argv `brew services <act> <formula>` yang menghormati plist kustom lab untuk start/restart."""
+    extra = [f"--file={CUSTOM_PLIST[name]()}"] if act in ("start", "restart") and name in CUSTOM_PLIST else []
+    return [BREW, "services", act, name, *extra]
+
+
+def restart_brew(name):
+    """Restart satu layanan brew lewat jalur lab (plist kustom dipertahankan). Mengembalikan CompletedProcess."""
+    return sh(brew_service_argv("restart", name))
 
 
 def mailpit_plist():
