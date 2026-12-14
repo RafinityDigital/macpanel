@@ -85,14 +85,14 @@ html[data-skin="bengkel"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="bengkel"] .page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
 html[data-skin="bengkel"] .card-title { font-weight: 800; font-size: 17px; }
 html[data-skin="bengkel"] .btn { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); font-weight: 700; }
-html[data-skin="bengkel"] .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); }
+@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); } }
 html[data-skin="bengkel"] .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--hard); }
 html[data-skin="bengkel"] .btn-ghost, html[data-skin="bengkel"] .btn-danger-ghost { box-shadow: none; border-color: transparent; }
-html[data-skin="bengkel"] .btn-ghost:hover:not(:disabled), html[data-skin="bengkel"] .btn-danger-ghost:hover:not(:disabled) { transform: none; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn-ghost:hover:not(:disabled), html[data-skin="bengkel"] .btn-danger-ghost:hover:not(:disabled) { transform: none; box-shadow: none; } }
 html[data-skin="bengkel"] input, html[data-skin="bengkel"] select, html[data-skin="bengkel"] textarea { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .side { background: var(--accent); border-right: 3px solid var(--edge); }
 html[data-skin="bengkel"] .side .side-label, html[data-skin="bengkel"] .side a[href^="#/"], html[data-skin="bengkel"] .side-collapse, html[data-skin="bengkel"] .brand { color: var(--on-accent); }
-html[data-skin="bengkel"] .side a[href^="#/"]:hover, html[data-skin="bengkel"] .side-collapse:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); color: var(--on-accent); }
+@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .side a[href^="#/"]:hover, html[data-skin="bengkel"] .side-collapse:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); color: var(--on-accent); } }
 html[data-skin="bengkel"] .side a.on { background: var(--surface); color: var(--text); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--hard); }
 html[data-skin="bengkel"] .brand-ic { background: var(--on-accent); color: var(--accent); }
 html[data-skin="bengkel"] .side-bottom { border-top-color: color-mix(in srgb, var(--on-accent) 30%, transparent); }
@@ -105,7 +105,7 @@ html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-
 html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
-html[data-skin="bengkel"] .qa-item:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--hard); border-color: var(--edge); }
+@media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .qa-item:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--hard); border-color: var(--edge); } }
 html[data-skin="bengkel"] .big { font-weight: 800; letter-spacing: -.03em; }
 html[data-skin="bengkel"] .state { border-width: 2px; }
 
@@ -239,7 +239,7 @@ html[data-skin="terakota"][data-theme="dark"] {
 html[data-skin="terakota"] .side { background: var(--side); border-right: 0; }
 html[data-skin="terakota"] .side .brand, html[data-skin="terakota"] .side a[href^="#/"], html[data-skin="terakota"] .side-collapse { color: var(--side-ink); }
 html[data-skin="terakota"] .side .side-label { color: var(--side-muted); }
-html[data-skin="terakota"] .side a[href^="#/"]:hover, html[data-skin="terakota"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); }
+@media (hover: hover) and (pointer: fine) { html[data-skin="terakota"] .side a[href^="#/"]:hover, html[data-skin="terakota"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); } }
 html[data-skin="terakota"] .side a.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="terakota"] .side-bottom { border-top-color: var(--side-hover); }
 html[data-skin="terakota"] .brand-ic { background: var(--accent); color: var(--on-accent); }
@@ -280,7 +280,7 @@ html[data-skin="laut"][data-theme="dark"] {
 html[data-skin="laut"] .side { background: var(--side); border-right: 0; }
 html[data-skin="laut"] .side .brand, html[data-skin="laut"] .side a[href^="#/"], html[data-skin="laut"] .side-collapse { color: var(--side-ink); }
 html[data-skin="laut"] .side .side-label { color: var(--side-muted); font-family: var(--mono); letter-spacing: .06em; }
-html[data-skin="laut"] .side a[href^="#/"]:hover, html[data-skin="laut"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); }
+@media (hover: hover) and (pointer: fine) { html[data-skin="laut"] .side a[href^="#/"]:hover, html[data-skin="laut"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); } }
 /* Penanda halaman aktif: teks kuningan + garis kuningan di kiri (menandai keadaan, bukan hiasan) */
 html[data-skin="laut"] .side a.on { background: var(--side-hover); color: var(--brass); box-shadow: inset 3px 0 0 var(--brass); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
 html[data-skin="laut"] .side-bottom { border-top-color: var(--side-hover); }

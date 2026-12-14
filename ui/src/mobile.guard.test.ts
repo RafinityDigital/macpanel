@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+/** Penjaga tampilan HP (iPhone Safari, 320–430 px). Membaca sumber CSS/TSX langsung: vitest mengosongkan CSS yang diimpor. */
+const src = (f: string) => readFileSync(join(__dirname, f), "utf8");
+const css = { styles: src("styles.css"), skins: src("skins.css") };
+
+type Rule = { sel: string; body: string; at: string[] };
+
+/** Pecah CSS jadi aturan gaya beserta @media/@supports yang membungkusnya (cukup untuk CSS proyek ini: tanpa string berisi kurung kurawal). */
+function rules(text: string): Rule[] {
+  const s = text.replace(/\/\*[\s\S]*?\*\//g, "");
+  const out: Rule[] = [];
+  const walk = (from: number, to: number, at: string[]) => {
+    let i = from;
+    while (i < to) {
+      const open = s.indexOf("{", i);
+      if (open === -1 || open >= to) return;
+      let depth = 0;
+      let end = open;
+      for (; end < to; end++) {
+        if (s[end] === "{") depth++;
+        else if (s[end] === "}" && --depth === 0) break;
+      }
+      const pre = s.slice(i, open).replace(/^[\s;]+/, "").trim();
+      if (/^@(media|supports|container|layer)\b/.test(pre)) walk(open + 1, end, [...at, pre]);
+      else if (!pre.startsWith("@")) out.push({ sel: pre, body: s.slice(open + 1, end), at });
+      i = end + 1;
+    }
+  };
+  walk(0, s.length, []);
+  return out;
+}
+
+const inHover = (r: Rule) => r.at.some((a) => /\(hover:\s*hover\)/.test(a));
+const stickyHover = (text: string) => rules(text).filter((r) => r.sel.includes(":hover") && !inHover(r)).map((r) => r.sel);
+
+describe("tampilan HP", () => {
+  it("pemecah aturan CSS mengenali :hover di luar dan di dalam @media (hover: hover)", () => {
+    expect(stickyHover("a:hover{color:red} @media (hover: hover) and (pointer: fine) { b:hover{color:red} } @media (max-width: 9px) { c:hover{x:y} }")).toEqual(["a:hover", "c:hover"]);
+  });
+
+  it("setiap :hover dibungkus @media (hover: hover): di iOS ketukan = hover yang lengket (baris tabel pertama tetap abu-abu)", () => {
+    expect(stickyHover(css.styles)).toEqual([]);
+    expect(stickyHover(css.skins)).toEqual([]);
+    // memastikan pemindai benar-benar melihat aturan hover (bukan lulus karena tidak menemukan apa pun)
+    expect(rules(css.styles).filter((r) => r.sel.includes(":hover")).length).toBeGreaterThan(20);
+  });
+
+  it("label data-label selalu huruf UI (var(--font)), tidak ikut mono dari selnya", () => {
+    const lbl = rules(css.styles).filter((r) => /content:\s*attr\(data-label\)/.test(r.body));
+    expect(lbl.length).toBeGreaterThanOrEqual(3);
+    for (const r of lbl) expect(r.body, r.sel).toMatch(/font(-family)?:[^;]*var\(--font\)/);
+  });
+
+  it("tabel bertumpuk sejajar isi kartu: tanpa pelebaran sorotan desktop di HP, label kolom kiri, aksi tanpa label", () => {
+    const m = rules(css.styles).filter((r) => r.at.some((a) => /max-width:\s*760px/.test(a)));
+    const one = (sel: string) => m.find((r) => r.sel === sel)?.body ?? "";
+    expect(one(".tbl.tbl-stack")).toMatch(/margin-inline:\s*0/);
+    expect(one(".tbl.tbl-stack")).toMatch(/width:\s*100%/);
+    expect(one(".tbl-stack td[data-label]::before")).toMatch(/position:\s*absolute/);
+    expect(one(".tbl-stack td:is(.cell-end, .cell-act)::before")).toMatch(/content:\s*none/);
+    const svc = rules(css.styles).find((r) => r.sel === ".tbl.svc-table" && r.at.some((a) => /max-width:\s*1279px/.test(a)));
+    expect(svc?.body).toMatch(/margin-inline:\s*0/);
+  });
+
+  it("bilah atas muat di 320 px: tombol tema pindah ke menu profil di bawah 375 px", () => {
+    const narrow = rules(css.styles).filter((r) => r.at.some((a) => /max-width:\s*374/.test(a)));
+    expect(narrow.find((r) => r.sel === ".top-actions .theme-btn")?.body).toMatch(/display:\s*none/);
+    expect(narrow.find((r) => r.sel === ".pmenu-theme")?.body).toMatch(/display:\s*flex/);
+    expect(src("App.tsx")).toMatch(/className="btn theme-btn"/);
+    expect(src("features/profile/ProfileMenu.tsx")).toMatch(/pmenu-theme/);
+  });
+
+  it("kolom isian minimal 16 px di layar sentuh (Safari tidak memperbesar halaman saat fokus)", () => {
+    const coarse = rules(css.styles).filter((r) => r.at.some((a) => /pointer:\s*coarse/.test(a)) && /font-size:\s*16px/.test(r.body));
+    const sels = coarse.flatMap((r) => r.sel.split(",").map((x) => x.trim()));
+    for (const need of ["input", "select", "textarea", "input.mono", ".search-box input", ".langsel-box select"]) expect(sels, need).toContain(need);
+  });
+
+  it("area aman iOS dan tinggi dialog mengikuti layar", () => {
+    expect(src("../index.html")).toMatch(/viewport-fit=cover/);
+    expect(css.styles).toMatch(/env\(safe-area-inset-top/);
+    // desktop/tablet dan HP masing-masing: dialog dibatasi tinggi layar yang terlihat
+    expect(rules(css.styles).find((r) => r.sel === ".modal" && r.at.length === 0 && /max-height:[^;]*100dvh/.test(r.body))).toBeTruthy();
+    expect(rules(css.styles).find((r) => r.sel === ".modal" && r.at.some((a) => /max-width:\s*760px/.test(a)) && /max-height:[^;]*100dvh/.test(r.body))).toBeTruthy();
+    expect(rules(css.styles).find((r) => r.sel === ".modal-body" && /overflow-y:\s*auto/.test(r.body))).toBeTruthy();
+  });
+});

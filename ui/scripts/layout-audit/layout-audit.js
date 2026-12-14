@@ -16,6 +16,8 @@
     return /auto|scroll|hidden|clip/.test(s.overflowX) || el.closest("pre,code,.tbl-wrap,svg,.sr,[aria-hidden=true],.scrim,.proc-pop");
   };
   const out = [];
+  // Lebar layar sebenarnya: di HP (meta viewport) viewport tata letak ikut melebar bila isinya terlalu lebar, jadi innerWidth bisa > layar.
+  const VW = Math.min(innerWidth, screen.width || innerWidth);
   const root = document.querySelector(".app") || document.body;
   // 1) saudara bertumpuk
   for (const parent of root.querySelectorAll("*")) {
@@ -41,7 +43,8 @@
     }
   }
   // 3) halaman melebar ke samping
-  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`HALAMAN-LEBAR ${document.documentElement.scrollWidth}>${innerWidth}`);
+  const pageW = Math.max(document.documentElement.scrollWidth, innerWidth);
+  if (pageW > VW + 1) out.push(`HALAMAN-LEBAR ${pageW}>${VW}`);
   // 4) teks satu kata terlalu sempit: label yang terlipat jadi >2 baris dalam kotak < 70px
   // baris teks nyata (Range.getClientRects), bukan tinggi kotak: tombol 44 px bukan berarti dua baris
   const lines = (el) => {
@@ -63,5 +66,58 @@
     const lim = el.matches(".btn,.chip,th,dt,.kpi-h") ? 1 : 3;
     if (n > lim && (el.matches(".btn,.chip,th") || words <= 3)) out.push(`TERLIPAT ${name(el)} (${n} baris, ${Math.round(el.getBoundingClientRect().width)}px)`);
   }
-  return [...new Set(out)].slice(0, 40);
+  // 5) elemen yang keluar dari layar (mis. tombol bilah atas terpotong); body overflow-x:hidden menyembunyikannya dari HALAMAN-LEBAR
+  const fixedPop = ".proc-pop,.pmenu-pop,.scrim,.side,.tray,.sr,[aria-hidden=true]";
+  let offN = 0;
+  for (const el of document.querySelectorAll("header *, .main *")) {
+    if (!vis(el) || el.closest(fixedPop)) continue;
+    let p = el.parentElement, scrolled = false;
+    while (p && p !== document.body) {
+      if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) { scrolled = true; break; }
+      p = p.parentElement;
+    }
+    if (scrolled) continue;
+    const r = el.getBoundingClientRect();
+    if ((r.right > VW + 1 || r.left < -1) && offN++ < 8) out.push(`KELUAR-LAYAR ${name(el)} (${Math.round(r.left)}..${Math.round(r.right)} dari ${VW})`);
+  }
+  // 6) tabel bertumpuk (.tbl-stack di HP): isi baris harus sejajar dengan isi kartu (padding kiri/kanan sama)
+  for (const tr of document.querySelectorAll(".tbl-stack tbody tr")) {
+    if (!vis(tr) || getComputedStyle(tr).display === "table-row") continue;
+    const card = tr.closest(".card, .modal-body");
+    if (!card) continue;
+    const cr = card.getBoundingClientRect(), cs = getComputedStyle(card);
+    const inL = cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+    const inR = cr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+    const kids = [...tr.children].filter(vis).map((k) => k.getBoundingClientRect());
+    if (!kids.length) continue;
+    const l = Math.min(...kids.map((k) => k.left)), r = Math.max(...kids.map((k) => k.right));
+    const tl = tr.getBoundingClientRect();
+    if (Math.abs(l - inL) > 2 || r > inR + 2 || Math.abs(tl.right - inR) > 2) out.push(`INSET ${name(tr)} (isi ${Math.round(l)}..${Math.round(r)}, baris ..${Math.round(tl.right)}, kartu ${Math.round(inL)}..${Math.round(inR)})`);
+  }
+  // 7) label data-label harus huruf UI (bukan mono) walau selnya .mono
+  for (const td of document.querySelectorAll("td[data-label]")) {
+    if (!vis(td)) continue;
+    const b = getComputedStyle(td, "::before");
+    if (b.content && b.content !== "none" && b.content !== "normal" && /mono|menlo|courier/i.test(b.fontFamily)) out.push(`LABEL-MONO ${name(td)} (${b.fontFamily.slice(0, 30)})`);
+  }
+  // 8) layar sentuh: aturan :hover yang aktif tanpa (hover:hover) jadi "lengket" setelah diketuk di iOS
+  if (matchMedia("(hover: none)").matches) {
+    const sticky = [];
+    const scan = (rules, active) => {
+      for (const r of rules) {
+        if (r instanceof CSSMediaRule) scan(r.cssRules, active && matchMedia(r.conditionText).matches);
+        else if (r instanceof CSSSupportsRule) scan(r.cssRules, active);
+        else if (active && r.selectorText && /:hover/.test(r.selectorText)) sticky.push(r.selectorText);
+      }
+    };
+    for (const ss of document.styleSheets) { try { scan(ss.cssRules, true); } catch { /* lintas origin */ } }
+    if (sticky.length) out.push(`HOVER-SENTUH ${sticky.length} aturan :hover aktif, mis. ${sticky.slice(0, 3).join(" | ")}`);
+    // target sentuh < 44 px dan input < 16 px (Safari memperbesar halaman saat fokus)
+    const small = [...root.querySelectorAll("button, .btn, [role=tab], select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden])")]
+      .filter((e) => vis(e) && !e.closest(".sr,[aria-hidden=true]") && e.getBoundingClientRect().height < 43.5 && !e.classList.contains("switch") && !e.closest("label"));
+    for (const e of small.slice(0, 8)) out.push(`TARGET-KECIL ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);
+    const zoom = [...document.querySelectorAll("input, select, textarea")].filter((e) => vis(e) && !/checkbox|radio|color|range|hidden/.test(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16);
+    if (zoom.length) out.push(`INPUT-ZOOM ${zoom.length} kolom < 16px, mis. ${name(zoom[0])} (${getComputedStyle(zoom[0]).fontSize})`);
+  }
+  return [...new Set(out)].slice(0, 60);
 })()

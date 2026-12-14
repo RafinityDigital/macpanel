@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, LogOut, Settings, UserRound } from "lucide-react";
+import { ChevronDown, LogOut, Monitor, Moon, Settings, Sun, UserRound } from "lucide-react";
 import { Avatar, useMe } from "./avatar";
 import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
+import { setDevicePref, useThemePref } from "../../settings";
 
-/** Profil di pojok kanan atas: avatar + nama, menu berisi Profil saya, Pengaturan, dan Keluar. */
+/** Profil di pojok kanan atas: avatar + nama, menu berisi Profil saya, Pengaturan, dan Keluar.
+ *  Di layar < 375 px tombol tema di bilah atas disembunyikan (CSS) dan menu ini memuat pengganti tema (.pmenu-theme). */
 export default function ProfileMenu({ role, onLogout }: { role: string; onLogout: () => void }) {
   const me = useMe();
   const t = useT();
@@ -21,10 +23,14 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
     return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
   }, [open]);
   const shown = me.display_name || me.user;
+  const pref = useThemePref();
+  const ThemeIcon = pref === "dark" ? Moon : pref === "light" ? Sun : Monitor;
+  const themeLabel = t(pref === "dark" ? "theme.dark" : pref === "light" ? "theme.light" : "theme.system");
+  const nextTheme = () => setDevicePref(pref === "system" ? "light" : pref === "light" ? "dark" : "system");
   const arrows = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const items = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])];
+    const items = [...(box.current?.querySelectorAll<HTMLElement>("[role=menuitem]") ?? [])].filter((el) => getComputedStyle(el).display !== "none");
     const i = items.indexOf(document.activeElement as HTMLElement);
     items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
   };
@@ -46,6 +52,10 @@ export default function ProfileMenu({ role, onLogout }: { role: string; onLogout
           </div>
           <div className="pmenu-lang"><LanguageSelect /></div>
           <a role="menuitem" className="pmenu-item" href="#/profil" onClick={() => setOpen(false)}><UserRound size={18} aria-hidden="true" /> {t("profile.mine")}</a>
+          <button role="menuitem" className="pmenu-item pmenu-theme" onClick={nextTheme} aria-label={t("theme.aria", { name: themeLabel })}>
+            <ThemeIcon size={18} aria-hidden="true" /> {t("settings.theme.device")}
+            <span className="pmenu-theme-val">{themeLabel}</span>
+          </button>
           <a role="menuitem" className="pmenu-item" href="#/pengaturan" onClick={() => setOpen(false)}><Settings size={18} aria-hidden="true" /> {t("profile.settings")}</a>
           <button role="menuitem" className="pmenu-item" onClick={() => { setOpen(false); onLogout(); }}><LogOut size={18} aria-hidden="true" /> {t("common.logout")}</button>
         </div>

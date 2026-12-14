@@ -79,16 +79,16 @@ export default function InventorySection() {
                   const act = rowAction(r);
                   return (
                     <tr key={`${r.cask ? "c" : "f"}:${r.name}`}>
-                      <td data-label={t("system.inv.col.name")}>
-                        <span className="mono">{r.name}</span>
+                      <th scope="row" className="inv-name">
+                        <span className="mono inv-pkg">{r.name}</span>
                         {r.desc && <span className="small muted block">{r.desc}</span>}
                         {href && (
-                          <a className="small row-link" href={href} target="_blank" rel="noopener noreferrer">
+                          <a className="small inv-home" href={href} target="_blank" rel="noopener noreferrer">
                             {t("system.inv.home")} <ExternalLink size={12} aria-hidden="true" />
                             <span className="sr"> {r.name}</span>
                           </a>
                         )}
-                      </td>
+                      </th>
                       <td data-label={t("system.inv.col.ver")} className="mono">
                         {r.version}
                         {r.outdated && r.latest && <span className="small muted block">{t("system.inv.latest", { v: r.latest })}</span>}
@@ -121,7 +121,7 @@ export default function InventorySection() {
                           <span className="muted">-</span>
                         )}
                       </td>
-                      <td data-label={t("system.inv.col.action")}>
+                      <td data-label={t("system.inv.col.action")} className="cell-act">
                         {act.type === "remove" ? (
                           <button className="btn btn-sm btn-danger-ghost" onClick={() => setRemoving(r)}>
                             <Trash2 size={16} aria-hidden="true" /> {t("system.inv.rm")}
