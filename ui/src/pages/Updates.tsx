@@ -5,7 +5,7 @@ import { trackJob } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
-import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
+import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
 import { needsPlan, pinnedSkipped, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
 interface Resp {
@@ -66,7 +66,7 @@ export default function Updates() {
         >
           <FacetBar facets={facets} value={active} onChange={(id) => setTab(id as Tab)} label={t("ops.up.filter")} />
           {active === "lib" ? (
-            <LibPanel items={items} onLibs={() => setPick("libs")} />
+            <LibPanel items={items} onLibs={() => setPick("libs")} onPick={setPick} />
           ) : (
             <UpdateList key={active} tab={active} items={items} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
           )}
@@ -218,11 +218,11 @@ function upgradableUsers(u: U, items: readonly U[]): string[] {
 function skipText(u: U, via: string[], t: ReturnType<typeof useT>): string {
   const reason = skipReason(u);
   if (reason === "major" && via.length > 0) return t("ops.up.skip.majorVia", { names: via.slice(0, 5).join(", ") });
-  const head = reason === "blocked" ? t("ops.up.skip.blocked", { names: (u.blocked_by ?? []).join(", ") }) : t(`ops.up.skip.${reason}`);
+  const head = reason === "blocked" ? t("ops.up.skip.blocked", { names: (u.blocked_by ?? []).join(", ") }) : majorLib(u) ? t("ops.up.skip.majorLib") : t(`ops.up.skip.${reason}`);
   return u.used_by?.length ? `${head}. ${t("ops.up.usedBy", { names: u.used_by.slice(0, 5).join(", ") })}` : `${head}.`;
 }
 
-function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
+function LibPanel({ items, onLibs, onPick }: { items: U[]; onLibs: () => void; onPick: (u: U) => void }) {
   const t = useT();
   const libs = bulkLibs(items);
   const lv = useListView(libs.ok, (u) => `${u.name} ${(u.used_by ?? []).join(" ")}`);
@@ -280,7 +280,15 @@ function LibPanel({ items, onLibs }: { items: U[]; onLibs: () => void }) {
                     {skipText(u, upgradableUsers(u, items), t)}
                   </p>
                 </div>
-                <Notes u={u} />
+                <div className="row">
+                  <Notes u={u} />
+                  {majorLib(u) && (
+                    <button className="btn" onClick={() => onPick(u)}>
+                      {t("ops.up.libUpgrade")}
+                      <span className="sr"> {u.name}</span>
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -373,6 +381,14 @@ function UpgradeDialog({ pick, items, onClose, onDone }: { pick: U | "libs"; ite
                   {t(pick.source === "npm" ? "ops.up.majorApp" : "ops.up.majorTool", { from: pick.from, to: pick.to })} <Notes u={pick} />
                 </p>
               )}
+              {majorLib(pick) && (
+                <div className="alert alert-warn stack">
+                  <p>
+                    {t("ops.up.majorLib", { from: pick.from, to: pick.to })} <Notes u={pick} />
+                  </p>
+                  <p>{pick.used_by?.length ? t("ops.up.majorLibUsers", { names: pick.used_by.join(", ") }) : t("ops.up.majorLibNoUsers")}</p>
+                </div>
+              )}
             </>
           )}
           {plan && <PlanView target={target} />}
@@ -380,7 +396,8 @@ function UpgradeDialog({ pick, items, onClose, onDone }: { pick: U | "libs"; ite
       }
       onConfirm={async () => {
         try {
-          const r = await post<{ job: number }>("/api/updates/apply", { target, confirm: target, allow_pinned: pick !== "libs" && pick.pinned, allow_major: pick !== "libs" && majorApp(pick) });
+          const major = pick !== "libs" && (majorApp(pick) || majorLib(pick));
+          const r = await post<{ job: number }>("/api/updates/apply", { target, confirm: target, allow_pinned: pick !== "libs" && pick.pinned, allow_major: major });
           trackJob(r.job, title, onDone);
         } catch (x) {
           throw new Error(errText(x));

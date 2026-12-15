@@ -274,7 +274,9 @@ def reg_sys(top):
     q = u.add_parser("apply")
     q.add_argument("target")
     q.add_argument("--allow-pinned", action="store_true")
-    q.add_argument("--allow-major", action="store_true", help="aplikasi npm dan alat CLI Homebrew: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)")
+    q.add_argument(
+        "--allow-major", action="store_true", help="aplikasi npm, alat CLI Homebrew, dan pustaka yang dilewati karena mayor: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)"
+    )
     q.add_argument("--dry-run", action="store_true")
 
 

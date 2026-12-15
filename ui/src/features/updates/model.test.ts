@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, originPage, rowsFor, safeHref, skipReason, tabCounts, tabOf, upTarget, type U } from "./model";
+import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, tabOf, upTarget, type U } from "./model";
 
 const u = (kind: U["kind"], name: string, extra: Partial<U> = {}): U => ({ kind, source: "homebrew", name, from: "1", to: "2", pinned: false, major: false, upgradable: true, target: name, note: "", ...extra });
 
@@ -58,6 +58,18 @@ describe("versi mayor tidak buntu", () => {
     expect(majorApp(u("tool", "ripgrep"))).toBe(false);
     expect(majorApp(u("app", "lain", { source: "npm", major: true, upgradable: false }))).toBe(false);
     expect(majorApp(u("service", "postgresql@17", { major: true, upgradable: false }))).toBe(false);
+  });
+  it("pustaka yang dilewati SEMATA karena mayor boleh diperbarui sendiri; yang di-pin/diblokir tidak", () => {
+    const fzf = u("lib", "fzf", { from: "0.75.0", to: "0.76.0", major: true, upgradable: false, skip: "major", used_by: ["mycli"] });
+    expect(majorLib(fzf)).toBe(true);
+    expect(majorApp(fzf)).toBe(false);
+    expect(majorLib({ ...fzf, pinned: true })).toBe(false);
+    expect(majorLib({ ...fzf, blocked_by: ["mysql@8.4"] })).toBe(false);
+    expect(majorLib({ ...fzf, skip: "pinned" })).toBe(false);
+    expect(majorLib({ ...fzf, skip: "blocked" })).toBe(false);
+    expect(majorLib(u("lib", "nss"))).toBe(false);
+    expect(majorLib(u("tool", "ripgrep", { major: true, skip: "major" }))).toBe(false);
+    expect(skipReason({ ...fzf, blocked_by: ["mysql@8.4"] })).toBe("blocked");
   });
   it("runtime/database/layanan mayor membuka halamannya", () => {
     expect(actionPage(u("service", "postgresql@17", { major: true, upgradable: false, action_page: "database" }))).toBe("database");

@@ -857,3 +857,19 @@ def test_stale_pending_restore_from_an_older_state_file_is_dropped_once_the_prox
     st.write_text(json.dumps(d))
     assert W.guard_once(run=f, state_path=st, now=T0 + 60) == "ok"
     assert _gstate(st) == {} and W.sysproxy_info(f)["auto_off"] is None
+
+
+def test_disconnect_after_guard_auto_off_cancels_the_restore_plan_and_the_alert(env):
+    """Regresi 2026-12-15: penjaga sudah mematikan proxy sistem (WARP berhenti melayani), lalu Anda memutus WARP dengan sengaja.
+    Dulu langkah 'batalkan rencana penjaga' dilewati karena proxy sudah mati: peringatan tertinggal dan proxy sistem menyala
+    sendiri begitu WARP disambung lagi."""
+    f, st, _ = env
+    W.sysproxy_on(run=f, state_path=st)
+    assert _down(f, st, T0, n=5) == "disabled" or W.sysproxy_info(f)["auto_off"]
+    assert W.load_state(st).get("last_off"), "prasyarat: penjaga mencatat last_off"
+    W.warp_disconnect(run=f, state_path=st)
+    s = W.load_state(st)
+    assert "guard" not in s and "last_off" not in s
+    f.state = "Connected"
+    assert W.guard_once(run=f, state_path=st, now=T0 + 10_000) == "idle", "tidak boleh menyalakan lagi proxy sistem setelah diputus sengaja"
+    assert all(not v["on"] for v in f.svc.values())

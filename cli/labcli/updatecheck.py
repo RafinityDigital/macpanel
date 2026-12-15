@@ -184,16 +184,19 @@ def pin_guard(lib, pins, used_by_all, outdated, links):
 
 
 def guard_libs(rows, pins, graph, links):
-    """Tandai baris pustaka (dari brew_items) dengan pinned_dependents, with_pinned, blocked_by, dan skip='blocked'."""
+    """Tandai baris pustaka (dari brew_items) dengan pinned_dependents, with_pinned, blocked_by, dan skip='blocked'.
+    Pustaka yang dilewati karena mayor tetap skip='major' tetapi ikut dinilai (blocked_by/with_pinned), karena boleh
+    diperbarui satu per satu dengan --allow-major selama tidak diblokir pin."""
     outdated = {r["name"]: r for r in rows if r.get("source") == "homebrew"}
     for r in rows:
-        if r.get("kind") != "lib" or r.get("skip"):
+        if r.get("kind") != "lib" or r.get("skip") not in (None, "major"):
             continue
         risk, co, block = pin_guard(r["name"], pins, graph.get("used_by_all", {}), outdated, links)
         r["pinned_dependents"] = risk
         if block:
             r["blocked_by"] = block
-            r["skip"] = "blocked"
+            if not r.get("skip"):
+                r["skip"] = "blocked"
         elif co:
             r["with_pinned"] = co
     return rows

@@ -524,7 +524,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 | Runtimes | PHP, Python, Node, Go, pnpm within the same series | Per package. Moving to a new series counts as major: **Open in Runtimes** button. |
 | Apps | Homebrew services (nginx, databases, Redis, Mailpit, ...) and npm apps such as 9Router | Per package. Services restart briefly. Databases are pinned; their major versions are handled on the Databases page (**Open in Databases** button). npm apps: `package.json` and data are saved first and restored automatically if unhealthy; a major version can be chosen with a warning. |
 | Tools | Command-line programs you installed yourself (gh, composer, ...) | Per package. A major version can be chosen (**Upgrade (major)**) with a warning and a release notes link. |
-| Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. |
+| Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 | MacPanel | There are new commits for this panel | Notification only. Update with `make deploy` in the panel repo. |
 
 The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarised in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System → Installed**). Empty tabs are not shown.
@@ -905,7 +905,7 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up) and CLI tools; exit code 3 = partial success
+lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
 lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
 lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
 lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)

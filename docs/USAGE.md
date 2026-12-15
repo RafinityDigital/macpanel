@@ -524,7 +524,7 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 | Runtime | PHP, Python, Node, Go, pnpm dalam seri yang sama | Per paket. Berganti seri dianggap mayor: tombol **Buka di halaman Runtime**. |
 | Aplikasi | Layanan Homebrew (nginx, database, Redis, Mailpit, ...) dan aplikasi npm seperti 9Router | Per paket. Layanan direstart sebentar. Database di-pin; versi mayornya ditangani di halaman Database (tombol **Buka di halaman Database**). Aplikasi npm: `package.json` dan data disimpan dulu, dikembalikan otomatis bila tidak sehat; versi mayor boleh dipilih dengan peringatan. |
 | Alat | Program baris perintah yang Anda pasang sendiri (gh, composer, ...) | Per paket. Versi mayor boleh dipilih (**Upgrade (mayor)**) dengan peringatan dan tautan catatan rilis. |
-| Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. |
+| Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
 | MacPanel | Ada commit baru untuk panel ini | Hanya pemberitahuan. Perbarui lewat `make deploy` di repo panel. |
 
 Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem → Terpasang**). Tab yang kosong tidak ditampilkan.
@@ -905,7 +905,7 @@ lab backup loc list|set|move|forget           # lokasi backup tunggal (internal 
 lab backup dest status|set|clear              # tujuan offsite (--dir /Volumes/<disk>/...) dan kunci publik age (--age-recipient age1...)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
 lab update plan <target> [--json]            # rencana (hanya baca): diminta, dependent yang ikut naik, pin dilepas sementara, layanan di-restart, yang dilewati
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major untuk npm (data dicadangkan) dan alat CLI; kode keluar 3 = sebagian berhasil
+lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major untuk npm (data dicadangkan), alat CLI, dan pustaka yang dilewati hanya karena mayor; kode keluar 3 = sebagian berhasil
 lab update inventory [--json]                # semua paket Homebrew terpasang: jenis, pin, dipakai oleh, usang, boleh dihapus/alasan terkunci (hanya baca)
 lab pkg remove <nama> [--cask] [--json]      # rencana hapus satu alat CLI atau aplikasi Mac: ukuran, pustaka yatim, baris Brewfile (hanya baca)
 lab pkg remove <nama> [--cask] --yes         # jalankan: cek diulang, brew uninstall tanpa --force/--zap, lalu baris Brewfile dihapus (cadangan .bak-<waktu>)

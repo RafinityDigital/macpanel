@@ -290,6 +290,21 @@ def test_single_lib_and_major_formula_refused(libs):
     assert not any(c[1:2] == ["upgrade"] for c in libs.calls)
 
 
+def test_major_skipped_lib_upgrades_alone_with_allow_major(libs):
+    """Pustaka yang dilewati SEMATA karena mayor boleh diperbarui sendiri setelah konfirmasi (--allow-major)."""
+    update.apply(args("libpq", major=True))
+    cmds = libs.calls
+    up = next(c for c in cmds if c[1:2] == ["upgrade"])
+    assert up[2:] == ["libpq"]
+    assert cmds.index(next(c for c in cmds if "backup.sh" in " ".join(c))) < cmds.index(up)
+
+
+def test_lib_not_skipped_for_major_still_refused_with_allow_major(libs):
+    with pytest.raises(SystemExit):
+        update.apply(args("nss", major=True))
+    assert not any(c[1:2] == ["upgrade"] for c in libs.calls)
+
+
 # ---- upgrade PHP: Homebrew mengembalikan www.conf bawaan (TCP 127.0.0.1:9000)
 
 

@@ -76,7 +76,12 @@ export function bulkLibs(items: readonly U[]): LibPlan {
 }
 
 export type SkipReason = "major" | "pinned" | "blocked";
-export const skipReason = (u: U): SkipReason => u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked");
+/** Pustaka mayor yang juga dipakai formula ter-pin tanpa versi pengganti tampil sebagai "blocked" (alasan yang menahannya). */
+export const skipReason = (u: U): SkipReason => (u.blocked_by?.length ? "blocked" : (u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked")));
+
+/** Pustaka yang dilewati SEMATA karena versi mayor (atau minor 0.x): boleh diperbarui sendiri dengan konfirmasi (allow_major).
+ *  Pustaka di-pin atau yang dipakai formula ter-pin tanpa versi pengganti tetap tanpa tombol (lab juga menolaknya). */
+export const majorLib = (u: U): boolean => u.kind === "lib" && u.source === "homebrew" && u.skip === "major" && !u.pinned && !u.blocked_by?.length;
 
 /** Baris yang boleh di-pin/lepas pin: alat, layanan, dan runtime Homebrew (satu versi per formula). */
 export const canPin = (u: U): boolean => u.source === "homebrew" && (u.kind === "tool" || u.kind === "service" || u.kind === "runtime");

@@ -1709,8 +1709,9 @@ func TestUpdatesApplyAllowMajorScope(t *testing.T) {
 	if o.Calls() != before {
 		t.Fatal("lab terpanggil untuk allow_major yang ditolak")
 	}
-	// npm (rollback data) dan formula tunggal (lab membatasi lagi ke alat CLI) boleh meminta allow_major.
-	for _, tg := range []string{"npm:9router", "ripgrep"} {
+	// npm (rollback data) dan formula tunggal boleh meminta allow_major; lab membatasi lagi ke alat CLI
+	// dan pustaka yang dilewati semata karena versi mayor (mis. fzf 0.75 -> 0.76).
+	for _, tg := range []string{"npm:9router", "ripgrep", "fzf"} {
 		o.Now = o.Now.Add(store.StepupTTL + time.Second)
 		o.Stepup()
 		c, b := o.Post("/api/updates/apply", `{"target":"`+tg+`","confirm":"`+tg+`","allow_major":true}`)

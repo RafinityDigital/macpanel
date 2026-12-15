@@ -260,10 +260,12 @@ def warp_connect(run=None):
         raise WarpError("warp-cli connect gagal: " + (r.stderr or r.stdout).strip()[-200:])
 
 
-def warp_disconnect(run=None):
+def warp_disconnect(run=None, state_path=None):
     run = run or _run
-    if sysproxy_info(run)["enabled"]:
-        sysproxy_off(run)  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
+    # Selalu, bukan hanya saat proxy sistem menyala: bila penjaga sudah mematikannya duluan (WARP berhenti melayani), rencana
+    # "nyalakan lagi saat WARP pulih" dan catatan last_off tetap harus dibatalkan. Kalau tidak, peringatan tertinggal dan proxy
+    # sistem menyala sendiri begitu WARP disambung lagi. sysproxy_off idempoten (tidak ada yang dipulihkan bila sudah mati).
+    sysproxy_off(run, state_path)  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
     r = _warp(["disconnect"], run=run)
     if r.returncode:
         raise WarpError("warp-cli disconnect gagal: " + (r.stderr or r.stdout).strip()[-200:])

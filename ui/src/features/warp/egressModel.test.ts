@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, sourceReady, sourceState, type AddForm, type EgressSource } from "./egressModel";
+import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, liveState, sourceReady, sourceState, type AddForm, type EgressSource } from "./egressModel";
 
 const src = (o: Partial<EgressSource>): EgressSource => ({ id: "tor", kind: "tor", port: 40010, alive: true, running: true, installed: true, progress: 100, ...o });
 const FP = "SHA256:" + "A".repeat(43);
@@ -75,5 +75,13 @@ describe("addBody", () => {
     expect(c).toEqual({ kind: "custom", id: "kantor", scheme: "http", host: "up.example", up_port: 3128, user: "u", password: "pw" });
     expect(addBody(f({ kind: "custom", host: "up.example", up_port: "3128", password: "tanpa-user" }))).not.toHaveProperty("password");
     expect(addBody(f({ kind: "ssh", host: "h.example", user: "t", key: "/k", fingerprint: FP, password: "sisa" }))).toEqual({ kind: "ssh", host: "h.example", user: "t", ssh_port: 22, key: "/k", fingerprint: FP });
+  });
+});
+
+describe("liveState", () => {
+  it("keadaan sumber tidak tergantung sumber yang dipakai (chip Dipakai tampil terpisah)", () => {
+    expect(liveState(src({}))).toBe("ready");
+    expect(liveState(src({ alive: false, running: false }))).toBe("stopped");
+    expect(liveState(src({ installed: false }))).toBe("missing");
   });
 });

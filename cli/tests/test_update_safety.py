@@ -334,6 +334,51 @@ def test_formula_plan_pinned_target_is_unpinned_not_requested(fake, monkeypatch)
     assert p["names"] == [] and p["pinned"] == ["postgresql@17"]
 
 
+def test_formula_plan_major_lib_only_with_flag_and_not_pinned_or_blocked(fake, monkeypatch):
+    monkeypatch.setattr(update, "brew_graph", lambda: {"deps_all": {}, "used_by_all": {}})
+    fzf = dict(outdated_row("fzf", "0.75.0", "0.76.0"), skip="major", used_by=["mycli"])
+    assert fzf["major"]
+    with pytest.raises(SystemExit):
+        update.formula_plan("fzf", [fzf])
+    p = update.formula_plan("fzf", [fzf], allow_major=True)
+    assert p["names"] == ["fzf"] and p["pinned"] == [] and p["libs"] == []
+    with pytest.raises(SystemExit):
+        update.formula_plan("fzf", [dict(fzf, pinned=True)], allow_major=True, allow_pinned=True)
+    with pytest.raises(SystemExit):
+        update.formula_plan("fzf", [dict(fzf, blocked_by=["mysql@8.4"])], allow_major=True)
+    for skip in ("pinned", "blocked"):
+        with pytest.raises(SystemExit):
+            update.formula_plan("fzf", [dict(fzf, skip=skip)], allow_major=True)
+    with pytest.raises(SystemExit):
+        update.formula_plan("nss", [outdated_row("nss", "3.1", "3.2")], allow_major=True)
+
+
+def test_formula_plan_major_lib_takes_its_pinned_dependents_along(fake, monkeypatch):
+    monkeypatch.setattr(update, "brew_graph", lambda: {"deps_all": {"protobuf": {"protobuf"}}, "used_by_all": {}})
+    rows = [dict(outdated_row("protobuf", "36.2", "37.0"), skip="major"), outdated_row("mysql@8.4", "8.4.13.1", "8.4.13.1_1", kind="service", pinned=True)]
+    uc.guard_libs(rows, PINS, GRAPH, {"mysql@8.4": {"protobuf"}})
+    assert rows[0]["skip"] == "major" and rows[0]["with_pinned"] == ["mysql@8.4"]
+    p = update.formula_plan("protobuf", rows, allow_major=True)
+    assert p["names"] == ["protobuf"] and p["pinned"] == ["mysql@8.4"] and p["libs"] == []
+
+
+def test_guard_libs_marks_major_lib_blocked_by_but_keeps_reason():
+    rows = [dict(outdated_row("protobuf", "36.2", "37.0"), skip="major")]
+    uc.guard_libs(rows, PINS, GRAPH, {"mysql@8.4": {"protobuf"}})
+    assert rows[0]["skip"] == "major" and rows[0]["blocked_by"] == ["mysql@8.4"]
+    assert uc.lib_plan(rows)[0] == []
+
+
+def test_formula_plan_refuses_tool_whose_major_dependency_lib_is_blocked(fake, monkeypatch):
+    items = [
+        dict(outdated_row("imagemagick", "7.1.2-36", "7.1.2-38", kind="tool"), upgradable=True),
+        dict(outdated_row("protobuf", "36.2", "37.0"), skip="major", blocked_by=["mysql@8.4"]),
+    ]
+    monkeypatch.setattr(update, "brew_graph", lambda: {"deps_all": {"imagemagick": {"protobuf"}}, "used_by_all": {}})
+    with pytest.raises(SystemExit):
+        update.formula_plan("imagemagick", items)
+
+
 # ---- inventaris
 
 

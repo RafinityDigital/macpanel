@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { Download, FlaskConical, Play, Plus, Route, Square, Trash2 } from "lucide-react";
+import { Download, FlaskConical, Play, Plug, PlugZap, Plus, Route, Square, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, Field, State, usePoll } from "../../ui";
-import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, sourceState, type AddForm, type AddKind, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
+import { refreshAll } from "../../refresh";
+import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, liveState, type AddForm, type AddKind, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
 // Ikon: Route = sumber/jalur keluar, Play/Square = jalankan/hentikan, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus.
 
-const TONE = { active: "ok", ready: "ok", starting: "warn", stopped: "mute", missing: "bad" } as const;
+const TONE = { ready: "ok", starting: "warn", stopped: "mute", missing: "bad" } as const;
 
 export default function EgressSection() {
   const t = useT();
@@ -69,7 +70,10 @@ export default function EgressSection() {
           {note && <Alert tone={note.tone === "ok" ? "ok" : "bad"}>{note.text}</Alert>}
           <ul className="list">
             {(d?.sources ?? []).map((s) => {
-              const st = sourceState(s, d?.active ?? "warp");
+              // Dua hal terpisah: keadaan sumber (Tersambung/Terputus untuk WARP, Siap/Berhenti untuk lainnya) dan apakah ia sumber yang dipakai.
+              const st = liveState(s);
+              const used = s.id === (d?.active ?? "warp");
+              const warp = s.kind === "warp";
               return (
                 <li key={s.id} className="list-row">
                   <span className="stack">
@@ -77,10 +81,31 @@ export default function EgressSection() {
                     <span className="small muted">{detail(s)}</span>
                     {st === "starting" && <span className="small muted">{t("egress.starting", { pct: s.progress ?? 0 })}</span>}
                     {st === "missing" && <span className="small muted">{t(s.kind === "tor" ? "egress.missing.tor" : "egress.missing.custom")}</span>}
-                    {st === "active" && !s.alive && <span className="small muted">{t("egress.activeDown")}</span>}
+                    {used && st !== "missing" && !s.alive && <span className="small muted">{t(warp ? "egress.usedDown.warp" : "egress.activeDown")}</span>}
                   </span>
                   <span className="row">
-                    <Chip tone={TONE[st]}>{t(`egress.state.${st}`)}</Chip>
+                    {used && <Chip tone={s.alive ? "ok" : "warn"}>{t("egress.state.used")}</Chip>}
+                    <Chip tone={TONE[st]}>{t(warp && (st === "ready" || st === "stopped") ? `egress.warp.${st}` : `egress.state.${st}`)}</Chip>
+                    {warp && st !== "missing" && (
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        disabled={!!busy}
+                        onClick={() =>
+                          void act(
+                            "warp-conn",
+                            async () => {
+                              await post(s.alive ? "/api/warp/disconnect" : "/api/warp/connect", {});
+                              void refreshAll(); // kartu Cloudflare WARP di bawah ikut segar
+                            },
+                            t(s.alive ? "egress.warp.disconnected" : "egress.warp.connected"),
+                          )
+                        }
+                      >
+                        {s.alive ? <PlugZap size={16} aria-hidden="true" /> : <Plug size={16} aria-hidden="true" />}
+                        {busy === "warp-conn" ? t("egress.warp.working") : s.alive ? t("egress.warp.disconnect") : t("egress.warp.connect")}
+                      </button>
+                    )}
                     {st === "missing" && (
                       <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void act(`tool-${s.id}`, () => post("/api/egress/install-tool", { kind: s.kind }), t("egress.toolInstalled"))}>
                         <Download size={16} aria-hidden="true" />
@@ -97,9 +122,11 @@ export default function EgressSection() {
                       <FlaskConical size={16} aria-hidden="true" />
                       {t("egress.test")}
                     </button>
-                    <button type="button" className="btn btn-sm btn-primary" disabled={!!busy || !canUse(s, d?.active ?? "warp")} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t("egress.used", { name: sourceName(s) }))}>
-                      {t("egress.use")}
-                    </button>
+                    {!used && (
+                      <button type="button" className="btn btn-sm btn-primary" disabled={!!busy || !canUse(s, d?.active ?? "warp")} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t("egress.used", { name: sourceName(s) }))}>
+                        {t("egress.use")}
+                      </button>
+                    )}
                     {canRemove(s, d?.active ?? "warp") && (
                       <button type="button" className="btn btn-sm btn-danger-ghost" aria-label={t("egress.remove")} disabled={!!busy} onClick={() => setDelSrc(s)}>
                         <Trash2 size={16} aria-hidden="true" />

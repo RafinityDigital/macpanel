@@ -194,7 +194,8 @@ func validTarget(t string) string {
 	return ""
 }
 
-// majorAllowed: allow_major hanya untuk aplikasi npm (rollback data) dan formula tunggal (lab membatasi lagi ke alat CLI).
+// majorAllowed: allow_major hanya untuk aplikasi npm (rollback data) dan formula tunggal. lab membatasi lagi ke alat CLI
+// dan pustaka dependensi yang dilewati semata karena versi mayor (tidak di-pin, tidak diblokir dependent ter-pin).
 func majorAllowed(t string) bool {
 	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":"))
 }
@@ -203,7 +204,8 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	var in struct {
 		Target, Confirm string
 		AllowPinned     bool `json:"allow_pinned"`
-		// AllowMajor: aplikasi npm (CLI mencadangkan data dan rollback) atau alat CLI Homebrew (CLI menolak jenis lain).
+		// AllowMajor: aplikasi npm (CLI mencadangkan data dan rollback), alat CLI Homebrew, atau pustaka yang
+		// dilewati karena versi mayor (CLI menolak jenis lain).
 		AllowMajor bool `json:"allow_major"`
 	}
 	if !core.DecodeJSON(w, r, &in) {

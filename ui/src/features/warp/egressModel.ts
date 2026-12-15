@@ -48,6 +48,11 @@ export function sourceState(s: EgressSource, active: string): SourceState {
   return "stopped";
 }
 
+/** Keadaan sumber itu sendiri, terlepas dari apakah sedang dipakai (kartu menampilkan "Dipakai" terpisah). */
+export function liveState(s: EgressSource): Exclude<SourceState, "active"> {
+  return sourceState(s, "") as Exclude<SourceState, "active">;
+}
+
 /** Boleh dijadikan aktif: siap dan belum aktif. */
 export function canUse(s: EgressSource, active: string): boolean {
   return s.id !== active && sourceReady(s);

@@ -61,7 +61,7 @@ def collect_brew():
     svc = {ln.split()[0] for ln in sh([BREW, "services", "list"]).stdout.splitlines()[1:] if ln.split()}
     g = brew_graph()
     items = uc.brew_items(out, pins, svc, leaves, g)
-    libs = [i["name"] for i in items if i["kind"] == "lib" and not i.get("skip")]
+    libs = [i["name"] for i in items if i["kind"] == "lib" and i.get("skip") in (None, "major")]
     uc.guard_libs(items, pins, g, pin_links(pins, g, libs))
     return items, pins
 
@@ -540,10 +540,18 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
     row = next((i for i in items if i["name"] == t and i["source"] == "homebrew"), None)
     if not row:
         die(f"{t} tidak usang (atau tidak terpasang)")
-    if row["kind"] == "lib":
-        die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
     cur, new = row["from"], row["to"]
-    if row["major"]:
+    lib = row["kind"] == "lib"
+    if lib:
+        # Satu pustaka hanya boleh sendiri bila dilewati SEMATA karena versi mayor, dikonfirmasi --allow-major,
+        # tidak di-pin, dan tidak diblokir dependent ter-pin. Selain itu tetap lewat lib:all.
+        if not allow_major or row.get("skip") != "major":
+            die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
+        if row["pinned"]:
+            die(f"{t} di-pin: lepas pin dulu di halaman Updates bila memang ingin menaikkan versi mayornya")
+        if row.get("blocked_by"):
+            die("upgrade " + t + " merusak formula ter-pin tanpa versi pengganti: " + _skip_text([dict(name=t, reason="blocked", blocked_by=row["blocked_by"], used_by=row.get("used_by", []))]))
+    elif row["major"]:
         if row["kind"] != "tool":
             page = {"runtime": "Runtime", "database": "Database", "aplikasi": "Aplikasi"}.get(row.get("action_page", ""), "terkait")
             die(f"{cur} -> {new} berganti versi mayor: tidak otomatis. Tangani di halaman {page} (pasang berdampingan, dump/restore untuk database)")
@@ -552,16 +560,17 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
     if row["pinned"] and not allow_pinned:
         die(f"{t} di-pin; tambahkan --allow-pinned bila yakin (hanya patch/minor)")
     deps = brew_graph().get("deps_all", {}).get(t, set())
-    libs = [i for i in items if i["kind"] == "lib" and i["name"] in deps]
-    blocked = [i for i in libs if i.get("skip") == "blocked"]
+    libs = [i for i in items if i["kind"] == "lib" and i["name"] in deps and i["name"] != t]
+    # blocked_by juga pada pustaka skip='major' (ikut dinilai guard_libs): brew upgrade t ikut menaikkannya.
+    blocked = [i for i in libs if i.get("skip") == "blocked" or i.get("blocked_by")]
     if blocked:
         die(
             "upgrade "
             + t
             + " ikut menaikkan pustaka yang dipakai formula ter-pin tanpa versi pengganti: "
-            + _skip_text([dict(name=i["name"], reason=i["skip"], blocked_by=i.get("blocked_by", []), used_by=i.get("used_by", [])) for i in blocked])
+            + _skip_text([dict(name=i["name"], reason="blocked", blocked_by=i.get("blocked_by", []), used_by=i.get("used_by", [])) for i in blocked])
         )
-    co = sorted({p for i in libs for p in i.get("with_pinned", [])} | ({t} if row["pinned"] else set()))
+    co = sorted({p for i in [*libs, row] for p in i.get("with_pinned", [])} | ({t} if row["pinned"] else set()))
     return dict(row=row, names=[] if row["pinned"] else [t], pinned=co, libs=[i["name"] for i in libs])
 
 
