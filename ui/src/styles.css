@@ -200,6 +200,8 @@ select { padding-right: 8px; }
 .tbl-fixed td, .tbl-fixed th { overflow-wrap: anywhere; }
 .tbl th:last-child, .tbl td:last-child { padding-right: 0; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); } }
+/* Baris bertumpuk (tbl-stack, <=760px) sejajar isi kartu tanpa padding samping: sorotan baris akan menempel ke teks, jadi dimatikan */
+@media (hover: hover) and (pointer: fine) and (max-width: 760px) { .tbl.tbl-stack tbody tr:hover { background: none; } }
 .tbl .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tbl input, .tbl select { min-width: 140px; }
 .cell-trunc { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
