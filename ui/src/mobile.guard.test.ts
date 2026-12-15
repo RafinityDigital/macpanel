@@ -87,4 +87,19 @@ describe("tampilan HP", () => {
     expect(rules(css.styles).find((r) => r.sel === ".modal" && r.at.some((a) => /max-width:\s*760px/.test(a)) && /max-height:[^;]*100dvh/.test(r.body))).toBeTruthy();
     expect(rules(css.styles).find((r) => r.sel === ".modal-body" && /overflow-y:\s*auto/.test(r.body))).toBeTruthy();
   });
+  it("tabel bertumpuk tidak memakai sorotan baris (barisnya tanpa padding samping, sorotan menempel ke teks)", () => {
+    const all = rules(css.styles);
+    const width = (r: Rule) => r.at.map((a) => /max-width:\s*(\d+)/.exec(a)?.[1]).find(Boolean);
+    // aturan yang mengubah baris tabel jadi blok/flex/grid di layar sempit = tabel bertumpuk
+    const stacked = all.filter((r) => width(r) && /(^|[\s,])[^,]*\btr\b[^,]*$/.test(r.sel) && !r.sel.includes(":") && /display:\s*(block|flex|grid)/.test(r.body));
+    expect(stacked.length).toBeGreaterThan(0);
+    const off = all.filter((r) => inHover(r) && r.sel.includes("tr:hover") && /background:\s*none/.test(r.body));
+    const missing = stacked.flatMap((r) => {
+      const cls = /\.([a-z][\w-]*)/.exec(r.sel.split(",").find((x) => /\btr\b/.test(x)) ?? "")?.[1];
+      if (!cls) return [];
+      const ok = off.some((o) => o.sel.includes(cls) && Number(width(o) ?? 0) >= Number(width(r)));
+      return ok ? [] : [`${cls} (max-width ${width(r)})`];
+    });
+    expect(missing).toEqual([]);
+  });
 });
