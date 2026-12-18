@@ -8,7 +8,7 @@ import socket
 import time
 from pathlib import Path
 
-from labcli import dbver
+from labcli import dbver, launchd
 from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tld
 from labcli.site import SITES_DIR
 
@@ -311,7 +311,7 @@ def service(a):
                     if not launchd_loaded(c["name"]):
                         break
                     time.sleep(0.5)
-            r = sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", plist])
+            r = launchd.bootstrap(lambda *a: sh(["/bin/launchctl", *a]), f"gui/{UID}", plist)
         elif a.act == "stop":
             r = sh(["/bin/launchctl", "bootout", tgt])
             if manual:

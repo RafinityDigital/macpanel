@@ -332,3 +332,30 @@ def test_test_source_refuses_unready_tor_and_masks_ips(env, monkeypatch):
     r = P.test_source("tor", run)
     assert r["different"] is True and r["is_tor"] is True and r["via"] == "185.22….1.5"[:0] + P.mask_ip("185.220.101.5")
     assert "220.101" not in json.dumps(r) and "123.232" not in json.dumps(r), "IP penuh tidak boleh keluar"
+
+
+def test_bootstrap_retries_transient_launchd_io_error(env):
+    """Regresi: bootstrap tepat setelah bootout bisa gagal 'Bootstrap failed: 5' selagi launchd masih melepas job lama."""
+    calls, state = [], {"linger": 1, "fail": 1}
+
+    def run(argv, timeout=30, input=None):
+        calls.append(argv[1])
+        if argv[1] == "print":
+            state["linger"] -= 1
+            return subprocess.CompletedProcess(argv, 0 if state["linger"] >= 0 else 113, "", "")
+        if argv[1] == "bootstrap" and state["fail"]:
+            state["fail"] -= 1
+            return subprocess.CompletedProcess(argv, 5, "", "Bootstrap failed: 5: Input/output error")
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    P.bootstrap("tor", ["/bin/true"], run=run)
+    assert calls == ["bootout", "print", "print", "bootstrap", "bootstrap"]
+
+
+def test_bootstrap_still_fails_loudly_after_retries(env):
+    def run(argv, timeout=30, input=None):
+        rc = 5 if argv[1] == "bootstrap" else (113 if argv[1] == "print" else 0)
+        return subprocess.CompletedProcess(argv, rc, "", "Bootstrap failed: 5: Input/output error" if rc == 5 else "")
+
+    with pytest.raises(P.SourceError, match="launchctl gagal: Bootstrap failed: 5"):
+        P.bootstrap("tor", ["/bin/true"], run=run)

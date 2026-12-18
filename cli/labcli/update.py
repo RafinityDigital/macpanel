@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
+from labcli import launchd
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -203,7 +204,9 @@ def apply_npm(a, name):
             plist = HOME / "Library/LaunchAgents" / f"{label}.plist"
             sh(["/bin/launchctl", "bootout", f"gui/{UID}/{label}"])
             restore_data(bk / "data", data)
-            sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", str(plist)])
+            lc = lambda *a: sh(["/bin/launchctl", *a])
+            launchd.wait_gone(lc, f"gui/{UID}/{label}")
+            launchd.bootstrap(lc, f"gui/{UID}", plist)
         else:
             sh(["/bin/launchctl", "kickstart", "-k", f"gui/{UID}/{label}"])
         what = "paket dan data" if data else "paket"

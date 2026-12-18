@@ -32,6 +32,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from labcli import launchd
 from labcli.core import ENV, ROOT, die
 
 PORT = 4873
@@ -489,8 +490,7 @@ def proxy_enable():
     os.chmod(CONFIG, 0o600)
     PLIST.write_bytes(plistlib.dumps(_plist()))
     uid = os.getuid()
-    _launchctl("bootout", f"gui/{uid}/{LABEL}")
-    r = _launchctl("bootstrap", f"gui/{uid}", str(PLIST))
+    r = launchd.reload_job(_launchctl, f"gui/{uid}", LABEL, PLIST)
     if r.returncode:
         die("launchctl bootstrap gagal: " + (r.stderr or r.stdout).strip()[-200:])
     for _ in range(40):

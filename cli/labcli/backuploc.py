@@ -18,6 +18,7 @@ import subprocess
 from pathlib import Path
 
 from labcli import backupdest as bd
+from labcli import launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, sh
 
 INTERNAL = "internal"
@@ -255,7 +256,9 @@ def sync_mount_agent(on):
         "StandardErrorPath": str(MOUNT_LOG),
     }
     MOUNT_PLIST.write_bytes(plistlib.dumps(pl))
-    r = sh(["/bin/launchctl", "bootstrap", f"gui/{uid}", str(MOUNT_PLIST)])
+    lc = lambda *a: sh(["/bin/launchctl", *a])
+    launchd.wait_gone(lc, f"gui/{uid}/{MOUNT_LABEL}")
+    r = launchd.bootstrap(lc, f"gui/{uid}", MOUNT_PLIST)
     if r.returncode:
         die("agen pemicu saat disk dicolok gagal dipasang: " + (r.stderr or r.stdout).strip()[-160:])
 

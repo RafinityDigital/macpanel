@@ -19,6 +19,7 @@ import socket
 import subprocess
 from pathlib import Path
 
+from labcli import launchd
 from labcli.core import HOME
 from labcli.warp import WarpError, warp_info
 
@@ -244,8 +245,7 @@ def bootstrap(sid, argv, run=None):
     p = plist_path(sid)
     p.write_bytes(plistlib.dumps(launchd_plist(sid, argv)))
     os.chmod(p, 0o600)
-    run(["/bin/launchctl", "bootout", f"gui/{_uid()}/{label(sid)}"])
-    r = run(["/bin/launchctl", "bootstrap", f"gui/{_uid()}", str(p)])
+    r = launchd.reload_job(lambda *a: run(["/bin/launchctl", *a]), f"gui/{_uid()}", label(sid), p)
     if r.returncode:
         raise SourceError("launchctl gagal: " + (r.stderr or r.stdout).strip()[-160:])
 

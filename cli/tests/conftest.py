@@ -63,3 +63,11 @@ def _isolate_clean_state(tmp_path, monkeypatch):
     monkeypatch.setattr(cleanlarge, "LARGE_FILE", tmp_path / "cl" / "large.json")
     monkeypatch.setattr(cleanpurge, "PURGE_FILE", tmp_path / "cl" / "purge.json")
     monkeypatch.setattr(cleanapps, "APPS_FILE", tmp_path / "cl" / "apps.json")
+
+
+@pytest.fixture(autouse=True)
+def _no_launchd_wait(monkeypatch):
+    """Helper muat-ulang LaunchAgent menunggu/mengulang dengan jeda nyata; di tes jeda ditiadakan supaya tetap cepat."""
+    from labcli import launchd
+
+    monkeypatch.setattr(launchd, "_sleep", lambda s: None)

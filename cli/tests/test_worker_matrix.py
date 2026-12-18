@@ -260,3 +260,22 @@ def test_matrix_covers_every_type_and_cron_kind():
         if sched[0] == "--cron":
             kinds.add(worker.cronspec.parse(sched[1])[0])
     assert kinds == {"boot", "interval", "calendar"}
+
+
+@pytest.mark.parametrize("kind,sched", [("worker", []), ("job", ["--every", "5m"])])
+def test_add_retries_transient_bootstrap_io_error(fake, monkeypatch, capsys, kind, sched):
+    """Regresi: nama yang baru dihapus bisa masih dilepas launchd; bootstrap pertama gagal 'Bootstrap failed: 5' lalu berhasil."""
+    real, state = fake.run, {"fail": 1}
+
+    def run(cmd, **kw):
+        if list(cmd)[:2] == ["launchctl", "bootstrap"] and state["fail"]:
+            state["fail"] -= 1
+            fake.calls.append(list(cmd))
+            return _R(5, "", "Bootstrap failed: 5: Input/output error")
+        return real(cmd, **kw)
+
+    monkeypatch.setattr(worker, "subprocess", types.SimpleNamespace(run=run))
+    lab(kind, "add", NAME, "--cmd", "/bin/echo", *sched)
+    assert f"{kind} '{NAME}' aktif" in capsys.readouterr().out
+    assert len(fake.ops("bootstrap")) == 2 and worker.label(kind, NAME) in fake.loaded
+    assert worker.plist_path(kind, NAME).exists()

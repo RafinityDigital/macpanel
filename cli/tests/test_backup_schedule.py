@@ -97,7 +97,7 @@ def test_set_enabled_enables_and_bootstraps(cfg, capsys):
     B.bk_config(args(enabled="yes", every_days=3))
     out = capsys.readouterr().out
     assert "tiap 3 hari" in out
-    assert [c[1] for c in cfg][:3] == ["bootout", "enable", "bootstrap"]
+    assert [c[1] for c in cfg if c[1] != "print"][:3] == ["bootout", "enable", "bootstrap"]  # print: tunggu job lama hilang
     assert B.bk_read_sched() == (True, 3)
 
 

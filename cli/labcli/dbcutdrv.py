@@ -17,7 +17,7 @@ import shutil
 import time
 from pathlib import Path
 
-from labcli import dbcut, dbver
+from labcli import dbcut, dbver, launchd
 from labcli import dbswitch as sw
 
 BREW = "/opt/homebrew/bin/brew"
@@ -216,8 +216,10 @@ class LiveDriver(dbcut.Driver):
     def _launchctl(self, *a):
         return self.sh([LAUNCHCTL, *a], check=False)
 
-    def _bootstrap(self, plist):
-        r = self._launchctl("bootstrap", f"gui/{self.uid}", str(plist))
+    def _bootstrap(self, plist, label=None):
+        if label:  # baru saja di-bootout: tunggu job lama benar-benar hilang (balapan launchd "Bootstrap failed: 5")
+            launchd.wait_gone(self._launchctl, f"gui/{self.uid}/{label}")
+        r = launchd.bootstrap(self._launchctl, f"gui/{self.uid}", plist)
         if r.returncode:
             raise sw.SwitchError("launchctl bootstrap gagal: " + (r.stderr or r.stdout).strip()[-200:])
 
@@ -270,7 +272,7 @@ class MariaLive(LiveDriver):
 
     def _start_src_service(self):
         self._bootout(dbver.LAUNCHD_LABEL["mariadb"])
-        self._bootstrap(self.plist_path)
+        self._bootstrap(self.plist_path, dbver.LAUNCHD_LABEL["mariadb"])
 
     def _start_dst_service(self):
         self._backup(self.plist_path)
@@ -297,7 +299,7 @@ class MysqlLive(LiveDriver):
     def _start_src_service(self):
         if self.plist_path.exists() and dbver.service_kind("mysql") == "launchd":
             self._bootout(self.label)
-            self._bootstrap(self.plist_path)
+            self._bootstrap(self.plist_path, self.label)
         else:
             if self.plist_path.exists():
                 self.plist_path.unlink()  # plist buatan kita yang gagal; sumber tetap brew

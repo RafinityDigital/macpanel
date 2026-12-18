@@ -10,6 +10,7 @@ import time
 
 from labcli import backupidx as idx
 from labcli import backuploc as loc
+from labcli import launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, du_kb, sh, stream
 
 STAGING = loc.INTERNAL_ROOT  # lokasi internal; lokasi aktif bisa disk eksternal (lihat backuploc)
@@ -275,7 +276,9 @@ def bk_config(a):
         print("OK: backup otomatis DIMATIKAN. Backup manual (lab backup run) tetap bisa dijalankan.")
         return
     sh(["/bin/launchctl", "enable", f"gui/{uid}/{BK_LABEL}"])
-    r = sh(["/bin/launchctl", "bootstrap", f"gui/{uid}", str(BK_PLIST)])
+    lc = lambda *a: sh(["/bin/launchctl", *a])
+    launchd.wait_gone(lc, f"gui/{uid}/{BK_LABEL}")
+    r = launchd.bootstrap(lc, f"gui/{uid}", BK_PLIST)
     if r.returncode:
         die("launchctl gagal: " + (r.stderr or r.stdout).strip()[-200:])
     print(

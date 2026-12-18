@@ -50,6 +50,8 @@ def env(tmp_path, monkeypatch):
             c.commit()
             c.close()
             (data / "jwt-secret").write_text("baru")
+        if cmd[:2] == ["/bin/launchctl", "print"]:
+            return SimpleNamespace(stdout="", stderr="Could not find service", returncode=113)  # sudah di-bootout
         return SimpleNamespace(stdout="", stderr="", returncode=0)
 
     monkeypatch.setattr(update, "stream", stream)
@@ -113,7 +115,7 @@ def test_npm_major_unhealthy_restores_migrated_data_with_service_stopped(env):
         update.apply(args("npm:9router", major=True))
     assert dbval(env) == "lama" and (env.data / "jwt-secret").read_text() == "lama", "data hasil migrasi versi baru harus dipulihkan"
     assert "9router@0.5.119" in installs(env)[1] and "^0.5.119" in (env.app / "package.json").read_text()
-    seq = [c[1] for c in env.calls if c and c[0] == "/bin/launchctl"]
+    seq = [c[1] for c in env.calls if c and c[0] == "/bin/launchctl" and c[1] != "print"]
     assert seq == ["kickstart", "bootout", "bootstrap"], "layanan dihentikan sebelum data dipulihkan, lalu dinyalakan lagi"
 
 
@@ -145,7 +147,7 @@ def test_npm_unhealthy_rolls_back_files_and_version(env):
     inst = installs(env)
     assert len(inst) == 2 and "9router@0.5.123" in inst[0] and "9router@0.5.119" in inst[1]
     assert "^0.5.119" in (env.app / "package.json").read_text()
-    assert [c[1] for c in env.calls if c and c[0] == "/bin/launchctl"] == ["kickstart", "bootout", "bootstrap"]
+    assert [c[1] for c in env.calls if c and c[0] == "/bin/launchctl" and c[1] != "print"] == ["kickstart", "bootout", "bootstrap"]
 
 
 def test_npm_install_failure_restores_and_never_restarts(env):

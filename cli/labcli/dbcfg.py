@@ -9,7 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver
+from labcli import dbver, launchd
 from labcli.core import BREW, ENV, HOME, die, sh
 
 MY_SIZE = re.compile(r"^\d{1,5}[MG]$")
@@ -100,12 +100,10 @@ def restart_launchd(label, wait=90):
     """Hentikan dengan SIGTERM (bootout, bukan kickstart -k yang SIGKILL: berbahaya untuk database), tunggu benar-benar mati, lalu muat lagi."""
     plist = str(HOME / "Library/LaunchAgents" / f"{label}.plist")
     dom = f"gui/{os.getuid()}"
-    sh(["/bin/launchctl", "bootout", f"{dom}/{label}"])
-    for _ in range(wait * 2):
-        if sh(["/bin/launchctl", "print", f"{dom}/{label}"]).returncode != 0:
-            break
-        time.sleep(0.5)
-    return sh(["/bin/launchctl", "bootstrap", dom, plist])
+    lc = lambda *a: sh(["/bin/launchctl", *a])
+    lc("bootout", f"{dom}/{label}")
+    launchd.wait_gone(lc, f"{dom}/{label}", tries=wait * 2, interval=0.5)
+    return launchd.bootstrap(lc, dom, plist)
 
 
 def redis_live(k):

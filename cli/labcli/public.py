@@ -18,6 +18,7 @@ import sys
 import time
 from pathlib import Path
 
+from labcli import launchd
 from labcli.core import HOME, LABBIN, OPS, PROTECTED, SITE_NAME_RE, SITES, UID, die, sh
 from labcli.nginx import NGINX_CONF, nginx_test
 
@@ -236,7 +237,7 @@ def on(a):
         die("nginx menolak listener publik: " + err)
     write_state(name, {"port": port, "ttl_min": ttl, "started": int(time.time()), "expires": int(time.time()) + ttl * 60, "url": ""})
     plist = plist_for(name, port, ttl)
-    r = sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", str(plist)])
+    r = launchd.bootstrap(lambda *a: sh(["/bin/launchctl", *a]), f"gui/{UID}", plist)
     if r.returncode:
         cleanup(name)
         die("gagal memulai tunnel: " + (r.stderr or r.stdout).strip()[-200:])

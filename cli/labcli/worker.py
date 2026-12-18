@@ -9,7 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from labcli import cronspec
+from labcli import cronspec, launchd
 from labcli.core import HOME, ROOT, UID, die, formula
 
 AGENTS = HOME / "Library/LaunchAgents"
@@ -165,7 +165,9 @@ def install(kind, nm, p):
         f.unlink()
         _drop_script(p)
         die("plist tidak valid: " + lint.stdout)
-    r = lc("bootstrap", f"gui/{UID}", str(f))
+    # job bernama sama yang baru dihapus bisa masih dilepas launchd ("Bootstrap failed: 5"): tunggu, lalu coba beberapa kali
+    launchd.wait_gone(lc, f"gui/{UID}/{label(kind, nm)}")
+    r = launchd.bootstrap(lc, f"gui/{UID}", f)
     if r.returncode:
         f.unlink()
         _drop_script(p)

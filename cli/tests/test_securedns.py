@@ -6,6 +6,7 @@ import struct
 import subprocess
 
 import pytest
+from labcli import launchd
 from labcli import securedns as D
 
 LAB_IP = "100.64.0.9"
@@ -88,7 +89,6 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "SNIPPET", tmp_path / "dnsmasq.d" / "macminiops-doh.conf")
     monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
-    monkeypatch.setattr(D, "_sleep", lambda s: None)  # tunggu bootout / ulang bootstrap
 
     def launchctl(op, target="", plist=""):
         w.launch.append((op, target, plist))
@@ -408,7 +408,7 @@ def test_install_agent_waits_for_bootout_and_retries_transient_bootstrap_error(m
     monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
     monkeypatch.setattr(D, "_launchctl", launchctl)
-    monkeypatch.setattr(D, "_sleep", waits.append)
+    monkeypatch.setattr(launchd, "_sleep", waits.append)
     D._install_agent(D.LABEL, D.agent_plist())
     assert calls[0] == "bootout"
     assert calls.count("print") == 3, "menunggu sampai agen lama benar-benar hilang"
@@ -425,6 +425,5 @@ def test_install_agent_gives_up_with_a_clear_error_after_retries(monkeypatch, tm
     monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
     monkeypatch.setattr(D, "_launchctl", launchctl)
-    monkeypatch.setattr(D, "_sleep", lambda s: None)
     with pytest.raises(D.DohError, match="gagal dipasang: Bootstrap failed: 5"):
         D._install_agent(D.LABEL, D.agent_plist())

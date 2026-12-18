@@ -18,6 +18,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from labcli import launchd
 from labcli.core import ENV, HOME, ROOT, active_tlds
 
 APP = "/Applications/Cloudflare WARP.app"
@@ -519,8 +520,7 @@ def install_guard():
     LOG.parent.mkdir(parents=True, exist_ok=True)
     PLIST.write_bytes(plistlib.dumps(guard_plist()))
     uid = os.getuid()
-    _launchctl("bootout", f"gui/{uid}/{LABEL}")
-    r = _launchctl("bootstrap", f"gui/{uid}", str(PLIST))
+    r = launchd.reload_job(_launchctl, f"gui/{uid}", LABEL, PLIST)
     if r.returncode:
         raise WarpError("penjaga proxy gagal dipasang: " + (r.stderr or r.stdout).strip()[-160:])
 
