@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: turning encrypted DNS on could fail once with "Bootstrap failed: 5: Input/output error" because the agent was re-registered while launchd was still removing the old one; it now waits for the old agent to go and retries the bootstrap a few times.
+
 - Fix: disconnecting WARP on purpose after the guard had already turned the system proxy off left the guard's restore plan and the "turned off by guard" alert in place, so the system proxy came back by itself when WARP reconnected; disconnect now always cancels it. Proxy sources list: "In use" is shown separately from the source's real state (WARP: Connected/Disconnected), the WARP row has Connect/Disconnect, and "Use" is hidden on the source already in use.
 
 - Updates → Libraries: a Homebrew library skipped only because of a major version (or a minor change on a 0.x version, e.g. fzf 0.75.0 → 0.76.0) now has its own **Update** button in the Skipped list. The confirm dialog shows old → new version, that it is a major change, the programs that use it and a release notes link, plus the usual plan; it runs the normal apply path (backup first, `allow_major`). `lab update apply <lib> --allow-major` accepts such a library on its own; pinned libraries, libraries used by a pinned package without a rebuilt version, and libraries skipped for any other reason are still refused (and keep no button). Major-skipped libraries are now also checked by the pinned-dependent guard, so a single formula upgrade that would pull in such a blocked library is refused too.

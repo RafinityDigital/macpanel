@@ -88,6 +88,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "SNIPPET", tmp_path / "dnsmasq.d" / "macminiops-doh.conf")
     monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
+    monkeypatch.setattr(D, "_sleep", lambda s: None)  # tunggu bootout / ulang bootstrap
 
     def launchctl(op, target="", plist=""):
         w.launch.append((op, target, plist))
@@ -386,3 +387,44 @@ def test_get_dns_ignores_garbage_lines():
 
 def test_list_services_skips_disabled_and_note_line(env):
     assert D.list_services(env.run) == ["Wi-Fi", "Ethernet", "Thunderbolt Bridge"]
+
+
+def test_install_agent_waits_for_bootout_and_retries_transient_bootstrap_error(monkeypatch, tmp_path):
+    """Regresi 2026-12-16: bootstrap tepat setelah bootout gagal 'Bootstrap failed: 5: Input/output error'
+    karena launchd belum selesai mencopot agen lama; diulang belasan detik kemudian berhasil."""
+    calls, waits = [], []
+    state = {"print_loaded": 2, "bootstrap_fail": 1}
+
+    def launchctl(*a):
+        calls.append(a[0])
+        if a[0] == "print":
+            state["print_loaded"] -= 1
+            return subprocess.CompletedProcess(list(a), 0 if state["print_loaded"] >= 0 else 113, "", "")
+        if a[0] == "bootstrap" and state["bootstrap_fail"]:
+            state["bootstrap_fail"] -= 1
+            return subprocess.CompletedProcess(list(a), 5, "", "Bootstrap failed: 5: Input/output error")
+        return subprocess.CompletedProcess(list(a), 0, "", "")
+
+    monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
+    monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
+    monkeypatch.setattr(D, "_launchctl", launchctl)
+    monkeypatch.setattr(D, "_sleep", waits.append)
+    D._install_agent(D.LABEL, D.agent_plist())
+    assert calls[0] == "bootout"
+    assert calls.count("print") == 3, "menunggu sampai agen lama benar-benar hilang"
+    assert calls.count("bootstrap") == 2 and calls[-1] == "bootstrap"
+
+
+def test_install_agent_gives_up_with_a_clear_error_after_retries(monkeypatch, tmp_path):
+    def launchctl(*a):
+        if a[0] == "print":
+            return subprocess.CompletedProcess(list(a), 113, "", "")
+        rc = 5 if a[0] == "bootstrap" else 0
+        return subprocess.CompletedProcess(list(a), rc, "", "Bootstrap failed: 5: Input/output error" if rc else "")
+
+    monkeypatch.setattr(D, "AGENTS", tmp_path / "agents")
+    monkeypatch.setattr(D, "LOG", tmp_path / "log" / "doh.log")
+    monkeypatch.setattr(D, "_launchctl", launchctl)
+    monkeypatch.setattr(D, "_sleep", lambda s: None)
+    with pytest.raises(D.DohError, match="gagal dipasang: Bootstrap failed: 5"):
+        D._install_agent(D.LABEL, D.agent_plist())

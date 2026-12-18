@@ -230,6 +230,10 @@ def _launchctl(*a):
     return subprocess.run(["/bin/launchctl", *a], capture_output=True, text=True, timeout=30)
 
 
+BOOTSTRAP_TRIES = 4
+_sleep = time.sleep  # diganti di tes
+
+
 def agent_plist():
     return {
         "Label": LABEL,
@@ -260,9 +264,19 @@ def _install_agent(label, plist):
     f.write_bytes(plistlib.dumps(plist))
     uid = os.getuid()
     _launchctl("bootout", f"gui/{uid}/{label}")
-    r = _launchctl("bootstrap", f"gui/{uid}", str(f))
-    if r.returncode:
-        raise DohError(f"agen {label} gagal dipasang: " + (r.stderr or r.stdout).strip()[-160:])
+    # bootout selesai di latar: bootstrap tepat sesudahnya bisa gagal "Bootstrap failed: 5: Input/output error"
+    # (terjadi 2026-12-16; diulang 13 dtk kemudian berhasil). Tunggu agen lama hilang, lalu coba beberapa kali.
+    for _ in range(20):
+        if _launchctl("print", f"gui/{uid}/{label}").returncode:
+            break
+        _sleep(0.25)
+    for attempt in range(BOOTSTRAP_TRIES):
+        r = _launchctl("bootstrap", f"gui/{uid}", str(f))
+        if not r.returncode:
+            return
+        if attempt + 1 < BOOTSTRAP_TRIES:
+            _sleep(1)
+    raise DohError(f"agen {label} gagal dipasang: " + (r.stderr or r.stdout).strip()[-160:])
 
 
 def _remove_agent(label):
