@@ -36,7 +36,7 @@ func validIDs(ids []string) (string, bool) {
 
 // carefulStatic: id katalog tetap (bukan folder bk:/cx:) yang berada di tingkat Hati-hati pada cli/labcli/clean.py.
 // Dijaga tes (TestCarefulStaticMatchesCatalog) agar daftar ini tidak menyimpang dari katalog.
-var carefulStatic = map[string]bool{"docker-build-all": true}
+var carefulStatic = map[string]bool{"docker-build-all": true, "colima-cache": true}
 
 func careful(ids []string) []string {
 	var out []string

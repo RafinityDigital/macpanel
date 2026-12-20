@@ -70,7 +70,15 @@ def catalog(home=None, root=None):
         E("composer-cache", "Cache Composer", "safe", [c / "composer", h / ".composer/cache"], "Cache paket PHP.", "Composer berikutnya mengunduh ulang.", ["composer"]),
         E("node-gyp", "Cache node-gyp", "safe", [c / "node-gyp"], "Header Node untuk kompilasi modul native.", "Kompilasi modul native mengunduh header lagi.", ["node-gyp"]),
         E("golangci-lint", "Cache golangci-lint", "safe", [c / "golangci-lint"], "Cache analisis lint.", "Lint berikutnya lebih lambat.", ["golangci-lint"]),
-        E("colima-cache", "Cache image Colima", "safe", [c / "colima"], "Image OS untuk VM Docker yang sudah diunduh.", "Colima mengunduh image lagi saat dinyalakan.", ["limactl", "colima"]),
+        E(
+            "colima-cache",
+            "Cache image Colima",
+            "careful",
+            [c / "colima"],
+            "Image OS untuk VM Docker; dipakai Colima untuk membuat ulang disk boot VM yang sudah ada.",
+            "Bila disk boot VM perlu dibuat ulang, Colima tidak mengunduh ulang sendiri dan gagal start sampai image diunduh manual.",
+            ["limactl", "colima"],
+        ),
         E("panel-cache", "Cache proxy npm panel", "safe", [h / ".cache/macpanel"], "Tarball yang disimpan proxy resume (lab proxy).", "Unduhan berikutnya mengulang dari registry.", []),
         E(
             "chrome-cache",
