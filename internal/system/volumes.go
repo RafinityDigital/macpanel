@@ -70,7 +70,16 @@ func fetchVolumes(a *core.App) ([]Volume, bool) {
 	return out.Volumes, true
 }
 
+// reset membuat permintaan berikutnya membaca ulang (mis. setelah disk dipasang atau dilepas dari panel).
+func (c *volCache) reset() {
+	c.mu.Lock()
+	c.at = time.Time{} // hasil lama tetap disimpan: bila pembacaan ulang gagal, layar tidak kosong
+	c.mu.Unlock()
+}
+
 type volHolder struct{ c volCache }
+
+func forgetVolumes(a *core.App) { core.Local[volHolder](a, "volumes").c.reset() }
 
 func volumesInfo(a *core.App) []Volume {
 	return core.Local[volHolder](a, "volumes").c.get(a.Now(), func() ([]Volume, bool) { return fetchVolumes(a) })

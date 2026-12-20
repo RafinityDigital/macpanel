@@ -31,6 +31,7 @@ var jobExpand = map[string][]string{
 	"catalog_source_":    {"sync", "remove"},
 	"docker_":            {"start", "stop", "restart", "remove"},
 	"docker_compose_":    {"up", "down"},
+	"drive_":             {"mount", "unmount", "eject"},
 	"ext_":               {"install", "remove", "enable", "disable"},
 	"composer_":          {"install", "update"},
 	"service_":           {"start", "stop", "restart"},

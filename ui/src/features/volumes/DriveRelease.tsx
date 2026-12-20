@@ -1,0 +1,125 @@
+import { useEffect, useState } from "react";
+import { errText, post } from "../../api";
+import { useT } from "../../i18n";
+import { trackJob } from "../../jobs";
+import { fmtBytes } from "../../lib";
+import { Alert, Field, Modal } from "../../ui";
+import { checkDrive, procNames, type Drive, type DriveCheck, type DriveVol } from "./drives";
+
+type Mode = "unmount" | "eject";
+
+/**
+ * Dialog Lepas: pilih lepas saja (disk tetap tercolok) atau keluarkan (disk fisik dimatikan, hilang sampai dicolok ulang).
+ * Pemakaian disk dicek dulu dan ditampilkan; Docker/backup yang berjalan tidak bisa dipaksa, file terbuka bisa dengan mengetik "paksa".
+ * CLI mengulang cek yang sama tepat sebelum diskutil, jadi dialog ini bukan satu-satunya pagar.
+ */
+export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: DriveVol; drive: Drive; onClose: () => void; onDone: (ok: boolean, msg: string) => void }) {
+  const t = useT();
+  const [mode, setMode] = useState<Mode>("unmount");
+  const [chk, setChk] = useState<DriveCheck | null>(null);
+  const [chkErr, setChkErr] = useState("");
+  const [force, setForce] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const others = drive.volumes.filter((v) => v.id !== vol.id && v.mounted);
+
+  useEffect(() => {
+    let live = true;
+    setChk(null);
+    setChkErr("");
+    setForce(false);
+    setTyped("");
+    checkDrive(vol.id, mode === "eject").then(
+      (c) => live && setChk(c),
+      (e) => live && setChkErr(errText(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [vol.id, mode]);
+
+  const blocked = !!chk && chk.block.length > 0;
+  const needForce = !!chk && !blocked && chk.busy.length > 0;
+  const ready = !!chk && !blocked && (!needForce || (force && typed === "paksa"));
+  const verb = mode === "eject" ? t("drive.eject") : t("drive.unmount");
+
+  const submit = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const r = await post<{ job: number }>("/api/sys/drive", { action: mode, id: vol.id, force: needForce && force, confirm: needForce && force ? typed : "" });
+      const label = t(mode === "eject" ? "drive.job.eject" : "drive.job.unmount", { name: mode === "eject" ? drive.name : vol.name });
+      trackJob(r.job, label, (j) => onDone(j.status === "ok", t(j.status === "ok" ? (mode === "eject" ? "drive.done.eject" : "drive.done.unmount") : "drive.fail", { name: vol.name })));
+      onClose();
+    } catch (e) {
+      setErr(errText(e));
+      setBusy(false);
+    }
+  };
+
+  const pn = chk ? procNames(chk.busy) : { names: [], more: 0 };
+  return (
+    <Modal title={t("drive.title", { name: vol.name })} onClose={onClose}>
+      <div className="stack">
+        <fieldset className="loc-pick drive-pick" disabled={busy}>
+          <legend className="small">{t("drive.how")}</legend>
+          {(["unmount", "eject"] as const).map((m) => (
+            <label key={m} className={`loc-opt${mode === m ? " on" : ""}`}>
+              <input type="radio" name={`drive-mode-${vol.id}`} value={m} checked={mode === m} onChange={() => setMode(m)} />
+              <span className="loc-txt">
+                <b>{m === "eject" ? t("drive.eject") : t("drive.unmount")}</b>
+                <span className="small muted">{m === "eject" ? t("drive.ejectHelp", { disk: drive.name, size: fmtBytes(drive.size) }) : t("drive.unmountHelp")}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {mode === "eject" && others.length > 0 && <Alert tone="warn">{t("drive.ejectOthers", { list: others.map((v) => v.name).join(", ") })}</Alert>}
+
+        <div aria-live="polite" className="stack">
+          {!chk && !chkErr && <p className="small muted">{t("drive.checking")}</p>}
+          {chkErr && <Alert tone="bad">{chkErr}</Alert>}
+          {chk?.block.map((b) => (
+            <Alert key={b} tone="bad">
+              {b}
+            </Alert>
+          ))}
+          {needForce && (
+            <Alert tone="warn">
+              {t("drive.busy", { list: pn.names.join(", ") + (pn.more ? t("drive.busyMore", { n: pn.more }) : "") })}
+            </Alert>
+          )}
+          {chk?.warn.map((w) => (
+            <p key={w} className="small muted">
+              {w}
+            </p>
+          ))}
+          {chk && chk.ok && <p className="small">{t("drive.free")}</p>}
+        </div>
+
+        {needForce && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={force} onChange={(e) => setForce(e.target.checked)} />
+              <span>{t("drive.force")}</span>
+            </label>
+            {force && (
+              <Field label={t("drive.forceType")} hint={t("drive.forceHint")}>
+                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder="paksa" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+              </Field>
+            )}
+          </>
+        )}
+        {err && <Alert tone="bad">{err}</Alert>}
+        <div className="row-end">
+          <button className="btn" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn btn-danger" disabled={!ready || busy} onClick={submit}>
+            {busy ? t("common.processing") : verb}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

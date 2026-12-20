@@ -472,6 +472,21 @@ def reg_dev(top):
     sy.add_parser("disk", help="pemakaian per folder di disk internal (du); hasil disimpan").add_argument(
         "--cached", action="store_true", help="tampilkan hasil tersimpan (seketika); hitung hanya bila belum ada"
     )
+    from labcli.drives import drive_id
+
+    dr = sy.add_parser("drive", help="disk eksternal yang tercolok: daftar, pasang, lepas, keluarkan (diskutil, tanpa sudo)").add_subparsers(dest="dact", required=True)
+    dr.add_parser("list", help="semua disk eksternal fisik beserta volumenya, terpasang atau belum (JSON)")
+    q = dr.add_parser("check", help="apakah volume aman dilepas: Docker, backup, file terbuka (JSON)")
+    q.add_argument("id", type=drive_id, help="pengenal volume, mis. disk5s1")
+    q.add_argument("--eject", action="store_true", help="cek semua volume di disk fisiknya (untuk keluarkan)")
+    q = dr.add_parser("mount", help="pasang volume yang belum terpasang (diskutil mount)")
+    q.add_argument("id", type=drive_id, help="pengenal volume, mis. disk5s1")
+    q.add_argument("--dry-run", action="store_true", help="tampilkan perintah tanpa menjalankannya")
+    for x, h in (("unmount", "lepas volume; disk tetap tercolok dan bisa dipasang lagi"), ("eject", "keluarkan disk fisik volume ini; hilang sampai dicolok ulang")):
+        q = dr.add_parser(x, help=h)
+        q.add_argument("id", type=drive_id, help="pengenal volume, mis. disk5s1")
+        q.add_argument("--force", action="store_true", help="tetap lepas walau ada file terbuka (tidak berlaku untuk Docker/backup yang berjalan)")
+        q.add_argument("--dry-run", action="store_true", help="cek dan tampilkan perintah tanpa menjalankannya")
     vo = sy.add_parser("vol", help="pemakaian per folder dan file besar di disk eksternal (hanya membaca)").add_subparsers(dest="vact", required=True)
     vo.add_parser("scan", help="telusuri satu disk eksternal yang terpasang (maks 180 detik) dan simpan hasilnya").add_argument("mount", help="titik pasang, mis. /Volumes/NamaDisk")
     vo.add_parser("last", help="semua hasil tersimpan (JSON)")

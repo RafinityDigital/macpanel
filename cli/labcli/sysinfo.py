@@ -311,6 +311,10 @@ def sysx(a):
         from labcli.volscan import sys_vol
 
         return sys_vol(a)
+    if a.act == "drive":
+        from labcli.drives import sys_drive
+
+        return sys_drive(a)
     if a.act == "volumes":
         from labcli.volumes import sys_volumes
 

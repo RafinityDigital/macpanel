@@ -91,6 +91,8 @@ export type GetPath =
   | "/api/sys/disk"
   | "/api/sys/dns"
   | "/api/sys/docker"
+  | "/api/sys/drive/check"
+  | "/api/sys/drives"
   | "/api/sys/procs"
   | "/api/sys/security"
   | "/api/sys/vol"
@@ -240,6 +242,7 @@ export type PostPath =
   | `/api/sites/${string}/ssl/renew`
   | `/api/sites/${string}/${string}`
   | "/api/sys/disk/recount"
+  | "/api/sys/drive"
   | "/api/sys/kill"
   | "/api/sys/vol/scan"
   | `/api/tasks/${string}`

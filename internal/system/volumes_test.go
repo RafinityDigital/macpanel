@@ -51,6 +51,34 @@ func TestVolCacheKeepsLastGoodOnFailureAndRetriesSoon(t *testing.T) {
 	}
 }
 
+func TestVolCacheResetRefetchesButKeepsOldOnFailure(t *testing.T) {
+	var c volCache
+	t0 := time.Unix(1_800_000_000, 0)
+	c.get(t0, func() ([]Volume, bool) { return []Volume{{Name: "HDD - RA"}}, true })
+	c.reset()
+	calls := 0
+	got := c.get(t0.Add(time.Second), func() ([]Volume, bool) { calls++; return nil, false })
+	if calls != 1 {
+		t.Fatal("setelah reset (disk dipasang/dilepas) harus membaca ulang walau masih dalam TTL")
+	}
+	if len(got) != 1 {
+		t.Fatalf("pembacaan ulang gagal tidak boleh mengosongkan daftar: %v", got)
+	}
+}
+
+func TestDriveIDShape(t *testing.T) {
+	for _, ok := range []string{"disk4", "disk5s1", "disk12s3"} {
+		if !ValidDriveID(ok) {
+			t.Errorf("%q harus sah", ok)
+		}
+	}
+	for _, bad := range []string{"", "disk", "/dev/disk5s1", "disk5s1s1", "disk5s1 ", "-disk5", "disk5s", "disk12345"} {
+		if ValidDriveID(bad) {
+			t.Errorf("%q tidak boleh sah", bad)
+		}
+	}
+}
+
 func TestVolCacheFirstFailureReturnsNilAndDoesNotPoisonCache(t *testing.T) {
 	var c volCache
 	if got := c.get(time.Unix(1, 0), func() ([]Volume, bool) { return nil, false }); got != nil {

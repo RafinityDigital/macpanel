@@ -3620,6 +3620,42 @@
         "x-token": true
       }
     },
+    "/api/sys/drive": {
+      "post": {
+        "operationId": "post_api_sys_drive",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/sys/drive/check": {
+      "get": {
+        "operationId": "get_api_sys_drive_check",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/sys/drives": {
+      "get": {
+        "operationId": "get_api_sys_drives",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/sys/kill": {
       "post": {
         "operationId": "post_api_sys_kill",

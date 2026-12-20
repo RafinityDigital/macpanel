@@ -1,0 +1,122 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setLang } from "../../i18n";
+import type { Drive, DriveCheck } from "./drives";
+import { procNames, unmountedVols, driveVolAt } from "./drives";
+import type { Volume } from "./model";
+
+const GB = 1e9;
+const posts: { url: string; body: unknown }[] = [];
+const gets: string[] = [];
+let check: DriveCheck = { ok: true, block: [], busy: [], warn: [], force_ok: true };
+const vol = (over: Partial<Volume>): Volume => ({ name: "x", mount: "/x", device: "/dev/disk9", fs: "apfs", kind: "external", bus: "USB", ssd: null, removable: true, readonly: false, total: 240 * GB, free: 140 * GB, used: 100 * GB, ...over });
+const volumes: Volume[] = [vol({ name: "Macintosh HD", mount: "/System/Volumes/Data", kind: "internal", removable: false }), vol({ name: "SSD - Ext", mount: "/Volumes/SSD - Ext" })];
+// SSD APFS: disk fisik disk4, volume di kontainer disk5. HDD ExFAT tercolok tetapi tidak terpasang.
+const disks: Drive[] = [
+  { id: "disk4", name: "SA400", size: 240 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk5s1", disk: "disk4", name: "SSD - Ext", size: 240 * GB, fs: "APFS", fs_type: "apfs", mounted: true, mount: "/Volumes/SSD - Ext", locked: false, mountable: true }] },
+  { id: "disk6", name: "HDD", size: 500 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk6s1", disk: "disk6", name: "HDD - RA", size: 500 * GB, fs: "ExFAT", fs_type: "exfat", mounted: false, mount: "", locked: false, mountable: true }] },
+];
+
+vi.mock("../../api", () => ({
+  get: async (u: string) => {
+    gets.push(u);
+    if (u === "/api/sys/drives") return { disks };
+    if (u.startsWith("/api/sys/drive/check")) return check;
+    return {};
+  },
+  post: async (url: string, body: unknown) => {
+    posts.push({ url, body });
+    return { job: 7 };
+  },
+  errText: (e: unknown) => (e instanceof Error ? e.message : String(e)),
+}));
+vi.mock("../../jobs", () => ({ trackJob: () => {} }));
+
+import VolumesCard from "./VolumesCard";
+
+const q = { data: { volumes }, loading: false, error: "", reload: () => {} };
+const btn = (name: RegExp) => screen.getByRole("button", { name });
+
+beforeEach(() => {
+  posts.length = 0;
+  gets.length = 0;
+  check = { ok: true, block: [], busy: [], warn: [], force_ok: true };
+});
+afterEach(() => {
+  cleanup();
+  setLang("id");
+});
+
+describe("model disk eksternal", () => {
+  it("volume tidak terpasang dan pencarian per titik pasang", () => {
+    expect(unmountedVols(disks).map((x) => x.vol.id)).toEqual(["disk6s1"]);
+    expect(driveVolAt(disks, "/Volumes/SSD - Ext")?.drive.id).toBe("disk4");
+    expect(driveVolAt(disks, "/System/Volumes/Data")).toBeNull();
+    expect(procNames([{ pid: 1, name: "a" }, { pid: 2, name: "a" }, { pid: 3, name: "b" }, { pid: 4, name: "c" }], 2)).toEqual({ names: ["a", "b"], more: 1 });
+  });
+});
+
+describe("kartu Disk terpasang: pasang dan lepas", () => {
+  it("disk tercolok yang belum terpasang tampil dengan nama, ukuran, format, dan status Tidak terpasang; Pasang mengirim id volume", async () => {
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    const sec = await screen.findByRole("region", { name: "Tercolok, belum terpasang" });
+    expect(within(sec).getByText("HDD - RA")).toBeTruthy();
+    expect(within(sec).getByText("Tidak terpasang")).toBeTruthy();
+    expect(within(sec).getByText(/500 GB · ExFAT · di disk HDD/)).toBeTruthy();
+    fireEvent.click(btn(/Pasang HDD - RA/));
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "mount", id: "disk6s1" } }]));
+  });
+
+  it("disk internal tidak punya tombol Lepas; disk eksternal punya", async () => {
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    await screen.findByRole("button", { name: /Lepas SSD - Ext/ });
+    expect(screen.queryByRole("button", { name: /Lepas Macintosh HD/ })).toBeNull();
+  });
+
+  it("dialog Lepas menjelaskan beda lepas dan keluarkan, memeriksa ulang saat pilihan berganti, lalu mengirim id volume", async () => {
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).getByText(/disk tetap tercolok/)).toBeTruthy();
+    expect(within(dlg).getByText(/baru muncul lagi setelah dicolok ulang/)).toBeTruthy();
+    await within(dlg).findByText("Tidak ada yang sedang memakai disk ini.");
+    expect(gets).toContain("/api/sys/drive/check?id=disk5s1");
+    fireEvent.click(within(dlg).getByRole("radio", { name: /Keluarkan/ }));
+    await waitFor(() => expect(gets).toContain("/api/sys/drive/check?id=disk5s1&eject=1"));
+    const go = await waitFor(() => {
+      const b = within(dlg).getAllByRole("button").find((x) => x.textContent === "Keluarkan") as HTMLButtonElement;
+      expect(b.disabled).toBe(false);
+      return b;
+    });
+    fireEvent.click(go);
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "eject", id: "disk5s1", force: false, confirm: "" } }]));
+  });
+
+  it("Docker yang berjalan memblokir tanpa pilihan paksa", async () => {
+    check = { ok: false, block: ["Docker (Colima) sedang berjalan dan menyimpan datanya di 'SSD - Ext'."], busy: [{ pid: 9, name: "limactl" }], warn: [], force_ok: false };
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));
+    const dlg = await screen.findByRole("dialog");
+    await within(dlg).findByText(/Docker \(Colima\) sedang berjalan/);
+    expect(within(dlg).queryByRole("checkbox")).toBeNull();
+    const go = within(dlg).getAllByRole("button").find((x) => x.textContent === "Lepas saja") as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+  });
+
+  it("file terbuka: daftar proses tampil, paksa butuh centang dan ketik paksa", async () => {
+    check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }, { pid: 2, name: "Terminal" }], warn: [], force_ok: true };
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Lepas SSD - Ext/ }));
+    const dlg = await screen.findByRole("dialog");
+    await within(dlg).findByText(/Preview, Terminal/);
+    const go = () => within(dlg).getAllByRole("button").find((x) => x.textContent === "Lepas saja") as HTMLButtonElement;
+    expect(go().disabled).toBe(true);
+    fireEvent.click(within(dlg).getByRole("checkbox"));
+    expect(go().disabled).toBe(true);
+    fireEvent.change(within(dlg).getByPlaceholderText("paksa"), { target: { value: "paksa" } });
+    expect(go().disabled).toBe(false);
+    fireEvent.click(go());
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "unmount", id: "disk5s1", force: true, confirm: "paksa" } }]));
+  });
+});

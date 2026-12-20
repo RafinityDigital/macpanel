@@ -1152,7 +1152,8 @@ tr.row-off td { color: var(--muted); }
 .vol-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3, 12px); grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .vol-grid .vol { display: flex; flex-direction: column; gap: 2px; padding: var(--s4, 16px); border: 1px solid var(--line); border-radius: var(--r-card, 12px); background: var(--surface); }
 .vol-grid .vol p { margin: 0; overflow-wrap: anywhere; }
-.vol-grid .vol-open { align-self: flex-start; margin-top: auto; min-height: 40px; }
+.vol-actions { gap: var(--s2, 8px); flex-wrap: wrap; margin-top: auto; }
+.vol-list .vol-actions { margin-top: var(--s2, 8px); }
 .vol-grid .vol .mono { margin-bottom: var(--s3, 12px); }
 @media (max-width: 560px) {
   /* Di HP nama file mendapat satu baris penuh (boleh dua baris), ukuran dan tombol salin di baris bawahnya. */

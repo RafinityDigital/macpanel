@@ -35,6 +35,7 @@ var errSkipDirs = map[string]bool{"apispec": true, "crypto": true, "testenv": tr
 var errPassthrough = map[string]string{
 	"core/runner.go:LabSecret":           "keluaran lab (sudah disamarkan) apa adanya",
 	"deploy/deploy.go:DeployInfoHandler": "pesan lab deploy info apa adanya, atau literal cadangan",
+	"system/drives.go:labMessage":        "alasan penolakan dari lab sys drive check (sudah disamarkan) apa adanya",
 }
 
 type errSite struct{ file, fn string }
