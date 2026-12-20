@@ -99,8 +99,10 @@ def datadisk_problem(link=None, ismount=None):
     if rel is not None and rel.parts:
         vol = VOLUMES / rel.parts[0]
         if not (ismount or os.path.ismount)(str(vol)):
+            # Kedua pesan ini terdaftar di katalog galat (internal/core/errtexts.go) supaya UI menerjemahkannya: ubah bersama.
+            disk = rel.parts[0]
             return (
-                f"disk eksternal '{rel.parts[0]}' yang menyimpan data Docker belum terpasang ({vol}). "
+                f"disk eksternal '{disk}' yang menyimpan data Docker belum terpasang ({vol}). "
                 "Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi"
             )
     if not target.is_dir():

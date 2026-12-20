@@ -334,7 +334,7 @@ def test_formula_plan_pinned_target_is_unpinned_not_requested(fake, monkeypatch)
     assert p["names"] == [] and p["pinned"] == ["postgresql@17"]
 
 
-def test_formula_plan_major_lib_only_with_flag_and_not_pinned_or_blocked(fake, monkeypatch):
+def test_formula_plan_major_lib_only_with_flag_and_not_pinned_or_blocked(fake, monkeypatch, capsys, err_code):
     monkeypatch.setattr(update, "brew_graph", lambda: {"deps_all": {}, "used_by_all": {}})
     fzf = dict(outdated_row("fzf", "0.75.0", "0.76.0"), skip="major", used_by=["mycli"])
     assert fzf["major"]
@@ -342,10 +342,13 @@ def test_formula_plan_major_lib_only_with_flag_and_not_pinned_or_blocked(fake, m
         update.formula_plan("fzf", [fzf])
     p = update.formula_plan("fzf", [fzf], allow_major=True)
     assert p["names"] == ["fzf"] and p["pinned"] == [] and p["libs"] == []
+    capsys.readouterr()
     with pytest.raises(SystemExit):
         update.formula_plan("fzf", [dict(fzf, pinned=True)], allow_major=True, allow_pinned=True)
+    assert err_code(capsys.readouterr().err) == ("err.updates.lib_pinned_unpin_first", {"name": "fzf"})
     with pytest.raises(SystemExit):
         update.formula_plan("fzf", [dict(fzf, blocked_by=["mysql@8.4"])], allow_major=True)
+    assert err_code(capsys.readouterr().err) == ("err.updates.lib_blocked_by_pinned", {"name": "fzf", "users": "mysql@8.4"})
     for skip in ("pinned", "blocked"):
         with pytest.raises(SystemExit):
             update.formula_plan("fzf", [dict(fzf, skip=skip)], allow_major=True)

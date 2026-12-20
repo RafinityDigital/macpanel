@@ -217,7 +217,7 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if in.AllowMajor && !majorAllowed(t) {
-		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm dan alat CLI")
+		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")
 		return
 	}
 	if in.Confirm != t {

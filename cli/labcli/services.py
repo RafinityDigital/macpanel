@@ -519,7 +519,7 @@ DK_NETS = HOME / ".colima/_lima/_networks"
 DK_GUARD = (
     'l="$HOME/.colima/_lima/_disks/colima"; '
     'if [ -L "$l" ] && [ ! -d "$l/" ]; then '
-    'echo "$(date \'+%F %T\') colima tidak dinyalakan: disk data Docker belum terpasang ($(readlink "$l"))" >&2; exit 78; fi; '
+    'echo "$(date \'+%F %T\') colima tidak dinyalakan: disk data Docker belum terpasang ($(readlink "$l")) | colima not started: Docker data disk is not mounted" >&2; exit 78; fi; '
     'exec "$@"'
 )
 
@@ -577,7 +577,7 @@ def dk_reap_usernet(run=None, kill=None):
         except (ProcessLookupError, PermissionError):
             pass
     if done:
-        print(f"membersihkan {len(done)} proses limactl usernet yatim dari start Colima yang gagal", flush=True)
+        print(f"PERINGATAN: membersihkan {len(done)} proses limactl usernet yatim dari start Colima yang gagal", flush=True)
     return done
 
 

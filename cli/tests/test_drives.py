@@ -336,3 +336,48 @@ def test_backup_running_reads_lock_pid(tmp_path):
     assert D.backup_running(lock) is True
     (lock / "pid").write_text("999999")
     assert D.backup_running(lock) is False
+
+
+def _refusal(capsys, fn, *args, **kw):
+    capsys.readouterr()
+    with pytest.raises(SystemExit):
+        fn(*args, **kw)
+    return capsys.readouterr().err.strip().splitlines()[-1]
+
+
+def test_refusals_and_notes_are_in_the_error_catalog(fake, monkeypatch, tmp_path, capsys, err_code):
+    """Penolakan dan catatan yang tampil di UI (dialog Lepas, galat cek, keluaran job) terdaftar di internal/core/errtexts.go,
+    jadi UI berbahasa Inggris menerjemahkannya. Argumen yang sendiri berupa pesan (alasan, saran macOS) juga terdaftar."""
+    assert err_code(_refusal(capsys, D.resolve, "disk99s1")) == ("err.system.drive_not_external_volume", {"id": "disk99s1"})
+    assert err_code(_refusal(capsys, D.resolve, "/dev/x"))[0] == "err.system.invalid_disk_identifier_eg"
+    assert err_code(_refusal(capsys, D.mount, "disk5s3")) == ("err.system.drive_locked", {"name": "Rahasia"})
+    fake.rc["mount"] = 1
+    code, args = err_code(_refusal(capsys, D.mount, "disk6s1"))
+    assert (code, args["code"], err_code(args["hint"])[0]) == ("err.system.drive_diskutil_failed_hint", "1", "err.system.drive_hint_busy")
+    monkeypatch.setattr(D, "_run", lambda argv, timeout=30: subprocess.CompletedProcess(argv, 3, b"", b"other"))
+    assert err_code(_refusal(capsys, D._exec, [DU, "mount", "disk6s1"], False)) == ("err.system.drive_diskutil_failed", {"code": "3"})
+    monkeypatch.setattr(D, "_run", fake)
+
+    fake.lsof["/Volumes/SSD - Ext"] = "".join(f"p{i}\ncApp{i}\n" for i in range(10, 20))
+    code, args = err_code(_refusal(capsys, D.unmount, "disk5s1"))
+    assert code == "err.system.drive_not_released"
+    assert err_code(args["reason"]) == ("err.system.drive_busy_procs", {"list": "App10, App11, App12, App13, App14, App15, App16, App17 (+2)"})
+    fake.lsof.clear()
+
+    docker_on(tmp_path, "/Volumes/SSD - Ext")
+    monkeypatch.setattr(D, "_docker_running", lambda: True)
+    code, args = err_code(_refusal(capsys, D.unmount, "disk5s1"))
+    assert (code, err_code(args["reason"])) == ("err.system.drive_not_released", ("err.system.drive_docker_running", {"name": "SSD - Ext"}))
+    monkeypatch.setattr(D, "_docker_running", lambda: False)
+    monkeypatch.setattr(D, "_backup_dirs", lambda: ["/Volumes/SSD - Ext/backup"])
+    monkeypatch.setattr(D, "backup_running", lambda lock=None: True)
+    code, args = err_code(_refusal(capsys, D.unmount, "disk5s1"))
+    assert err_code(args["reason"]) == ("err.system.drive_backup_running", {"name": "SSD - Ext"})
+
+    monkeypatch.setattr(D, "backup_running", lambda lock=None: False)
+    monkeypatch.setattr(D, "open_procs", lambda m: None)
+    warn = D.in_use(["/Volumes/SSD - Ext"])["warn"]
+    assert [err_code(w)[0] for w in warn] == ["err.system.drive_docker_data", "err.system.drive_backup_dest", "err.system.drive_lsof_failed"]
+
+    fake.info["disk4"]["Ejectable"] = False
+    assert err_code(_refusal(capsys, D.eject, "disk5s1")) == ("err.system.drive_not_ejectable", {"name": "SA400"})

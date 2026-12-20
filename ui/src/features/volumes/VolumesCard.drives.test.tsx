@@ -104,6 +104,23 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(go.disabled).toBe(true);
   });
 
+  it("bahasa Inggris: alasan blokir dan catatan dari lab tampil terjemahannya", async () => {
+    setLang("en");
+    check = {
+      ok: false,
+      block: ["Docker (Colima) sedang berjalan dan menyimpan datanya di 'SSD - Ext'. Matikan Docker dulu di halaman Docker, lalu lepas disk ini. Melepasnya sekarang bisa merusak image, container, dan volume"],
+      busy: [],
+      warn: ["'SSD - Ext' adalah tujuan backup. Backup berikutnya menunggu disk ini dipasang lagi"],
+      force_ok: false,
+    };
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Unmount SSD - Ext/ }));
+    const dlg = await screen.findByRole("dialog");
+    await within(dlg).findByText(/^Docker \(Colima\) is running and keeps its data on 'SSD - Ext'\. Stop Docker/);
+    within(dlg).getByText("'SSD - Ext' is a backup destination. The next backup waits until this disk is mounted again");
+    expect(dlg.textContent).not.toMatch(/sedang berjalan|tujuan backup/);
+  });
+
   it("file terbuka: daftar proses tampil, paksa butuh centang dan ketik paksa", async () => {
     check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }, { pid: 2, name: "Terminal" }], warn: [], force_ok: true };
     render(<VolumesCard q={q} onOpen={() => {}} />);

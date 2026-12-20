@@ -86,13 +86,35 @@ function trArgs(args: Record<string, string | number> | undefined, depth: number
   return out;
 }
 
+/** Awalan baris galat dari die() di CLI lab. */
+const LAB = "lab: ";
+
 function errMsgAt(msg: string, depth: number): string {
-  const m = matchServerText("err.", msg);
+  const m = matchServerText("err.", msg) ?? (msg.startsWith(LAB) ? matchServerText("err.", msg.slice(LAB.length)) : null);
   return m && has(m.key) ? t(m.key, trArgs(m.args, depth)) : msg;
 }
 
-/** Pesan galat server (teks Indonesia mentah) dalam bahasa UI; pesan yang tidak dikenal (keluaran lab/OS) tampil apa adanya. */
+/** Pesan galat server (teks Indonesia mentah) dalam bahasa UI; pesan yang tidak dikenal (keluaran lab/OS) tampil apa adanya.
+ *  Penolakan CLI lab ("lab: <pesan>") yang terdaftar di katalog err.* ikut diterjemahkan, tanpa awalan "lab: ". */
 export const errMsg = (msg: string) => errMsgAt(msg, 0);
+
+/** Baris "lab: <pesan>" yang pesannya terdaftar di katalog err.* -> terjemahannya; selain itu null (baris tampil apa adanya). */
+export function labErrLine(line: string): string | null {
+  const raw = line.trim();
+  if (!raw.startsWith(LAB)) return null;
+  const m = matchServerText("err.", raw.slice(LAB.length));
+  return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
+}
+
+/** Keluaran job mentah dengan baris penolakan lab yang dikenal diterjemahkan; baris lain (log alat, OS) dan bahasa dasar tidak diubah. */
+export const labOutput = (out: string) =>
+  out
+    .split("\n")
+    .map((l) => {
+      const tr = labErrLine(l);
+      return tr === null || tr === l.trim().slice(LAB.length) ? l : tr;
+    })
+    .join("\n");
 
 /** Badan JSON galat server: pakai "code"/"args" bila ada terjemahannya, selain itu cocokkan teks "error" (atau fallback). */
 export function errFromBody(data: { error?: unknown; code?: unknown; args?: unknown } | null | undefined, fallback: string): string {
@@ -136,7 +158,9 @@ export function summaryLine(line: string): SumLine | null {
     }
     return { kind: kind as SumKind, label: t(`job.sum.${kind}`), text, raw };
   }
-  return null;
+  // Penolakan lab ("lab: <pesan>") yang terdaftar di katalog err.* juga menjadi baris ringkasan Gagal.
+  const lab = labErrLine(raw);
+  return lab === null ? null : { kind: "fail", label: t("job.sum.fail"), text: lab, raw };
 }
 
 export interface AppText { id: string; desc: string; notes?: string }

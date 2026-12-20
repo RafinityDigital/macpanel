@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +29,44 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture
 def golden():
     return json.loads((Path(__file__).parent / "golden" / "help.json").read_text())
+
+
+ERRTEXTS = CLI_DIR.parent / "internal" / "core" / "errtexts.go"
+_ENTRY = re.compile(r'^\t\{"(err\.[a-z0-9]+\.[a-z0-9_]+)", ("(?:[^"\\]|\\.)*")\},$', re.M)
+
+
+def _err_index():
+    exact, pats = {}, []
+    for code, lit in _ENTRY.findall(ERRTEXTS.read_text()):
+        msg = json.loads(lit)
+        names = re.findall(r"\{(\w+)\}", msg)
+        if not names:
+            exact[msg] = code
+            continue
+        parts = re.split(r"\{\w+\}", msg)
+        src = "([\\s\\S]*?)".join(re.escape(p) for p in parts)
+        pats.append((sum(map(len, parts)), code, re.compile(f"^{src}$"), names))
+    pats.sort(key=lambda p: -p[0])  # pola paling spesifik dulu, sama dengan core.ErrCode dan UI
+    return exact, pats
+
+
+@pytest.fixture
+def err_code():
+    """Kode katalog galat (internal/core/errtexts.go) untuk pesan lab, dicocokkan seperti core.ErrCode dan UI.
+    Pesan CLI yang terdaftar diterjemahkan UI; mengubah teksnya tanpa katalog membuat bahasa Inggris kembali Indonesia."""
+    exact, pats = _err_index()
+
+    def code(msg):
+        msg = msg.strip().removeprefix("lab: ")
+        if msg in exact:
+            return exact[msg], {}
+        for _n, c, rx, names in pats:
+            m = rx.match(msg)
+            if m:
+                return c, dict(zip(names, m.groups()))
+        return None, {}
+
+    return code
 
 
 @pytest.fixture(autouse=True)

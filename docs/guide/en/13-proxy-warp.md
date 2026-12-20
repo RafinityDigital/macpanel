@@ -35,6 +35,7 @@ Free public proxies are deliberately not provided: their operators can see your 
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - **Test:** the Test button exits through that source and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that source does not change the visible IP.
 - **Changing the active source:** a system proxy that is currently on is immediately redirected to the new source. A Docker switch that is already on keeps using the old source; turn it off and on again to move it. The active source cannot be deleted.
+- **State and use are separate:** the **In use** chip marks the active source, separately from the source's own state (WARP: Connected/Disconnected; others: Ready/Stopped). The WARP row has **Connect/Disconnect** buttons; **Use** is hidden on the source already in use.
 - **Guard:** if the active source stops serving, the system proxy is turned off automatically so the internet does not go down with it (applies to all sources, not just WARP).
 - All the panel can prove is the source's outbound IP; it cannot inspect the content of app traffic.
 

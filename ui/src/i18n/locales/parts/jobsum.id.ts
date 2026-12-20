@@ -102,6 +102,10 @@ const jobsum: Record<string, string> = {
   "jobsum.warp_installed": "WARP terpasang dan terdaftar, mode proxy. Belum tersambung. Langkah berikutnya: sambungkan dari panel atau `lab warp connect`;",
   "jobsum.warp_removed": "WARP dicopot. Langkah:",
   "jobsum.worker_active": "{kind} '{name}' aktif ({label})",
+  "jobsum.drive_mounted": "volume {name} terpasang",
+  "jobsum.drive_unmounted": "{name} dilepas. Disk tetap tercolok dan bisa dipasang lagi dari panel",
+  "jobsum.drive_ejected": "disk {name} dikeluarkan. Aman dicabut; colok ulang untuk memakainya lagi",
+  "jobsum.docker_usernet_reaped": "membersihkan {n} proses limactl usernet yatim dari start Colima yang gagal",
 };
 
 export default jobsum;

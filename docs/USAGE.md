@@ -956,8 +956,8 @@ Tiga tingkat, ditetapkan oleh katalog di kode (bukan jalur bebas dari masukan):
 
 | Tingkat | Isi | Perlakuan |
 |---|---|---|
-| Aman | cache yang dibuat ulang otomatis (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, image Colima, cache proxy npm, Tempat Sampah, log lama berputar) | bisa dipilih langsung; yang dihapus isinya, foldernya tetap ada |
-| Hati-hati | folder sekali pakai di `backup/` (`migrasi-*`, `unduh-mac`, `pre-macpanel-*`) | satu per satu; di panel nama folder harus diketik ulang |
+| Aman | cache yang dibuat ulang otomatis (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, cache proxy npm, Tempat Sampah, log lama berputar) | bisa dipilih langsung; yang dihapus isinya, foldernya tetap ada |
+| Hati-hati | folder sekali pakai di `backup/` (`migrasi-*`, `unduh-mac`, `pre-macpanel-*`); cache image Colima (dipakai untuk membuat ulang disk boot VM; Colima tidak mengunduhnya ulang sendiri) | satu per satu; di panel nama folder harus diketik ulang |
 | Hanya ditampilkan | data Hermes, Dokumen, situs, data database, backup rutin, data Docker, Aplikasi | tidak pernah dihapus |
 
 Aturan keamanan:
@@ -1126,7 +1126,7 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 - Tujuan yang bisa dipilih dibaca dari disk yang terpasang sekarang. Disk dengan format selain APFS (misalnya exFAT), disk yang hanya bisa dibaca, atau yang ruangnya kurang tetap tampil, tetapi tidak bisa dipilih, beserta alasannya.
 - **Pindahkan** (ketik `pindah`) berjalan di latar: Docker dihentikan, data disalin dan dibandingkan per byte, Docker dialihkan ke lokasi baru, lalu dinyalakan lagi dan container yang tadi berjalan dicek. Bila Docker gagal menyala, panel kembali ke lokasi lama.
 - Lokasi lama **tidak dihapus**; ia muncul sebagai cadangan. Hapus lewat **Hapus cadangan** (ketik `hapus`) setelah Docker terbukti normal. Selama cadangan ada, pemindahan berikutnya ditolak.
-- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings → Privacy & Security → Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
+- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `lab service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings → Privacy & Security → Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
 - Dari terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
 
 ## Menghentikan Docker
@@ -1232,6 +1232,7 @@ Proxy gratis publik sengaja tidak disediakan: operatornya bisa melihat lalu lint
 - **Proxy kustom dengan login:** login disimpan di berkas izin 600 dan dipakai oleh penerus lokal (`gost`, dipasang lewat Homebrew). Login tidak masuk ke argumen proses, ke registry, ke status yang dikirim ke panel, maupun ke container Docker.
 - **Uji:** tombol Uji keluar lewat sumber itu dan membandingkan dengan IP langsung (disamarkan). Untuk Tor juga diverifikasi lewat `check.torproject.org`. Bila hasilnya "sama", sumber itu tidak mengubah IP yang terlihat.
 - **Berganti sumber aktif:** proxy sistem yang sedang menyala langsung diarahkan ke sumber baru. Sakelar Docker yang sudah menyala masih memakai sumber lama; matikan lalu nyalakan lagi untuk memindahkannya. Sumber aktif tidak bisa dihapus.
+- **Status dan pemakaian terpisah:** chip **Dipakai** menandai sumber aktif, terpisah dari keadaan sumbernya (WARP: Tersambung/Terputus; lainnya: Siap/Berhenti). Baris WARP punya tombol **Sambungkan/Putuskan**; tombol **Pakai** tidak tampil pada sumber yang sedang dipakai.
 - **Penjaga:** bila sumber aktif berhenti melayani, proxy sistem dimatikan otomatis supaya internet tidak ikut mati (berlaku untuk semua sumber, bukan hanya WARP).
 - Yang bisa dibuktikan panel hanyalah IP keluar sumber; panel tidak bisa memeriksa isi lalu lintas aplikasi.
 

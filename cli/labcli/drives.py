@@ -288,7 +288,8 @@ def _busy_text(busy):
     for p in busy:
         if p["name"] not in names:
             names.append(p["name"])
-    shown = ", ".join(names[:TOP_PROCS]) + (f", dan {len(names) - TOP_PROCS} lainnya" if len(names) > TOP_PROCS else "")
+    # Sisa nama ditulis "(+N)", bukan kata: teks ini diterjemahkan UI lewat katalog galat, dan {list} tampil apa adanya.
+    shown = ", ".join(names[:TOP_PROCS]) + (f" (+{len(names) - TOP_PROCS})" if len(names) > TOP_PROCS else "")
     return f"disk masih dipakai oleh: {shown}. Tutup aplikasi itu (atau file yang terbuka di disk ini), lalu coba lagi"
 
 
@@ -304,7 +305,8 @@ def _exec(argv, dry):
     if text:
         print(text)
     if r.returncode != 0:
-        die(f"diskutil gagal (kode {r.returncode}). {_hint(text)}".strip())
+        hint = _hint(text)
+        die(f"diskutil gagal (kode {r.returncode}). {hint}" if hint else f"diskutil gagal (kode {r.returncode})")
 
 
 def _hint(text):
@@ -327,7 +329,7 @@ def mount(ident, dry=False):
         die(f"{v['name']} memakai format yang tidak dikenali macOS, jadi tidak bisa dipasang")
     _exec([DISKUTIL, "mount", ident], dry)
     if not dry:
-        print(f"OK: {v['name']} terpasang")
+        print(f"OK: volume {v['name']} terpasang")
     return 0
 
 
@@ -336,9 +338,11 @@ def _guard(mounts, force):
     for w in c["warn"]:
         print("catatan:", w)
     if c["block"]:
-        die("tidak dilepas: " + " ".join(c["block"]))
+        reason = " ".join(c["block"])
+        die(f"tidak dilepas: {reason}")
     if c["busy"] and not force:
-        die("tidak dilepas: " + _busy_text(c["busy"]))
+        reason = _busy_text(c["busy"])
+        die(f"tidak dilepas: {reason}")
     if c["busy"]:
         print("dipaksa walau masih dipakai oleh: " + ", ".join(sorted({p["name"] for p in c["busy"]})))
 

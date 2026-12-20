@@ -35,6 +35,7 @@ Proxy gratis publik sengaja tidak disediakan: operatornya bisa melihat lalu lint
 - **Proxy kustom dengan login:** login disimpan di berkas izin 600 dan dipakai oleh penerus lokal (`gost`, dipasang lewat Homebrew). Login tidak masuk ke argumen proses, ke registry, ke status yang dikirim ke panel, maupun ke container Docker.
 - **Uji:** tombol Uji keluar lewat sumber itu dan membandingkan dengan IP langsung (disamarkan). Untuk Tor juga diverifikasi lewat `check.torproject.org`. Bila hasilnya "sama", sumber itu tidak mengubah IP yang terlihat.
 - **Berganti sumber aktif:** proxy sistem yang sedang menyala langsung diarahkan ke sumber baru. Sakelar Docker yang sudah menyala masih memakai sumber lama; matikan lalu nyalakan lagi untuk memindahkannya. Sumber aktif tidak bisa dihapus.
+- **Status dan pemakaian terpisah:** chip **Dipakai** menandai sumber aktif, terpisah dari keadaan sumbernya (WARP: Tersambung/Terputus; lainnya: Siap/Berhenti). Baris WARP punya tombol **Sambungkan/Putuskan**; tombol **Pakai** tidak tampil pada sumber yang sedang dipakai.
 - **Penjaga:** bila sumber aktif berhenti melayani, proxy sistem dimatikan otomatis supaya internet tidak ikut mati (berlaku untuk semua sumber, bukan hanya WARP).
 - Yang bisa dibuktikan panel hanyalah IP keluar sumber; panel tidak bisa memeriksa isi lalu lintas aplikasi.
 

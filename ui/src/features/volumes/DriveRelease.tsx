@@ -3,6 +3,7 @@ import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
+import { errMsg } from "../../serverText";
 import { Alert, Field, Modal } from "../../ui";
 import { checkDrive, procNames, type Drive, type DriveCheck, type DriveVol } from "./drives";
 
@@ -81,7 +82,7 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
           {chkErr && <Alert tone="bad">{chkErr}</Alert>}
           {chk?.block.map((b) => (
             <Alert key={b} tone="bad">
-              {b}
+              {errMsg(b)}
             </Alert>
           ))}
           {needForce && (
@@ -91,7 +92,7 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
           )}
           {chk?.warn.map((w) => (
             <p key={w} className="small muted">
-              {w}
+              {errMsg(w)}
             </p>
           ))}
           {chk && chk.ok && <p className="small">{t("drive.free")}</p>}

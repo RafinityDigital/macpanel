@@ -35,9 +35,11 @@ def test_external_disk_mounted_is_ok(ext):
     assert dockerloc.datadisk_problem(ismount=lambda p: True) == ""
 
 
-def test_external_disk_not_mounted_is_refused_with_disk_name_from_symlink(ext):
+def test_external_disk_not_mounted_is_refused_with_disk_name_from_symlink(ext, err_code):
     msg = dockerloc.datadisk_problem(ismount=lambda p: False)
     assert "'HDD - RA'" in msg and "belum terpasang" in msg and "tidak dinyalakan" in msg
+    # terdaftar di katalog galat: UI berbahasa Inggris menampilkan terjemahannya, bukan teks ini
+    assert err_code(msg) == ("err.docker.data_disk_not_mounted", {"disk": "HDD - RA", "vol": str(ext["vol"])})
 
 
 def test_unmounted_volume_with_leftover_folder_is_still_refused(ext):
@@ -46,11 +48,13 @@ def test_unmounted_volume_with_leftover_folder_is_still_refused(ext):
     assert dockerloc.datadisk_problem(ismount=lambda p: False)
 
 
-def test_dangling_symlink_outside_volumes_is_refused(tmp_path, monkeypatch):
+def test_dangling_symlink_outside_volumes_is_refused(tmp_path, monkeypatch, err_code):
     link = tmp_path / "colima"
     link.symlink_to(tmp_path / "hilang/colima")
     monkeypatch.setattr(dockerloc, "VOLUMES", tmp_path / "Volumes")
-    assert "tidak ditemukan" in dockerloc.datadisk_problem(link, ismount=lambda p: True)
+    msg = dockerloc.datadisk_problem(link, ismount=lambda p: True)
+    assert "tidak ditemukan" in msg
+    assert err_code(msg) == ("err.docker.data_folder_not_found", {"path": str(tmp_path / "hilang/colima")})
 
 
 def test_internal_or_fresh_install_is_allowed(tmp_path):

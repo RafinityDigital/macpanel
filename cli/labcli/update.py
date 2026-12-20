@@ -551,9 +551,11 @@ def formula_plan(t, items, allow_major=False, allow_pinned=False):
         if not allow_major or row.get("skip") != "major":
             die(f"{t} adalah pustaka dependensi: perbarui bersama lewat 'lab update apply lib:all'")
         if row["pinned"]:
-            die(f"{t} di-pin: lepas pin dulu di halaman Updates bila memang ingin menaikkan versi mayornya")
+            die(f"{t} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")
         if row.get("blocked_by"):
-            die("upgrade " + t + " merusak formula ter-pin tanpa versi pengganti: " + _skip_text([dict(name=t, reason="blocked", blocked_by=row["blocked_by"], used_by=row.get("used_by", []))]))
+            # Bentuk tetap (terdaftar di internal/core/errtexts.go) supaya UI bisa menerjemahkannya.
+            users = ", ".join(row["blocked_by"])
+            die(f"upgrade {t} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang")
     elif row["major"]:
         if row["kind"] != "tool":
             page = {"runtime": "Runtime", "database": "Database", "aplikasi": "Aplikasi"}.get(row.get("action_page", ""), "terkait")

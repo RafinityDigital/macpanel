@@ -102,6 +102,10 @@ const jobsum: Record<string, string> = {
   "jobsum.warp_installed": "WARP installed and registered, proxy mode. Not connected yet. Next step: connect from the panel or `lab warp connect`;",
   "jobsum.warp_removed": "WARP removed. Steps:",
   "jobsum.worker_active": "{kind} '{name}' active ({label})",
+  "jobsum.drive_mounted": "volume {name} mounted",
+  "jobsum.drive_unmounted": "{name} unmounted. The disk stays connected and can be mounted again from the panel",
+  "jobsum.drive_ejected": "disk {name} ejected. Safe to unplug; plug it in again to use it",
+  "jobsum.docker_usernet_reaped": "cleaned up {n} orphaned limactl usernet processes left by failed Colima starts",
 };
 
 export default jobsum;

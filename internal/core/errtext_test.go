@@ -421,13 +421,25 @@ func TestErrTextsCoverWriteError(t *testing.T) {
 			t.Errorf("errPassthrough %s tidak dipakai lagi; hapus", w)
 		}
 	}
-	// Entri yang tidak lagi muncul di kode Go harus dibuang (kecuali berasal dari CLI lab, mis. galat offsite).
+	// Entri yang tidak lagi muncul di kode Go harus dibuang (kecuali berasal dari CLI lab, mis. galat offsite/Docker/disk).
+	// Di sumber CLI, ekspresi f-string {apa saja} dianggap placeholder dan literal yang disambung lintas baris digabung.
 	py := cliSources(t)
+	pyShape := cliShape(py)
 	for _, e := range ErrTexts {
-		if !s.seen[catalogShape(e.Msg)] && !strings.Contains(py, e.Msg) {
+		if !s.seen[catalogShape(e.Msg)] && !strings.Contains(py, e.Msg) && !strings.Contains(pyShape, catalogShape(e.Msg)) {
 			t.Errorf("entri ErrTexts tidak dipakai di kode Go maupun CLI: %s %q", e.Code, e.Msg)
 		}
 	}
+}
+
+var (
+	pyJoinRE = regexp.MustCompile(`"\s*\n\s*[rbfu]*"`) // "a "\n    f"b" -> "a b"
+	pyExprRE = regexp.MustCompile(`\{[^{}\n]*\}`)
+)
+
+// cliShape: sumber Python dengan literal bersambung digabung dan setiap {ekspresi} menjadi {}, sebanding dengan catalogShape.
+func cliShape(py string) string {
+	return pyExprRE.ReplaceAllString(pyJoinRE.ReplaceAllString(py, ""), "{}")
 }
 
 func cliSources(t *testing.T) string {

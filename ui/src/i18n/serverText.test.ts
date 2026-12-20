@@ -80,6 +80,44 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("pesan yang tidak dikenal")).toBe("pesan yang tidak dikenal");
   });
 
+  const DOCKER_DISK =
+    "disk eksternal 'HDD - RA' yang menyimpan data Docker belum terpasang (/Volumes/HDD - RA). Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi";
+
+  it("penolakan CLI lab (Docker, Pembaruan, disk eksternal) terdaftar; awalan 'lab: ' dibuang sebelum dicocokkan", () => {
+    const py = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
+    expect(py("dockerloc.py")).toContain("yang menyimpan data Docker belum terpasang ({vol}). ");
+    expect(py("update.py")).toContain("lepas pin dulu di halaman Pembaruan");
+    setLang("en");
+    expect(errMsg(DOCKER_DISK)).toBe(
+      "the external disk 'HDD - RA' that holds the Docker data is not mounted (/Volumes/HDD - RA). Docker was not started so Colima does not run without its data disk. Connect the disk first, then start Docker again",
+    );
+    expect(errMsg(`lab: ${DOCKER_DISK}`)).toMatch(/^the external disk 'HDD - RA'/);
+    expect(errMsg("lab: folder data Docker tidak ditemukan: /x/colima. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)")).toMatch(/^Docker data folder not found: \/x\/colima\. Docker was not started/);
+    expect(errMsg("fzf di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya")).toBe("fzf is pinned: unpin it on the Updates page first if you really want to move to its major version");
+    expect(errMsg("upgrade fzf merusak formula ter-pin tanpa versi pengganti: dipakai oleh mysql@8.4 yang di-pin, belum ada versi yang dibangun ulang")).toMatch(/^upgrading fzf would break .* used by mysql@8\.4, which are pinned/);
+    expect(errMsg("upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")).toMatch(/libraries skipped for a major version/);
+    // alasan bertingkat: "tidak dilepas: <alasan>" dan "diskutil gagal (kode N). <saran>"
+    expect(errMsg("tidak dilepas: disk masih dipakai oleh: Preview, Terminal. Tutup aplikasi itu (atau file yang terbuka di disk ini), lalu coba lagi")).toBe(
+      "not unmounted: the disk is still in use by: Preview, Terminal. Close those apps (or the files open on this disk), then try again",
+    );
+    expect(errMsg("diskutil gagal (kode 1). macOS meminta izin yang tidak dimiliki panel (panel tidak memakai sudo)")).toBe("diskutil failed (code 1). macOS asked for a permission the panel does not have (the panel does not use sudo)");
+    expect(errMsg("diskutil gagal (kode 1)")).toBe("diskutil failed (code 1)");
+    expect(errMsg("Data Docker tersimpan di 'SSD - Ext'. Docker tidak bisa dinyalakan sampai disk ini dipasang lagi")).toBe("Docker data is stored on 'SSD - Ext'. Docker cannot start until this disk is mounted again");
+    expect(errMsg("lab: sesuatu yang lain")).toBe("lab: sesuatu yang lain");
+    setLang("id");
+    expect(errMsg(DOCKER_DISK)).toBe(DOCKER_DISK);
+  });
+
+  it("errText: keluaran job dengan penolakan lab yang dikenal diterjemahkan, baris lain apa adanya", () => {
+    const output = `==> colima start\nlab: ${DOCKER_DISK}`;
+    setLang("en");
+    const s = errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output }));
+    expect(s).toBe("Failed\n==> colima start\nthe external disk 'HDD - RA' that holds the Docker data is not mounted (/Volumes/HDD - RA). Docker was not started so Colima does not run without its data disk. Connect the disk first, then start Docker again");
+    expect(s).not.toMatch(/belum terpasang/);
+    setLang("id");
+    expect(errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output }))).toBe(`Gagal\n${output}`);
+  });
+
   it("detail peringatan offsite menerjemahkan galat server", () => {
     setLang("en");
     const d = alertDetail({ title: "x", detail: "mentah", code: "backup.offsite", args: { err: "disk tujuan tidak terpasang atau salinan hilang" } });
@@ -105,6 +143,20 @@ describe("judul, status, dan ringkasan job", () => {
     expect(jobLabel("docker_start ")).toBe("Start Docker");
     expect(jobLabel("docker_start web-1")).toBe("Start container web-1");
     expect(jobLabel("aksi_baru x")).toBe("aksi_baru x");
+  });
+
+  it("penolakan lab yang terdaftar menjadi baris ringkasan Gagal; baris disk eksternal dan pembersihan usernet ikut diterjemahkan", () => {
+    setLang("en");
+    const out = "$ diskutil unmount disk5s1\ncatatan: x\nlab: tidak dilepas: Backup sedang berjalan dan disk 'SSD - Ext' adalah tujuannya. Tunggu backup selesai, lalu lepas disk ini";
+    expect(jobSummary(out)).toEqual([
+      expect.objectContaining({ kind: "fail", label: "Failed", text: "not unmounted: A backup is running and disk 'SSD - Ext' is its destination. Wait for the backup to finish, then unmount this disk" }),
+    ]);
+    expect(summaryLine("lab: sesuatu yang belum dikenal")).toBeNull();
+    expect(summaryLine("OK: volume HDD - RA terpasang")?.text).toBe("volume HDD - RA mounted");
+    expect(summaryLine("OK: SSD - Ext dilepas. Disk tetap tercolok dan bisa dipasang lagi dari panel")?.text).toMatch(/^SSD - Ext unmounted\. The disk stays connected/);
+    expect(summaryLine("OK: disk SA400 dikeluarkan. Aman dicabut; colok ulang untuk memakainya lagi")?.text).toBe("disk SA400 ejected. Safe to unplug; plug it in again to use it");
+    expect(summaryLine("PERINGATAN: membersihkan 3 proses limactl usernet yatim dari start Colima yang gagal")).toMatchObject({ kind: "warn", text: "cleaned up 3 orphaned limactl usernet processes left by failed Colima starts" });
+    expect(lastLineText(out)).toMatch(/^Failed: not unmounted: A backup is running/);
   });
 
   it("baris ringkasan lab dikenali dan diterjemahkan; log lain tidak diubah", () => {

@@ -956,8 +956,8 @@ Three levels, set by the catalog in code (not a free path taken from input):
 
 | Level | Contents | Handling |
 |---|---|---|
-| Safe | automatically regenerated caches (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, Colima images, npm proxy cache, Trash, old rotated logs) | can be selected directly; the contents are deleted, the folder itself stays |
-| Careful | one-off folders in `backup/` (`migrasi-*`, `unduh-mac`, `pre-macpanel-*`) | one at a time; in the panel the folder name must be retyped |
+| Safe | automatically regenerated caches (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, npm proxy cache, Trash, old rotated logs) | can be selected directly; the contents are deleted, the folder itself stays |
+| Careful | one-off folders in `backup/` (`migrasi-*`, `unduh-mac`, `pre-macpanel-*`); Colima image cache (used to rebuild the VM boot disk; Colima does not re-download it by itself) | one at a time; in the panel the folder name must be retyped |
 | Shown only | Hermes data, Documents, sites, database data, regular backups, Docker data, Applications | never deleted |
 
 Safety rules:
@@ -1126,7 +1126,7 @@ The **Docker data location** card shows which disk holds images, containers, and
 - Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
 - **Move** (type `pindah`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
 - The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `hapus`) once Docker works. While a backup exists, the next move is refused.
-- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
 - From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
@@ -1232,6 +1232,7 @@ Free public proxies are deliberately not provided: their operators can see your 
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - **Test:** the Test button exits through that source and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that source does not change the visible IP.
 - **Changing the active source:** a system proxy that is currently on is immediately redirected to the new source. A Docker switch that is already on keeps using the old source; turn it off and on again to move it. The active source cannot be deleted.
+- **State and use are separate:** the **In use** chip marks the active source, separately from the source's own state (WARP: Connected/Disconnected; others: Ready/Stopped). The WARP row has **Connect/Disconnect** buttons; **Use** is hidden on the source already in use.
 - **Guard:** if the active source stops serving, the system proxy is turned off automatically so the internet does not go down with it (applies to all sources, not just WARP).
 - All the panel can prove is the source's outbound IP; it cannot inspect the content of app traffic.
 

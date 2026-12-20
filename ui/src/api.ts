@@ -1,6 +1,6 @@
 import type { GetUrl, PostUrl } from "./api.gen";
 import { localeTag } from "./i18n";
-import { errFromBody, jobStatusText } from "./serverText";
+import { errFromBody, jobStatusText, labOutput } from "./serverText";
 
 export class ApiError extends Error {
   status: number;
@@ -90,7 +90,7 @@ export const post = <T = any>(p: PostUrl, b: unknown = {}) => api<T>("POST", p, 
  *  aksi yang gagal (job tercatat, tanpa field error) memakai status job sebagai judul, keluaran lab apa adanya di bawahnya. */
 export function errText(e: unknown): string {
   if (e instanceof ApiError) {
-    const out = typeof e.data?.output === "string" ? e.data.output.trim() : "";
+    const out = typeof e.data?.output === "string" ? labOutput(e.data.output.trim()) : "";
     const st = !e.data?.error && typeof e.data?.status === "string" ? jobStatusText(e.data.status) : "";
     const msg = st || errFromBody(e.data, e.message);
     return out ? `${msg}\n${out}` : msg;

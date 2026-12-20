@@ -39,7 +39,6 @@ const system: Record<string, string> = {
   "egress.d.ssh": "Through VPS {user}@{host}:{port} (SSH tunnel)",
   "egress.d.custom": "Proxy {scheme}://{host}:{port}",
   "egress.d.customLogin": "Proxy {scheme}://{host}:{port} (with login; the login never leaves the Mac)",
-  "egress.state.active": "Active",
   "egress.state.used": "In use",
   "egress.warp.ready": "Connected",
   "egress.warp.stopped": "Disconnected",
