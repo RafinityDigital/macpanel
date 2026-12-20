@@ -66,6 +66,14 @@ def _isolate_clean_state(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_docker_datadisk(tmp_path, monkeypatch):
+    """Penjaga start Docker membaca symlink disk data Colima; tes tidak boleh bergantung pada disk eksternal mesin ini."""
+    from labcli import dockerloc
+
+    monkeypatch.setattr(dockerloc, "LINK", tmp_path / "dk-disks" / "colima")
+
+
+@pytest.fixture(autouse=True)
 def _no_launchd_wait(monkeypatch):
     """Helper muat-ulang LaunchAgent menunggu/mengulang dengan jeda nyata; di tes jeda ditiadakan supaya tetap cepat."""
     from labcli import launchd

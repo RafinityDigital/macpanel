@@ -14,7 +14,8 @@ Urutan `move` (tiap langkah dicek, tidak ada yang dihapus):
 Cadangan hanya dihapus lewat `lab docker location forget-backup` (panel meminta konfirmasi).
 
 ExFAT/FAT tidak diterima: disk VM butuh file sparse dan izin POSIX. Disk eksternal juga harus terpasang sebelum Docker
-dinyalakan, dan macOS meminta izin "Removable Volumes" untuk colima saat pertama kali membacanya.
+dinyalakan (dijaga oleh `datadisk_problem` di `lab service start` dan pembungkus LaunchAgent), dan macOS meminta izin
+"Removable Volumes" untuk colima saat pertama kali membacanya.
 """
 
 import argparse
@@ -74,6 +75,37 @@ def current(vols, link=None):
     if link.is_dir():
         return {"kind": "internal", "path": str(link), "mount": None, "name": "Internal"}
     return {"kind": "missing", "path": str(link), "mount": None, "name": None}
+
+
+VOLUMES = Path("/Volumes")
+
+
+def datadisk_problem(link=None, ismount=None):
+    """Alasan Docker TIDAK boleh dinyalakan sekarang, atau "" bila aman.
+
+    Bila disk data Colima adalah symlink ke disk eksternal yang belum terpasang, `colima start` tetap menyalakan VM tanpa
+    disk datanya dan memperbesar disk boot VM; setelah disk eksternal terpasang setiap start gagal ("disk shrinking is not
+    supported"). Nama disk dibaca dari target symlink, tidak ditulis mati. Disk data internal (folder biasa) atau belum ada
+    (Colima belum pernah dinyalakan) selalu boleh."""
+    link = LINK if link is None else link
+    if not link.is_symlink():
+        return ""
+    raw = os.readlink(link)
+    target = Path(raw) if os.path.isabs(raw) else link.parent / raw
+    try:
+        rel = target.relative_to(VOLUMES)
+    except ValueError:
+        rel = None
+    if rel is not None and rel.parts:
+        vol = VOLUMES / rel.parts[0]
+        if not (ismount or os.path.ismount)(str(vol)):
+            return (
+                f"disk eksternal '{rel.parts[0]}' yang menyimpan data Docker belum terpasang ({vol}). "
+                "Docker tidak dinyalakan supaya Colima tidak berjalan tanpa disk datanya. Pasang disk itu dulu, lalu nyalakan Docker lagi"
+            )
+    if not target.is_dir():
+        return f"folder data Docker tidak ditemukan: {target}. Docker tidak dinyalakan; periksa disk tempat data Docker (lab docker location status)"
+    return ""
 
 
 def candidates(vols, need, cur):

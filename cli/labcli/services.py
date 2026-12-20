@@ -295,6 +295,15 @@ def service(a):
     # jadi start harus `enable` dulu dan stop `disable` lagi. Layanan lain tidak diubah perilakunya.
     # Didefinisikan sebelum percabangan: layanan brew (MySQL, Redis, ...) juga melewati pengecekan di bawah.
     manual = c["id"] == "docker"
+    if manual and a.act in ("start", "restart"):
+        from labcli import dockerloc
+
+        # Insiden 2026-12-20: Colima dinyalakan saat SSD data belum terpasang -> VM naik tanpa disk data, disk boot membesar,
+        # dan setiap start sesudahnya gagal. Tolak sebelum apa pun diubah (VM yang sedang jalan dibiarkan pada restart).
+        err = dockerloc.datadisk_problem()
+        if err:
+            die(err)
+        dk_guard_plist()
     was_auto = autostart_on(c) if manual else None
     tgt = f"gui/{UID}/{c['name']}"
     if c["kind"] == "brew":
@@ -311,6 +320,8 @@ def service(a):
                     if not launchd_loaded(c["name"]):
                         break
                     time.sleep(0.5)
+            if manual:
+                dk_reap_usernet()
             r = launchd.bootstrap(lambda *a: sh(["/bin/launchctl", *a]), f"gui/{UID}", plist)
         elif a.act == "stop":
             r = sh(["/bin/launchctl", "bootout", tgt])
@@ -319,8 +330,13 @@ def service(a):
                     sh(["/bin/launchctl", "disable", tgt])
                 # bootout hanya melepas job `colima start --foreground`; VM (limactl/Virtualization) bisa tetap hidup dan memakai 4 GB
                 sh(["/opt/homebrew/bin/colima", "stop"], timeout=150)
+                dk_reap_usernet()
+        elif not launchd_loaded(c["name"]):
+            if manual:
+                dk_reap_usernet()
+            r = sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", plist])
         else:
-            r = sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", plist]) if not launchd_loaded(c["name"]) else sh(["/usr/bin/true"])
+            r = sh(["/usr/bin/true"])
     if manual and a.act in ("start", "restart") and not was_auto:
         # `enable` hanya dibutuhkan untuk bootstrap. Tanpa ini Colima yang dinyalakan lewat panel tetap naik sendiri setelah reboot
         # padahal autostart mati. Job yang sudah berjalan tidak terpengaruh oleh disable.
@@ -493,6 +509,78 @@ DK_SOCK = HOME / ".colima/default/docker.sock"
 DK_BREW = ("colima", "docker", "docker-compose")
 
 
+DK_NETS = HOME / ".colima/_lima/_networks"
+
+
+# Pembungkus LaunchAgent: autostart saat login (atau KeepAlive) tidak boleh menyalakan Colima tanpa disk datanya.
+# Symlink disk data yang target-nya tidak ada (disk eksternal belum terpasang) -> keluar tanpa menyalakan apa pun;
+# launchd mencoba lagi tiap ThrottleInterval (30 dtk), jadi Docker naik sendiri setelah disk terpasang.
+# Skrip tetap (tanpa masukan pengguna); argumen colima diteruskan sebagai "$@", tidak disisipkan ke skrip.
+DK_GUARD = (
+    'l="$HOME/.colima/_lima/_disks/colima"; '
+    'if [ -L "$l" ] && [ ! -d "$l/" ]; then '
+    'echo "$(date \'+%F %T\') colima tidak dinyalakan: disk data Docker belum terpasang ($(readlink "$l"))" >&2; exit 78; fi; '
+    'exec "$@"'
+)
+
+
+def dk_guarded(argv):
+    return ["/bin/sh", "-c", DK_GUARD, "colima-guard", *argv]
+
+
+def dk_guard_plist():
+    """Plist Colima lama (dipasang sebelum pembungkus ada) menjalankan colima langsung: bungkus argumennya apa adanya."""
+    import plistlib
+
+    f = LAUNCH / f"{DK_LABEL}.plist"
+    try:
+        d = plistlib.loads(f.read_bytes())
+    except Exception:  # plist tidak ada/rusak: biarkan, launchctl yang melaporkan
+        return
+    args = d.get("ProgramArguments") if isinstance(d, dict) else None
+    if not (isinstance(args, list) and args and str(args[0]).endswith("/colima")):
+        return
+    d["ProgramArguments"] = dk_guarded(args)
+    f.write_bytes(plistlib.dumps(d))
+    f.chmod(0o644)
+
+
+def dk_reap_usernet(run=None, kill=None):
+    """Hentikan `limactl usernet -p ~/.colima/_lima/_networks/...` yatim milik pengguna ini.
+
+    Setiap `colima start` yang gagal meninggalkan satu proses usernet (13 dalam 6 menit saat KeepAlive mengulang). Hanya
+    dijalankan bila tidak ada Colima/Lima yang sedang menyala (`colima start`, `limactl start`, `limactl hostagent`), dan
+    hanya proses milik UID ini yang pid-file-nya tepat di bawah folder jaringan Colima. Mengembalikan daftar PID yang dihentikan."""
+    import signal
+
+    r = (run or sh)(["/bin/ps", "-ww", "-U", str(UID), "-o", "pid=,args="])
+    if r.returncode:
+        return []
+    marker = f" -p {DK_NETS}/"
+    victims = []
+    for line in (r.stdout or "").splitlines():
+        pid, _, cmd = line.strip().partition(" ")
+        if not pid.isdigit():
+            continue
+        tok = cmd.split()
+        prog = os.path.basename(tok[0]) if tok else ""
+        sub = tok[1] if len(tok) > 1 else ""
+        if (prog == "colima" and sub == "start") or (prog == "limactl" and sub in ("start", "hostagent")):
+            return []  # Colima sedang menyala/berjalan: usernet itu miliknya
+        if prog == "limactl" and sub == "usernet" and marker in cmd and int(pid) != os.getpid():
+            victims.append(int(pid))
+    done = []
+    for pid in victims:
+        try:
+            (kill or os.kill)(pid, signal.SIGTERM)
+            done.append(pid)
+        except (ProcessLookupError, PermissionError):
+            pass
+    if done:
+        print(f"membersihkan {len(done)} proses limactl usernet yatim dari start Colima yang gagal", flush=True)
+    return done
+
+
 def dk_plist():
     wwwroot = ROOT / "wwwroot"
     # VM dibatasi 2 CPU / 4 GB; hanya wwwroot yang dibagikan (bukan seluruh home); runtime docker.
@@ -502,25 +590,27 @@ def dk_plist():
         "KeepAlive": True,
         "ThrottleInterval": 30,
         # Tanpa ProcessType=Background: VM dan container ikut berprioritas rendah bila diset Background.
-        "ProgramArguments": [
-            "/opt/homebrew/bin/colima",
-            "start",
-            "--foreground",
-            "--runtime",
-            "docker",
-            "--vm-type",
-            "vz",
-            "--cpu",
-            "2",
-            "--memory",
-            "4",
-            "--disk",
-            "40",
-            "--mount-type",
-            "virtiofs",
-            "--mount",
-            f"{wwwroot}:w",
-        ],
+        "ProgramArguments": dk_guarded(
+            [
+                "/opt/homebrew/bin/colima",
+                "start",
+                "--foreground",
+                "--runtime",
+                "docker",
+                "--vm-type",
+                "vz",
+                "--cpu",
+                "2",
+                "--memory",
+                "4",
+                "--disk",
+                "40",
+                "--mount-type",
+                "virtiofs",
+                "--mount",
+                f"{wwwroot}:w",
+            ]
+        ),
         "EnvironmentVariables": {"HOME": str(HOME), "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"},
         "StandardOutPath": str(HOME / "Library/Logs/colima.log"),
         "StandardErrorPath": str(HOME / "Library/Logs/colima.log"),
