@@ -188,6 +188,11 @@ type state struct {
 	fetch func() (Snapshot, error)
 	ssdFn func() (SSD, error)
 	fails int
+	// swap tertinggal (swaphold.go)
+	holdSince time.Time
+	holder    *SwapHolder
+	holderAt  time.Time
+	holderFn  func() (SwapHolder, error)
 }
 
 func st(a *core.App) *state { return core.Local[state](a, "hardware") }
@@ -235,18 +240,21 @@ func Sample(a *core.App, now time.Time) {
 	}
 	s, err := f()
 	x.mu.Lock()
-	defer x.mu.Unlock()
 	if err != nil {
 		x.fails++
+		x.mu.Unlock()
 		return
 	}
 	x.fails = 0
 	s.At = now.Unix() // waktu sampel milik panel, bukan jam proses luar
 	s.Sanitize()
+	x.trackHold(x.snap, &s, now)
 	x.snap = &s
 	if s.Source != "none" {
 		a.Store.AddHW(s.At, s.point())
 	}
+	x.mu.Unlock()
+	refreshHolder(a, now)
 }
 
 func sampleSSD(a *core.App, now time.Time) {

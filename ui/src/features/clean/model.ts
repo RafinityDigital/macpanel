@@ -187,6 +187,62 @@ export interface MemView {
   groups: MemGroup[];
   suggestions: MemSuggestion[];
   purge_note: string;
+  /** Tidak ada pada CLI lama: kartu swap disembunyikan, bukan dikosongkan. */
+  swap?: MemSwap;
+}
+
+// ---- swap dan pemegangnya (lab mem swap). Klasifikasi dibuat CLI; UI hanya menampilkan.
+
+export type HolderKind = "service" | "app" | "system" | "daemon";
+
+export interface SwapHolder {
+  pid: number;
+  pids?: number[];
+  procs?: number;
+  name: string;
+  kind: HolderKind;
+  /** Diisi bila kind = service. */
+  service?: string;
+  label?: string;
+  restart?: boolean;
+  /** Memori terkompresi ATAU swap milik proses (CMPRS dari top); macOS tidak memisahkan keduanya tanpa root. */
+  cmprs_mb: number;
+  mem_mb: number | null;
+}
+
+export interface MemSwap {
+  used_mb: number | null;
+  total_mb: number | null;
+  level: "normal" | "warn" | "critical" | null;
+  free_pct: number | null;
+  holders: SwapHolder[];
+  holders_ok: boolean;
+  min_mb: number;
+}
+
+/** Sama dengan ambang peringatan di Go (hardware.SwapHoldMB / SwapHoldPressMax). */
+export const SWAP_HOLD_MB = 1024;
+export const SWAP_HOLD_FREE_PCT = 50;
+
+/** Swap tertinggal: banyak terpakai padahal RAM longgar. Tidak memperlambat; dibebaskan saat pemiliknya ditutup/dimulai ulang. */
+export function swapLeftover(s: MemSwap): boolean {
+  return s.used_mb != null && s.free_pct != null && s.used_mb > SWAP_HOLD_MB && s.free_pct > SWAP_HOLD_FREE_PCT;
+}
+
+export const HOLDER_KINDS: readonly HolderKind[] = ["service", "app", "system", "daemon"];
+
+/** Bentuk jawaban yang tidak dikenal (versi lain) dibuang, bukan ditebak. */
+export function validSwap(v: unknown): MemSwap | null {
+  const s = v as MemSwap | null;
+  if (!s || typeof s !== "object" || !Array.isArray(s.holders)) return null;
+  return { ...s, holders: s.holders.filter((h) => h && Number.isFinite(h.cmprs_mb) && typeof h.name === "string" && HOLDER_KINDS.includes(h.kind)) };
+}
+
+/** Efek mulai ulang per layanan, untuk isi dialog konfirmasi. */
+export function restartEffectKey(id: string): "system.swap.fx.docker" | "system.swap.fx.deps" | "system.swap.fx.brief" {
+  if (id === "docker") return "system.swap.fx.docker";
+  if (/^(mysql|mariadb|postgresql|redis|nginx|php-[0-9.]+)$/.test(id)) return "system.swap.fx.deps";
+  return "system.swap.fx.brief";
 }
 
 /** Tekanan memori dari "persentase memori bebas" macOS (makin tinggi makin lega). Ambang adalah pedoman, bukan angka Apple. */

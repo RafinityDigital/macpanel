@@ -4,7 +4,8 @@ import { get, post } from "../../api";
 import { fmtMem } from "../../lib";
 import { t as tr, useT } from "../../i18n";
 import { Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
-import { appUsedMb, pressure, PURGE_COMMAND, type MemSuggestion, type MemView } from "./model";
+import { appUsedMb, pressure, PURGE_COMMAND, validSwap, type MemSuggestion, type MemView } from "./model";
+import SwapCard from "./SwapCard";
 
 // Ikon: MemoryStick = memori, Gauge = tekanan, Power = matikan layanan opsional, Copy = salin perintah.
 
@@ -19,6 +20,7 @@ export default function MemSection() {
   const p = pressure(d?.mem.pressure_free_pct);
   const used = d ? appUsedMb(d.mem) : null;
   const max = Math.max(1, ...(d?.groups.map((x) => x.mb) ?? [1]));
+  const sw = d ? validSwap(d.swap) : null;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(PURGE_COMMAND);
@@ -47,7 +49,7 @@ export default function MemSection() {
                 <li className="list-row"><span>{t("system.mem.total")}</span><span className="mono">{mb(d.mem.total_mb)}</span></li>
                 <li className="list-row"><span>{t("system.mem.used")}</span><span className="mono">{used == null ? t("fmt.na") : mb(used)}</span></li>
                 <li className="list-row"><span>{t("system.mem.cache")}</span><span className="mono">{mb(d.mem.inactive_mb)}</span></li>
-                <li className="list-row"><span>{t("system.mem.swap")}</span><span className="mono">{d.mem.swap_used_mb == null ? t("fmt.na") : mb(d.mem.swap_used_mb)}</span></li>
+                {!sw && <li className="list-row"><span>{t("system.mem.swap")}</span><span className="mono">{d.mem.swap_used_mb == null ? t("fmt.na") : mb(d.mem.swap_used_mb)}</span></li>}
               </ul>
               <p className="small muted">{t("system.mem.note")}</p>
             </>
@@ -57,6 +59,8 @@ export default function MemSection() {
 
       {d && (
         <>
+          {sw && <SwapCard swap={sw} onChanged={q.reload} />}
+
           <Card title={t("system.mem.top")}>
             <ul className="bars">
               {d.groups.map((x) => (

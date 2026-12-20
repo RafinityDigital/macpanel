@@ -20,7 +20,7 @@ func InputsNow(a *core.App) Inputs {
 		total = ssd.Total
 	}
 	_, _, disk, _ := a.Store.Series(now.Unix()-retain, 1800)
-	return Inputs{Snap: snap, Stale: stale, SSD: ssd, Forecast: ForecastDisk(disk, total), Th: LoadThresholds(a), Now: now}
+	return Inputs{Snap: snap, Stale: stale, SSD: ssd, Forecast: ForecastDisk(disk, total), Th: LoadThresholds(a), Now: now, Hold: CurrentHold(a)}
 }
 
 // Hardware: GET /api/hw?range=1h|24h|7d

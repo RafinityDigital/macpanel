@@ -18,6 +18,8 @@ type Finding struct {
 	ID, Level, Title, Detail string
 	Code                     string
 	Args                     map[string]any
+	// Link: tujuan khusus di UI; kosong = halaman Pemantauan.
+	Link string
 }
 
 type Inputs struct {
@@ -27,6 +29,7 @@ type Inputs struct {
 	Forecast Forecast
 	Th       Thresholds
 	Now      time.Time
+	Hold     SwapHold
 }
 
 func level(v, warn, bad float64) string {
@@ -44,7 +47,7 @@ func Findings(in Inputs) []Finding {
 	out := []Finding{}
 	add := func(id, lv, title, detail, code string, args map[string]any) {
 		if lv != "" {
-			out = append(out, Finding{id, lv, title, detail, code, args})
+			out = append(out, Finding{ID: id, Level: lv, Title: title, Detail: detail, Code: code, Args: args})
 		}
 	}
 	if s := in.Snap; s != nil {
@@ -74,7 +77,21 @@ func Findings(in Inputs) []Finding {
 				if s.Mem.PressurePct != nil {
 					add("hw-mempress", level(*s.Mem.PressurePct, in.Th.PressWarn, in.Th.PressBad), "Tekanan memori tinggi", fmt.Sprintf("%.0f%%", *s.Mem.PressurePct), "hw.mempress", map[string]any{"v": fmt.Sprintf("%.0f", *s.Mem.PressurePct)})
 				}
-				if s.Mem.SwapUsedMB != nil && *s.Mem.SwapUsedMB >= in.Th.SwapMB {
+				hold := holding(s.Mem) && !in.Hold.Since.IsZero() && in.Now.Sub(in.Hold.Since) >= SwapHoldFor
+				if hold {
+					// Menggantikan hw-swap: satu peringatan swap saja, yang menyebut pemegangnya dan menautkan ke kartu Memori.
+					v := fmt.Sprintf("%.0f", *s.Mem.SwapUsedMB)
+					if h := in.Hold.Holder; h != nil {
+						mb := fmt.Sprintf("%.0f", h.MB)
+						out = append(out, Finding{ID: "hw-swaphold", Level: "warn", Title: "Swap " + v + " MB tertinggal walau RAM longgar",
+							Detail: "Pemegang terbesar: " + h.Display() + " (" + mb + " MB terkompresi/swap). Mulai ulang atau tutup bila sempat; tidak mendesak.",
+							Code:   "hw.swaphold", Args: map[string]any{"v": v, "name": h.Display(), "mb": mb}, Link: SwapHoldLink})
+					} else {
+						out = append(out, Finding{ID: "hw-swaphold", Level: "warn", Title: "Swap " + v + " MB tertinggal walau RAM longgar",
+							Detail: "Lihat pemegangnya di Sistem, Ruang dan memori. Tidak mendesak.", Code: "hw.swaphold.anon", Args: map[string]any{"v": v}, Link: SwapHoldLink})
+					}
+				}
+				if !hold && s.Mem.SwapUsedMB != nil && *s.Mem.SwapUsedMB >= in.Th.SwapMB {
 					add("hw-swap", "warn", "Swap banyak terpakai", fmt.Sprintf("%.0f MB", *s.Mem.SwapUsedMB), "hw.swap", map[string]any{"v": fmt.Sprintf("%.0f", *s.Mem.SwapUsedMB)})
 				}
 			}
@@ -90,9 +107,9 @@ func Findings(in Inputs) []Finding {
 	if f := in.Forecast; f.OK && f.DaysToFull != nil && f.R2 >= forecastMinR2 {
 		switch d := *f.DaysToFull; {
 		case d < ForecastBadDays:
-			out = append(out, Finding{"hw-diskforecast", "bad", "Disk diperkirakan penuh sangat segera", fmt.Sprintf("sekitar %.0f hari lagi (tren %.2f%%/hari)", d, f.PctPerDay), "hw.diskforecast.bad", map[string]any{"d": fmt.Sprintf("%.0f", d), "pct": fmt.Sprintf("%.2f", f.PctPerDay)}})
+			out = append(out, Finding{ID: "hw-diskforecast", Level: "bad", Title: "Disk diperkirakan penuh sangat segera", Detail: fmt.Sprintf("sekitar %.0f hari lagi (tren %.2f%%/hari)", d, f.PctPerDay), Code: "hw.diskforecast.bad", Args: map[string]any{"d": fmt.Sprintf("%.0f", d), "pct": fmt.Sprintf("%.2f", f.PctPerDay)}})
 		case d < ForecastWarnDays:
-			out = append(out, Finding{"hw-diskforecast", "warn", "Disk diperkirakan penuh dalam waktu dekat", fmt.Sprintf("sekitar %.0f hari lagi (tren %.2f%%/hari)", d, f.PctPerDay), "hw.diskforecast.warn", map[string]any{"d": fmt.Sprintf("%.0f", d), "pct": fmt.Sprintf("%.2f", f.PctPerDay)}})
+			out = append(out, Finding{ID: "hw-diskforecast", Level: "warn", Title: "Disk diperkirakan penuh dalam waktu dekat", Detail: fmt.Sprintf("sekitar %.0f hari lagi (tren %.2f%%/hari)", d, f.PctPerDay), Code: "hw.diskforecast.warn", Args: map[string]any{"d": fmt.Sprintf("%.0f", d), "pct": fmt.Sprintf("%.2f", f.PctPerDay)}})
 		}
 	}
 	return out

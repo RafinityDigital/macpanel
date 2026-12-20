@@ -784,10 +784,13 @@ def mem_top():
     if isinstance(services, dict):
         services = services.get("services", [])
     used = used_php_versions(ROOT / "server/nginx")
+    from labcli import memswap
+
     return dict(
         mem=vm_numbers(),
         groups=groups,
         suggestions=suggestions(services, groups, used),
+        swap=memswap.swap_report(),
         purge_note="macOS mengelola cache sendiri; purge hanya mengosongkan cache file (aplikasi jadi sedikit lebih lambat setelahnya).",
     )
 
@@ -909,5 +912,10 @@ def clean_cmd(a):
 def mem_cmd(a):
     if a.mact == "top":
         print(json.dumps(mem_top()))
+        return None
+    if a.mact == "swap":
+        from labcli import memswap
+
+        print(json.dumps(memswap.swap_report()))
         return None
     die("perintah mem tidak dikenal")

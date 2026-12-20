@@ -206,7 +206,11 @@ func computeAlerts(a *core.App) []Alert {
 	svcs, _ := services.CachedList(a) // galat membaca = tanpa daftar, seperti sebelumnya
 	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(recentVolumes(a)))
 	for _, f := range hardware.Findings(hardware.InputsNow(a)) {
-		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
+		link := "#/pantau"
+		if f.Link != "" {
+			link = f.Link
+		}
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: link}, f.Code, f.Args))
 	}
 	for _, f := range netmon.Findings(netmon.InputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))

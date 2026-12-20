@@ -466,6 +466,7 @@ def reg_dev(top):
     wl.add_parser("remove", help="cabut perlindungan satu entri").add_argument("id")
     mm = top.add_parser("mem", help="ringkasan memori dan saran penghematan").add_subparsers(dest="mact", required=True)
     mm.add_parser("top")
+    mm.add_parser("swap", help="swap terpakai, tekanan memori, dan proses pemegang memori terkompresi/swap terbesar (JSON, hanya membaca)")
     sy = top.add_parser("sys").add_subparsers(dest="act", required=True)
     for x in ("procs", "security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
         sy.add_parser(x)

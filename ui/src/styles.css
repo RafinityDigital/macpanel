@@ -1249,3 +1249,8 @@ html { text-size-adjust: 100%; }
 .inv-home { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
 @media (pointer: coarse) { .inv-home { min-height: 44px; } }
 @media (max-width: 760px) { .tbl-stack .inv-name .small.block { margin-top: 2px; } }
+/* Sistem > Ruang dan memori: kartu swap. Tautan peringatan swap menggulir ke sini; jarak supaya judul tidak tertutup bilah atas yang lengket. */
+.swap-anchor { scroll-margin-top: 72px; }
+.swap-sub { font-size: var(--t-m); font-weight: 600; }
+.tbl tbody th.swap-name { font-weight: 400; }
+.swap-proc { font-weight: 600; color: var(--text); }
