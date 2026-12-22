@@ -44,6 +44,7 @@ export type GetPath =
   | "/api/doh"
   | "/api/domain"
   | "/api/egress"
+  | `/api/egress-vps/${string}`
   | "/api/exposure"
   | "/api/firewall"
   | "/api/history/storage"
@@ -179,6 +180,9 @@ export type PostPath =
   | "/api/domain/finish"
   | "/api/domain/rollback"
   | "/api/domain/set"
+  | "/api/egress-vps"
+  | `/api/egress-vps/${string}/cancel`
+  | `/api/egress-vps/${string}/finish`
   | "/api/egress/install-tool"
   | "/api/egress/sources"
   | `/api/egress/${string}/${string}`

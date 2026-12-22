@@ -7,6 +7,7 @@ Keamanan:
 - Login proxy kustom tidak pernah masuk ke argumen proses atau ke container: disimpan di berkas 0600 dan dipakai oleh penerus lokal (gost).
 - Tunnel VPS: kunci host DIPIN. Panel hanya menerima kunci host yang sidik jarinya sama dengan yang Anda tempel; ssh dijalankan dengan
   StrictHostKeyChecking=yes dan known_hosts khusus. Panel tidak pernah membaca kunci privat Anda; hanya ssh yang membacanya.
+- Kunci khusus yang dibuat panel (~/.ssh/macpanel_proxy_<id>) hanya dibaca oleh ssh dan ssh-keygen, dan dihapus bersama sumbernya.
 - Semua nilai divalidasi dengan fullmatch, dan semua perintah tanpa shell dari string.
 """
 
@@ -17,11 +18,14 @@ import re
 import shutil
 import socket
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from labcli import launchd
+from labcli import launchd, proxystat
 from labcli.core import HOME
-from labcli.warp import WarpError, warp_info
+from labcli.warp import TRACE_URL, WarpError, parse_trace, warp_info
+from labcli.warp import mask_ip as _mask
 
 DIR = HOME / ".config" / "macminiops" / "proxy"
 REG = DIR / "sources.json"
@@ -45,6 +49,10 @@ SCHEMES = ("http", "https", "socks5")
 
 class SourceError(WarpError):
     pass
+
+
+class SilentHost(SourceError):
+    """VPS tidak menjawab ssh-keyscan (dibedakan dari sidik jari yang tidak cocok)."""
 
 
 def _run(argv, timeout=30, input=None):
@@ -96,8 +104,8 @@ def check_cred(v, what):
 
 
 def mask_ip(ip):
-    ip = (ip or "").strip()
-    return ip[:6] + "…" + ip[-4:] if len(ip) > 12 else ("(kosong)" if not ip else ip)
+    """Sama dengan kartu WARP: IPv4 a.b.*.*, IPv6 dua grup pertama. (Bentuk lama, 6 huruf depan + 4 belakang, membiarkan IP pendek tampil utuh.)"""
+    return _mask(ip) or "(kosong)"
 
 
 # ------------------------------------------------------------------ registry
@@ -121,6 +129,24 @@ def save(d):
     tmp.write_text(json.dumps(d, indent=1))
     os.chmod(tmp, 0o600)
     os.replace(tmp, REG)
+
+
+def load_pending():
+    """Penyiapan VPS yang belum selesai: {id: {host, ssh_port, user}}. Terpisah dari registry supaya tidak ikut dianggap sumber."""
+    try:
+        d = json.loads((DIR / "pending.json").read_text())
+        return {k: v for k, v in d.items() if ID_RE.fullmatch(k) and isinstance(v, dict) and {"host", "ssh_port", "user"} <= v.keys()} if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_pending(d):
+    DIR.mkdir(parents=True, exist_ok=True)
+    os.chmod(DIR, 0o700)
+    tmp = DIR / "pending.new"
+    tmp.write_text(json.dumps(d, indent=1))
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, DIR / "pending.json")
 
 
 def alloc_port(kind, used):
@@ -153,6 +179,21 @@ def label(sid):
 
 def plist_path(sid):
     return AGENTS / f"{label(sid)}.plist"
+
+
+def log_path(sid):
+    return LOGDIR / f"proxy-{sid}.log"
+
+
+def managed_key(sid):
+    """Kunci khusus buatan panel untuk sumber ini."""
+    return HOME / ".ssh" / f"macpanel_proxy_{sid}"
+
+
+def drop_managed_key(sid):
+    k = managed_key(sid)
+    for p in (k, k.with_name(k.name + ".pub")):
+        p.unlink(missing_ok=True)
 
 
 # ------------------------------------------------------------------ pembuat konfigurasi (murni)
@@ -221,7 +262,7 @@ def pin_host_key(host, port, expected_fp, known_hosts, run=None):
     r = run([KEYSCAN, "-T", "10", "-p", str(port), "-t", "ed25519,ecdsa,rsa", host], timeout=30)
     lines = [ln for ln in (r.stdout or "").splitlines() if ln and not ln.startswith("#")]
     if not lines:
-        raise SourceError("VPS tidak menjawab ssh-keyscan")
+        raise SilentHost("VPS tidak menjawab ssh-keyscan")
     for ln in lines:
         if fingerprint_of(ln, run) == expected_fp:
             Path(known_hosts).parent.mkdir(parents=True, exist_ok=True)
@@ -262,6 +303,64 @@ def loaded(sid, run=None):
     return run(["/bin/launchctl", "print", f"gui/{_uid()}/{label(sid)}"]).returncode == 0
 
 
+def job_info(sid, run=None):
+    """(terdaftar di launchd, pid atau None)."""
+    r = (run or _run)(["/bin/launchctl", "print", f"gui/{_uid()}/{label(sid)}"])
+    m = re.search(r"^\s*pid = (\d+)\s*$", r.stdout or "", re.M)
+    return r.returncode == 0, int(m[1]) if r.returncode == 0 and m else None
+
+
+def _owns_port(pid, port, run):
+    r = run(["/usr/sbin/lsof", "-nP", "-t", f"-iTCP:{int(port)}", "-sTCP:LISTEN"])
+    return str(pid) in (r.stdout or "").split()
+
+
+def key_locked(path, run=None):
+    """Kunci berpassphrase? ssh dengan BatchMode hanya melaporkan "Permission denied", jadi ditanyakan ke ssh-keygen (keluarannya kunci publik, dibuang)."""
+    r = (run or _run)([KEYGEN, "-y", "-P", "", "-f", path], input="")
+    return r.returncode != 0 and "passphrase" in (r.stderr or "").lower()
+
+
+def tunnel_state(sid, s, run=None, now=None):
+    """Keadaan tunnel VPS: {"running", "up", "why", "since", "last_down", "approx"}. Hanya membaca proses dan log lokal; tidak menghubungi VPS."""
+    run = run or _run
+    now = time.time() if now is None else now
+    running, pid = job_info(sid, run)
+    why = proxystat.classify(proxystat.log_since(log_path(sid), proxystat.read("conn", sid).get("log_from", 0)))
+    up = running and alive(s["port"])
+    if up and why == "port_busy":  # yang menjawab mungkin program lain
+        up = pid is not None and _owns_port(pid, s["port"], run)
+    age = proxystat.parse_etime(run(["/bin/ps", "-o", "etime=", "-p", str(pid)]).stdout) if pid else None
+    c = proxystat.observe(sid, up, None if age is None else now - age, now)
+    if up or not running:
+        why = ""
+    elif why == "key_rejected":
+        why = "key_missing" if not Path(s["key"]).is_file() else "key_locked" if key_locked(s["key"], run) else why
+    return {"running": running, "up": up, "why": why, "since": c.get("since"), "last_down": c.get("last_down"), "approx": bool(c.get("approx"))}
+
+
+def watch_tunnels(run=None):
+    """Dipanggil penjaga proxy sistem: catat putus/sambung tunnel VPS yang sedang dijalankan."""
+    for sid, s in load()["sources"].items():
+        if s["kind"] == "ssh" and plist_path(sid).exists():
+            tunnel_state(sid, s, run)
+
+
+def wait_tunnel(sid, run=None, tries=30, sleep=None):
+    """Tunggu tunnel yang baru dijalankan melayani. Mengembalikan "" bila tersambung, atau kode alasan. Berhenti lebih awal bila ssh sudah melapor gagal."""
+    s = load()["sources"][sid]
+    why = ""
+    for _ in range(tries):
+        (sleep or time.sleep)(0.5)
+        st = tunnel_state(sid, s, run)
+        if st["up"]:
+            return ""
+        why = st["why"]
+        if why:
+            break
+    return why or "timeout"  # ssh masih mencoba tanpa melapor apa pun: VPS belum menjawab
+
+
 def tor_progress(log=None):
     """Persen bootstrap Tor terakhir dari log notice (0 bila belum ada). Port Tor sudah terbuka sebelum rangkaian siap, jadi `alive` saja tidak cukup."""
     try:
@@ -299,8 +398,8 @@ def need_bin(path, formula):
         raise SourceError(f"{formula} belum terpasang (brew install {formula})")
 
 
-def add_source(sid, kind, opts, reg=None, run=None, secret=None):
-    """Daftarkan sumber (belum dijalankan). Mengembalikan catatan sumber."""
+def add_source(sid, kind, opts, reg=None, run=None, secret=None, extra=None):
+    """Daftarkan sumber (belum dijalankan). Mengembalikan catatan sumber. extra = catatan tambahan dari panduan VPS."""
     reg = reg or load()
     if kind not in ("tor", "ssh", "custom"):
         raise SourceError("jenis sumber harus tor, ssh, atau custom (WARP sudah bawaan)")
@@ -318,6 +417,7 @@ def add_source(sid, kind, opts, reg=None, run=None, secret=None):
         kh = DIR / f"known_hosts-{sid}"
         rec["key_type"] = pin_host_key(rec["host"], rec["ssh_port"], opts.get("fingerprint"), kh, run)
         rec["known_hosts"] = str(kh)
+        rec |= extra or {}
     elif kind == "custom":
         if opts.get("scheme") not in SCHEMES:
             raise SourceError("skema harus http, https, atau socks5")
@@ -365,6 +465,8 @@ def start_source(sid, run=None):
         cfg.write_text(json.dumps(gost_config(s["port"], s["scheme"], s["host"], s["up_port"], s["user"], pw)))
         os.chmod(cfg, 0o600)
         argv = [GOST_BIN, "-C", str(cfg)]
+    if s["kind"] == "ssh":
+        proxystat.reset_conn(sid, log_path(sid))
     bootstrap(sid, argv, run)
     return "dijalankan"
 
@@ -375,6 +477,7 @@ def stop_source(sid, run=None):
     if sid not in load()["sources"]:
         raise SourceError(f"sumber '{sid}' tidak ada")
     bootout(sid, run, remove_plist=False)
+    proxystat.reset_conn(sid)
     return "dihentikan"
 
 
@@ -387,8 +490,11 @@ def remove_source(sid, run=None):
     bootout(sid, run, remove_plist=True)
     for f in (SECRETS / sid, DIR / f"gost-{sid}.json", DIR / f"known_hosts-{sid}"):
         f.unlink(missing_ok=True)
-    reg["sources"].pop(sid)
+    proxystat.forget(sid)
+    rec = reg["sources"].pop(sid)
     save(reg)
+    if rec.get("managed") and rec.get("key") == str(managed_key(sid)):
+        drop_managed_key(sid)
     return "dihapus"
 
 
@@ -427,13 +533,28 @@ def egress_ip(port, run=None, tor=False):
     return r.stdout.strip(), None
 
 
+def exit_trace(port, run=None):
+    """Negara IP keluar dan jeda satu permintaan lewat sambungan yang sudah terbuka (Mac -> sumber -> Cloudflare -> balik)."""
+    r = (run or _run)(["/usr/bin/curl", "-s", "-m", "15", "-w", "\nwaktu=%{time_pretransfer} %{time_starttransfer}\n", "--socks5-hostname", f"{HOST}:{int(port)}", TRACE_URL], timeout=20)
+    d = parse_trace(r.stdout)
+    loc = d.get("loc", "")
+    m = re.fullmatch(r"(\d+\.\d+) (\d+\.\d+)", d.get("waktu", ""))
+    ms = round((float(m[2]) - float(m[1])) * 1000) if m and d.get("ip") else 0
+    return {"country": loc if re.fullmatch(r"[A-Z]{2}", loc) and loc != "XX" else "", "ms": ms if ms > 0 else None}
+
+
 def describe(sid, s, info=None):
     kind = "warp" if sid == "warp" else s["kind"]
     port = (info or warp_info())["proxy_port"] if sid == "warp" else s["port"]
-    d = {"id": sid, "kind": kind, "port": port, "alive": alive(port), "running": sid == "warp" or loaded(sid)}
     if kind == "ssh":
-        d |= {"host": s["host"], "ssh_port": s["ssh_port"], "user": s["user"], "key": s["key"]}
-    elif kind == "custom":
+        st = tunnel_state(sid, s)
+        d = {"id": sid, "kind": kind, "port": port, "alive": st["up"], "running": st["running"]}
+        d |= {"host": s["host"], "ssh_port": s["ssh_port"], "user": s["user"], "key": s["key"], "managed": bool(s.get("managed"))}
+        d |= {"why": st["why"], "since": st["since"], "last_down": st["last_down"], "down_approx": st["approx"]}
+    else:
+        d = {"id": sid, "kind": kind, "port": port, "alive": alive(port), "running": sid == "warp" or loaded(sid)}
+    d["check"] = proxystat.read("check", sid) or None
+    if kind == "custom":
         d |= {"scheme": s["scheme"], "host": s["host"], "up_port": s["up_port"], "login": bool(s["user"])}  # password TIDAK pernah dikembalikan
     elif kind == "tor":
         d["installed"] = os.access(TOR_BIN, os.X_OK)
@@ -447,7 +568,8 @@ def status(info=None):
     info = info or warp_info()
     reg = load()
     out = [describe("warp", None, info)] + [describe(i, s, info) for i, s in sorted(reg["sources"].items())]
-    return {"active": active_id(reg), "sources": out}
+    pending = [{"id": i, "host": p["host"], "ssh_port": p["ssh_port"]} for i, p in sorted(load_pending().items())]
+    return {"active": active_id(reg), "sources": out, "pending": pending}
 
 
 def install_tool(kind, run=None):
@@ -474,12 +596,41 @@ def test_source(sid, run=None):
     if not ready(sid, reg, port):
         raise SourceError(f"Tor belum siap (bootstrap {tor_progress()}%); tunggu sampai 100%")
     kind = "warp" if sid == "warp" else reg["sources"][sid]["kind"]
-    ip, is_tor = egress_ip(port, run, tor=kind == "tor")
-    direct = (run or _run)(["/usr/bin/curl", "-s", "-m", "15", "https://api.ipify.org"], timeout=25).stdout.strip()
-    out = {"id": sid, "via": mask_ip(ip), "direct": mask_ip(direct), "different": bool(ip) and ip != direct}
+    s = reg["sources"].get(sid, {})
+    with ThreadPoolExecutor(4) as ex:  # bersamaan, supaya tetap muat dalam batas waktu panel
+        f_ip = ex.submit(egress_ip, port, run, kind == "tor")
+        f_direct = ex.submit(run or _run, ["/usr/bin/curl", "-s", "-m", "15", "https://api.ipify.org"], 25)
+        f_trace = ex.submit(exit_trace, port, run) if kind != "tor" else None
+        f_int = ex.submit(proxystat.internal_access, port, [s["ssh_port"], *s.get("vps_ports", [])]) if kind == "ssh" else None
+        ip, is_tor = f_ip.result()
+        direct = f_direct.result().stdout.strip()
+        trace = f_trace.result() if f_trace else {"country": "", "ms": None}
+        internal = f_int.result() if f_int else None
+    out = {"id": sid, "via": mask_ip(ip), "direct": mask_ip(direct), "different": bool(ip) and ip != direct, **trace, "at": int(time.time())}
     if is_tor is not None:
         out["is_tor"] = is_tor
+    if internal is not None:
+        out["internal"] = internal
+    proxystat.write("check", sid, {k: out[k] for k in ("via", "country", "ms", "at", "internal") if k in out})
     return out
+
+
+def bring_up(sid, run=None, sleep=None):
+    """Sesudah tunnel VPS dijalankan: tunggu tersambung, lalu ukur sekali. Mengembalikan baris hasil; melempar dengan alasan bila belum tersambung."""
+    why = wait_tunnel(sid, run, sleep=sleep)
+    if why:
+        raise SourceError(f"tunnel belum tersambung: {proxystat.WHY_TEXT[why]}")
+    lines = ["OK: tunnel ke VPS tersambung"]
+    try:
+        r = test_source(sid, run)
+    except (SourceError, subprocess.TimeoutExpired):
+        return [*lines, "PERINGATAN: tunnel tersambung, tetapi IP keluar belum bisa diuji; coba tombol Uji"]
+    lines.append(f"OK: IP keluar {r['via']}")
+    if "open" in r["internal"].values():
+        lines.append("PERINGATAN: lewat proxy ini, layanan internal VPS masih bisa dijangkau")
+    elif set(r["internal"].values()) == {"blocked"}:
+        lines.append("OK: akses internal VPS diblokir")
+    return lines
 
 
 def egress_cmd(a):
@@ -499,6 +650,8 @@ def egress_cmd(a):
             print(f"OK: sumber '{a.id or a.kind}' terdaftar (belum dijalankan)")
         elif a.pact == "start":
             print("OK:", start_source(a.id))
+            if load()["sources"][a.id]["kind"] == "ssh":
+                print("\n".join(bring_up(a.id)))
         elif a.pact == "stop":
             print("OK:", stop_source(a.id))
         elif a.pact == "remove":
@@ -514,6 +667,10 @@ def egress_cmd(a):
             print(json.dumps(test_source(a.id), ensure_ascii=False))
         elif a.pact == "install-tool":
             print("OK:", install_tool(a.kind))
+        elif a.pact == "vps":
+            from labcli import vpsproxy
+
+            vpsproxy.vps_action(a)
         return 0
     except WarpError as e:
         print("lab:", e, file=sys.stderr)

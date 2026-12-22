@@ -103,7 +103,8 @@ def test_key_content_is_never_read(env, monkeypatch):
 
 
 def test_mask_ip_never_shows_middle():
-    assert P.mask_ip("109.123.232.156") == "109.12….156" and "123.232" not in P.mask_ip("109.123.232.156") and P.mask_ip("") == "(kosong)"
+    assert P.mask_ip("109.123.232.156") == "109.123.*.*" and P.mask_ip("8.8.4.4") == "8.8.*.*" and P.mask_ip("") == "(kosong)"
+    assert P.mask_ip("2001:db8::9") == "2001:db8::*"
 
 
 # ---- pin kunci host
@@ -330,8 +331,8 @@ def test_test_source_refuses_unready_tor_and_masks_ips(env, monkeypatch):
         return subprocess.CompletedProcess(argv, 0, "109.123.232.156\n", "")
 
     r = P.test_source("tor", run)
-    assert r["different"] is True and r["is_tor"] is True and r["via"] == "185.22….1.5"[:0] + P.mask_ip("185.220.101.5")
-    assert "220.101" not in json.dumps(r) and "123.232" not in json.dumps(r), "IP penuh tidak boleh keluar"
+    assert r["different"] is True and r["is_tor"] is True and r["via"] == "185.220.*.*"
+    assert "101.5" not in json.dumps(r) and "232.156" not in json.dumps(r), "IP penuh tidak boleh keluar"
 
 
 def test_bootstrap_retries_transient_launchd_io_error(env):

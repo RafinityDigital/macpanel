@@ -1254,3 +1254,17 @@ html { text-size-adjust: 100%; }
 .swap-sub { font-size: var(--t-m); font-weight: 600; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
+
+/* Sumber proxy: fakta tunnel dan panduan VPS. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
+.px-facts { flex: 1 1 100%; display: grid; gap: var(--s2); padding-top: var(--s2); }
+.px-facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
+.px-facts dt { font-size: var(--t-s); color: var(--muted); }
+.px-facts dd { font-size: var(--t-s); font-weight: 600; overflow-wrap: anywhere; }
+.vps-why { color: var(--bad); }
+.vps-mode { align-self: flex-start; }
+.vps-wizard h3:focus { outline: none; }
+.vps-cmd { display: grid; gap: var(--s2); min-width: 0; }
+.vps-cmd .logbox { max-height: 260px; }
+.vps-result { min-height: 72px; }
+.vps-undo summary { cursor: pointer; padding: 11px 0; line-height: 22px; font-weight: 600; }
+@media (max-width: 480px) { .px-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vps-mode { align-self: stretch; } .vps-mode button { flex: 1 1 0; } }

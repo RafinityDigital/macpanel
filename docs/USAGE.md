@@ -1230,13 +1230,27 @@ Kartu **Sumber proxy** (paling atas di tab Proxy) memilih dari mana IP keluar be
 
 Proxy gratis publik sengaja tidak disediakan: operatornya bisa melihat lalu lintas Anda, dan banyak yang dipasang untuk mengintip atau menyuntik konten.
 
-- **VPS sendiri:** kunci privat harus di `~/.ssh` dengan izin 600 (pakai kunci khusus tanpa passphrase). Panel tidak pernah membaca isinya; hanya `ssh` yang membacanya. Kunci host VPS **dipin**: Anda menempel sidik jari dari VPS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), dan panel menolak VPS yang sidik jarinya berbeda. `ssh` berjalan dengan `StrictHostKeyChecking=yes` dan berkas `known_hosts` khusus.
+- **VPS sendiri:** paling mudah lewat panduan; lihat "Menambah VPS sendiri" di bawah. Kunci privat harus di `~/.ssh` dengan izin 600 dan tanpa passphrase; hanya `ssh` dan `ssh-keygen` yang membacanya. Kunci host VPS **dipin**: panel menolak VPS yang sidik jarinya berbeda, dan `ssh` berjalan dengan `StrictHostKeyChecking=yes` serta berkas `known_hosts` khusus.
 - **Proxy kustom dengan login:** login disimpan di berkas izin 600 dan dipakai oleh penerus lokal (`gost`, dipasang lewat Homebrew). Login tidak masuk ke argumen proses, ke registry, ke status yang dikirim ke panel, maupun ke container Docker.
 - **Uji:** tombol Uji keluar lewat sumber itu dan membandingkan dengan IP langsung (disamarkan). Untuk Tor juga diverifikasi lewat `check.torproject.org`. Bila hasilnya "sama", sumber itu tidak mengubah IP yang terlihat.
 - **Berganti sumber aktif:** proxy sistem yang sedang menyala langsung diarahkan ke sumber baru. Sakelar Docker yang sudah menyala masih memakai sumber lama; matikan lalu nyalakan lagi untuk memindahkannya. Sumber aktif tidak bisa dihapus.
 - **Status dan pemakaian terpisah:** chip **Dipakai** menandai sumber aktif, terpisah dari keadaan sumbernya (WARP: Tersambung/Terputus; lainnya: Siap/Berhenti). Baris WARP punya tombol **Sambungkan/Putuskan**; tombol **Pakai** tidak tampil pada sumber yang sedang dipakai.
 - **Penjaga:** bila sumber aktif berhenti melayani, proxy sistem dimatikan otomatis supaya internet tidak ikut mati (berlaku untuk semua sumber, bukan hanya WARP).
 - Yang bisa dibuktikan panel hanyalah IP keluar sumber; panel tidak bisa memeriksa isi lalu lintas aplikasi.
+
+## Menambah VPS sendiri
+
+Pilih **Tambah sumber**, jenis **VPS saya sendiri**, **Dengan panduan**:
+
+1. **Alamat.** Isi nama, host, dan port SSH. Panel membuat kunci khusus di `~/.ssh/macpanel_proxy_<nama>`; berkas yang sudah ada tidak pernah ditimpa.
+2. **Perintah.** Salin satu perintah yang ditampilkan dan tempel di terminal VPS (bash atau zsh). Perintah itu tidak mengunduh apa pun dan aman dijalankan ulang.
+3. **Hasil.** Tempel baris yang diawali `MACPANEL-PROXY` ke panel. Panel memindai sendiri kunci host VPS; bila sidik jarinya berbeda, tidak ada yang disimpan. Bila cocok, sumber disimpan, dijalankan, dan diuji.
+
+**Isi manual** tetap ada untuk akun dan kunci yang sudah Anda siapkan sendiri.
+
+**Pengaman di VPS.** Perintah itu membuat akun `macpanel-proxy` (tanpa sudo, password, atau shell) dan tabel nftables sendiri yang hanya berlaku untuk akun itu: loopback, alamat VPS sendiri, jaringan pribadi, tailnet, dan metadata cloud ditolak; DNS ke resolver VPS boleh. Firewall lain dan `sshd_config` tidak diubah; bila `AllowUsers` atau pengaturan sshd lain menghalangi, Anda hanya diberi tahu. Tanpa nftables, systemd, atau kunci host ED25519, perintah berhenti sebelum mengubah apa pun. Perintah pembatalannya ada di panduan dan di dialog hapus. Yang tidak dibatasi: IP publik VPS di balik NAT bila host yang Anda isi bukan IP publik itu, dan soket Unix di VPS bagi pemegang berkas kunci.
+
+**Status.** IP keluar, negara, jeda, dan "Akses internal VPS" hanya diukur sesudah tersambung atau saat Anda menekan **Uji**. Waktu putus ditulis "sebelum ..." bila tidak ada yang mengamati saat itu. Bila gagal tersambung, alasannya tampil di sumber itu.
 
 ## Aplikasi Docker
 
@@ -1284,6 +1298,10 @@ lab egress status                       # semua sumber proxy dan mana yang aktif
 lab egress add tor | ssh | custom ...   # daftarkan sumber (belum dijalankan)
 lab egress start | stop | remove | use | test <sumber>
 lab egress install-tool tor | custom    # pasang tor atau gost lewat Homebrew
+lab egress vps prepare <nama> --host <host> [--ssh-port N]   # buat kunci khusus
+lab egress vps script <nama> [--undo] [--lang id|en]         # perintah untuk VPS
+lab egress vps finish <nama> '<baris hasil>'                 # cocokkan, simpan, jalankan, uji
+lab egress vps cancel <nama>                                 # buang penyiapan
 ```
 
 ## Batas yang perlu diketahui

@@ -22,7 +22,7 @@ import (
 
 // errSinks: fungsi yang meneruskan argumen ke-N (mulai 0) sebagai pesan galat ke klien.
 // bad/fail: potongan alasan penolakan config nginx yang dirangkai menjadi "baris N: direktif: alasan".
-var errSinks = map[string]int{"WriteError": 2, "LabJSON": 4, "pass": 2, "labError": 1, "bad": 1, "fail": 0}
+var errSinks = map[string]int{"WriteError": 2, "LabJSON": 4, "LabPublicJSON": 4, "pass": 2, "labError": 1, "bad": 1, "fail": 0}
 
 // errStructs: tipe galat yang membawa pesan pada field posisi ke-N.
 var errStructs = map[string]int{"applyErr": 0}

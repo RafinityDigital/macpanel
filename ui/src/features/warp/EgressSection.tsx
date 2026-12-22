@@ -2,15 +2,18 @@ import { useState } from "react";
 import { Download, FlaskConical, Play, Plug, PlugZap, Plus, Route, Square, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, Chip, ConfirmDialog, Field, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, sentence, State, usePoll } from "../../ui";
 import { refreshAll } from "../../refresh";
-import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, liveState, type AddForm, type AddKind, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
+import { UndoCommand } from "./CopyBlock";
+import SourceFacts from "./SourceFacts";
+import VpsWizard from "./VpsWizard";
+import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, liveState, type AddForm, type AddKind, type EgressSource, type EgressStatus, type EgressTest, type VpsPending } from "./egressModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
 // Ikon: Route = sumber/jalur keluar, Play/Square = jalankan/hentikan, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus.
 
-const TONE = { ready: "ok", starting: "warn", stopped: "mute", missing: "bad" } as const;
+const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute", missing: "bad", failing: "bad" } as const;
 
 export default function EgressSection() {
   const t = useT();
@@ -22,6 +25,9 @@ export default function EgressSection() {
   const [adding, setAdding] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [delSrc, setDelSrc] = useState<EgressSource | null>(null);
+  const [manual, setManual] = useState(false);
+  const [resume, setResume] = useState<VpsPending | null>(null);
+  const [prepared, setPrepared] = useState(false); // panduan VPS sudah lewat langkah alamat: jenis sumber tidak bisa diganti lagi
   const d = q.data;
 
   const act = async (key: string, run: () => Promise<unknown>, okText: string) => {
@@ -51,10 +57,23 @@ export default function EgressSection() {
       const body = addBody(form);
       setForm((f) => ({ ...f, password: "" }));
       await post("/api/egress/sources", body);
-      setForm(EMPTY_FORM);
-      setDirty(false);
-      setAdding(false);
+      closeAdd();
     }, t("egress.added"));
+
+  const closeAdd = () => {
+    setAdding(false);
+    setManual(false);
+    setResume(null);
+    setPrepared(false);
+    setDirty(false);
+    setForm(EMPTY_FORM);
+  };
+  const guided = form.kind === "ssh" && !manual;
+  const vpsSaved = (id: string, error: string) => {
+    closeAdd();
+    setNote(error ? { tone: "bad", text: error } : { tone: "ok", text: t("vps.saved", { id }) });
+    void q.reload();
+  };
 
   const problem = addProblem(form);
   const set = (k: keyof AddForm, v: string) => {
@@ -81,6 +100,7 @@ export default function EgressSection() {
                     <span className="small muted">{detail(s)}</span>
                     {st === "starting" && <span className="small muted">{t("egress.starting", { pct: s.progress ?? 0 })}</span>}
                     {st === "missing" && <span className="small muted">{t(s.kind === "tor" ? "egress.missing.tor" : "egress.missing.custom")}</span>}
+                    {st === "failing" && <span className="small vps-why">{sentence(t(`err.vps.why_${s.why}`))}</span>}
                     {used && st !== "missing" && !s.alive && <span className="small muted">{t(warp ? "egress.usedDown.warp" : "egress.activeDown")}</span>}
                   </span>
                   <span className="row">
@@ -133,6 +153,7 @@ export default function EgressSection() {
                       </button>
                     )}
                   </span>
+                  <SourceFacts s={s} />
                 </li>
               );
             })}
@@ -147,16 +168,22 @@ export default function EgressSection() {
           )}
           <p className="small muted">{t("egress.scope")}</p>
 
+          {!adding && (d?.pending ?? []).map((p) => (
+            <div key={p.id} className="row vps-pending">
+              <span className="small">{t("vps.pending", { id: p.id, host: p.host })}</span>
+              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setResume(p); setForm({ ...EMPTY_FORM, kind: "ssh" }); setAdding(true); }}>{t("vps.resume")}</button>
+            </div>
+          ))}
           {!adding && (
             <div className="row">
-              <button type="button" className="btn" disabled={!!busy} onClick={() => setAdding(true)}>
+              <button type="button" className="btn" disabled={!!busy} onClick={() => { setNote(null); setAdding(true); }}>
                 <Plus size={18} aria-hidden="true" />
                 {t("egress.add")}
               </button>
             </div>
           )}
-          {adding && (
-            <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!problem && !busy) void submit(); }}>
+          {adding && !resume && !prepared && (
+            <div className="stack">
               <Field label={t("egress.f.kind")}>
                 {(id) => (
                   <select id={id} value={form.kind} disabled={!!busy} onChange={(e) => {
@@ -169,6 +196,17 @@ export default function EgressSection() {
                   </select>
                 )}
               </Field>
+              {form.kind === "ssh" && (
+                <div className="seg vps-mode" role="group" aria-label={t("vps.mode")}>
+                  <button type="button" aria-pressed={!manual} className={manual ? "" : "on"} onClick={() => setManual(false)}>{t("vps.mode.guided")}</button>
+                  <button type="button" aria-pressed={manual} className={manual ? "on" : ""} onClick={() => setManual(true)}>{t("vps.mode.manual")}</button>
+                </div>
+              )}
+            </div>
+          )}
+          {adding && guided && <VpsWizard resume={resume} taken={(d?.sources ?? []).map((s) => s.id)} onPrepared={() => setPrepared(true)} onSaved={vpsSaved} onClose={() => { closeAdd(); void q.reload(); }} />}
+          {adding && !guided && (
+            <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!problem && !busy) void submit(); }}>
               <Field label={t("egress.f.id")} hint={t("egress.f.idHint")}>
                 {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("egress.f.idPh")} value={form.id} onChange={(e) => set("id", e.target.value)} />}
               </Field>
@@ -203,7 +241,7 @@ export default function EgressSection() {
               {problem && dirty && <p className="small" role="alert">{t(`egress.p.${problem}`)}</p>}
               <div className="row">
                 <button className="btn btn-primary" disabled={!!busy || !!problem}>{busy === "add" ? t("egress.adding") : t("egress.addGo")}</button>
-                <button type="button" className="btn" disabled={!!busy} onClick={() => { setAdding(false); setDirty(false); setForm(EMPTY_FORM); }}>{t("egress.cancel")}</button>
+                <button type="button" className="btn" disabled={!!busy} onClick={closeAdd}>{t("egress.cancel")}</button>
               </div>
             </form>
           )}
@@ -212,7 +250,16 @@ export default function EgressSection() {
       {delSrc && (
         <ConfirmDialog
           title={t("egress.del.title", { name: sourceName(delSrc) })}
-          body={<p>{t("egress.del.body")}</p>}
+          body={
+            delSrc.managed ? (
+              <div className="stack">
+                <p>{t("vps.del.body")}</p>
+                <UndoCommand id={delSrc.id} />
+              </div>
+            ) : (
+              <p>{t("egress.del.body")}</p>
+            )
+          }
           word={delSrc.id}
           verb={t("egress.remove")}
           onClose={() => setDelSrc(null)}

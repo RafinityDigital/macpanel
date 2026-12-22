@@ -72,8 +72,12 @@ def err_code():
 @pytest.fixture(autouse=True)
 def _isolate_proxy_registry(tmp_path, monkeypatch):
     """Tes tidak boleh membaca atau menulis registry sumber proxy milik mesin ini."""
-    from labcli import proxysrc
+    from labcli import proxysrc, proxystat
 
+    monkeypatch.setattr(proxystat, "STATE", tmp_path / "px-state")
+    monkeypatch.setattr(proxysrc, "HOME", tmp_path / "px-home")  # kunci khusus panel ada di HOME/.ssh: jangan pernah ~/.ssh yang asli
+    monkeypatch.setattr(proxysrc, "LOGDIR", tmp_path / "px-logs")
+    monkeypatch.setattr(proxysrc, "AGENTS", tmp_path / "px-agents")
     monkeypatch.setattr(proxysrc, "DIR", tmp_path / "px")
     monkeypatch.setattr(proxysrc, "REG", tmp_path / "px" / "sources.json")
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")

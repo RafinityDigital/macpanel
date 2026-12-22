@@ -17,11 +17,38 @@ export interface EgressSource {
   scheme?: string;
   up_port?: number;
   login?: boolean;
+  /** Dibuat lewat panduan VPS: kunci khusus dan perintah pembatalan dikenal panel. */
+  managed?: boolean;
+  /** Kode alasan tunnel VPS belum tersambung (err.vps.why_<kode>), "" bila tidak ada. */
+  why?: string;
+  since?: number | null;
+  last_down?: number | null;
+  /** true: tidak ada yang mengamati saat putus, jadi last_down hanya batas akhirnya. */
+  down_approx?: boolean;
+  check?: EgressCheck | null;
+}
+
+export type Access = "blocked" | "open" | "unknown";
+
+/** Hasil ukur terakhir (saat Uji atau sesudah tersambung), bukan keadaan saat ini. */
+export interface EgressCheck {
+  via: string;
+  country?: string;
+  ms?: number | null;
+  at: number;
+  internal?: { loopback: Access; metadata: Access };
+}
+
+export interface VpsPending {
+  id: string;
+  host: string;
+  ssh_port: number;
 }
 
 export interface EgressStatus {
   active: string;
   sources: EgressSource[];
+  pending?: VpsPending[];
 }
 
 export interface EgressTest {
@@ -32,7 +59,7 @@ export interface EgressTest {
   is_tor?: boolean;
 }
 
-export type SourceState = "active" | "ready" | "starting" | "stopped" | "missing";
+export type SourceState = "active" | "ready" | "starting" | "stopped" | "missing" | "connecting" | "failing";
 
 /** Tor membuka port sebelum rangkaiannya siap, jadi "siap" untuk Tor berarti bootstrap 100%. */
 export function sourceReady(s: EgressSource): boolean {
@@ -45,6 +72,7 @@ export function sourceState(s: EgressSource, active: string): SourceState {
   if (s.id === active) return "active";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";
   if (sourceReady(s)) return "ready";
+  if (s.kind === "ssh" && s.running) return s.why ? "failing" : "connecting";
   return "stopped";
 }
 
@@ -65,6 +93,23 @@ export function canRemove(s: EgressSource, active: string): boolean {
 
 export function canStartStop(s: EgressSource): boolean {
   return s.kind !== "warp" && s.installed !== false;
+}
+
+/** Satu kesimpulan dari dua uji akses internal: satu saja terbuka = terbuka; "diblokir" hanya bila keduanya terbukti. */
+export function internalAccess(c: EgressCheck | null | undefined): Access | null {
+  if (!c?.internal) return null;
+  const v = [c.internal.loopback, c.internal.metadata];
+  return v.includes("open") ? "open" : v.every((x) => x === "blocked") ? "blocked" : "unknown";
+}
+
+/** Nama negara dari kode dua huruf dalam bahasa UI; kode apa adanya bila browser tidak mengenalnya. */
+export function countryName(code: string | undefined, locale: string): string {
+  if (!code || !/^[A-Z]{2}$/.test(code)) return "";
+  try {
+    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }
 
 // ---------------------------------------------------------------- formulir tambah (cermin validasi di server; server tetap memeriksa)
@@ -114,6 +159,33 @@ export function addProblem(f: AddForm): "" | "id" | "host" | "user" | "port" | "
   if (f.user === "" && f.password !== "") return "login";
   return "";
 }
+
+// ---------------------------------------------------------------- panduan VPS
+
+export interface VpsForm {
+  id: string;
+  host: string;
+  ssh_port: string;
+}
+
+export interface VpsScript extends VpsPending {
+  user: string;
+  setup: string;
+  undo: string;
+}
+
+/** Nama wajib di panduan: dipakai juga untuk nama berkas kunci. */
+export function vpsProblem(f: VpsForm, taken: string[]): "" | "id" | "taken" | "host" | "port" {
+  if (!ID_RE.test(f.id)) return "id";
+  if (taken.includes(f.id)) return "taken";
+  if (!HOST_RE.test(f.host)) return "host";
+  return portOk(f.ssh_port) ? "" : "port";
+}
+
+const RESULT_RE = /MACPANEL-PROXY v1 user=macpanel-[a-z0-9]{1,20} port=(?:-|[0-9]{1,5}(?:,[0-9]{1,5}){0,7}) hostkey=SHA256:[A-Za-z0-9+/]{43}/;
+
+/** Tempelan memuat baris hasil? Baris yang terpotong lebar terminal tetap diterima, sama seperti di server. */
+export const hasResult = (text: string) => RESULT_RE.test(text.trim().split(/\s+/).join(" ")) || RESULT_RE.test(text.replace(/[\r\n]+/g, ""));
 
 /** Badan JSON untuk POST /api/egress/sources. Kolom yang tidak relevan untuk jenisnya tidak ikut terkirim. */
 export function addBody(f: AddForm): Record<string, unknown> {

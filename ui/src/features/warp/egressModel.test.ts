@@ -1,3 +1,4 @@
+import { countryName, hasResult, internalAccess, vpsProblem } from "./egressModel";
 import { describe, expect, it } from "vitest";
 import { addBody, addProblem, canRemove, canStartStop, canUse, EMPTY_FORM, liveState, sourceReady, sourceState, type AddForm, type EgressSource } from "./egressModel";
 
@@ -83,5 +84,40 @@ describe("liveState", () => {
     expect(liveState(src({}))).toBe("ready");
     expect(liveState(src({ alive: false, running: false }))).toBe("stopped");
     expect(liveState(src({ installed: false }))).toBe("missing");
+  });
+});
+
+describe("tunnel VPS", () => {
+  const vps = (o: Partial<EgressSource>) => src({ kind: "ssh", alive: false, running: true, ...o });
+  it("sedang dijalankan tetapi belum melayani: menyambungkan, atau gagal bila alasannya diketahui", () => {
+    expect(liveState(vps({}))).toBe("connecting");
+    expect(liveState(vps({ why: "key_rejected" }))).toBe("failing");
+    expect(liveState(vps({ alive: true, why: "" }))).toBe("ready");
+    expect(liveState(vps({ running: false, why: "refused" }))).toBe("stopped");
+  });
+  it("akses internal: satu terbuka sudah cukup, diblokir hanya bila keduanya terbukti", () => {
+    const c = (loopback: "blocked" | "open" | "unknown", metadata: "blocked" | "open" | "unknown") => internalAccess({ via: "", at: 0, internal: { loopback, metadata } });
+    expect([c("blocked", "blocked"), c("blocked", "open"), c("blocked", "unknown"), c("open", "unknown")]).toEqual(["blocked", "open", "unknown", "open"]);
+    expect(internalAccess(null)).toBeNull();
+  });
+  it("nama negara mengikuti bahasa; kode aneh diabaikan", () => {
+    expect(countryName("SG", "id-ID")).toBe("Singapura");
+    expect(countryName("T1", "id-ID")).toBe("");
+    expect(countryName(undefined, "id-ID")).toBe("");
+  });
+  it("vpsProblem mewajibkan nama yang belum dipakai", () => {
+    const f = { id: "vps-sg", host: "vps.example", ssh_port: "22" };
+    expect(vpsProblem(f, [])).toBe("");
+    expect(vpsProblem({ ...f, id: "" }, [])).toBe("id");
+    expect(vpsProblem(f, ["vps-sg"])).toBe("taken");
+    expect(vpsProblem({ ...f, host: "a;b" }, [])).toBe("host");
+    expect(vpsProblem({ ...f, ssh_port: "70000" }, [])).toBe("port");
+  });
+  it("hasResult menerima baris yang terpotong lebar terminal, menolak yang tidak lengkap", () => {
+    const line = `MACPANEL-PROXY v1 user=macpanel-proxy port=22 hostkey=SHA256:${"A".repeat(43)}`;
+    expect(hasResult(`Selesai\n${line}\nroot@vps:~#`)).toBe(true);
+    expect(hasResult(`${line.slice(0, 70)}\r\n${line.slice(70)}`)).toBe(true);
+    expect(hasResult(line.slice(0, -5))).toBe(false);
+    expect(hasResult("")).toBe(false);
   });
 });

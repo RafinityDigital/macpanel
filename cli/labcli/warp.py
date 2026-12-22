@@ -731,6 +731,16 @@ def status(run=None):
     return info
 
 
+def _watch_tunnels():
+    """Menumpang jadwal penjaga: catat putus/sambung tunnel VPS. Hanya pelengkap, jadi galat apa pun di sini tidak boleh mengganggu penjaga."""
+    from labcli import proxysrc
+
+    try:
+        proxysrc.watch_tunnels()
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def warp_cmd(a):
     try:
         if a.act == "status":
@@ -756,6 +766,7 @@ def warp_cmd(a):
                 print(json.dumps(sysproxy_info(), ensure_ascii=False))
         elif a.act == "guard":
             r = guard_once()
+            _watch_tunnels()
             if sys.stdout.isatty():  # LaunchAgent: log hanya berisi kejadian (guard_once menulisnya sendiri), bukan "ok" tiap 15 dtk
                 print(r)
         elif a.act == "app":

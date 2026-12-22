@@ -2,6 +2,7 @@ package server_test
 
 import (
 	"encoding/json"
+	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -429,5 +430,85 @@ func TestDohTestValidatesProviderAndPassesThrough(t *testing.T) {
 	c, b := o.Post("/api/doh/test", `{"provider":"google"}`)
 	if c != 200 || !strings.Contains(b, `"intercepted":true`) || !strings.Contains(o.Calls(), "CALL:[doh][test][--provider][google]") {
 		t.Fatalf("%d %s | %s", c, b, o.Calls())
+	}
+}
+
+const vpsLine = "MACPANEL-PROXY v1 user=macpanel-proxy port=2222,22 hostkey=SHA256:"
+
+func TestVpsWizardMapsToLab(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	fp := strings.Repeat("A", 43)
+	finish, _ := json.Marshal(map[string]string{"result": "Selesai.\n  " + vpsLine[:40] + "\r\n" + vpsLine[40:] + fp + "\nroot@vps:~# "})
+	posts := [][2]string{{"/api/egress-vps", `{"id":"vps-sg","host":"vps.example"}`}, {"/api/egress-vps/vps-sg/finish", string(finish)}, {"/api/egress-vps/vps-sg/cancel", `{}`}}
+	before := o.Calls()
+	for _, p := range posts {
+		if c, _ := o.Post(p[0], p[1]); c != 403 {
+			t.Errorf("%s tanpa step-up harus 403, dapat %d", p[0], c)
+		}
+	}
+	if o.Calls() != before {
+		t.Fatalf("lab terpanggil tanpa step-up: %s", o.Calls())
+	}
+	o.Stepup()
+	for _, p := range posts {
+		if c, b := o.Post(p[0], p[1]); c != 200 {
+			t.Errorf("%s: %d %s", p[0], c, b)
+		}
+	}
+	for _, want := range []string{
+		"CALL:[egress][vps][prepare][vps-sg][--host][vps.example][--ssh-port][22]",
+		"CALL:[egress][vps][finish][vps-sg][" + vpsLine + fp + "]",
+		"CALL:[egress][vps][cancel][vps-sg]",
+	} {
+		if !strings.Contains(o.Calls(), want) {
+			t.Errorf("tidak ada %s di:\n%s", want, o.Calls())
+		}
+	}
+}
+
+func TestVpsWizardRejectsBadInput(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	o.Stepup()
+	fp := strings.Repeat("A", 43)
+	for _, tc := range [][2]string{
+		{"/api/egress-vps", `{"id":"Bad","host":"vps.example"}`}, {"/api/egress-vps", `{"id":"","host":"vps.example"}`},
+		{"/api/egress-vps", `{"id":"v1","host":"a;id"}`}, {"/api/egress-vps", `{"id":"v1","host":"-oProxyCommand=x"}`},
+		{"/api/egress-vps", `{"id":"v1","host":"h.example","ssh_port":70000}`}, {"/api/egress-vps", `{"id":"v1","host":"h.example","user":"root"}`},
+		{"/api/egress-vps/Bad/finish", `{"result":"` + vpsLine + fp + `"}`}, {"/api/egress-vps/v1/finish", `{"result":"x"}`},
+		{"/api/egress-vps/v1/finish", `{"result":"MACPANEL-PROXY v1 user=root port=22 hostkey=SHA256:` + fp + `"}`},
+		{"/api/egress-vps/v1/finish", `{"result":"` + vpsLine + `pendek"}`}, {"/api/egress-vps/Bad/cancel", `{}`},
+	} {
+		if c, b := o.Post(tc[0], tc[1]); c != 400 {
+			t.Errorf("%s %s harus 400, dapat %d %s", tc[0], tc[1], c, b)
+		}
+	}
+	if c, _ := o.GetJSON("/api/egress-vps/Bad"); c != 400 {
+		t.Errorf("GET id buruk: %d", c)
+	}
+	if strings.Contains(o.Calls(), "[egress]") {
+		t.Fatalf("masukan tak sah sampai ke lab: %s", o.Calls())
+	}
+}
+
+// Penyaring rahasia (Scrub) mengganti deretan 40+ karakter; kunci publik di perintah VPS harus tetap utuh.
+func TestVpsScriptIsNotScrubbedAndPassesLanguage(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	c, b := o.GetJSON("/api/egress-vps/vps-sg?lang=en")
+	if c != 200 || !strings.Contains(b, "ssh-ed25519 "+strings.Repeat("A", 68)+" key=x en") || strings.Contains(b, "disamarkan") {
+		t.Fatalf("%d %s", c, b)
+	}
+	if o.GetJSON("/api/egress-vps/vps-sg?lang=x;id"); !strings.Contains(o.Calls(), "[script][vps-sg][--json][--lang][id]") || strings.Contains(o.Calls(), "x;id") {
+		t.Fatalf("bahasa tak dikenal harus jatuh ke id: %s", o.Calls())
+	}
+}
+
+func TestVpsResultPatternMatchesCLI(t *testing.T) {
+	py, err := os.ReadFile("../../cli/labcli/vpsscript.py")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `RESULT_RE = re.compile(r"MACPANEL-PROXY v1 user=(macpanel-[a-z0-9]{1,20}) port=(-|[0-9]{1,5}(?:,[0-9]{1,5}){0,7}) hostkey=(SHA256:[A-Za-z0-9+/]{43})`
+	if !strings.Contains(string(py), want) {
+		t.Fatal("RESULT_RE di CLI berubah; samakan resultRE di internal/warp/vps.go")
 	}
 }

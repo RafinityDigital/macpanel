@@ -129,7 +129,7 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if act == "test" {
-		core.LabJSON(a, w, []string{"egress", "test", id}, 60*time.Second, "uji sumber proxy gagal")
+		core.LabJSON(a, w, []string{"egress", "test", id}, 90*time.Second, "uji sumber proxy gagal")
 		return
 	}
 	if !a.RequireStepUp(w, ss) {

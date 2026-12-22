@@ -31,13 +31,27 @@ The **Proxy sources** card (at the top of the Proxy tab) chooses where the outbo
 
 Free public proxies are deliberately not provided: their operators can see your traffic, and many are set up to snoop on or inject content.
 
-- **Your own VPS:** the private key must be in `~/.ssh` with permission 600 (use a dedicated key without a passphrase). The panel never reads its contents; only `ssh` reads it. The VPS host key is **pinned**: you paste the fingerprint from the VPS (`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`), and the panel rejects a VPS whose fingerprint differs. `ssh` runs with `StrictHostKeyChecking=yes` and a dedicated `known_hosts` file.
+- **Your own VPS:** the guide is the easiest way; see "Adding your own VPS" below. The private key must be in `~/.ssh` with permission 600 and no passphrase; only `ssh` and `ssh-keygen` read it. The VPS host key is **pinned**: the panel rejects a VPS whose fingerprint differs, and `ssh` runs with `StrictHostKeyChecking=yes` and a dedicated `known_hosts` file.
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - **Test:** the Test button exits through that source and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that source does not change the visible IP.
 - **Changing the active source:** a system proxy that is currently on is immediately redirected to the new source. A Docker switch that is already on keeps using the old source; turn it off and on again to move it. The active source cannot be deleted.
 - **State and use are separate:** the **In use** chip marks the active source, separately from the source's own state (WARP: Connected/Disconnected; others: Ready/Stopped). The WARP row has **Connect/Disconnect** buttons; **Use** is hidden on the source already in use.
 - **Guard:** if the active source stops serving, the system proxy is turned off automatically so the internet does not go down with it (applies to all sources, not just WARP).
 - All the panel can prove is the source's outbound IP; it cannot inspect the content of app traffic.
+
+## Adding your own VPS
+
+Choose **Add source**, type **My own VPS**, **Guided**:
+
+1. **Address.** Enter a name, the host and the SSH port. The panel creates a dedicated key in `~/.ssh/macpanel_proxy_<name>`; an existing file is never overwritten.
+2. **Command.** Copy the single command shown and paste it into the VPS terminal (bash or zsh). It downloads nothing and is safe to run again.
+3. **Result.** Paste the line starting with `MACPANEL-PROXY` into the panel. The panel scans the VPS host key itself; if the fingerprint differs, nothing is saved. If it matches, the source is saved, started and tested.
+
+**Fill in manually** is still there for an account and key you prepared yourself.
+
+**Protection on the VPS.** The command creates the account `macpanel-proxy` (no sudo, password or shell) and a separate nftables table that only applies to that account: loopback, the addresses of the VPS itself, private networks, the tailnet and cloud metadata are refused; DNS to the VPS resolvers is allowed. Other firewall rules and `sshd_config` are not changed; if `AllowUsers` or another sshd setting is in the way, you are only told. Without nftables, systemd or an ED25519 host key, the command stops before changing anything. The undo command is in the guide and in the remove dialog. Not limited: the public IP of a VPS behind NAT when the host you entered is not that public IP, and Unix sockets on the VPS for someone who holds the key file.
+
+**Status.** Exit IP, country, latency and "VPS internal access" are only measured after connecting or when you press **Test**. A disconnect reads "before ..." if nothing was watching at the time. When a source cannot connect, the reason is shown on it.
 
 ## Docker apps
 
@@ -85,6 +99,10 @@ lab egress status                       # all proxy sources and which one is act
 lab egress add tor | ssh | custom ...   # register a source (not started yet)
 lab egress start | stop | remove | use | test <sumber>
 lab egress install-tool tor | custom    # install tor or gost through Homebrew
+lab egress vps prepare <name> --host <host> [--ssh-port N]   # create the dedicated key
+lab egress vps script <name> [--undo] [--lang id|en]         # command for the VPS
+lab egress vps finish <name> '<result line>'                 # verify, save, start, test
+lab egress vps cancel <name>                                 # discard the setup
 ```
 
 ## Limits to be aware of
