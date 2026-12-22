@@ -1254,12 +1254,33 @@ html { text-size-adjust: 100%; }
   .search-box input, .docs-search input, .langsel-box select, .search-wrap input { font-size: 16px; }
   .vol-grid .vol-open, .ext-tabs button { min-height: 44px; }
 }
-/* Sistem > Terpasang: sel judul = nama paket (tebal) + deskripsi + tautan situs resmi kecil; di HP menjadi judul kartu baris. */
+/* Baris tujuan tautan #/aplikasi/<id>. Garisnya di dalam baris karena .tbl-wrap memotong yang di luar; saat bertumpuk baris diberi ruang ke padding kartu. */
+.svc-table tbody tr[tabindex]:focus { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-s); }
+@media (max-width: 1279px) { .svc-table tbody tr[tabindex] { margin-inline: calc(var(--s2) * -1); padding-inline: var(--s2); } }
+/* Sistem > Paket: sel judul = nama paket (tebal) + deskripsi + jenis, lalu Rincian bila dibuka; di ruang sempit menjadi judul blok baris.
+   Lebar kolom tetap: sisa ruang untuk nama (sedikitnya 280 px saat berbentuk tabel), jadi nama atau versi yang panjang turun baris di
+   kolomnya sendiri dan tidak menghimpit kolom lain. */
+.inv-tbl { table-layout: fixed; }
+.inv-tbl th.inv-ver { width: 150px; } .inv-tbl th.inv-used { width: 180px; } .inv-tbl th.inv-act { width: 280px; }
 .tbl tbody th.inv-name { font-weight: 400; }
-.inv-pkg { display: block; font-weight: 600; color: var(--text); }
-.inv-home { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
-@media (pointer: coarse) { .inv-home { min-height: 44px; } }
-@container main (max-width: 720px) { .tbl-stack .inv-name .small.block { margin-top: 2px; } }
+.inv-tbl tbody :is(th, td) { vertical-align: top; overflow-wrap: break-word; } /* rata atas: tombol Rincian tidak berpindah saat barisnya memanjang */
+.inv-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.inv-pkg { font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: break-word; }
+.inv-ver .mono { display: block; }
+.inv-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
+.inv-more { display: grid; gap: var(--s2); margin: var(--s2) 0 0; }
+.inv-more dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
+.inv-more dd { margin: 0; overflow-wrap: break-word; }
+.inv-acts { justify-content: space-between; }
+.inv-lock { display: inline-flex; gap: 6px; flex: 1 1 0; min-width: 0; } .inv-lock svg { flex: none; margin-top: 3px; }
+@media (pointer: coarse) { .inv-link { min-height: 44px; } }
+/* Di bawah lebar ini "Dipakai oleh" cukup di Rincian, supaya nama paket dan tombol dapat tempat. */
+@container main (max-width: 983.98px) { .inv-tbl .inv-used { display: none; } }
+@container main (max-width: 720px) {
+  .tbl-stack .inv-name .small.block { margin-top: 2px; }
+  .tbl.inv-tbl.tbl-stack tbody td.inv-used { display: none; }
+  .tbl-stack .cell-act .row.inv-acts { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
+}
 /* Sistem > Proses: angka rata kanan; di ruang sempit tiap proses dua baris (nama + CPU, lalu memori + lama berjalan). */
 .tbl tbody th.proc-name { font-weight: 400; }
 .proc-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }

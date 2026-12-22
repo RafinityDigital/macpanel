@@ -18,9 +18,17 @@ const APP_FACETS: Facet<ServiceInfo>[] = [
   { id: "_opsional", label: "apps.filter.optional", test: (s: ServiceInfo) => s.optional },
 ];
 
-export default function Apps() {
+/** `sub` = id layanan dari alamat (#/aplikasi/nginx): barisnya digulir ke tengah dan diberi fokus. */
+export default function Apps({ sub = "" }: { sub?: string }) {
   const t = useT();
   const { data, error, loading, reload } = useServices();
+  const ready = !!data;
+  useEffect(() => {
+    if (!sub || !ready) return;
+    const row = document.getElementById(`app-${sub}`);
+    row?.scrollIntoView?.({ block: "center" });
+    row?.focus({ preventScroll: true });
+  }, [sub, ready]);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [busy, setBusy] = useState("");
   const [confirm, setConfirm] = useState<{ s: ServiceInfo; act: "stop" | "restart" | "remove" } | null>(null);
@@ -80,7 +88,7 @@ export default function Apps() {
                 </thead>
                 <tbody>
                   {items.map((s) => (
-                    <tr key={s.id} className={s.installed ? "" : "row-off"}>
+                    <tr key={s.id} id={`app-${s.id}`} tabIndex={s.id === sub ? -1 : undefined} className={s.installed ? "" : "row-off"}>
                       <th scope="row">
                         <span className="row"><Mark tone={serviceView(s).tone} /><span>{s.label}</span></span>
                         <span className="small muted" style={{ fontWeight: 400, display: "block" }}>{svcDesc(s.id, s.desc)}</span>

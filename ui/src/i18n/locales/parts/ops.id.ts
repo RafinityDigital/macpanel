@@ -365,7 +365,7 @@ const ops: Record<string, string> = {
   "ops.up.n.major": "Versi mayor",
   "ops.up.checked": "Diperiksa {time}. Pin aktif: {pins}.",
   "ops.up.pinExplain": "Pin = paket ditahan di versinya dan tidak ikut naik sampai pin dilepas.",
-  "ops.up.page.installed": "Sistem › Terpasang",
+  "ops.up.page.installed": "Sistem › Paket",
   "ops.up.openPage": "Buka di {page}",
   "ops.up.notes": "Catatan rilis",
   "ops.up.pin": "Di-pin",

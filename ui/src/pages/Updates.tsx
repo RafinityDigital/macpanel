@@ -5,7 +5,7 @@ import { trackJob } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
-import { TAB_KINDS, actionPage, bulkLibs, canPin, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
+import { TAB_KINDS, actionPage, bulkLibs, canPin, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
 import { needsPlan, pinnedSkipped, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
 interface Resp {
@@ -17,7 +17,8 @@ interface Resp {
 
 const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", "sistem/terpasang": "ops.up.page.installed" };
 
-export default function Updates() {
+/** `sub` = nama paket dari alamat (#/pembaruan/gh, tautan dari Sistem > Paket): tab dan pencarian langsung ke paket itu. */
+export default function Updates({ sub = "" }: { sub?: string }) {
   const t = useT();
   // Server menyimpan hasil cek 30 menit; tombol Cek sekarang dan selesai memperbarui meminta cek segar (?fresh=1).
   const fresh = useRef(false);
@@ -30,10 +31,14 @@ export default function Updates() {
     fresh.current = true;
     void reload();
   };
-  const [tab, setTab] = useState<Tab>("all");
+  const [picked, setTab] = useState<Tab | null>(null);
   const [pick, setPick] = useState<U | "libs" | null>(null);
   const [pin, setPin] = useState<U | null>(null);
   const items = useMemo(() => data?.updates ?? [], [data]);
+  const goal = linkedUpdate(items, sub);
+  const tab: Tab = picked ?? goal.tab;
+  // Hanya untuk tampilan pertama; setelah pengguna memilih tab sendiri, daftar tidak lagi disaring ke paket dari tautan.
+  const q0 = picked === null ? goal.q : "";
   const counts = useMemo(() => tabCounts(items), [items]);
   const facets = [{ id: "all", label: t("ops.up.k.all"), count: counts.all }, ...TAB_KINDS.map((k) => ({ id: k, label: t(`ops.up.k.${k}`), count: counts[k] }))];
   const active: Tab = facets.some((f) => f.id === tab && (f.count > 0 || f.id === "all")) ? tab : "all";
@@ -66,9 +71,9 @@ export default function Updates() {
         >
           <FacetBar facets={facets} value={active} onChange={(id) => setTab(id as Tab)} label={t("ops.up.filter")} />
           {active === "lib" ? (
-            <LibPanel items={items} onLibs={() => setPick("libs")} onPick={setPick} />
+            <LibPanel items={items} q0={q0} onLibs={() => setPick("libs")} onPick={setPick} />
           ) : (
-            <UpdateList key={active} tab={active} items={items} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
+            <UpdateList key={active} tab={active} items={items} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
           )}
           {data && (
             <p className="small muted">
@@ -104,10 +109,10 @@ function Notes({ u }: { u: U }) {
   );
 }
 
-function UpdateList({ tab, items, onPick, onPin, onOpenLibs }: { tab: Tab; items: U[]; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
+function UpdateList({ tab, items, q0, onPick, onPin, onOpenLibs }: { tab: Tab; items: U[]; q0: string; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
   const t = useT();
   const rows = useMemo(() => rowsFor(items, tab), [items, tab]);
-  const lv = useListView(rows, (u) => `${u.name} ${u.from} ${u.to} ${u.kind} ${u.source}`);
+  const lv = useListView(rows, (u) => `${u.name} ${u.from} ${u.to} ${u.kind} ${u.source}`, undefined, undefined, { q: q0 });
   const libs = bulkLibs(items);
   const libCount = libs.ok.length + libs.skipped.length;
   return (
@@ -222,10 +227,10 @@ function skipText(u: U, via: string[], t: ReturnType<typeof useT>): string {
   return u.used_by?.length ? `${head}. ${t("ops.up.usedBy", { names: u.used_by.slice(0, 5).join(", ") })}` : `${head}.`;
 }
 
-function LibPanel({ items, onLibs, onPick }: { items: U[]; onLibs: () => void; onPick: (u: U) => void }) {
+function LibPanel({ items, q0, onLibs, onPick }: { items: U[]; q0: string; onLibs: () => void; onPick: (u: U) => void }) {
   const t = useT();
   const libs = bulkLibs(items);
-  const lv = useListView(libs.ok, (u) => `${u.name} ${(u.used_by ?? []).join(" ")}`);
+  const lv = useListView(libs.ok, (u) => `${u.name} ${(u.used_by ?? []).join(" ")}`, undefined, undefined, { q: q0 });
   return (
     <div className="stack">
       <p className="small muted">{t("ops.up.libHint")}</p>

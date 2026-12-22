@@ -643,7 +643,7 @@ def inventory(a):
     svc = pkgmod.services_names(sl)
     pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
     items = uc.inventory_items(info, svc, leaves, pins)
-    # Kolom aksi tab Terpasang: boleh dihapus, alasan terkunci, dan link ke halaman Aplikasi (lab pkg menghitung ulang saat eksekusi).
+    # Kolom aksi tab Paket: boleh dihapus, alasan terkunci, dan link ke halaman Aplikasi (lab pkg menghitung ulang saat eksekusi).
     pkgmod.annotate(items, info, started=pkgmod.services_started(sl), svc_names=svc, leaves=leaves, pins=pins)
     r = sh([BREW, "autoremove", "--dry-run"])
     orphans = pkgmod.parse_autoremove((r.stdout or "") + "\n" + (r.stderr or ""))[:200]

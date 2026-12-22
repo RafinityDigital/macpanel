@@ -27,11 +27,12 @@ export interface ListView<T> {
 /**
  * Pencarian + halaman untuk daftar yang sudah dimuat penuh di browser (situs, database, worker, backup).
  * Halaman kembali ke 1 saat kueri berubah; bila item berkurang (mis. dihapus) halaman dijepit otomatis oleh pageOf.
+ * `init` hanya dibaca saat pertama tampil: saringan bawaan, atau kueri dari tautan halaman lain.
  */
-export function useListView<T>(items: readonly T[], text: (t: T) => string, size: number = PAGE_SIZE, facetDefs: readonly Facet<T>[] = []): ListView<T> {
-  const [q, setQ] = useState("");
+export function useListView<T>(items: readonly T[], text: (t: T) => string, size: number = PAGE_SIZE, facetDefs: readonly Facet<T>[] = [], init: { facet?: string; q?: string } = {}): ListView<T> {
+  const [q, setQ] = useState(init.q ?? "");
   const [page, setPage] = useState(1);
-  const [facet, setFacet] = useState("all");
+  const [facet, setFacet] = useState(init.facet ?? "all");
   const facets = useMemo(() => countFacets(items, facetDefs), [items]); // eslint-disable-line react-hooks/exhaustive-deps
   const active = facets.some((f) => f.id === facet) ? facet : "all";
   const filtered = useMemo(() => filterItems(applyFacet(items, facetDefs, active), q, text), [items, q, active]); // eslint-disable-line react-hooks/exhaustive-deps

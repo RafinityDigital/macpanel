@@ -323,7 +323,7 @@ func UpdatesPlan(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 	core.WriteJSON(w, 200, p)
 }
 
-// InvRow: satu paket Homebrew terpasang (tab Sistem > Terpasang).
+// InvRow: satu paket Homebrew terpasang (tab Sistem > Paket).
 type InvRow struct {
 	Name      string   `json:"name"`
 	Version   string   `json:"version"`

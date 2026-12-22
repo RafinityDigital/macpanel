@@ -365,7 +365,7 @@ const ops: Record<string, string> = {
   "ops.up.n.major": "Major version",
   "ops.up.checked": "Checked {time}. Active pins: {pins}.",
   "ops.up.pinExplain": "Pin = the package is held at its version and is not upgraded until the pin is removed.",
-  "ops.up.page.installed": "System › Installed",
+  "ops.up.page.installed": "System › Packages",
   "ops.up.openPage": "Open in {page}",
   "ops.up.notes": "Release notes",
   "ops.up.pin": "Pinned",

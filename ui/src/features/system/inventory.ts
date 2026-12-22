@@ -83,17 +83,32 @@ export const INV_KINDS: readonly InvKind[] = ["app", "runtime", "tool", "lib"];
 /** Teks yang dicari: nama, versi, deskripsi, dan siapa yang memakai paket ini. */
 export const invText = (r: InvRow): string => `${r.name} ${r.version} ${r.desc} ${r.used_by.join(" ")}`;
 
+/** Saringan yang aktif saat tab dibuka: paket yang dipasang langsung, bukan ratusan pustaka yang ikut terpasang. */
+export const INV_DEFAULT = "direct";
+
+/** Saringan tab Paket, urut dari yang paling sering dicari. "Bisa dihapus" memakai aturan yang sama dengan tombol Hapus. */
+export const INV_FACETS: readonly { id: string; key: string; test: (r: InvRow) => boolean }[] = [
+  { id: INV_DEFAULT, key: "system.inv.f.direct", test: (r) => r.on_request },
+  { id: "outdated", key: "system.inv.f.outdated", test: (r) => r.outdated },
+  { id: "removable", key: "system.inv.f.removable", test: (r) => rowAction(r).type === "remove" },
+  { id: "pinned", key: "system.inv.held", test: (r) => r.pinned },
+  ...INV_KINDS.map((k) => ({ id: k, key: `system.inv.k.${k}`, test: (r: InvRow) => r.kind === k })),
+];
+
+/** Kunci i18n jenis satu paket (tunggal). "app" selalu cask atau layanan. */
+export const kindKey = (r: InvRow): string => `system.inv.one.${r.cask ? "cask" : r.service ? "service" : r.kind}`;
+
+/** Tautan ke baris yang sama di halaman lain; nama paket bisa berisi "/" (tap) dan "@". */
+export const updateHash = (r: InvRow): string => `#/pembaruan/${encodeURIComponent(r.name)}`;
+export const appHash = (id: string): string => `#/aplikasi/${encodeURIComponent(id)}`;
+
 /** Ringkasan hitungan untuk kalimat di atas tabel. */
-export function invSummary(rows: readonly InvRow[]): { total: number; outdated: number; pinned: number; auto: number } {
-  return {
-    total: rows.length,
-    outdated: rows.filter((r) => r.outdated).length,
-    pinned: rows.filter((r) => r.pinned).length,
-    auto: rows.filter((r) => !r.on_request).length,
-  };
+export function invSummary(rows: readonly InvRow[]): { direct: number; auto: number } {
+  const direct = rows.filter((r) => r.on_request).length;
+  return { direct, auto: rows.length - direct };
 }
 
-/** Teks "dipakai oleh" yang ringkas: tiga nama pertama + sisanya sebagai angka. */
+/** Teks "dipakai oleh" yang ringkas: beberapa nama pertama + sisanya sebagai angka (server mengirim paling banyak 20 nama). */
 export function usedByText(r: InvRow, max = 3): { names: string[]; more: number } {
   const names = r.used_by.slice(0, max);
   return { names, more: Math.max(0, Math.max(r.used_by_count, r.used_by.length) - names.length) };

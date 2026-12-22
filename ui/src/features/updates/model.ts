@@ -75,6 +75,15 @@ export function bulkLibs(items: readonly U[]): LibPlan {
   return { ok, skipped, withPinned };
 }
 
+/** Tujuan tautan #/pembaruan/<paket>: tab dan kueri yang menampilkan paket itu. Pustaka yang dilewati tidak ikut daftar yang bisa
+ *  dicari (bagian Dilewati selalu tampil penuh), dan paket yang tidak punya pembaruan membuka daftar biasa. */
+export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: string } {
+  const u = name ? items.find((x) => x.source === "homebrew" && x.name === name) : undefined;
+  if (!u) return { tab: "all", q: "" };
+  if (u.kind !== "lib") return { tab: "all", q: u.name };
+  return { tab: "lib", q: bulkLibs(items).ok.includes(u) ? u.name : "" };
+}
+
 export type SkipReason = "major" | "pinned" | "blocked";
 /** Pustaka mayor yang juga dipakai formula ter-pin tanpa versi pengganti tampil sebagai "blocked" (alasan yang menahannya). */
 export const skipReason = (u: U): SkipReason => (u.blocked_by?.length ? "blocked" : (u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked")));
@@ -86,7 +95,7 @@ export const majorLib = (u: U): boolean => u.kind === "lib" && u.source === "hom
 /** Baris yang boleh di-pin/lepas pin: alat, layanan, dan runtime Homebrew (satu versi per formula). */
 export const canPin = (u: U): boolean => u.source === "homebrew" && (u.kind === "tool" || u.kind === "service" || u.kind === "runtime");
 
-/** Halaman asal baris (hash rute). Database Homebrew -> Database; layanan lain dan npm -> Aplikasi; alat/pustaka -> Sistem > Terpasang. */
+/** Halaman asal baris (hash rute). Database Homebrew -> Database; layanan lain dan npm -> Aplikasi; alat/pustaka -> Sistem > Paket. */
 export function originPage(u: U): string | null {
   switch (u.kind) {
     case "runtime":

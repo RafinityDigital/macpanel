@@ -295,7 +295,7 @@ def bind_widened(before, after):
 
 
 def inventory_items(info, services, leaves, pins=()):
-    """Semua paket Homebrew terpasang (formula + cask) untuk tab Sistem > Terpasang. Jenis: app (layanan atau cask), runtime, tool, lib."""
+    """Semua paket Homebrew terpasang (formula + cask) untuk tab Sistem > Paket. Jenis: app (layanan atau cask), runtime, tool, lib."""
     g = brew_graph(info)
     pins = set(pins) | g["pinned"]
     out = []

@@ -10,7 +10,7 @@ import (
 	"github.com/roqianjas/macpanel/internal/store"
 )
 
-// Hapus paket Homebrew (tab Sistem > Terpasang) dan bersihkan pustaka yatim. Panel hanya memvalidasi bentuk dan meneruskan ke
+// Hapus paket Homebrew (tab Sistem > Paket) dan bersihkan pustaka yatim. Panel hanya memvalidasi bentuk dan meneruskan ke
 // `lab pkg`; semua cek kelayakan (dipakai MacPanel, di-pin, dipakai paket lain, layanan berjalan) diulang oleh lab saat eksekusi.
 
 // AutoremoveWord: kata yang diketik pengguna untuk mengonfirmasi pembersihan pustaka.

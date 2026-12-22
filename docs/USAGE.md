@@ -497,7 +497,7 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Keamanan | Status firewall, SSH, enkripsi disk, dan port yang sedang mendengarkan |
 | Proses | Semua proses milik Anda, urut CPU atau memori, dengan pencarian; proses pengembangan dapat dihentikan |
 | Disk | Pemakaian per folder |
-| Terpasang | Semua paket Homebrew (formula dan aplikasi Mac): versi, jenis, pin, dipakai oleh; hapus alat yang tidak dipakai lagi |
+| Paket | Semua paket Homebrew (formula dan aplikasi Mac): versi, pembaruan, dipakai oleh; hapus alat yang tidak dipakai lagi |
 | DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat tailnet, beserta langkah perbaikannya (hanya baca) |
 | Docker | Status Docker bila terpasang (hanya baca) |
 
@@ -518,12 +518,20 @@ Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder
 
 Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari terminal: `lab sys procs` (40 teratas) atau `lab sys procs --all`.
 
-### Menghapus paket dari tab Terpasang
+### Tab Paket
+Tab ini dibuka pada paket yang **Dipasang langsung**. Pustaka dan paket lain yang ikut terpasang karena dibutuhkan ada di **Semua**. Saringan lain: **Ada pembaruan**, **Bisa dihapus**, **Ditahan** (paket yang di-pin), lalu per jenis. Bila yang dicari hanya ada di luar saringan yang aktif, muncul tombol **Cari di semua paket**.
+
+- **Perbarui ke ...** membuka halaman Pembaruan langsung pada paket itu; pembaruannya sendiri dijalankan di sana.
+- Aplikasi Mac (cask) tidak diperbarui oleh panel. Barisnya hanya menyebut versi yang tersedia, dan **Rincian** memuat perintah `brew upgrade --cask <nama>` yang bisa disalin.
+- **Rincian** juga memuat situs resmi, semua paket yang memakainya, dan arti *Ditahan*.
+- Daftar disimpan 30 menit. **Periksa lagi** membaca ulang Homebrew, misalnya setelah memasang sesuatu dari terminal; **Muat ulang** di bilah atas hanya mengambil hasil yang tersimpan. Dari terminal: `lab update inventory`.
+
+#### Menghapus paket
 Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
 
 - **Hapus**: hanya untuk alat CLI dan aplikasi Mac yang Anda pasang sendiri, tidak dipakai paket lain, tidak di-pin, dan layanannya tidak berjalan.
-- **Kelola di Aplikasi**: layanan yang ada di halaman Aplikasi. Layanan tidak dihapus dari tab ini.
-- **Gembok dengan alasan**: misalnya *Dipakai MacPanel* (web server, database, PHP, Docker, DNS, Tailscale, tunnel, alat yang dipanggil MacPanel), *Di-pin*, *Masih dipakai paket lain*, atau *Pustaka*.
+- **Kelola di Aplikasi**: layanan yang ada di halaman Aplikasi; tombolnya membuka baris layanan itu. Layanan tidak dihapus dari tab ini.
+- **Gembok dengan alasan**: misalnya *Dipakai MacPanel* (web server, database, PHP, Docker, DNS, Tailscale, tunnel, alat yang dipanggil MacPanel), *Ditahan*, *Masih dipakai paket lain*, atau *Pustaka*.
 
 Daftar *Dipakai MacPanel* dihitung dari kode MacPanel sendiri, jadi alat yang baru dipakai fitur MacPanel otomatis ikut terkunci.
 
@@ -545,7 +553,7 @@ Menu **Pembaruan** menampilkan semua yang bisa diperbarui, dipisah menjadi tab d
 | Pustaka | Dependensi yang dipasang Homebrew otomatis | Sekaligus lewat tombol **Perbarui N pustaka**. Tabel menyebut versi lama ke baru dan siapa yang memakainya. Bagian **Dilewati** menyebut alasannya: versi mayor, di-pin, atau dipakai oleh paket yang di-pin. Pustaka yang dilewati hanya karena versi mayor (termasuk minor pada versi 0.x) punya tombol **Perbarui** sendiri: dialognya menyebut versi lama ke baru, program yang memakainya, dan tautan catatan rilis. |
 | MacPanel | Ada commit baru untuk panel ini | Hanya pemberitahuan. Perbarui lewat `make deploy` di repo panel. |
 
-Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem → Terpasang**). Tab yang kosong tidak ditampilkan.
+Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab itu pustaka diringkas menjadi satu baris (berapa yang siap dan berapa yang dilewati) dengan tombol ke tab Pustaka. Setiap baris punya tautan ke halaman asalnya (Aplikasi, Runtime, Database, atau **Sistem → Paket**). Tab yang kosong tidak ditampilkan.
 
 **Pin** berarti paket ditahan di versinya dan tidak ikut naik sampai pin dilepas (dipakai untuk database). Bila sebuah pustaka dipakai paket yang di-pin, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket ter-pin yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (pin dilepas sebentar lalu dipasang lagi, selalu, juga saat gagal); bila belum ada, pustaka itu dilewati.
 

@@ -93,7 +93,7 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Security | Status of the firewall, SSH, disk encryption, and the ports currently listening |
 | Processes | All your processes, sorted by CPU or memory, with search; development processes can be stopped |
 | Disk | Usage per folder |
-| Installed | Every Homebrew package (formulas and Mac apps): version, type, pin, used by; remove tools you no longer need |
+| Packages | Every Homebrew package (formulas and Mac apps): version, updates, used by; remove tools you no longer need |
 | DNS | Whether `.lab` sites resolve on this Mac and on tailnet devices, with the steps to fix it (read-only) |
 | Docker | Docker status if installed (read-only) |
 
@@ -114,12 +114,20 @@ The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, po
 
 The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From the terminal: `lab sys procs` (top 40) or `lab sys procs --all`.
 
-### Removing packages from the Installed tab
+### The Packages tab
+The tab opens on packages that were **Installed directly**. Libraries and other packages that came along because something needs them are under **All**. Other filters: **Has update**, **Can be removed**, **Held** (pinned packages), then one per type. When a search only matches outside the active filter, a **Search all packages** button appears.
+
+- **Update to ...** opens the Updates page on that package; the update itself is run there.
+- Mac apps (casks) are not updated by the panel. Their row only names the available version, and **Details** has a `brew upgrade --cask <name>` command to copy.
+- **Details** also has the website, every package that uses it, and what *Held* means.
+- The list is kept for 30 minutes. **Check again** reads Homebrew again, for example after installing something from a terminal; **Reload** in the top bar only fetches the kept result. From the terminal: `lab update inventory`.
+
+#### Removing packages
 The **Action** column of each row shows one of three things:
 
 - **Remove**: only for CLI tools and Mac apps you installed yourself that no other package uses, that are not pinned, and whose service is not running.
-- **Manage in Apps**: services listed on the Apps page. Services are not removed from this tab.
-- **A lock with the reason**: for example *Used by MacPanel* (web server, databases, PHP, Docker, DNS, Tailscale, tunnel, tools MacPanel calls), *Pinned*, *Still used by other packages*, or *Library*.
+- **Manage in Apps**: services listed on the Apps page; the button opens that service's row. Services are not removed from this tab.
+- **A lock with the reason**: for example *Used by MacPanel* (web server, databases, PHP, Docker, DNS, Tailscale, tunnel, tools MacPanel calls), *Held*, *Still used by other packages*, or *Library*.
 
 The *Used by MacPanel* list is computed from MacPanel's own code, so a tool that a MacPanel feature starts using is locked automatically.
 
@@ -141,7 +149,7 @@ The **Updates** menu shows everything that can be updated, split into tabs named
 | Libraries | Dependencies Homebrew installed automatically | All at once with the **Update N libraries** button. The table shows old to new version and what uses each one. The **Skipped** part gives the reason: major version, pinned, or used by a pinned package. A library skipped only because of a major version (including a minor change on a 0.x version) has its own **Update** button: the dialog shows old to new version, the programs that use it, and a release notes link. |
 | MacPanel | There are new commits for this panel | Notification only. Update with `make deploy` in the panel repo. |
 
-The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarised in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System → Installed**). Empty tabs are not shown.
+The number on the **All** tab is the total number of updates, libraries included. On that tab libraries are summarised in one row (how many are ready and how many are skipped) with a button to the Libraries tab. Every row links to its own page (Apps, Runtimes, Databases, or **System → Packages**). Empty tabs are not shown.
 
 **Pin** means a package is held at its version and is not upgraded until the pin is removed (used for databases). When a library is used by a pinned package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of the pinned package rebuilt for the new library, both are upgraded together (the pin is removed briefly and always put back, also on failure); if not, that library is skipped.
 
