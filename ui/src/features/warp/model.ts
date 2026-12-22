@@ -34,6 +34,8 @@ export interface IpSide {
 }
 
 export interface IpCheck {
+  /** Id koneksi yang diuji; null bila tidak ada yang dipilih (hanya jalur langsung yang diperiksa). */
+  source: string | null;
   direct: IpSide;
   proxy: IpSide;
   hidden: boolean;
@@ -65,7 +67,7 @@ export function phase(w: WarpStatus): Phase {
   return w.mode === "proxy" && w.proxy_alive ? "ready" : "dns";
 }
 
-/** Proxy sistem hanya masuk akal bila proxy WARP benar-benar melayani. */
+/** WARP siap dipakai proxy sistem: tersambung, mode proxy, dan portnya melayani. Koneksi lain: lihat isReady di proxyModel. */
 export function canSysproxy(w: WarpStatus): boolean {
   return w.state === "connected" && w.mode === "proxy" && w.proxy_alive;
 }
@@ -84,11 +86,7 @@ export const PHASE_TONE: Record<Phase, "ok" | "warn" | "bad" | "mute" | "info"> 
   ready: "ok",
 };
 
-/** Waktu uji IP dalam detik lalu; nilai di masa depan dianggap 0. */
-export function ageSeconds(at: number, nowMs: number): number {
-  return Math.max(0, Math.floor(nowMs / 1000 - at));
-}
-
+/** Baris `lab warp app status`. `uses_warp` = memakai proxy dari panel, lewat koneksi apa pun (nama lama dipertahankan). */
 export interface AppProxy {
   id: string;
   name: string;
@@ -104,24 +102,6 @@ export interface AppProxy {
   kind?: "compose";
   external?: boolean;
   services?: string[];
-}
-
-export type AppMode = "warp" | "other" | "direct" | "unavailable";
-
-/** Cara aplikasi keluar sekarang. `other` = proxy milik pengguna sendiri (disimpan dan dikembalikan saat WARP dimatikan untuk aplikasi itu). */
-export function appMode(a: AppProxy): AppMode {
-  if (!a.available) return "unavailable";
-  if (a.uses_warp) return "warp";
-  return a.other ? "other" : "direct";
-}
-
-/** Alasan sakelar tidak bisa dinyalakan, atau "" bila boleh. Mematikan selalu boleh. */
-export function appBlockReason(a: AppProxy, w: Pick<WarpStatus, "proxy_alive">): "unavailable" | "nowarp" | "unreachable" | "" {
-  if (!a.available) return "unavailable";
-  if (a.uses_warp) return "";
-  if (!w.proxy_alive) return "nowarp";
-  if (a.reachable === false) return "unreachable";
-  return "";
 }
 
 /** Berapa lama pemberitahuan "sempat mati, mulai ulang browser" ditampilkan setelah proxy sistem menyala lagi. */

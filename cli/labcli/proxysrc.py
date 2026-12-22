@@ -104,7 +104,7 @@ def check_cred(v, what):
 
 
 def mask_ip(ip):
-    """Sama dengan kartu WARP: IPv4 a.b.*.*, IPv6 dua grup pertama. (Bentuk lama, 6 huruf depan + 4 belakang, membiarkan IP pendek tampil utuh.)"""
+    """Samaran yang sama di semua kartu (warp.mask_ip): IPv4 a.b.*.*, IPv6 dua grup pertama. (Bentuk lama, 6 huruf depan + 4 belakang, membiarkan IP pendek tampil utuh.)"""
     return _mask(ip) or "(kosong)"
 
 
@@ -112,6 +112,7 @@ def mask_ip(ip):
 
 
 def load():
+    """active: id sumber yang dipilih, atau None = sengaja tidak ada yang dipilih. Registry lama tanpa kolom itu berarti "warp"."""
     try:
         d = json.loads(REG.read_text())
         if isinstance(d, dict) and isinstance(d.get("sources"), dict):
@@ -481,12 +482,36 @@ def stop_source(sid, run=None):
     return "dihentikan"
 
 
+CARRIES = "proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya"
+
+
+def sysproxy_rows():
+    from labcli import warp
+
+    return warp.sysproxy_info()["services"]
+
+
+def clear_active():
+    """Tidak ada koneksi yang dipilih. Rencana nyala ulang penjaga ikut dibatalkan supaya proxy sistem tidak menyala lagi tanpa koneksi."""
+    from labcli import warp
+
+    reg = load()
+    reg["active"] = None
+    save(reg)
+    warp.sysproxy_off()
+
+
 def remove_source(sid, run=None):
+    """Hapus sumber, juga yang sedang dipilih (lalu tidak ada yang dipilih). Ditolak selama proxy sistem memakainya: IP rumah tidak boleh terbuka diam-diam."""
     reg = load()
     if sid not in reg["sources"]:
         raise SourceError(f"sumber '{sid}' tidak ada")
-    if reg["active"] == sid:
-        raise SourceError("sumber ini sedang aktif; pilih sumber lain dulu")
+    chosen = active_id(reg) == sid
+    if any(r["enabled"] and (chosen or r["port"] == reg["sources"][sid]["port"]) for r in sysproxy_rows()):
+        raise SourceError(CARRIES)
+    if chosen:
+        clear_active()
+        reg = load()
     bootout(sid, run, remove_plist=True)
     for f in (SECRETS / sid, DIR / f"gost-{sid}.json", DIR / f"known_hosts-{sid}"):
         f.unlink(missing_ok=True)
@@ -514,7 +539,10 @@ def use_source(sid, info=None):
 
 
 def active_id(reg=None):
-    return (reg or load()).get("active", "warp")
+    """Id koneksi yang dipilih, atau None. Id yang sumbernya sudah tidak ada juga berarti None, bukan kembali ke WARP."""
+    reg = reg or load()
+    sid = reg.get("active", "warp")
+    return sid if sid == "warp" or sid in reg["sources"] else None
 
 
 def egress_ip(port, run=None, tor=False):
@@ -567,9 +595,13 @@ def describe(sid, s, info=None):
 def status(info=None):
     info = info or warp_info()
     reg = load()
-    out = [describe("warp", None, info)] + [describe(i, s, info) for i, s in sorted(reg["sources"].items())]
+    has_warp = bool(info.get("installed", True))  # WARP hanya koneksi biasa: tampil bila terpasang
+    active = active_id(reg)
+    if active == "warp" and not has_warp:
+        active = None
+    out = ([describe("warp", None, info)] if has_warp else []) + [describe(i, s, info) for i, s in sorted(reg["sources"].items())]
     pending = [{"id": i, "host": p["host"], "ssh_port": p["ssh_port"]} for i, p in sorted(load_pending().items())]
-    return {"active": active_id(reg), "sources": out, "pending": pending}
+    return {"active": active, "sources": out, "pending": pending}
 
 
 def install_tool(kind, run=None):
@@ -656,6 +688,8 @@ def egress_cmd(a):
             print("OK:", stop_source(a.id))
         elif a.pact == "remove":
             print("OK:", remove_source(a.id))
+            if active_id() is None:
+                print("OK: tidak ada koneksi yang dipilih")
         elif a.pact == "use":
             print("OK: sumber aktif =", use_source(a.id))
             from labcli import warp as W

@@ -469,7 +469,7 @@ def set_panel_origins(origins):
 
 
 def refresh_proxy_bypass():
-    """Bila proxy sistem (WARP) sedang menyala, perbarui daftar bypass agar akhiran baru tidak ikut diproxy."""
+    """Bila proxy sistem sedang menyala, perbarui daftar bypass agar akhiran baru tidak ikut diproxy."""
     try:
         from labcli import warp
 

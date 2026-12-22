@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { errText, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
-import { Alert, ConfirmDialog, Field, State } from "../../ui";
+import { Alert, Field, State } from "../../ui";
+import CancelSetup from "./CancelSetup";
 import { CopyBlock } from "./CopyBlock";
 import { hasResult, vpsProblem, type EgressStatus, type VpsForm, type VpsPending, type VpsScript } from "./egressModel";
 
@@ -146,17 +147,7 @@ export default function VpsWizard({ resume, taken, onPrepared, onSaved, onClose 
         </form>
       )}
       {discard && (
-        <ConfirmDialog
-          title={t("vps.discard.title", { id: prepared })}
-          body={<p>{t("vps.discard.body")}</p>}
-          word={prepared}
-          verb={t("vps.discard")}
-          onClose={() => setDiscard(false)}
-          onConfirm={async () => {
-            await post(`/api/egress-vps/${prepared}/cancel`, {});
-            onClose();
-          }}
-        />
+        <CancelSetup id={prepared} onClose={() => setDiscard(false)} onDone={onClose} />
       )}
     </div>
   );

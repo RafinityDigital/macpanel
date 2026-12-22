@@ -309,6 +309,7 @@ const dev: Record<string, string> = {
   "dev.search.l.sistem-disk": "Space and memory",
   "dev.search.h.sistem-disk": "System: clean caches, measure disk, RAM",
   "dev.search.h.sistem-dns": "System: .{tld} domains",
+  "dev.search.h.sistem-proxy": "System: exit IP, connections, encrypted DNS",
   "dev.search.h.sistem-tailscale": "System: install, connect, stop, disconnect",
   "dev.search.l.sistem-docker": "Docker (system)",
   "dev.search.l.sistem-uninstall": "Uninstall panel",

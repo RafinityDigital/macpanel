@@ -1255,7 +1255,24 @@ html { text-size-adjust: 100%; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
 
-/* Sumber proxy: fakta tunnel dan panduan VPS. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
+/* Sistem > Proxy. Satu baris besar menjawab "lewat mana saya keluar"; sakelarnya di sebelahnya, turun ke bawah di layar sempit. */
+.px-now { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.px-exit { display: grid; gap: var(--s1); min-width: 0; flex: 1 1 260px; }
+.px-line { font-size: var(--t-l); font-weight: 700; overflow-wrap: anywhere; }
+.px-switch { display: flex; align-items: center; gap: var(--s3); min-height: 44px; font-weight: 600; }
+.px-more summary { cursor: pointer; padding: 11px 0; line-height: 22px; font-weight: 600; font-size: var(--t-s); }
+.px-app { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+.px-conns { list-style: none; margin: 0; padding: 0; }
+.px-conn { padding: var(--s3) 0; border-top: 1px solid var(--line-soft); }
+.px-conn:first-child { border-top: 0; padding-top: 0; }
+.px-conn-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+.px-conn-id { display: grid; gap: var(--s1); min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
+.px-toggle svg { transition: transform .15s; } .px-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+.px-detail { padding: var(--s3) 0 0; }
+.px-add { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+@media (max-width: 480px) { .px-switch { flex: 1 1 100%; justify-content: space-between; } .px-conn-act { flex: 1 1 100%; } .px-conn-act .btn { flex: 1 1 0; } }
+@media (prefers-reduced-motion: reduce) { .px-toggle svg { transition: none; } }
+/* Koneksi: fakta tunnel dan panduan VPS. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
 .px-facts { flex: 1 1 100%; display: grid; gap: var(--s2); padding-top: var(--s2); }
 .px-facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
 .px-facts dt { font-size: var(--t-s); color: var(--muted); }

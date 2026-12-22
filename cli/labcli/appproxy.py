@@ -1,11 +1,12 @@
-"""Proxy WARP untuk aplikasi Docker di katalog (mulai dari ScopeWeaver).
+"""Proxy koneksi aktif untuk aplikasi Docker di katalog (mulai dari ScopeWeaver).
 
 ScopeWeaver SENGAJA mengabaikan HTTP_PROXY dari lingkungan; ia punya pengaturan sendiri, "global egress proxy" untuk semua lalu lintas ke target
 ("so no host leaks the real source IP"), disimpan di tabel `settings` PostgreSQL-nya dan dibaca saat start. Karena itu proxy diatur dengan
 menulis satu baris itu lalu merestart container aplikasi, bukan lewat variabel lingkungan.
 
 Keamanan: nilai yang boleh ditulis hanya `socks5://host.docker.internal:<port>` atau kosong (regex ketat), dan SQL-nya tetap, jadi tidak ada
-ruang injeksi. Tanpa shell dari string. Proxy hanya dinyalakan bila WARP tersambung dalam mode proxy.
+ruang injeksi. Tanpa shell dari string. Proxy hanya dinyalakan bila koneksi aktif melayani.
+Nama `uses_warp` dan berkas `warp-apps.json` dipertahankan demi kompatibilitas; artinya "memakai proxy dari panel", lewat koneksi apa pun.
 """
 
 import json
@@ -18,7 +19,7 @@ from urllib.parse import urlsplit
 from labcli import docker as dkr
 from labcli import dockerapps as da
 from labcli.core import HOME
-from labcli.warp import PROXY_PORT, WarpError, egress_info
+from labcli.warp import PROXY_PORT, WarpError, egress_info, not_serving, panel_port
 
 STATE = HOME / ".config" / "macminiops" / "warp-apps.json"
 VAL_RE = re.compile(r"socks5://host\.docker\.internal:[0-9]{2,5}")  # selalu dipakai dengan fullmatch: `$` juga cocok sebelum newline akhir
@@ -28,6 +29,11 @@ ENV_RE = re.compile(r"^([A-Z_]+)=(.*)$")
 
 def our_value(port=PROXY_PORT):
     return f"socks5://host.docker.internal:{int(port)}"
+
+
+def is_ours(value):
+    """Nilai buatan panel, juga bila koneksi aktif sudah berganti sejak aplikasi dinyalakan."""
+    return bool(value and VAL_RE.fullmatch(value)) and panel_port(int(value.rsplit(":", 1)[1]))
 
 
 def spec(m):
@@ -130,7 +136,7 @@ def write_value(m, pg, value, restoring=False):
 
 
 def reachable(pg, port=PROXY_PORT):
-    """Dari jaringan container: apakah proxy WARP di Mac terjangkau lewat host.docker.internal."""
+    """Dari jaringan container: apakah proxy lokal di Mac terjangkau lewat host.docker.internal."""
     img = _dk(["inspect", pg, "--format", "{{.Config.Image}}"]).stdout.strip()
     if not img:
         return False
@@ -175,7 +181,7 @@ def app_status(m, probe=True):
         return base
     mk = mask(value)
     info = egress_info()
-    base.update(available=True, value=mk["shown"], login=mk["login"], uses_warp=value == our_value(info["proxy_port"]), other=bool(value) and value != our_value(info["proxy_port"]))
+    base.update(available=True, value=mk["shown"], login=mk["login"], uses_warp=is_ours(value), other=bool(value) and not is_ours(value))
     if probe and info["proxy_alive"]:
         base["reachable"] = reachable(pg, info["proxy_port"])
     return base
@@ -226,17 +232,17 @@ def app_set(app_id, on):
     state = load_state()
     if on:
         if not info["proxy_alive"]:
-            raise WarpError("proxy WARP belum melayani (sambungkan WARP dalam mode proxy dulu)")
+            raise WarpError(not_serving(info))
         if not reachable(pg, info["proxy_port"]):
-            raise WarpError("proxy WARP tidak terjangkau dari dalam container (host.docker.internal)")
+            raise WarpError("proxy tidak terjangkau dari dalam container (host.docker.internal)")
         if value == ours:
             return "sudah menyala"
-        if value:
+        if value and not is_ours(value):
             state[app_id] = {"prev": value}  # proxy milik pengguna sendiri: simpan, kembalikan saat dimatikan
             save_state(state)
         write_value(m, pg, ours)
     else:
-        if value != ours:
+        if not is_ours(value):
             return "tidak ada yang perlu dikembalikan"  # bukan proxy kita: jangan disentuh
         write_value(m, pg, restore_value(state.get(app_id)), restoring=True)
         state.pop(app_id, None)

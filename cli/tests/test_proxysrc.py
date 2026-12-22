@@ -267,17 +267,64 @@ def test_use_requires_a_listening_source(env, monkeypatch):
         P.use_source("nope", {"proxy_port": 40000})
 
 
-def test_remove_refuses_active_source_and_cleans_secrets(env, monkeypatch):
+def _chosen(monkeypatch, sid="kantor"):
     P.add_source("kantor", "custom", {"scheme": "http", "host": "h.example", "up_port": 1, "user": "u"}, secret="pw-1")
     monkeypatch.setattr(P, "bootout", lambda *a, **k: None)
-    reg = P.load()
-    reg["active"] = "kantor"
-    P.save(reg)
-    with pytest.raises(P.SourceError, match="sedang aktif"):
+    P.save({**P.load(), "active": sid})
+
+
+def test_removing_the_chosen_source_is_refused_while_the_system_proxy_is_on(env, monkeypatch, err_code):
+    _chosen(monkeypatch)
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": True, "port": 40200}])
+    with pytest.raises(P.SourceError) as e:
         P.remove_source("kantor")
-    reg["active"] = "warp"
-    P.save(reg)
-    assert P.remove_source("kantor") == "dihapus" and not (P.SECRETS / "kantor").exists() and "kantor" not in P.load()["sources"]
+    assert err_code(str(e.value))[0] == "err.vps.source_carries_proxy"
+    assert P.active_id() == "kantor" and (P.SECRETS / "kantor").exists(), "yang ditolak tidak boleh berubah sedikit pun"
+
+
+def test_a_source_the_system_proxy_still_points_at_is_refused_even_when_not_chosen(env, monkeypatch):
+    _chosen(monkeypatch, "warp")
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": True, "port": 40200}])
+    with pytest.raises(P.SourceError, match="masih menyala"):
+        P.remove_source("kantor")
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": True, "port": 40000}])
+    assert P.remove_source("kantor") == "dihapus" and P.active_id() == "warp", "proxy sistem lewat koneksi lain bukan halangan"
+
+
+def test_removing_the_chosen_source_leaves_nothing_chosen_and_cancels_the_guard_plan(env, monkeypatch, capsys):
+    from labcli import cli
+    from labcli import warp as W
+
+    _chosen(monkeypatch)
+    W.save_state({"services": {}, "guard": {"auto_off": {"at": 1.0}}, "last_off": {"off_at": 1.0}})
+    assert P.egress_cmd(cli.build_parser().parse_args(["egress", "remove", "kantor"])) == 0
+    assert "tidak ada koneksi yang dipilih" in capsys.readouterr().out
+    assert json.loads(P.REG.read_text()) == {"active": None, "sources": {}} and not (P.SECRETS / "kantor").exists()
+    assert P.active_id() is None and P.status({"proxy_port": 40000, "installed": True})["active"] is None, "tidak boleh kembali ke WARP diam-diam"
+    assert W.load_state() == {"services": {}}
+
+
+def test_registry_without_the_active_field_still_means_warp(env):
+    P.DIR.mkdir(parents=True, exist_ok=True)
+    P.REG.write_text('{"sources": {}}')
+    assert P.active_id() == "warp"
+    P.save({"active": "sudah-hilang", "sources": {}})
+    assert P.active_id() is None
+
+
+def test_warp_is_listed_only_when_installed(env):
+    ids = lambda s: [x["id"] for x in s["sources"]]  # noqa: E731
+    on, off = P.status({"proxy_port": 40000, "installed": True}), P.status({"proxy_port": 40000, "installed": False})
+    assert ids(on) == ["warp"] and on["active"] == "warp"
+    assert ids(off) == [] and off["active"] is None
+
+
+def test_every_port_the_panel_hands_out_is_recognised_as_its_own():
+    from labcli import warp as W
+
+    for base in P.BASE_PORT.values():
+        assert W.panel_port(base) and W.panel_port(base + 89)
+    assert W.panel_port(W.PROXY_PORT) and not W.panel_port(3128)
 
 
 def test_warp_cannot_be_started_stopped_or_removed_here(env):

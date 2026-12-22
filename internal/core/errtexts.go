@@ -505,7 +505,7 @@ var ErrTexts = []ErrText{
 	// Penolakan dari CLI lab (update.py formula_plan): sampai ke UI lewat galat rencana dan keluaran job.
 	{"err.updates.lib_pinned_unpin_first", "{name} di-pin: lepas pin dulu di halaman Pembaruan bila memang ingin menaikkan versi mayornya"},
 	{"err.updates.lib_blocked_by_pinned", "upgrade {name} merusak formula ter-pin tanpa versi pengganti: dipakai oleh {users} yang di-pin, belum ada versi yang dibangun ulang"},
-	{"err.warp.warp_managed_warp_card", "WARP diatur lewat kartu WARP"},
+	{"err.warp.warp_managed_warp_card", "WARP diatur lewat rinciannya di kartu Koneksi"},
 	{"err.warp.could_not_read_encrypted", "gagal membaca status DNS terenkripsi"},
 	{"err.warp.could_not_read_warp", "gagal membaca status WARP"},
 	{"err.warp.could_not_read_app", "gagal membaca status proxy aplikasi"},
@@ -538,7 +538,8 @@ var ErrTexts = []ErrText{
 	{"err.vps.fingerprint_mismatch", "sidik jari kunci host TIDAK cocok; sambungan ditolak (kemungkinan salah salin atau ada yang menyadap)"},
 	{"err.vps.source_exists", "sumber '{id}' sudah ada"},
 	{"err.vps.source_missing", "sumber '{id}' tidak ada"},
-	{"err.vps.source_active", "sumber ini sedang aktif; pilih sumber lain dulu"},
+	{"err.vps.source_carries_proxy", "proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya"},
+	{"err.vps.none_chosen", "belum ada koneksi yang dipilih; pilih salah satu dulu"},
 	{"err.vps.source_reserved", "id itu dicadangkan"},
 	{"err.vps.source_name_rule", "id: huruf kecil, angka, '-', 2-20 karakter, diawali huruf"},
 	{"err.vps.invalid_host", "host tidak valid (nama domain atau alamat IPv4)"},

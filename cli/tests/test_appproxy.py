@@ -153,6 +153,22 @@ def test_off_without_ours_never_touches_a_foreign_proxy(env):
     assert f.value == "http://proxy.kantor:8080" and f.restarts == []
 
 
+def test_app_turned_on_under_another_connection_is_still_ours_and_can_be_turned_off(env):
+    """Regresi: sesudah koneksi aktif berganti, aplikasi dianggap memakai 'proxy lain' dan tidak bisa dimatikan dari panel."""
+    f, act, _ = env
+    f.value = "http://proxy.kantor:8080"
+    A.app_set("scopeweaver", True)
+    act["proxy_port"] = 40100
+    s = A.app_status(M, probe=False)
+    assert s["uses_warp"] and not s["other"] and s["reachable"] is None
+    A.app_set("scopeweaver", True)
+    assert f.value.endswith(":40100") and A.load_state()["scopeweaver"]["prev"] == "http://proxy.kantor:8080", "nilai panel sendiri bukan 'proxy lama pengguna'"
+    act.update(proxy_port=0, proxy_alive=False, source=None)
+    with pytest.raises(WarpError, match="belum ada koneksi yang dipilih"):
+        A.app_set("scopeweaver", True)
+    assert A.app_set("scopeweaver", False) == "dimatikan" and f.value == "http://proxy.kantor:8080"
+
+
 def test_off_restores_to_empty_when_there_was_nothing_before(env):
     f, _, _ = env
     A.app_set("scopeweaver", True)

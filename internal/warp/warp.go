@@ -1,4 +1,4 @@
-// Package warp: kartu Cloudflare WARP di panel. Semua tindakan lewat `lab warp` (tanpa sudo, tanpa shell dari string).
+// Package warp: tab Proxy di panel (proxy sistem, koneksi, Cloudflare WARP, DNS terenkripsi). Semua tindakan lewat `lab` (tanpa sudo, tanpa shell dari string).
 //
 // Aturan yang ditegakkan di sini DAN di lab (dua lapis): hanya mode `proxy`, `doh`, `dot`. Mode terowongan penuh (`warp`, `warp+doh`,
 // `warp+dot`, `tunnel_only`) memutus Tailscale di Mac mini ini (terbukti), jadi ditolak sebelum sampai ke lab.
@@ -80,7 +80,7 @@ func SetSysProxy(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	a.Record(w, ss, a.ClientIP(r), "warp_sysproxy", v, a.Mutate([]string{"warp", "sysproxy", v}, ""))
 }
 
-// IPCheck membandingkan IP yang terlihat dunia luar: langsung vs lewat proxy WARP. Alamat dikembalikan sudah disamarkan oleh lab.
+// IPCheck membandingkan IP yang terlihat dunia luar: langsung vs lewat koneksi aktif. Alamat dikembalikan sudah disamarkan oleh lab.
 func IPCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -112,7 +112,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	sudoAction(a, w, r, ss, "install", 900*time.Second)
 }
 
-// Uninstall menghapus WARP lewat penghapus resmi Cloudflare. Proxy sistem dikembalikan lebih dulu.
+// Uninstall menghapus WARP lewat penghapus resmi Cloudflare. Lab menolaknya selama proxy sistem menyala lewat WARP.
 func Uninstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	sudoAction(a, w, r, ss, "uninstall", 180*time.Second)
 }
@@ -121,11 +121,16 @@ func Uninstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 var ProjectRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
 // Apps: aplikasi Docker yang terdeteksi (katalog terpasang + proyek Compose berjalan) dengan status proxy per aplikasi, plus `docker` (jalan atau tidak).
+// `?probe=0` melewati uji jangkauan (yang menjalankan container sementara): cukup untuk mengetahui aplikasi mana yang masih memakai proxy.
 func Apps(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.LabJSON(a, w, []string{"warp", "app", "status"}, 90*time.Second, "gagal membaca status proxy aplikasi")
+	args := []string{"warp", "app", "status"}
+	if r.URL.Query().Get("probe") == "0" {
+		args = append(args, "--no-probe")
+	}
+	core.LabJSON(a, w, args, 90*time.Second, "gagal membaca status proxy aplikasi")
 }
 
-// SetApp menyalakan/mematikan proxy WARP untuk satu aplikasi (menulis setting proxy-nya lalu merestart container aplikasi).
+// SetApp menyalakan/mematikan proxy dari panel untuk satu aplikasi (menulis setting proxy-nya lalu merestart container aplikasi).
 func SetApp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		ID      string `json:"id"`

@@ -125,7 +125,7 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if id == "warp" && act != "use" && act != "test" {
-		core.WriteError(w, 400, "WARP diatur lewat kartu WARP")
+		core.WriteError(w, 400, "WARP diatur lewat rinciannya di kartu Koneksi")
 		return
 	}
 	if act == "test" {

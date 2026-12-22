@@ -13,9 +13,7 @@ import ExtScanCard from "../features/volumes/ExtScanCard";
 import UsageRows from "../features/volumes/UsageRows";
 import type { Volume } from "../features/volumes/model";
 import { parseScans, showInternal, validSel, volsFor, type DiskSel } from "../features/volumes/volscan";
-import DohSection from "../features/warp/DohSection";
-import EgressSection from "../features/warp/EgressSection";
-import WarpSection from "../features/warp/WarpSection";
+import ProxyTab from "../features/warp/ProxyTab";
 import FirewallSection from "../features/firewall/FirewallSection";
 import { protectedReason, type FwStatus } from "../features/firewall/model";
 import TailscaleSection from "../features/tailscale/TailscaleSection";
@@ -46,7 +44,7 @@ export default function System({ sub = "" }: { sub?: string }) {
       <PageHead title={t("nav.system")} desc={t("system.desc")} />
       <Tabs tabs={TABS} value={tab} onChange={setTab} label={t("system.tabs.aria")} />
       <div role="tabpanel" aria-labelledby={`tab-${tab}`} className="tabpanel">
-        {tab === "keamanan" ? <Security /> : tab === "proses" ? <Procs /> : tab === "disk" ? <SpaceMemory /> : tab === "terpasang" ? <InventorySection /> : tab === "dns" ? <Dns /> : tab === "tailscale" ? <TailscaleSection /> : tab === "proxy" ? <><EgressSection /><WarpSection /><DohSection /></> : tab === "uninstall" ? <UninstallGuide /> : <Docker />}
+        {tab === "keamanan" ? <Security /> : tab === "proses" ? <Procs /> : tab === "disk" ? <SpaceMemory /> : tab === "terpasang" ? <InventorySection /> : tab === "dns" ? <Dns /> : tab === "tailscale" ? <TailscaleSection /> : tab === "proxy" ? <ProxyTab /> : tab === "uninstall" ? <UninstallGuide /> : <Docker />}
       </div>
     </>
   );

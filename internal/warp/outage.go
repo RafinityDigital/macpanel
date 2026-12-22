@@ -53,5 +53,5 @@ func Findings(o *Outage) []Finding {
 		return nil
 	}
 	t := o.OffAt.Format("2006-01-02 15:04")
-	return []Finding{{"warp-sysproxy-off", "warn", "Proxy sistem dimatikan penjaga", "sejak " + t + "; aplikasi keluar tanpa WARP (IP asli terlihat)", "warp.autooff", map[string]any{"time": t}}}
+	return []Finding{{"warp-sysproxy-off", "warn", "Proxy sistem dimatikan penjaga", "sejak " + t + "; aplikasi keluar langsung tanpa proxy (IP asli terlihat)", "warp.autooff", map[string]any{"time": t}}}
 }

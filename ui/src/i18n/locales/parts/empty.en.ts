@@ -95,8 +95,8 @@ const m: Record<string, string> = {
   "empty.fw.t": "No firewall rules yet",
   "empty.fw.d": "Add a rule with the form below to block a specific port.",
   "empty.ssd.t": "SSD info not read yet",
-  "empty.dockerOff.t": "Docker is off",
-  "empty.warpApps.t": "No apps detected yet",
+  "empty.connections.t": "No connections yet",
+  "empty.connections.d": "Add a VPS, Tor, Cloudflare WARP or your own proxy to change your exit IP.",
   "empty.bc.t": "Nothing to delete",
   "empty.dp.d": "Add composer.json, package.json or a git repo to the project folder for deploy steps to appear.",
 };

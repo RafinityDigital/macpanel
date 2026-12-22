@@ -73,6 +73,8 @@ def test_status_marks_external_and_proxy_state(env):
     for c in f.items:
         c["Config"]["Env"] = ["HTTP_PROXY=http://host.docker.internal:40000"]
     assert D.status()[0]["uses_warp"]
+    env[1].update(proxy_port=0, proxy_alive=False, source=None)
+    assert D.status()[0]["uses_warp"], "tetap terlihat menyala walau koneksinya sudah berganti atau dihapus"
     f.items[0]["Config"]["Env"] = ["HTTP_PROXY=http://kantor:3128"]
     s = D.status()[0]
     assert s["other"] and not s["uses_warp"] and s["value"] == "", "proxy beragam tidak boleh tampil sebagai nilai tunggal"

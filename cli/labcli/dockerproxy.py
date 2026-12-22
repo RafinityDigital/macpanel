@@ -1,4 +1,4 @@
-"""Proxy WARP untuk proyek Docker Compose apa pun (juga yang tidak dipasang lewat panel).
+"""Proxy koneksi aktif untuk proyek Docker Compose apa pun (juga yang tidak dipasang lewat panel).
 
 Cara kerja: file compose asli TIDAK pernah diubah. Panel membuat satu file tambahan di `~/.config/macminiops/warp-compose/<proyek>.yaml`
 berisi variabel proxy untuk service yang sedang berjalan, lalu menjalankan `docker compose up -d <service>` dengan file asli + file tambahan.
@@ -17,12 +17,12 @@ from pathlib import Path
 
 from labcli import docker as dkr
 from labcli.core import HOME, active_tlds
-from labcli.warp import PROXY_PORT, WarpError, egress_info
+from labcli.warp import PROXY_PORT, WarpError, egress_info, not_serving, panel_port
 
 OVERRIDE_DIR = HOME / ".config" / "macminiops" / "warp-compose"
 PROJ_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,60}")
 SVC_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
-MARK = "# dibuat oleh macpanel (proxy WARP); aman dihapus, pengaturan asli kembali"
+MARK = "# dibuat oleh macpanel (proxy); aman dihapus, pengaturan asli kembali"
 PROXY_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
 LOCAL_NO_PROXY = ("localhost", "127.0.0.1", "::1", "host.docker.internal", *(f".{t}" for t in active_tlds()), "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")
 
@@ -33,6 +33,12 @@ def http_url(port=PROXY_PORT):
 
 def socks_url(port=PROXY_PORT):
     return f"socks5h://host.docker.internal:{int(port)}"
+
+
+def is_ours(url):
+    """HTTP_PROXY buatan panel, juga bila koneksi aktif sudah berganti sejak proyek dinyalakan."""
+    m = re.fullmatch(r"http://host\.docker\.internal:(\d{2,5})", url or "")
+    return bool(m) and panel_port(int(m[1]))
 
 
 def _dk(args, timeout=30):
@@ -136,7 +142,7 @@ def compose_args(p, override=None):
 
 
 def reachable(items=None, port=PROXY_PORT):
-    """Apakah proxy WARP di Mac terjangkau dari jaringan container. None = tidak bisa diuji (tidak ada image yang punya bash/nc)."""
+    """Apakah proxy lokal di Mac terjangkau dari jaringan container. None = tidak bisa diuji (tidak ada image yang punya bash/nc)."""
     seen = []
     for c in (inspect_all() if items is None else items)[:6]:
         img = (c.get("Config") or {}).get("Image", "")
@@ -158,7 +164,6 @@ def status(exclude=(), probe=True):
     items = inspect_all()
     ps = projects(items)
     info = egress_info()
-    ours = http_url(info["proxy_port"])
     reach = reachable(items, info["proxy_port"]) if probe and info["proxy_alive"] and ps else None
     res = []
     for name, p in sorted(ps.items()):
@@ -171,7 +176,7 @@ def status(exclude=(), probe=True):
         reason = "" if run else "tidak ada container yang berjalan"
         if run and (wd is None or not files or None in files):
             reason = "berkas compose tidak terbaca atau di luar home"
-        uses = cur == ours
+        uses = is_ours(cur)
         base.update(available=not reason, reason=reason, uses_warp=uses, other=bool(cur) and not uses, value=cur if cur != "beragam" else "", login=False, reachable=reach)
         res.append(base)
     return res
@@ -190,9 +195,9 @@ def set_project(name, on):
     ov = override_path(name)
     if on:
         if not info["proxy_alive"]:
-            raise WarpError("proxy WARP belum melayani (sambungkan WARP dalam mode proxy dulu)")
+            raise WarpError(not_serving(info))
         if reachable(None, info["proxy_port"]) is False:
-            raise WarpError("proxy WARP tidak terjangkau dari dalam container (host.docker.internal)")
+            raise WarpError("proxy tidak terjangkau dari dalam container (host.docker.internal)")
         if proxy_env_of(p) == http_url(info["proxy_port"]) and ov.exists():
             return "sudah menyala"
         OVERRIDE_DIR.mkdir(parents=True, exist_ok=True)

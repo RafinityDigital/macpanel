@@ -1,0 +1,27 @@
+import { useState } from "react";
+import { errText } from "../../api";
+
+export type Note = { tone: "ok" | "bad"; text: string } | null;
+
+/** Satu aksi pada satu waktu untuk satu kartu: tombol terkunci selama berjalan, lalu data dimuat ulang dan hasilnya tampil. */
+export function useAct(reload: () => Promise<unknown>) {
+  const [busy, setBusy] = useState("");
+  const [note, setNote] = useState<Note>(null);
+  /** true bila berhasil. okText kosong = tanpa pesan (hasilnya sudah terlihat di kartu). */
+  const act = async (key: string, run: () => Promise<unknown>, okText = ""): Promise<boolean> => {
+    setBusy(key);
+    setNote(null);
+    try {
+      await run();
+      await reload();
+      if (okText) setNote({ tone: "ok", text: okText });
+      return true;
+    } catch (e) {
+      setNote({ tone: "bad", text: errText(e) });
+      return false;
+    } finally {
+      setBusy("");
+    }
+  };
+  return { busy, note, setNote, act };
+}

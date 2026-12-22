@@ -9,8 +9,15 @@ let status: { active: string; sources: Record<string, unknown>[]; pending: unkno
 const posts: { path: string; body: unknown }[] = [];
 let fail: Record<string, string> = {};
 let onFinish = () => {};
+const warp = { installed: true, cli: true, registered: true, state: "disconnected", mode: "proxy", mode_raw: "", mode_safe: true, proxy_alive: false, safe_modes: ["proxy"], proxy_url: "", sysproxy: { enabled: false, services: [], guard: false, bypass: [] } };
 vi.mock("../../api", () => ({
-  get: async (p: string) => (p === "/api/egress" ? status : { id: "vps-sg", host: "vps.example", ssh_port: 22, user: "macpanel-proxy", setup: "PERINTAH-SIAP", undo: "PERINTAH-BATAL" }),
+  get: async (p: string) => {
+    if (p === "/api/egress") return status;
+    if (p === "/api/warp") return warp;
+    if (p.startsWith("/api/warp/apps")) return { apps: [] };
+    if (p === "/api/doh") return new Promise(() => {}); // kartu Perlindungan tidak diuji di sini
+    return { id: "vps-sg", host: "vps.example", ssh_port: 22, user: "macpanel-proxy", setup: "PERINTAH-SIAP", undo: "PERINTAH-BATAL" };
+  },
   post: async (path: string, body: unknown) => {
     posts.push({ path, body });
     if (path.endsWith("/finish")) onFinish();
@@ -21,17 +28,17 @@ vi.mock("../../api", () => ({
   fmtTime: (n: number) => `jam-${n}`,
 }));
 
-import EgressSection from "./EgressSection";
+import ProxyTab from "./ProxyTab";
 
 const btn = (re: RegExp) => screen.getByRole("button", { name: re }) as HTMLButtonElement;
 const start = async () => {
-  render(<EgressSection />);
-  fireEvent.click(await screen.findByRole("button", { name: /^(Tambah sumber|Add source)$/ }));
+  render(<ProxyTab />);
+  fireEvent.click(await screen.findByRole("button", { name: /^(Tambah koneksi|Add connection)$/ }));
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "ssh" } });
 };
 const address = async () => {
   await start();
-  fireEvent.change(screen.getByLabelText(/^(Nama sumber|Source name)$/), { target: { value: "vps-sg" } });
+  fireEvent.change(screen.getByLabelText(/^(Nama koneksi|Connection name)$/), { target: { value: "vps-sg" } });
   fireEvent.change(screen.getByLabelText(/^(Alamat host|Host address)$/), { target: { value: "vps.example" } });
   fireEvent.click(btn(/Buat kunci|Create key/));
   await screen.findByText("PERINTAH-SIAP");
@@ -59,7 +66,7 @@ describe("panduan VPS", () => {
     fireEvent.click(go);
     await waitFor(() => expect(posts[1]).toEqual({ path: "/api/egress-vps/vps-sg/finish", body: { result: LINE } }));
     await waitFor(() => expect(screen.queryByText("PERINTAH-SIAP")).toBeNull());
-    expect(screen.getByRole("status").textContent).toContain("vps-sg");
+    expect(screen.getByText(/^vps-sg (tersambung|is connected)/)).toBeTruthy();
   });
 
   it("sidik jari berbeda: panduan tetap terbuka dengan alasannya dan tempelannya", async () => {
@@ -94,7 +101,7 @@ describe("panduan VPS", () => {
 
   it("penyiapan yang belum selesai bisa dilanjutkan", async () => {
     status.pending = [{ id: "vps-sg", host: "vps.example", ssh_port: 22 }];
-    render(<EgressSection />);
+    render(<ProxyTab />);
     fireEvent.click(await screen.findByRole("button", { name: /^(Lanjutkan|Continue)$/ }));
     expect(await screen.findByText("PERINTAH-SIAP")).toBeTruthy();
     expect(posts).toEqual([]);
@@ -102,7 +109,8 @@ describe("panduan VPS", () => {
 
   it("kartu: waktu putus perkiraan ditandai, akses internal terbuka diberi penjelasan", async () => {
     status.sources = [{ ...vps, last_down: 5, down_approx: true, check: { via: "203.0.*.*", country: "SG", ms: 42, at: T, internal: { loopback: "open", metadata: "blocked" } } }];
-    render(<EgressSection />);
+    render(<ProxyTab />);
+    fireEvent.click(await screen.findByRole("button", { name: /^(Rincian|Details for) vps$/ }));
     expect(await screen.findByText(/^(sebelum|before) jam-5$/)).toBeTruthy();
     expect(screen.getByText(/^(Singapura|Singapore)$/)).toBeTruthy();
     expect(screen.getByText(/^(Terbuka|Open)$/)).toBeTruthy();
@@ -111,8 +119,9 @@ describe("panduan VPS", () => {
 
   it("menghapus sumber dari panduan menyertakan perintah pembatalan untuk VPS", async () => {
     status = { active: "warp", sources: [{ ...vps, id: "vps-sg", managed: true }], pending: [] };
-    render(<EgressSection />);
-    fireEvent.click(await screen.findByRole("button", { name: /Hapus sumber|Remove source/ }));
+    render(<ProxyTab />);
+    fireEvent.click(await screen.findByRole("button", { name: /^(Rincian|Details for) vps-sg$/ }));
+    fireEvent.click(btn(/^(Hapus|Remove) vps-sg$/));
     expect(await screen.findByText("PERINTAH-BATAL")).toBeTruthy();
   });
 });

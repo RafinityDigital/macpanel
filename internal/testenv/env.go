@@ -59,7 +59,7 @@ const fakeWarp = `case "$1 $2" in
 "egress vps") case "$3" in script) printf '{"id":"%s","host":"vps.example","ssh_port":22,"user":"macpanel-proxy","setup":"ssh-ed25519 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA key=x %s","undo":"batal"}' "$4" "$7";; *) echo "OK $3 $4";; esac;;
 "egress add"|"egress start"|"egress stop"|"egress remove"|"egress use"|"egress install-tool") echo "OK $2 $3 pw=$line";;
 "warp app") case "$3" in status) printf '{"apps":[{"id":"scopeweaver","name":"ScopeWeaver","state":"running","supported":true,"available":true,"reason":"","uses_warp":false,"other":false,"value":"","login":false,"reachable":true}]}';; *) echo "OK: $3 $4";; esac;;
-"warp ip") printf '{"direct":{"ip":"109.123.*.*","colo":"SIN","warp":"off","error":""},"proxy":{"ip":"104.28.*.*","colo":"SIN","warp":"on","error":""},"hidden":true,"at":1700000000}';;
+"warp ip") printf '{"source":"warp","direct":{"ip":"109.123.*.*","colo":"SIN","warp":"off","error":""},"proxy":{"ip":"104.28.*.*","colo":"SIN","warp":"on","error":""},"hidden":true,"at":1700000000}';;
 "firewall install") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK terpasang";;
 "warp install"|"warp uninstall") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "doh status") printf '{"installed":true,"enabled":false,"provider":"","providers":["cloudflare","quad9","google"],"agent":false,"guard":false,"snippet":false,"upstream_ok":false,"system_ok":false,"services":[{"name":"Wi-Fi","dns":[],"ours":false}]}';;

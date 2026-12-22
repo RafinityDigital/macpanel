@@ -95,8 +95,8 @@ const m: Record<string, string> = {
   "empty.fw.t": "Belum ada aturan firewall",
   "empty.fw.d": "Tambahkan aturan lewat formulir di bawah untuk memblokir port tertentu.",
   "empty.ssd.t": "Info SSD belum terbaca",
-  "empty.dockerOff.t": "Docker tidak berjalan",
-  "empty.warpApps.t": "Belum ada aplikasi terdeteksi",
+  "empty.connections.t": "Belum ada koneksi",
+  "empty.connections.d": "Tambahkan VPS, Tor, Cloudflare WARP, atau proxy Anda sendiri untuk mengganti IP keluar.",
   "empty.bc.t": "Tidak ada yang perlu dihapus",
   "empty.dp.d": "Tambahkan composer.json, package.json, atau repo git di folder proyek agar langkah deploy muncul.",
 };

@@ -38,6 +38,7 @@ export const PAGES: Item[] = [
   page("p-sistem-disk", "#/sistem/disk", () => t("dev.search.l.sistem-disk"), () => t("dev.search.h.sistem-disk"), "disk ssd bersihkan clean cache sampah ram memori optimasi lega space storage memory free up junk"),
   page("p-sistem-dns", "#/sistem/dns", () => "DNS", () => t("dev.search.h.sistem-dns"), "dnsmasq resolver wildcard lab"),
   page("p-sistem-tailscale", "#/sistem/tailscale", () => "Tailscale", () => t("dev.search.h.sistem-tailscale"), "vpn tailnet install stop start uninstall login ip"),
+  page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi vps ssh tor warp cloudflare doh dns terenkripsi exit connection encrypted hide"),
   page("p-sistem-docker", "#/sistem/docker", () => t("dev.search.l.sistem-docker"), () => t("nav.system"), "colima engine"),
   page("p-sistem-uninstall", "#/sistem/uninstall", () => t("dev.search.l.sistem-uninstall"), () => t("dev.search.h.sistem-uninstall"), "hapus lepas copot remove"),
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),

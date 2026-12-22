@@ -217,6 +217,29 @@ func TestEgressStatusPassesThrough(t *testing.T) {
 	}
 }
 
+func TestEgressStatusKeepsNothingChosenAsNull(t *testing.T) {
+	o := testenv.NewOpsEnv(t, `printf '{"active":null,"sources":[],"pending":[]}'`)
+	if c, b := o.GetJSON("/api/egress"); c != 200 || !strings.Contains(b, `"active":null`) {
+		t.Fatalf("tidak ada yang dipilih harus sampai sebagai null: %d %s", c, b)
+	}
+}
+
+func TestAppsProbeCanBeSkipped(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	o.GetJSON("/api/warp/apps?probe=0")
+	if !strings.Contains(o.Calls(), "CALL:[warp][app][status][--no-probe]") {
+		t.Fatalf("probe=0 harus melewati uji container: %s", o.Calls())
+	}
+}
+
+func TestEgressRemoveRefusalReachesTheUser(t *testing.T) {
+	o := testenv.NewOpsEnv(t, `echo "lab: proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya" >&2; exit 2`)
+	o.Stepup()
+	if c, b := o.Post("/api/egress/tor/remove", `{}`); c == 200 || !strings.Contains(b, "matikan proxy sistem dulu") {
+		t.Fatalf("alasan penolakan harus sampai ke pengguna: %d %s", c, b)
+	}
+}
+
 func TestEgressMutationsNeedStepUp(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	before := o.Calls()

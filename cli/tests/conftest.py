@@ -84,6 +84,20 @@ def _isolate_proxy_registry(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_system_proxy(tmp_path, monkeypatch):
+    """Menghapus koneksi bisa sampai ke sysproxy_off(): tes tidak boleh menyentuh networksetup, launchctl, atau catatan proxy sistem mesin ini."""
+    import subprocess
+
+    from labcli import warp
+
+    monkeypatch.setattr(warp, "STATE", tmp_path / "wp" / "state.json")
+    monkeypatch.setattr(warp, "PLIST", tmp_path / "wp" / "guard.plist")
+    monkeypatch.setattr(warp, "LOG", tmp_path / "wp" / "guard.log")
+    monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes"))
+    monkeypatch.setattr(warp, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+
+
+@pytest.fixture(autouse=True)
 def _isolate_catalog(tmp_path, monkeypatch):
     """Tes tidak boleh membaca atau menulis sumber katalog Docker milik mesin ini."""
     from labcli import catalogsrc

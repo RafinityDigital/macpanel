@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageSeconds, BACK_ON_NOTICE_S, ipVerdict, IP_VERDICT_TONE, recentOutage, appBlockReason, appMode, canSysproxy, foreignServices, phase, type AppProxy, type WarpStatus } from "./model";
+import { BACK_ON_NOTICE_S, ipVerdict, IP_VERDICT_TONE, recentOutage, canSysproxy, foreignServices, phase, type WarpStatus } from "./model";
 
 const base: WarpStatus = {
   installed: true, cli: true, registered: true, state: "connected", reason: "", mode: "proxy", mode_raw: "WarpProxy on port 40000", mode_safe: true,
@@ -48,37 +48,6 @@ describe("foreignServices", () => {
   });
 });
 
-describe("ageSeconds", () => {
-  it("tidak negatif", () => {
-    expect(ageSeconds(100, 160_000)).toBe(60);
-    expect(ageSeconds(200, 100_000)).toBe(0);
-  });
-});
-
-const app = (o: Partial<AppProxy>): AppProxy => ({ id: "scopeweaver", name: "ScopeWeaver", state: "running", supported: true, available: true, reason: "", uses_warp: false, other: false, value: "", login: false, reachable: true, ...o });
-
-describe("appMode", () => {
-  it("membedakan WARP, proxy lain, langsung, dan tidak tersedia", () => {
-    expect(appMode(app({}))).toBe("direct");
-    expect(appMode(app({ uses_warp: true }))).toBe("warp");
-    expect(appMode(app({ other: true, value: "http://p:1" }))).toBe("other");
-    expect(appMode(app({ available: false }))).toBe("unavailable");
-  });
-});
-
-describe("appBlockReason", () => {
-  it("menyalakan butuh proxy WARP hidup dan container yang bisa menjangkaunya", () => {
-    expect(appBlockReason(app({}), { proxy_alive: true })).toBe("");
-    expect(appBlockReason(app({}), { proxy_alive: false })).toBe("nowarp");
-    expect(appBlockReason(app({ reachable: false }), { proxy_alive: true })).toBe("unreachable");
-    expect(appBlockReason(app({ available: false }), { proxy_alive: true })).toBe("unavailable");
-  });
-  it("mematikan tidak pernah diblokir oleh keadaan WARP", () => {
-    expect(appBlockReason(app({ uses_warp: true }), { proxy_alive: false })).toBe("");
-    expect(appBlockReason(app({ uses_warp: true, reachable: false }), { proxy_alive: false })).toBe("");
-  });
-});
-
 describe("pemberitahuan proxy sistem sempat mati", () => {
   const sp = (enabled: boolean, last_off: WarpStatus["sysproxy"]["last_off"]) => ({ ...base.sysproxy, enabled, last_off });
   const OFF = 1_000_000, ON = OFF + 3600;
@@ -107,7 +76,7 @@ describe("pemberitahuan proxy sistem sempat mati", () => {
 
 describe("ipVerdict", () => {
   const side = (ip: string, error = "") => ({ ip, colo: "", warp: "", error });
-  const base = { at: 0, hidden: false };
+  const base = { source: "warp", at: 0, hidden: false };
   it("jalur gagal = tidak bisa dipastikan (regresi: dulu tampil merah 'tidak tersembunyi')", () => {
     expect(ipVerdict({ ...base, direct: side("109.123.*.*"), proxy: side("", "waktu habis (curl 28)") })).toBe("unknown");
     expect(ipVerdict({ ...base, unknown: true, direct: side(""), proxy: side("104.28.*.*") })).toBe("unknown");

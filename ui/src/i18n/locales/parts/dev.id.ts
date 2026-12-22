@@ -309,6 +309,7 @@ const dev: Record<string, string> = {
   "dev.search.l.sistem-disk": "Ruang dan memori",
   "dev.search.h.sistem-disk": "Sistem: bersihkan cache, ukur disk, RAM",
   "dev.search.h.sistem-dns": "Sistem: domain .{tld}",
+  "dev.search.h.sistem-proxy": "Sistem: IP keluar, koneksi, DNS terenkripsi",
   "dev.search.h.sistem-tailscale": "Sistem: pasang, sambung, hentikan, lepas",
   "dev.search.l.sistem-docker": "Docker (sistem)",
   "dev.search.l.sistem-uninstall": "Uninstall panel",

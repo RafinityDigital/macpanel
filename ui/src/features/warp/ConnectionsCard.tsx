@@ -1,0 +1,236 @@
+import { useState } from "react";
+import { ChevronDown, Download, FlaskConical, Play, Plug, Plus, Route, Square, Trash2, Unplug } from "lucide-react";
+import { errText, post } from "../../api";
+import { useT } from "../../i18n";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, sentence, type Tone } from "../../ui";
+import AddConnection from "./AddConnection";
+import CancelSetup from "./CancelSetup";
+import { UndoCommand } from "./CopyBlock";
+import SourceFacts from "./SourceFacts";
+import WarpDetail from "./WarpDetail";
+import { liveState, type EgressSource, type EgressStatus, type EgressTest, type VpsPending } from "./egressModel";
+import { phase, PHASE_TONE, type WarpStatus } from "./model";
+import { carriesProxy, choice, isReady, needsAttention, proxyView, sourceName } from "./proxyModel";
+import { useAct } from "./useAct";
+
+// Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, ChevronDown = buka rincian.
+
+const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute", missing: "bad", failing: "bad" } as const;
+
+/** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
+export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: EgressStatus; reload: () => Promise<unknown> }) {
+  const t = useT();
+  const { busy, note, setNote, act } = useAct(reload);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [test, setTest] = useState<EgressTest | null>(null);
+  const [adding, setAdding] = useState<{ resume: VpsPending | null } | null>(null);
+  const [cancel, setCancel] = useState<VpsPending | null>(null);
+  const [blocked, setBlocked] = useState<EgressSource | null>(null);
+  const [blockedErr, setBlockedErr] = useState("");
+  const [del, setDel] = useState<EgressSource | null>(null);
+  const [pw, setPw] = useState("");
+  const v = proxyView(w, e);
+  const pending = e.pending ?? [];
+
+  const describe = (s: EgressSource) => {
+    if (s.kind === "warp") return t("egress.d.warp");
+    if (s.kind === "tor") return t("egress.d.tor");
+    if (s.kind === "ssh") return t("egress.d.ssh", { user: s.user ?? "", host: s.host ?? "", port: s.ssh_port ?? 22 });
+    return t(s.login ? "egress.d.customLogin" : "egress.d.custom", { scheme: s.scheme ?? "", host: s.host ?? "", port: s.up_port ?? 0 });
+  };
+  const state = (s: EgressSource): { tone: Tone; text: string } => {
+    if (s.kind === "warp") return { tone: PHASE_TONE[phase(w)], text: t(`warp.phase.${phase(w)}`) };
+    const st = liveState(s);
+    return { tone: TONE[st], text: t(`egress.state.${st}`) };
+  };
+  /** Rincian yang sedang dipakai bekerja tidak boleh menutup sendiri saat keadaannya berubah. */
+  const run = (s: EgressSource, key: string, call: () => Promise<unknown>, ok = "") => {
+    setOpen((o) => ({ ...o, [s.id]: true }));
+    return act(`${key}-${s.id}`, call, ok);
+  };
+  const remove = (s: EgressSource) => {
+    setBlockedErr("");
+    if (carriesProxy(s, w, e)) setBlocked(s);
+    else setDel(s);
+  };
+  const proxyOffThenRemove = async (s: EgressSource) => {
+    setBlockedErr("");
+    try {
+      await post("/api/warp/sysproxy", { enabled: false });
+      await reload();
+      setBlocked(null);
+      setDel(s);
+    } catch (err) {
+      setBlockedErr(errText(err));
+    }
+  };
+
+  const row = (s: EgressSource) => {
+    const name = sourceName(s);
+    const st = liveState(s);
+    const warp = s.kind === "warp";
+    const ph = warp ? phase(w) : null;
+    const ready = isReady(s, w);
+    const pick = choice(s, v);
+    const live = state(s);
+    const shown = open[s.id] ?? needsAttention(s, w, e);
+    const box = `px-d-${s.id}`;
+    const connected = w.state === "connected" || w.state === "connecting";
+    return (
+      <li key={s.id} className="px-conn">
+        <div className="px-conn-head">
+          <div className="px-conn-id">
+            <div className="row">
+              <strong>{name}</strong>
+              {pick && <Chip tone={pick === "used" && ready ? "ok" : "mute"}>{t(`egress.state.${pick}`)}</Chip>}
+              {!(pick === "used" && ready) && <Chip tone={live.tone} busy={ph === "connecting"}>{live.text}</Chip>}
+            </div>
+            <p className="small muted">{describe(s)}</p>
+            {st === "starting" && <p className="small">{t("egress.starting", { pct: s.progress ?? 0 })}</p>}
+            {st === "failing" && <p className="small vps-why">{sentence(t(`err.vps.why_${s.why}`))}</p>}
+          </div>
+          <div className="row px-conn-act">
+            {!pick && (
+              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
+                {t("proxy.pick")}
+              </button>
+            )}
+            <button type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={box} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
+              {t("proxy.detail")}
+              <ChevronDown size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        {shown && (
+          <div id={box} className="px-detail stack">
+            {st === "missing" && <p className="small">{t(s.kind === "tor" ? "egress.missing.tor" : "egress.missing.custom")}</p>}
+            <div className="row">
+              {warp && ph !== "notinstalled" && ph !== "unregistered" && (
+                <button type="button" className="btn btn-sm" disabled={!!busy || (!connected && ph === "unsafe")} onClick={() => void run(s, "conn", () => post(connected ? "/api/warp/disconnect" : "/api/warp/connect", {}), t(!connected ? "warp.connected" : pick === "used" ? "warp.disconnectedUsed" : "warp.disconnected"))}>
+                  {connected ? <Unplug size={16} aria-hidden="true" /> : <Plug size={16} aria-hidden="true" />}
+                  {busy === `conn-${s.id}` ? t("common.processing") : t(connected ? "warp.disconnect" : "warp.connect")}
+                </button>
+              )}
+              {st === "missing" && (
+                <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void run(s, "tool", () => post("/api/egress/install-tool", { kind: s.kind }), t("egress.toolInstalled"))}>
+                  <Download size={16} aria-hidden="true" />
+                  {busy === `tool-${s.id}` ? t("egress.installing") : t("egress.install")}
+                </button>
+              )}
+              {!warp && st !== "missing" && (
+                <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void run(s, "run", () => post(`/api/egress/${s.id}/${s.running ? "stop" : "start"}`, {}), t(s.running ? "egress.stopped" : "egress.started", { name }))}>
+                  {s.running ? <Square size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                  {busy === `run-${s.id}` ? t("common.processing") : t(s.running ? "egress.stop" : "egress.start")}
+                </button>
+              )}
+              <button type="button" className="btn btn-sm" disabled={!!busy || !s.alive} onClick={() => void run(s, "test", async () => setTest(await post<EgressTest>(`/api/egress/${s.id}/test`, {})))}>
+                <FlaskConical size={16} aria-hidden="true" />
+                {busy === `test-${s.id}` ? t("warp.ip.checking") : t("egress.test")}
+              </button>
+              <button type="button" className="btn btn-sm btn-danger-ghost" disabled={!!busy} aria-label={t("proxy.removeAria", { name })} onClick={() => remove(s)}>
+                <Trash2 size={16} aria-hidden="true" />
+                {t("proxy.remove")}
+              </button>
+            </div>
+            {test?.id === s.id && (
+              <Alert tone={test.different && test.is_tor !== false ? "ok" : "warn"}>
+                {t(test.different ? "egress.test.diff" : "egress.test.same", { id: name, via: test.via, direct: test.direct })}
+                {test.is_tor != null && ` ${t(test.is_tor ? "egress.test.isTor" : "egress.test.notTor")}`}
+              </Alert>
+            )}
+            <SourceFacts s={s} />
+            {warp && <WarpDetail w={w} busy={busy} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode }))} />}
+          </div>
+        )}
+      </li>
+    );
+  };
+
+  return (
+    <Card title={<span className="with-icon"><Route size={18} aria-hidden="true" /> {t("egress.title")}</span>}>
+      <div className="stack">
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {e.sources.length > 0 ? <ul className="px-conns">{e.sources.map(row)}</ul> : !adding && <EmptyState kind="start" compact icon={Route} title={t("empty.connections.t")} desc={t("empty.connections.d")} />}
+        {e.sources.some((s) => s.id !== v.chosen?.id && !isReady(s, w)) && <p className="small muted">{t("proxy.pickHint")}</p>}
+
+        {!adding && pending.map((p) => (
+          <div key={p.id} className="row vps-pending">
+            <span className="small">{t("vps.pending", { id: p.id, host: p.host })}</span>
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setAdding({ resume: p }); }}>{t("vps.resume")}</button>
+            <button type="button" className="btn btn-sm btn-danger-ghost" disabled={!!busy} aria-label={t("vps.discard.aria", { id: p.id })} onClick={() => setCancel(p)}>{t("vps.cancel")}</button>
+          </div>
+        ))}
+        {adding ? (
+          <AddConnection w={w} e={e} resume={adding.resume} reload={reload} onClose={(n) => { setAdding(null); setNote(n ?? null); void reload(); }} />
+        ) : (
+          <div className="row">
+            <button type="button" className="btn" disabled={!!busy} onClick={() => { setNote(null); setAdding({ resume: null }); }}>
+              <Plus size={18} aria-hidden="true" />
+              {t("egress.add")}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {cancel && <CancelSetup id={cancel.id} onClose={() => setCancel(null)} onDone={() => { setNote({ tone: "ok", text: t("vps.discarded", { id: cancel.id }) }); void reload(); }} />}
+
+      {blocked && (
+        <Modal title={t("proxy.blocked.title", { name: sourceName(blocked) })} onClose={() => setBlocked(null)}>
+          <div className="stack">
+            <p>{t("proxy.blocked.body", { name: sourceName(blocked) })}</p>
+            {blockedErr && <Alert>{blockedErr}</Alert>}
+            <div className="row-end">
+              <button type="button" className="btn" data-autofocus onClick={() => setBlocked(null)}>{t("common.cancel")}</button>
+              <button type="button" className="btn btn-primary" onClick={() => void proxyOffThenRemove(blocked)}>{t("proxy.blocked.go")}</button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {del && del.kind !== "warp" && (
+        <ConfirmDialog
+          title={t("egress.del.title", { name: sourceName(del) })}
+          body={
+            <div className="stack">
+              <p>{del.managed ? t("vps.del.body") : del.kind === "ssh" ? t("proxy.del.manual", { key: del.key ?? "~/.ssh" }) : t("egress.del.body")}</p>
+              {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
+              {del.managed && <UndoCommand id={del.id} />}
+            </div>
+          }
+          word={del.id}
+          verb={t("egress.remove")}
+          onClose={() => setDel(null)}
+          onConfirm={async () => {
+            await post(`/api/egress/${del.id}/remove`, {});
+            setNote({ tone: "ok", text: t("egress.removed", { name: sourceName(del) }) });
+            await reload();
+          }}
+        />
+      )}
+      {del?.kind === "warp" && (
+        <ConfirmDialog
+          title={t("warp.uninstall.title")}
+          body={
+            <div className="stack">
+              <p>{t("warp.uninstall.body")}</p>
+              {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
+              <Field label={t("fw.install.pw")} hint={t("proxy.removePwHint")}>
+                {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} onChange={(ev) => setPw(ev.target.value)} />}
+              </Field>
+            </div>
+          }
+          word="warp"
+          verb={t("warp.uninstall")}
+          onClose={() => { setDel(null); setPw(""); }}
+          onConfirm={async () => {
+            const secret = pw; // dibuang dari state segera setelah dikirim; tidak disimpan di browser
+            setPw("");
+            await post("/api/warp/uninstall", { password: secret });
+            setNote({ tone: "ok", text: t("warp.uninstalled") });
+            await reload();
+          }}
+        />
+      )}
+    </Card>
+  );
+}

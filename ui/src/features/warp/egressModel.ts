@@ -1,4 +1,4 @@
-// Model murni (tanpa React) untuk kartu Sumber proxy. Diuji di egressModel.test.ts.
+// Model murni (tanpa React) untuk koneksi di kartu Koneksi. Diuji di egressModel.test.ts.
 
 export type SourceKind = "warp" | "tor" | "ssh" | "custom";
 
@@ -46,7 +46,8 @@ export interface VpsPending {
 }
 
 export interface EgressStatus {
-  active: string;
+  /** null = tidak ada koneksi yang dipilih; panel tidak pernah memilihkan sendiri. */
+  active: string | null;
   sources: EgressSource[];
   pending?: VpsPending[];
 }
@@ -59,7 +60,7 @@ export interface EgressTest {
   is_tor?: boolean;
 }
 
-export type SourceState = "active" | "ready" | "starting" | "stopped" | "missing" | "connecting" | "failing";
+export type SourceState = "ready" | "starting" | "stopped" | "missing" | "connecting" | "failing";
 
 /** Tor membuka port sebelum rangkaiannya siap, jadi "siap" untuk Tor berarti bootstrap 100%. */
 export function sourceReady(s: EgressSource): boolean {
@@ -67,32 +68,13 @@ export function sourceReady(s: EgressSource): boolean {
   return s.kind !== "tor" || (s.progress ?? 0) >= 100;
 }
 
-export function sourceState(s: EgressSource, active: string): SourceState {
+/** Keadaan koneksi itu sendiri, terlepas dari apakah sedang dipilih (lihat choice di proxyModel). */
+export function liveState(s: EgressSource): SourceState {
   if (s.installed === false) return "missing";
-  if (s.id === active) return "active";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";
   if (sourceReady(s)) return "ready";
   if (s.kind === "ssh" && s.running) return s.why ? "failing" : "connecting";
   return "stopped";
-}
-
-/** Keadaan sumber itu sendiri, terlepas dari apakah sedang dipakai (kartu menampilkan "Dipakai" terpisah). */
-export function liveState(s: EgressSource): Exclude<SourceState, "active"> {
-  return sourceState(s, "") as Exclude<SourceState, "active">;
-}
-
-/** Boleh dijadikan aktif: siap dan belum aktif. */
-export function canUse(s: EgressSource, active: string): boolean {
-  return s.id !== active && sourceReady(s);
-}
-
-/** Boleh dihapus: bukan WARP dan bukan yang sedang aktif. */
-export function canRemove(s: EgressSource, active: string): boolean {
-  return s.kind !== "warp" && s.id !== active;
-}
-
-export function canStartStop(s: EgressSource): boolean {
-  return s.kind !== "warp" && s.installed !== false;
 }
 
 /** Satu kesimpulan dari dua uji akses internal: satu saja terbuka = terbuka; "diblokir" hanya bila keduanya terbukti. */
