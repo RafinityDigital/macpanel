@@ -6,11 +6,13 @@ import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, sentence, t
 import AddConnection from "./AddConnection";
 import CancelSetup from "./CancelSetup";
 import { UndoCommand } from "./CopyBlock";
+import ServerPicker from "./ServerPicker";
 import SourceFacts from "./SourceFacts";
 import WarpDetail from "./WarpDetail";
 import { liveState, type EgressSource, type EgressStatus, type EgressTest, type VpsPending } from "./egressModel";
 import { phase, PHASE_TONE, type WarpStatus } from "./model";
 import { carriesProxy, choice, isReady, needsAttention, proxyView, sourceName } from "./proxyModel";
+import { typeLabel, typeList } from "./serverModel";
 import { useAct } from "./useAct";
 
 // Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, ChevronDown = buka rincian.
@@ -35,6 +37,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
   const describe = (s: EgressSource) => {
     if (s.kind === "warp") return t("egress.d.warp");
     if (s.kind === "tor") return t("egress.d.tor");
+    if (s.kind === "proxy") return t(s.mode === "sub" ? "proxy.d.sub" : "proxy.d.links", { n: s.count ?? 0, types: typeList(s.types) });
     if (s.kind === "ssh") return t("egress.d.ssh", { user: s.user ?? "", host: s.host ?? "", port: s.ssh_port ?? 22 });
     return t(s.login ? "egress.d.customLogin" : "egress.d.custom", { scheme: s.scheme ?? "", host: s.host ?? "", port: s.up_port ?? 0 });
   };
@@ -87,7 +90,8 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
             </div>
             <p className="small muted">{describe(s)}</p>
             {st === "starting" && <p className="small">{t("egress.starting", { pct: s.progress ?? 0 })}</p>}
-            {st === "failing" && <p className="small vps-why">{sentence(t(`err.vps.why_${s.why}`))}</p>}
+            {st === "failing" && <p className="small vps-why">{sentence(t(`err.${s.kind === "proxy" ? "px" : "vps"}.why_${s.why}`))}{s.why_first && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
+            {s.kind === "proxy" && st === "ready" && s.server && <p className="small">{t(s.server.ms ? "proxy.via" : "proxy.viaUntested", { name: s.server.name, type: typeLabel(s.server.type), ms: s.server.ms ?? 0 })}</p>}
           </div>
           <div className="row px-conn-act">
             {!pick && (
@@ -103,7 +107,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
         </div>
         {shown && (
           <div id={box} className="px-detail stack">
-            {st === "missing" && <p className="small">{t(s.kind === "tor" ? "egress.missing.tor" : "egress.missing.custom")}</p>}
+            {st === "missing" && <p className="small">{t(`egress.missing.${s.kind}`)}</p>}
             <div className="row">
               {warp && ph !== "notinstalled" && ph !== "unregistered" && (
                 <button type="button" className="btn btn-sm" disabled={!!busy || (!connected && ph === "unsafe")} onClick={() => void run(s, "conn", () => post(connected ? "/api/warp/disconnect" : "/api/warp/connect", {}), t(!connected ? "warp.connected" : pick === "used" ? "warp.disconnectedUsed" : "warp.disconnected"))}>
@@ -139,6 +143,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
               </Alert>
             )}
             <SourceFacts s={s} />
+            {s.kind === "proxy" && <ServerPicker s={s} busy={busy} run={(key, call, ok) => run(s, key, call, ok)} />}
             {warp && <WarpDetail w={w} busy={busy} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode }))} />}
           </div>
         )}
@@ -192,7 +197,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
           title={t("egress.del.title", { name: sourceName(del) })}
           body={
             <div className="stack">
-              <p>{del.managed ? t("vps.del.body") : del.kind === "ssh" ? t("proxy.del.manual", { key: del.key ?? "~/.ssh" }) : t("egress.del.body")}</p>
+              <p>{del.kind === "proxy" ? t("proxy.del.accounts") : del.managed ? t("vps.del.body") : del.kind === "ssh" ? t("proxy.del.manual", { key: del.key ?? "~/.ssh" }) : t("egress.del.body")}</p>
               {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
               {del.managed && <UndoCommand id={del.id} />}
             </div>

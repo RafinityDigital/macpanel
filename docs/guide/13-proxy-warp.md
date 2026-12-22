@@ -1,6 +1,6 @@
 # Proxy dan Cloudflare WARP
 
-Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: langsung, atau lewat koneksi yang Anda pilih (VPS sendiri, Tor, Cloudflare WARP, atau proxy kustom). Situs yang Anda kunjungi lalu melihat IP koneksi itu, bukan IP rumah. Ini **bukan anonimitas**: pemilik koneksi itu tetap bisa melihat lalu lintasnya.
+Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: langsung, atau lewat koneksi yang Anda pilih (akun atau langganan Trojan/VLESS dan sejenisnya, VPS sendiri, Tor, Cloudflare WARP, atau proxy kustom). Situs yang Anda kunjungi lalu melihat IP koneksi itu, bukan IP rumah. Ini **bukan anonimitas**: pemilik koneksi itu tetap bisa melihat lalu lintasnya.
 
 ## Kartu di panel
 
@@ -22,12 +22,13 @@ Membandingkan IP yang terlihat situs luar tanpa proxy dan lewat koneksi yang dip
 
 Proxy sistem hanya berlaku untuk lalu lintas web (TCP) dari aplikasi yang memilih mengikutinya. Alat command-line (`curl`, `git`, `brew`, `npm`), program Go/Node, aplikasi dengan pengaturan proxy sendiri (termasuk Firefox), dan lalu lintas UDP (WebRTC, RustDesk) **tidak** ikut. Karena WebRTC tidak ikut, situs seperti whoer.net bisa tetap menampilkan IP asli.
 
-## Koneksi: VPS sendiri, Tor, WARP, proxy kustom
+## Koneksi: akun atau langganan, VPS sendiri, Tor, WARP, proxy kustom
 
 Tiap koneksi hanya menyediakan satu port lokal di `127.0.0.1`. Tambahkan lewat **Tambah koneksi**.
 
 | Koneksi | Biaya | Catatan |
 |---|---|---|
+| Akun atau langganan | Dari penyedia Anda | Trojan, VLESS (termasuk Reality), VMess, Shadowsocks, Hysteria2. Tempel tautan, URL langganan, atau YAML Clash. Memakai `mihomo` dari Homebrew. |
 | VPS sendiri | Yang Anda punya | Mac menyambung ke VPS lewat SSH (`ssh -D`); lalu lintas keluar dengan IP VPS. Tanpa pihak ketiga. |
 | Tor | Gratis | Dipasang lewat Homebrew. Lambat, IP berganti, banyak situs memblokir exit Tor, dan scan keamanan lewat Tor bisa terdeteksi sebagai serangan. Baru "siap" setelah bootstrap 100%. |
 | Cloudflare WARP | Gratis | Aplikasi Cloudflare yang dipasang di Mac. Tampil di daftar hanya bila terpasang. |
@@ -49,7 +50,32 @@ Semua koneksi bisa dihapus dari **Rincian**, termasuk yang dipilih.
 - Setelah koneksi yang dipilih dihapus, **tidak ada** koneksi yang dipilih. Panel tidak memilihkan yang lain.
 - VPS yang ditambahkan dengan panduan: kunci buatan panel dihapus dari Mac, dan dialognya menampilkan perintah untuk menghapus akun di VPS.
 - VPS yang diisi manual: berkas kunci dan barisnya di `authorized_keys` VPS **tidak** dihapus. Hapus sendiri bila tidak dipakai lagi.
+- Akun atau langganan: akun, password, dan URL langganannya ikut dihapus dari Mac dan tidak bisa dikembalikan.
 - WARP: menghapus berarti mencopot aplikasi Cloudflare dari Mac; lihat "Pasang dan hapus WARP" di bawah.
+
+## Akun atau langganan (Trojan, VLESS, VMess, Shadowsocks, Hysteria2)
+
+Pilih **Tambah koneksi**, jenis **Akun atau langganan**, lalu tempel salah satu:
+
+- **Tautan akun**, satu per baris: `trojan://`, `vless://`, `vmess://`, `ss://`, `hysteria2://` atau `hy2://`.
+- **Satu URL langganan.** Jawabannya boleh YAML Clash, daftar tautan, atau daftar tautan yang di-base64.
+- **YAML Clash**, berkas penuh atau hanya bagian `proxies:`.
+
+Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi **satu koneksi**, berapa pun servernya. Bila paket `mihomo` belum ada, koneksinya tetap tersimpan dan **Rincian** menawarkan pemasangannya.
+
+**Memilih server.** Di **Rincian** ada daftar server dengan jenis, alamat tersamar, dan jedanya. **Otomatis** memakai yang tercepat dan pindah sendiri bila server itu mati; **Pilih** mengunci satu server. **Uji jeda semua** mengukur ulang. Mengganti server hanya memutus sambungan lewat koneksi itu.
+
+**Langganan.** **Perbarui langganan** mengunduh daftar terbaru; panel tidak memperbaruinya sendiri. Daftar lama tetap dipakai bila unduhan gagal atau isinya kosong. Kuota dan masa berlaku tampil bila penyedia mengirimnya.
+
+**Sertifikat.** Sertifikat server selalu diperiksa. Bila akun meminta sebaliknya (`allowInsecure`, `skip-cert-verify`), panel berhenti dan bertanya dulu. Untuk server bersertifikat sendiri, sertakan sidik jarinya (SHA-256, 64 angka heksadesimal): `fingerprint` di YAML, atau `pcs=` di tautan Trojan/VLESS dan `pinSHA256=` di tautan Hysteria2. Dengan sidik jari, hanya sertifikat itu yang diterima.
+
+**Yang diambil dari langganan hanya daftar servernya**, dengan isian yang dikenal. Aturan, DNS, TUN, skrip, dan pengaturan lain diabaikan. Server yang menunjuk ke Mac ini ditolak; alamat jaringan pribadi atau tailnet hanya diterima dari akun yang Anda tempel sendiri. Langganan harus https, kecuali Anda menyetujui http. Batasnya 600 server dan 5 MB.
+
+**Rahasia.** Akun dan URL langganan disimpan di berkas izin 600, tidak ditampilkan lagi, dan tidak masuk argumen proses, log, atau catatan aktivitas. Panel hanya menampilkan nama server, jenis, dan alamat tersamar.
+
+**Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya.
+
+Penyedia akun bisa melihat situs mana yang Anda tuju. Hanya lalu lintas web (TCP) yang lewat; UDP tidak.
 
 ## Menambah VPS sendiri
 
@@ -91,6 +117,8 @@ Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. 
 
 Proxy sistem yang menunjuk ke koneksi mati akan memutus internet di aplikasi yang mengikutinya. Karena itu, saat proxy sistem menyala, sebuah LaunchAgent kecil memeriksa koneksi yang dipilih tiap beberapa detik, apa pun jenisnya. Gangguan beberapa detik diabaikan; penjaga baru bertindak bila koneksi tidak melayani **45 detik berturut-turut**: proxy sistem dimatikan dan pengaturan lama dikembalikan, jadi aplikasi keluar langsung dengan IP rumah.
 
+Untuk akun atau langganan, "melayani" berarti server yang dipakai menjawab uji kecil lewat koneksi itu, bukan hanya port lokalnya terbuka. Dalam mode Otomatis, server lain dicoba dulu.
+
 Penjaga tetap berjalan, dan begitu koneksi melayani stabil **30 detik** proxy sistem dinyalakan lagi otomatis (paling lama 12 jam, setelah itu nyalakan sendiri dari kartu Status). Nyala ulang otomatis dibatalkan bila Anda mematikan proxy sistem sendiri, memutus WARP saat WARP yang dipilih, atau menghapus koneksi yang dipilih.
 
 Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman. Setelah menyala lagi, kartu Status menampilkan rentang waktu matinya selama 6 jam. Aplikasi yang sudah terbuka selama proxy mati, terutama browser, bisa tetap memakai koneksi langsung: tutup lalu buka lagi aplikasinya. Kejadian tercatat di `~/Library/Logs/macminiops-warp-guard.log` (hanya kejadian, tidak ada baris rutin).
@@ -126,8 +154,12 @@ lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipili
 lab warp ip                             # IP langsung vs lewat koneksi yang dipilih (disamarkan)
 lab egress status                       # semua koneksi; active: null = tidak ada yang dipilih
 lab egress add tor | ssh | custom ...   # daftarkan koneksi (belum dijalankan)
+lab egress add proxy --id <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
+    [--tls ask|verify|insecure] [--allow-http]               # bawaan ask: berhenti bila akun minta sertifikat tidak diperiksa
 lab egress start | stop | remove | use | test <koneksi>
-lab egress install-tool tor | custom    # pasang tor atau gost lewat Homebrew
+lab egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
+lab egress pick <koneksi> <kunci|nama server|auto>
+lab egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
 lab egress vps prepare <nama> --host <host> [--ssh-port N]   # buat kunci khusus
 lab egress vps script <nama> [--undo] [--lang id|en]         # perintah untuk VPS
 lab egress vps finish <nama> '<baris hasil>'                 # cocokkan, simpan, jalankan, uji

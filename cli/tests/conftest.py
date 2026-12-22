@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -81,6 +82,10 @@ def _isolate_proxy_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(proxysrc, "DIR", tmp_path / "px")
     monkeypatch.setattr(proxysrc, "REG", tmp_path / "px" / "sources.json")
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")
+    from labcli import mihomo
+
+    # Tes tidak boleh menyentuh LaunchAgent mihomo milik mesin ini; tes integrasi menjalankan prosesnya sendiri.
+    monkeypatch.setattr(mihomo, "_lc", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))
 
 
 @pytest.fixture(autouse=True)

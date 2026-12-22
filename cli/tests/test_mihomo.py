@@ -1,0 +1,481 @@
+"""Tes koneksi mihomo tanpa proses nyata: konfigurasi yang disusun, persetujuan, rahasia tidak bocor, langganan, hapus, dan penjaga proxy sistem."""
+
+import io
+import json
+import os
+import plistlib
+import types
+
+import pytest
+from labcli import mihomo as M
+from labcli import proxyacct as A
+from labcli import proxysrc as P
+from labcli import proxystat, subfetch, warp
+
+UUID = "11111111-2222-4333-8444-555555555555"
+PW = "Sandi-Rahasia-123"
+URL = "https://sub.penyedia.example/api?token=TokenRahasia42"
+TJ = f"trojan://{PW}@sg1.penyedia.example:443?sni=sg1.penyedia.example#SG"
+VL = f"vless://{UUID}@sg2.penyedia.example:443?security=tls#VL"
+SECRETS = (PW, UUID, "TokenRahasia42", "sub.penyedia", "sg1.penyedia", "sg2.penyedia", "trojan://", "vless://")
+
+
+@pytest.fixture()
+def env(monkeypatch):
+    """mihomo tiruan: `box` mencatat konfigurasi yang dimuat dan panggilan kendali."""
+    box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, fail_load=False, fetched=[], body="", usage={}, ips={})
+
+    def test(cfg):
+        return box.bad(cfg) if box.bad else None
+
+    def load(text):
+        if box.fail_load:
+            raise M.SourceError(M.REFUSED)
+        box.up = True
+        box.loaded.append(json.loads(text))
+
+    def ctl(method, path, body=None, timeout=5):
+        box.calls.append((method, path, body))
+        return (204, None) if method in ("PUT", "DELETE") else (200, {})
+
+    def snapshot():
+        cfg = box.loaded[-1] if box.up and box.loaded else {"listeners": [], "proxies": [], "proxy-groups": []}
+        px = {g["name"]: {"now": g["proxies"][0]} for g in cfg["proxy-groups"]}
+        for p in cfg["proxies"]:
+            ms = box.delays.get(p["name"].split("|")[1])
+            px[p["name"]] = {"history": [] if ms is None else [{"time": "2026-12-22T10:00:00.123456+07:00", "delay": ms}]}
+        return {"pid": 1 if box.up else None, "ports": {x["port"] for x in cfg["listeners"]} if box.ports is None else box.ports, "proxies": px}
+
+    def fetch(url, allow_http=False):
+        box.fetched.append((url, allow_http))
+        if isinstance(box.body, Exception):
+            raise box.body
+        return box.body, box.usage
+
+    monkeypatch.setattr(M, "_test", test)
+    monkeypatch.setattr(M, "_load", load)
+    monkeypatch.setattr(M, "ctl", ctl)
+    monkeypatch.setattr(M, "snapshot", snapshot)
+    monkeypatch.setattr(M, "listening", lambda pid: snapshot()["ports"])
+    monkeypatch.setattr(M, "agent_stop", lambda: setattr(box, "up", False))
+    monkeypatch.setattr(M, "agent_start", lambda: None)
+    monkeypatch.setattr(M, "sweep", lambda sid, only_current=False: {})
+    monkeypatch.setattr(M, "diagnose", lambda sid, port, run=None: "timeout")
+    monkeypatch.setattr(M.os, "access", lambda *a: True)
+    monkeypatch.setattr(M.time, "sleep", lambda s: None)
+    monkeypatch.setattr(subfetch, "fetch", fetch)
+    monkeypatch.setattr(A, "resolve", lambda hosts, *a: {h: box.ips.get(h, ["1.1.1.1"]) for h in hosts})
+    monkeypatch.setattr(P, "warp_info", lambda *a, **k: {"proxy_port": 40000, "installed": False})
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [])
+    monkeypatch.setattr(P, "alive", lambda port, timeout=2.0: port in snapshot()["ports"])
+    return box
+
+
+def rec(sid="xx"):
+    return P.load()["sources"][sid]
+
+
+def keys(sid="xx"):
+    return {s["name"]: s["key"] for s in M.servers(sid)["servers"]}
+
+
+def cli(monkeypatch, capsys, *argv, stdin=""):
+    from labcli.cli import build_parser
+
+    monkeypatch.setattr("sys.stdin", types.SimpleNamespace(buffer=io.BytesIO(stdin.encode()), isatty=lambda: False))
+    rc = P.egress_cmd(build_parser().parse_args(["egress", *argv]))
+    out = capsys.readouterr()
+    return rc, out.out + out.err
+
+
+# ---- konfigurasi
+
+
+def test_config_is_ours_and_only_opens_loopback(env):
+    M.add("satu", TJ)
+    M.add("dua", VL)
+    M.start("satu")
+    M.start("dua")
+    c = env.loaded[-1]
+    assert set(c) == {
+        "log-level",
+        "mode",
+        "allow-lan",
+        "bind-address",
+        "ipv6",
+        "find-process-mode",
+        "geo-auto-update",
+        "unified-delay",
+        "external-controller-unix",
+        "profile",
+        "dns",
+        "listeners",
+        "proxies",
+        "proxy-groups",
+        "rules",
+    }
+    assert c["allow-lan"] is False and c["log-level"] == "silent" and c["dns"] == {"enable": False} and c["rules"] == ["MATCH,REJECT"]
+    assert "external-controller" not in c and "tun" not in c
+    assert [(x["listen"], x["port"], x["proxy"]) for x in c["listeners"]] == [("127.0.0.1", rec("dua")["port"], "g-dua"), ("127.0.0.1", rec("satu")["port"], "g-satu")]
+    assert {rec("satu")["port"], rec("dua")["port"]} <= set(range(40300, 40390)) and all(warp.panel_port(p) for p in (40300, 40389))
+    names = {p["name"] for p in c["proxies"]} | {g["name"] for g in c["proxy-groups"]}
+    assert all(set(g["proxies"]) <= names for g in c["proxy-groups"]) and "SG" not in names
+
+
+def test_agent_never_gets_secrets_and_logs_nowhere():
+    p = M.agent_plist()
+    assert p["ProgramArguments"] == [M.BIN, "-d", str(M.base()), "-f", str(M.cfg_path())]
+    assert p["KeepAlive"] is True and p["ThrottleInterval"] >= 10 and p["StandardOutPath"] == p["StandardErrorPath"] == "/dev/null"
+    assert plistlib.loads(plistlib.dumps(p)) == p
+
+
+def test_hostile_yaml_only_contributes_servers(env):
+    y = f"""
+external-controller: 0.0.0.0:9090
+tun: {{enable: true}}
+script: {{code: x}}
+proxies:
+  - {{name: "SG|../x", type: trojan, server: sg1.penyedia.example, port: 443, password: {PW}, dialer-proxy: evil, interface-name: en0, routing-mark: 5}}
+  - {{name: lokal, type: trojan, server: localhost, port: 22, password: x}}
+  - {{name: h, type: http, server: a.example, port: 1}}
+proxy-providers: {{p: {{type: http, url: "http://127.0.0.1", path: /etc/x}}}}
+"""
+    env.ips = {"localhost": ["127.0.0.1"]}
+    M.add("xx", y)
+    M.start("xx")
+    assert rec()["count"] == 1 and rec()["skipped"] == {"loopback": 1, "type": 1}
+    text = json.dumps(env.loaded[-1])
+    for word in ("evil", "en0", "9090", "tun", "script", "provider", "localhost", "/etc/x", "../x"):
+        assert word not in text
+
+
+# ---- persetujuan sertifikat dan http
+
+
+def test_skipping_certificates_needs_an_explicit_choice(env, err_code):
+    link = f"trojan://{PW}@a.example:443?allowInsecure=1#A\n{TJ}"
+    with pytest.raises(P.SourceError) as e:
+        M.add("xx", link)
+    assert err_code(str(e.value)) == ("err.px.asks_insecure", {"n": "1", "m": "2"}) and P.load()["sources"] == {}
+    M.add("xx", link, tls="verify")
+    M.start("xx")
+    assert "skip-cert-verify" not in json.dumps(env.loaded[-1])
+    assert {s["name"]: s["insecure"] for s in M.servers("xx")["servers"]} == {"A": "refused", "SG": ""}
+    M.add("yy", link, tls="insecure")
+    M.start("yy")
+    got = {p["server"]: p.get("skip-cert-verify") for p in env.loaded[-1]["proxies"] if p["name"].startswith("yy|")}
+    assert got == {"a.example": True, "sg1.penyedia.example": None}  # hanya yang memintanya
+
+
+def test_a_refresh_can_never_turn_checking_off(env):
+    env.body = TJ
+    M.add("xx", URL, tls="insecure")  # belum ada yang meminta, jadi tidak ada persetujuan yang tersimpan
+    assert rec()["tls"] == "verify"
+    M.start("xx")
+    env.body = TJ + "\ntrojan://pw@b.example:443?allowInsecure=1#B"
+    out = M.refresh("xx")
+    assert "PERINGATAN: 1 server meminta sertifikat TLS tidak diperiksa; permintaan itu tidak diikuti" in out
+    assert "skip-cert-verify" not in json.dumps(env.loaded[-1])
+
+
+def test_http_subscription_needs_consent(env, monkeypatch):
+    seen = []
+    monkeypatch.setattr(subfetch, "fetch", lambda url, allow: seen.append(allow) or (TJ, {}))
+    M.add("xx", "http://sub.example/a", allow_http=True)
+    assert seen == [True] and rec()["http"] is True
+
+
+# ---- rahasia
+
+
+def test_nothing_secret_leaves_the_private_files(env, monkeypatch, capsys):
+    env.body = f"{TJ}\n{VL}"
+    shown = ""
+    for argv, stdin in [
+        (("add", "proxy", "--id", "akun"), f"{TJ}\n{VL}"), (("add", "proxy", "--id", "sub"), URL), (("start", "akun"), ""), (("start", "sub"), ""), (("servers", "akun"), ""),
+        (("delay", "sub"), ""), (("refresh", "sub"), ""), (("pick", "akun", "SG"), ""), (("pick", "akun", PW), ""), (("status",), ""), (("test", "akun"), ""), (("use", "akun"), ""), (("stop", "sub"), ""),
+        (("add", "proxy", "--id", "rusak"), f"trojan://{PW}@a.example:0"), (("add", "proxy", "--id", "rusak"), f"proxies:\n - password: '{PW}\n"),
+    ]:  # fmt: skip
+        shown += cli(monkeypatch, capsys, *argv, stdin=stdin)[1]
+    env.body = subfetch.FetchError("status", 403)
+    shown += cli(monkeypatch, capsys, "refresh", "sub")[1]
+    shown += P.REG.read_text() + "".join(f.read_text() for f in proxystat.STATE.glob("*.json"))
+    assert "OK: 2 server siap dipakai" in shown and "HTTP 403" in shown and "***.penyedia.example" in shown
+    for s in SECRETS:
+        assert s not in shown, s
+    for f in [*P.DIR.rglob("*")]:
+        assert f.stat().st_mode & 0o077 == 0, f
+        if f.is_file() and PW in f.read_text():
+            assert f in (M.secret_path("akun"), M.secret_path("sub"), M.cfg_path())
+
+
+def test_failed_check_never_prints_mihomo_output(env, monkeypatch, tmp_path):
+    monkeypatch.undo()
+    monkeypatch.setattr(P, "DIR", tmp_path / "px")
+    argv = []
+
+    def run(a, timeout=30, input=None):
+        argv.append(a)
+        return types.SimpleNamespace(returncode=1, stdout=f"proxy 0: bad password {PW}", stderr="")
+
+    monkeypatch.setattr(P, "_run", run)
+    srv = {"key": "k", "name": "n", "insecure": False, "proxy": A.clean(A.parse_link(TJ))[0]}
+    assert M.prune([srv]) == ([], 1)
+    assert PW not in json.dumps(argv) and not (M.base() / "check.json").exists()
+    monkeypatch.setattr(P, "_run", lambda *a, **k: types.SimpleNamespace(returncode=1, stdout=PW, stderr=PW))
+    with pytest.raises(P.SourceError) as e:
+        M.prune([srv])
+    assert str(e.value) == M.REFUSED
+
+
+def test_removing_deletes_secrets_even_when_reload_fails(env):
+    M.add("aa", TJ)
+    M.add("bb", VL)
+    M.start("aa")
+    M.start("bb")
+    assert PW in M.cfg_path().read_text()
+    env.fail_load = True
+    assert P.remove_source("aa") == "dihapus"
+    assert not M.secret_path("aa").exists() and PW not in M.cfg_path().read_text() and set(P.load()["sources"]) == {"bb"}
+    env.fail_load = False
+    P.remove_source("bb")
+    assert not M.cfg_path().exists() and not env.up and list(P.SECRETS.iterdir()) == []
+
+
+def test_remove_is_refused_while_the_system_proxy_uses_it(env, monkeypatch):
+    M.add("aa", TJ)
+    M.start("aa")
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"enabled": True, "port": rec("aa")["port"]}])
+    with pytest.raises(P.SourceError) as e:
+        P.remove_source("aa")
+    assert str(e.value) == P.CARRIES and M.secret_path("aa").exists()
+
+
+# ---- menjalankan
+
+
+def test_refused_config_changes_nothing(env):
+    M.add("aa", TJ)
+    M.start("aa")
+    old = M.cfg_path().read_text()
+    M.add("bb", VL)
+    env.bad = lambda cfg: -1
+    with pytest.raises(P.SourceError, match="tidak ada yang diubah"):
+        M.start("bb")
+    assert M.cfg_path().read_text() == old and rec("bb")["enabled"] is False
+
+
+def test_failed_load_restores_the_old_file(env):
+    M.add("aa", TJ)
+    M.start("aa")
+    old = M.cfg_path().read_text()
+    M.add("bb", VL)
+    env.fail_load = True
+    with pytest.raises(P.SourceError):
+        M.start("bb")
+    assert M.cfg_path().read_text() == old and rec("bb")["enabled"] is False
+
+
+def test_address_that_turned_local_is_left_out(env):
+    env.body = f"{TJ}\n{VL}"
+    M.add("xx", URL)
+    env.ips = {"sg1.penyedia.example": ["192.168.1.9"]}
+    M.start("xx")
+    assert [p["server"] for p in env.loaded[-1]["proxies"]] == ["sg2.penyedia.example"]
+    assert {s["name"]: s["blocked"] for s in M.servers("xx")["servers"]} == {"SG": True, "VL": False}
+    env.ips["sg2.penyedia.example"] = ["127.0.0.1"]
+    with pytest.raises(P.SourceError, match="tidak ada akun yang bisa dipakai"):
+        M.start("xx")
+
+
+def test_starting_without_mihomo_names_the_package(env, monkeypatch):
+    M.add("xx", TJ)
+    monkeypatch.setattr(P.os, "access", lambda *a: False)
+    with pytest.raises(P.SourceError, match="brew install mihomo"):
+        M.start("xx")
+    assert P.status()["sources"][0]["installed"] is False
+
+
+# ---- keadaan
+
+
+def test_state_and_reasons(env):
+    M.add("xx", f"{TJ}\n{VL}")
+    k = keys()
+    assert M.state("xx", rec())["running"] is False
+    M.start("xx")
+    st = M.state("xx", rec())
+    assert (st["up"], st["ms"], st["key"]) == (True, None, k["SG"])  # belum diuji bukan berarti gagal
+    env.delays = {k["SG"]: 120}
+    d = P.status()["sources"][0]
+    assert d["alive"] and d["server"] == {"name": "SG", "type": "trojan", "ms": 120, "at": 1797908400} and d["why"] == ""
+    env.delays = {k["SG"]: 0}
+    assert M.explain("xx", rec()) == M.WHY_TEXT["all_down"]
+    st = M.state("xx", rec())
+    assert (st["up"], st["why"], st["why_first"]) == (False, "all_down", "timeout")
+    env.ports = set()
+    assert M.state("xx", rec())["why"] == "" and not M.serving("xx", rec())
+
+
+@pytest.mark.parametrize(
+    "line,why",
+    [
+        ("[TCP] dial g-x 1 --> a:443 error: s.example:443 connect error: certificate fingerprints do not match", "tls_pin"),
+        ("x error: s:1 connect error: tls: failed to verify certificate: x509: certificate signed by unknown authority", "tls"),
+        ("x error: s:1 connect error: remote error: tls: handshake failure", "tls"),
+        ("x error: authentication failed, status code: 404", "auth"),
+        ("x error: REALITY authentication failed", "auth"),
+        ("x error: s:1 connect error: dial tcp 1.2.3.4:1: connect: connection refused", "refused"),
+        ("x error: s:1 connect error: dns resolve failed: couldn't find ip", "dns"),
+        ("x error: dial tcp 1.2.3.4:1: i/o timeout", "timeout"),
+        ("x error: s:1 connect error: context deadline exceeded", "timeout"),
+        ("x error: dial tcp: connect: no route to host", "unreachable"),
+        ("x error: s:1 connect error: EOF", "closed"),
+        ("x error: aneh", "other"),
+    ],
+)
+def test_classify(line, why):
+    assert M.classify(line) == why
+
+
+# ---- memilih server
+
+
+def test_pick_persists_and_touches_only_this_connection(env):
+    M.add("xx", f"{TJ}\n{VL}")
+    M.start("xx")
+    n = len(env.loaded)
+    k = keys()
+    assert M.pick("xx", k["VL"]) == "VL" and rec()["pick"] == k["VL"]
+    assert ("PUT", "/proxies/g-xx", {"name": f"xx|{k['VL']}"}) in env.calls and len(env.loaded) == n  # tidak ada muat ulang penuh
+    g = next(g for g in json.loads(M.cfg_path().read_text())["proxy-groups"] if g["name"] == "g-xx")
+    assert g["proxies"][0] == f"xx|{k['VL']}"  # tetap terpilih sesudah mihomo dimulai ulang
+    assert M.pick("xx", "auto") == "auto" and rec()["pick"] == "auto"
+    with pytest.raises(P.SourceError, match="muat ulang"):
+        M.pick("xx", "tidak-ada")
+
+
+# ---- langganan
+
+
+def test_refresh_keeps_choice_by_identity_then_name(env):
+    env.body, env.usage = f"{TJ}\n{VL}", {"used": 5, "total": 10, "expire": 1900000000}
+    M.add("xx", URL)
+    assert rec()["usage"] == env.usage and rec()["mode"] == "sub" and env.fetched == [(URL, False)]
+    M.pick("xx", "SG")
+    old = rec()["pick"]
+    env.body = f"{VL}\ntrojan://sandi-baru@sg1.penyedia.example:443#SG"
+    M.refresh("xx")
+    assert rec()["pick"] == old  # password berganti, identitasnya sama
+    env.body = "trojan://pw@pindah.example:443#SG"
+    M.refresh("xx")
+    assert rec()["pick"] == keys()["SG"] != old
+    env.body = VL
+    assert any("kembali ke otomatis" in x for x in M.refresh("xx")) and rec()["pick"] == "auto"
+
+
+@pytest.mark.parametrize("body", ["", "<html>habis</html>", "proxies: []", "trojan://pw@10.0.0.1:443#p", subfetch.FetchError("timeout")])
+def test_a_useless_refresh_keeps_the_old_list(env, body, monkeypatch):
+    env.body = TJ
+    M.add("xx", URL)
+    before = (P.REG.read_text(), M.secret_path("xx").read_text())
+    env.body = body
+    env.ips = {"10.0.0.1": ["10.0.0.1"]}
+    with pytest.raises(P.SourceError):
+        M.refresh("xx")
+    assert (P.REG.read_text(), M.secret_path("xx").read_text()) == before
+
+
+def test_refresh_that_cannot_load_rolls_back(env):
+    env.body = TJ
+    M.add("xx", URL)
+    M.start("xx")
+    before = M.secret_path("xx").read_text()
+    env.body, env.fail_load = VL, True
+    with pytest.raises(P.SourceError):
+        M.refresh("xx")
+    assert M.secret_path("xx").read_text() == before and rec()["count"] == 1
+
+
+def test_private_addresses_only_for_pasted_accounts(env):
+    env.ips = {"sg1.penyedia.example": ["100.64.0.5"]}
+    M.add("xx", TJ)
+    env.body = TJ
+    with pytest.raises(P.SourceError, match="jaringan pribadi"):
+        M.add("yy", URL)
+
+
+# ---- pesan dan perintah
+
+
+def test_every_refusal_has_a_translation(env, err_code):
+    msgs = [f"koneksi belum tersambung: {w}" for w in M.WHY_TEXT.values()] + [f"tidak ada akun yang bisa dipakai: {w}" for w in A.SKIP_TEXT.values()]
+    msgs += [*M.WHY_TEXT.values(), *A.SKIP_TEXT.values(), M.REFUSED, A.UNREADABLE_TEXT["yaml"].format(line=3), *(v for k, v in A.UNREADABLE_TEXT.items() if k != "yaml")]
+    msgs += [subfetch.FetchError(c, 500).text() for c in subfetch.FETCH_TEXT]
+    assert [m for m in msgs if not err_code(m)[0]] == []
+
+
+def test_input_rules(env):
+    for sid, body, why in [("tor", TJ, "dicadangkan"), ("X y", TJ, "huruf kecil"), ("xx", "", "tidak ada akun"), ("xx", "halo", "tidak dikenali"), ("xx", "ssr://a", "belum didukung")]:
+        with pytest.raises(P.SourceError, match=why):
+            M.add(sid, body)
+    M.add(None, TJ)
+    assert set(P.load()["sources"]) == {"proxy"}
+    with pytest.raises(P.SourceError, match="sudah ada"):
+        M.add("proxy", TJ)
+    P.add_source("tor", "tor", {})
+    for f in (M.servers, M.refresh, M.delay, lambda s: M.pick(s, "auto")):
+        with pytest.raises(P.SourceError, match="tidak punya daftar server"):
+            f("tor")
+
+
+def test_oversized_paste_is_refused(env, monkeypatch, capsys):
+    rc, out = cli(monkeypatch, capsys, "add", "proxy", stdin="a" * (M.MAX_PASTE + 1))
+    assert rc == 1 and "terlalu besar" in out
+
+
+def test_status_of_an_old_registry_is_unchanged(env):
+    P.DIR.mkdir(parents=True)
+    P.REG.write_text(json.dumps({"active": "tor", "sources": {"tor": {"kind": "tor", "port": 40010}}}))
+    d = P.status()
+    assert d["active"] == "tor" and [s["id"] for s in d["sources"]] == ["tor"]
+
+
+# ---- proxy sistem dan penjaga
+
+
+def test_guard_treats_dead_servers_like_a_dead_connection(env, monkeypatch, tmp_path):
+    M.add("xx", TJ)
+    M.start("xx")
+    reg = P.load()
+    reg["active"] = "xx"
+    P.save(reg)
+    monkeypatch.setattr(warp, "sysproxy_info", lambda run=None: {"enabled": True, "services": []})
+    off = []
+    monkeypatch.setattr(warp, "sysproxy_off", lambda *a, **k: off.append(1))
+    st = tmp_path / "s.json"
+    env.delays = {keys()["SG"]: 80}
+    monkeypatch.setattr(M, "FRESH_S", 10**12)
+    assert warp.guard_once(state_path=st, now=1000) == "ok"
+    env.delays = {keys()["SG"]: 0}
+    assert warp.guard_once(state_path=st, now=1015) == "waiting"
+    assert warp.guard_once(state_path=st, now=1065) == "disabled" and off == [1]
+    assert warp.egress_info()["proxy_alive"] is False
+
+
+def test_use_refuses_a_connection_whose_servers_do_not_answer(env):
+    M.add("xx", TJ)
+    M.start("xx")
+    assert P.use_source("xx") == "xx"
+    env.delays = {keys()["SG"]: 0}
+    with pytest.raises(P.SourceError, match="belum tersambung"):
+        P.use_source("xx")
+
+
+def test_lock_is_released(env):
+    with M.lock():
+        with pytest.raises(P.SourceError, match="masih berjalan"):
+            with M.lock(tries=2):
+                pass
+    with M.lock(tries=1):
+        assert os.path.exists(P.DIR / "mihomo.lock")

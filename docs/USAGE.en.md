@@ -1199,7 +1199,7 @@ The Containers tab shows name, image, status, uptime, CPU/RAM, and ports; the St
 
 # Proxy and Cloudflare WARP
 
-The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (your own VPS, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP instead of your home IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
+The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, your own VPS, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP instead of your home IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
 
 ## Cards in the panel
 
@@ -1221,12 +1221,13 @@ Compares the IP that outside sites see without the proxy and through the chosen 
 
 The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (including Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show your real IP.
 
-## Connections: your own VPS, Tor, WARP, custom proxy
+## Connections: account or subscription, your own VPS, Tor, WARP, custom proxy
 
 Each connection provides just one local port on `127.0.0.1`. Add one with **Add connection**.
 
 | Connection | Cost | Notes |
 |---|---|---|
+| Account or subscription | From your provider | Trojan, VLESS (including Reality), VMess, Shadowsocks, Hysteria2. Paste links, a subscription URL or Clash YAML. Uses `mihomo` from Homebrew. |
 | Your own VPS | Whatever you have | The Mac connects to the VPS over SSH (`ssh -D`); traffic exits with the VPS IP. No third party. |
 | Tor | Free | Installed through Homebrew. Slow, the IP changes, many sites block Tor exits, and security scans through Tor can be detected as attacks. It is "ready" only after bootstrap reaches 100%. |
 | Cloudflare WARP | Free | Cloudflare's app, installed on the Mac. Listed only when it is installed. |
@@ -1248,7 +1249,32 @@ Every connection can be removed from its **Details**, including the chosen one.
 - After the chosen connection is removed, **no** connection is chosen. The panel does not pick another one for you.
 - A VPS added with the guide: the key the panel created is deleted from the Mac, and the dialog shows the command that removes the account on the VPS.
 - A VPS filled in manually: the key file and its line in `authorized_keys` on the VPS are **not** removed. Delete them yourself if you no longer need them.
+- Account or subscription: its accounts, passwords and subscription URL are deleted from the Mac as well and cannot be restored.
 - WARP: removing it uninstalls the Cloudflare app from the Mac; see "Installing and removing WARP" below.
+
+## Account or subscription (Trojan, VLESS, VMess, Shadowsocks, Hysteria2)
+
+Choose **Add connection**, type **Account or subscription**, then paste one of these:
+
+- **Account links**, one per line: `trojan://`, `vless://`, `vmess://`, `ss://`, `hysteria2://` or `hy2://`.
+- **One subscription URL.** The answer may be Clash YAML, a list of links, or a base64 list of links.
+- **Clash YAML**, the whole file or just the `proxies:` part.
+
+The panel saves it, starts it and tests the servers. One paste becomes **one connection**, however many servers it has. If the `mihomo` package is missing, the connection is still saved and **Details** offers to install it.
+
+**Choosing a server.** **Details** lists the servers with their type, masked address and delay. **Automatic** uses the fastest one and moves on by itself if it dies; **Choose** locks one server. **Test all delays** measures again. Changing the server only drops connections going through this connection.
+
+**Subscriptions.** **Update subscription** downloads the latest list; the panel does not update it by itself. The old list stays in use if the download fails or comes back empty. Traffic and expiry are shown when the provider sends them.
+
+**Certificates.** Server certificates are always checked. If an account asks for the opposite (`allowInsecure`, `skip-cert-verify`), the panel stops and asks first. For a server with a self-signed certificate, include its fingerprint (SHA-256, 64 hexadecimal digits): `fingerprint` in YAML, `pcs=` in Trojan/VLESS links, or `pinSHA256=` in Hysteria2 links. With a fingerprint, only that certificate is accepted.
+
+**Only the server list is taken from a subscription**, with known fields. Rules, DNS, TUN, scripts and other settings are ignored. Servers pointing at this Mac are refused; private network or tailnet addresses are only accepted from accounts you paste yourself. Subscriptions must use https unless you agree to http. The limits are 600 servers and 5 MB.
+
+**Secrets.** Accounts and subscription URLs are stored in files with permission 600, are not shown again, and do not appear in process arguments, logs or the activity record. The panel only shows the server name, type and masked address.
+
+**If it cannot connect**, the reason is shown on the connection. Some protocols do not say that the password is wrong: the server just drops the connection, and the panel reports exactly that.
+
+The account provider can see which sites you visit. Only web traffic (TCP) goes through; UDP does not.
 
 ## Adding your own VPS
 
@@ -1290,6 +1316,8 @@ If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. T
 
 A system proxy pointing at a dead connection cuts the internet in the apps that follow it. For that reason, while the system proxy is on, a small LaunchAgent checks the chosen connection every few seconds, whatever its type. Hiccups of a few seconds are ignored; the guard only acts when the connection has not served for **45 seconds in a row**: the system proxy is turned off and the previous settings are restored, so apps go out directly with your home IP.
 
+For an account or subscription, "serving" means the server in use answers a small test through that connection, not just that its local port is open. In Automatic mode other servers are tried first.
+
 The guard keeps running, and once the connection has served steadily for **30 seconds** the system proxy is turned back on automatically (for up to 12 hours; after that, turn it on yourself from the Status card). The automatic restore is cancelled if you turn the system proxy off yourself, disconnect WARP while WARP is the chosen connection, or remove the chosen connection.
 
 While the guard has the proxy off, a warning shows in the alert bell on every page. After it comes back, the Status card shows how long it was off for 6 hours. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
@@ -1325,8 +1353,12 @@ lab warp sysproxy on | off | status     # system proxy through the chosen connec
 lab warp ip                             # direct IP vs through the chosen connection (masked)
 lab egress status                       # all connections; active: null = none chosen
 lab egress add tor | ssh | custom ...   # register a connection (not started yet)
+lab egress add proxy --id <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
+    [--tls ask|verify|insecure] [--allow-http]               # default ask: stop if an account wants its certificate unchecked
 lab egress start | stop | remove | use | test <connection>
-lab egress install-tool tor | custom    # install tor or gost through Homebrew
+lab egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
+lab egress pick <connection> <key|server name|auto>
+lab egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
 lab egress vps prepare <name> --host <host> [--ssh-port N]   # create the dedicated key
 lab egress vps script <name> [--undo] [--lang id|en]         # command for the VPS
 lab egress vps finish <name> '<result line>'                 # verify, save, start, test

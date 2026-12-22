@@ -101,6 +101,8 @@ const jobs: Record<string, string> = {
   "job.egress_remove": "Hapus koneksi proxy {detail}",
   "job.egress_use": "Pakai koneksi proxy {detail}",
   "job.egress_test": "Uji koneksi proxy {detail}",
+  "job.egress_pick": "Pilih server untuk {detail}",
+  "job.egress_refresh": "Perbarui langganan {detail}",
   "job.egress_install_tool": "Pasang paket koneksi proxy {detail}",
   "job.egress_vps_prepare": "Siapkan VPS {detail}",
   "job.egress_vps_finish": "Sambungkan VPS {detail}",

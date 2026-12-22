@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
+import AccountForm from "./AccountForm";
 import VpsWizard from "./VpsWizard";
 import { WarpInstall } from "./WarpDetail";
 import { addBody, addProblem, EMPTY_FORM, type AddForm, type AddKind, type EgressStatus, type VpsPending } from "./egressModel";
@@ -21,7 +22,7 @@ interface Props {
 export default function AddConnection({ w, e, resume, reload, onClose }: Props) {
   const t = useT();
   const { busy, note, act } = useAct(reload);
-  const [kind, setKind] = useState<AddKind | "warp">(resume ? "ssh" : "tor");
+  const [kind, setKind] = useState<AddKind | "warp" | "proxy">(resume ? "ssh" : "proxy");
   const [form, setForm] = useState<AddForm>(EMPTY_FORM);
   const [dirty, setDirty] = useState(false);
   const [manual, setManual] = useState(false);
@@ -44,11 +45,12 @@ export default function AddConnection({ w, e, resume, reload, onClose }: Props) 
           <Field label={t("egress.f.kind")}>
             {(id) => (
               <select id={id} value={kind} disabled={!!busy} onChange={(ev) => {
-                const k = ev.target.value as AddKind | "warp";
+                const k = ev.target.value as AddKind | "warp" | "proxy";
                 setDirty(false);
                 setKind(k);
-                setForm({ ...EMPTY_FORM, kind: k === "warp" ? "tor" : k });
+                setForm({ ...EMPTY_FORM, kind: k === "warp" || k === "proxy" ? "tor" : k });
               }}>
+                <option value="proxy">{t("egress.k.proxy")}</option>
                 <option value="tor">{t("egress.k.tor")}</option>
                 <option value="ssh">{t("egress.k.ssh")}</option>
                 <option value="custom">{t("egress.k.custom")}</option>
@@ -66,6 +68,8 @@ export default function AddConnection({ w, e, resume, reload, onClose }: Props) 
       )}
       {kind === "warp" ? (
         <WarpInstall reload={reload} onClose={onClose} />
+      ) : kind === "proxy" ? (
+        <AccountForm taken={e.sources.map((s) => s.id)} onClose={onClose} />
       ) : kind === "ssh" && !manual ? (
         <VpsWizard resume={resume} taken={e.sources.map((s) => s.id)} onPrepared={() => setPrepared(true)} onSaved={(id, error) => onClose(error ? { tone: "bad", text: error } : { tone: "ok", text: t("vps.saved", { id }) })} onClose={() => onClose()} />
       ) : (

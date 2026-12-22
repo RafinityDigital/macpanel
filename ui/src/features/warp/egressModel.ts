@@ -1,6 +1,6 @@
 // Model murni (tanpa React) untuk koneksi di kartu Koneksi. Diuji di egressModel.test.ts.
 
-export type SourceKind = "warp" | "tor" | "ssh" | "custom";
+export type SourceKind = "warp" | "tor" | "ssh" | "custom" | "proxy";
 
 export interface EgressSource {
   id: string;
@@ -26,6 +26,22 @@ export interface EgressSource {
   /** true: tidak ada yang mengamati saat putus, jadi last_down hanya batas akhirnya. */
   down_approx?: boolean;
   check?: EgressCheck | null;
+  /** Hanya jenis proxy (akun atau langganan lewat mihomo). */
+  mode?: "links" | "sub";
+  count?: number;
+  types?: Record<string, number>;
+  /** Akun yang tidak dipakai: kode alasan (err.px.skip_<kode>) -> jumlah. */
+  skipped?: Record<string, number>;
+  updated?: number;
+  usage?: { used?: number; total?: number; expire?: number };
+  /** "auto" atau kunci server. */
+  pick?: string;
+  tls?: "verify" | "insecure";
+  http?: boolean;
+  /** Server yang dipakai sekarang; ms null = belum diuji atau gagal. */
+  server?: { name: string; type: string; ms: number | null; at: number | null } | null;
+  /** Saat semua server gagal: alasan yang terlihat pada salah satunya. */
+  why_first?: string;
 }
 
 export type Access = "blocked" | "open" | "unknown";
@@ -73,7 +89,7 @@ export function liveState(s: EgressSource): SourceState {
   if (s.installed === false) return "missing";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";
   if (sourceReady(s)) return "ready";
-  if (s.kind === "ssh" && s.running) return s.why ? "failing" : "connecting";
+  if ((s.kind === "ssh" || s.kind === "proxy") && s.running) return s.why ? "failing" : "connecting";
   return "stopped";
 }
 

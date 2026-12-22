@@ -125,6 +125,7 @@ var routeVals = map[string]map[string]string{
 	"/api/exposure/allow":                          {"entry": `"foo:9999"`},
 	"/api/exposure/revoke":                         {"entry": `"foo:9999"`},
 	"/api/egress-vps/{id}/finish":                  {"result": `"MACPANEL-PROXY v1 user=macpanel-proxy port=22 hostkey=SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"`},
+	"/api/egress/{id}/pick":                        {"server": `"auto"`},
 	"/api/packages/autoremove":                     {"confirm": `"autoremove"`, "expect": `"abcdef012345"`},
 }
 
@@ -460,7 +461,7 @@ func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
 
 // stdinOnlySecrets: pasangan rute|kunci yang nilainya sengaja dikirim lewat stdin ke lab (password sudo untuk pemasangan helper).
 // Password asli boleh berisi karakter apa pun, jadi tidak ditolak oleh validasi isi; yang diuji adalah ia tidak pernah ada di argv.
-var stdinOnlySecrets = map[string]bool{"/api/firewall/install|password": true, "/api/warp/install|password": true, "/api/warp/uninstall|password": true, "/api/doh/on|password": true, "/api/egress/sources|password": true, "/api/domain/set|password": true, "/api/domain/finish|password": true, "/api/domain/rollback|password": true}
+var stdinOnlySecrets = map[string]bool{"/api/firewall/install|password": true, "/api/warp/install|password": true, "/api/warp/uninstall|password": true, "/api/doh/on|password": true, "/api/egress/sources|password": true, "/api/egress/sources|accounts": true, "/api/domain/set|password": true, "/api/domain/finish|password": true, "/api/domain/rollback|password": true}
 
 // argvOnly membuang bagian " STDIN=[...]" dari tiap baris catatan panggilan lab tiruan.
 func argvOnly(calls string) string {

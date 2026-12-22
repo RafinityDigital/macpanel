@@ -1277,6 +1277,15 @@ html { text-size-adjust: 100%; }
 .px-facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
 .px-facts dt { font-size: var(--t-s); color: var(--muted); }
 .px-facts dd { font-size: var(--t-s); font-weight: 600; overflow-wrap: anywhere; }
+.px-paste { min-height: 132px; overflow-wrap: anywhere; }
+.px-ask { display: grid; gap: var(--s1); }
+.px-servers { border-top: 1px solid var(--line-soft); padding-top: var(--s3); min-width: 0; }
+.px-server-list { list-style: none; margin: 0; padding: 0; }
+.px-server { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line-soft); min-height: 60px; }
+.px-server-list .px-server:first-child, .px-auto { border-top: 0; }
+.px-server-id { display: grid; gap: 2px; min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; }
+.px-server-act { flex: none; justify-content: flex-end; }
+.px-ms { font-size: var(--t-s); font-variant-numeric: tabular-nums; }
 .vps-why { color: var(--bad); }
 .vps-mode { align-self: flex-start; }
 .vps-wizard h3:focus { outline: none; }

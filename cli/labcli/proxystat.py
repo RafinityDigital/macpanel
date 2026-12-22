@@ -111,7 +111,7 @@ def write(kind, sid, d):
 
 
 def forget(sid):
-    for kind in ("conn", "check"):
+    for kind in ("conn", "check", "health", "sweep"):
         try:
             _file(kind, sid).unlink(missing_ok=True)
         except OSError:

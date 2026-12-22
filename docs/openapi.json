@@ -1956,6 +1956,50 @@
         "x-token": true
       }
     },
+    "/api/egress/{id}/pick": {
+      "post": {
+        "operationId": "post_api_egress_id_pick",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/egress/{id}/servers": {
+      "get": {
+        "operationId": "get_api_egress_id_servers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/egress/{id}/{action}": {
       "post": {
         "operationId": "post_api_egress_id_action",

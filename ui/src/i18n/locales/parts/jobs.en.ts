@@ -101,6 +101,8 @@ const jobs: Record<string, string> = {
   "job.egress_remove": "Remove proxy connection {detail}",
   "job.egress_use": "Use proxy connection {detail}",
   "job.egress_test": "Test proxy connection {detail}",
+  "job.egress_pick": "Choose server for {detail}",
+  "job.egress_refresh": "Update subscription {detail}",
   "job.egress_install_tool": "Install proxy connection package {detail}",
   "job.egress_vps_prepare": "Prepare VPS {detail}",
   "job.egress_vps_finish": "Connect VPS {detail}",

@@ -1,4 +1,5 @@
-"""Sumber proxy: WARP, Tor, VPS sendiri (SSH -D), dan proxy kustom. Tiap sumber hanya menyediakan SATU port lokal di 127.0.0.1.
+"""Sumber proxy: WARP, Tor, VPS sendiri (SSH -D), proxy kustom, dan akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan (lihat mihomo.py).
+Tiap sumber hanya menyediakan SATU port lokal di 127.0.0.1.
 
 "Sumber aktif" cukup mengganti port yang dipakai proxy sistem macOS dan proxy aplikasi Docker; sisanya tidak peduli sumbernya apa.
 
@@ -37,8 +38,8 @@ BREW = "/opt/homebrew/bin"
 TOR_BIN, GOST_BIN, SSH_BIN = f"{BREW}/tor", f"{BREW}/gost", "/usr/bin/ssh"
 KEYSCAN, KEYGEN = "/usr/bin/ssh-keyscan", "/usr/bin/ssh-keygen"
 HOST = "127.0.0.1"
-BASE_PORT = {"tor": 40010, "ssh": 40100, "custom": 40200}
-KINDS = ("warp", "tor", "ssh", "custom")
+BASE_PORT = {"tor": 40010, "ssh": 40100, "custom": 40200, "proxy": 40300}  # rentangnya sama dengan warp.PANEL_PORTS
+KINDS = ("warp", "tor", "ssh", "custom", "proxy")
 ID_RE = re.compile(r"[a-z][a-z0-9-]{1,19}")
 HOST_RE = re.compile(r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}")
 USER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.-]{0,31}")
@@ -399,18 +400,23 @@ def need_bin(path, formula):
         raise SourceError(f"{formula} belum terpasang (brew install {formula})")
 
 
-def add_source(sid, kind, opts, reg=None, run=None, secret=None, extra=None):
-    """Daftarkan sumber (belum dijalankan). Mengembalikan catatan sumber. extra = catatan tambahan dari panduan VPS."""
-    reg = reg or load()
-    if kind not in ("tor", "ssh", "custom"):
-        raise SourceError("jenis sumber harus tor, ssh, atau custom (WARP sudah bawaan)")
-    sid = sid or kind
+def check_new_id(sid, kind, reg):
+    """Id untuk sumber baru: sah, tidak dicadangkan jenis lain, dan belum dipakai."""
     if sid in KINDS and sid != kind:
         raise SourceError("id itu dicadangkan")
     if not ID_RE.fullmatch(sid):
         raise SourceError("id: huruf kecil, angka, '-', 2-20 karakter, diawali huruf")
     if sid in reg["sources"]:
         raise SourceError(f"sumber '{sid}' sudah ada")
+    return sid
+
+
+def add_source(sid, kind, opts, reg=None, run=None, secret=None, extra=None):
+    """Daftarkan sumber (belum dijalankan). Mengembalikan catatan sumber. extra = catatan tambahan dari panduan VPS."""
+    reg = reg or load()
+    if kind not in ("tor", "ssh", "custom"):
+        raise SourceError("jenis sumber harus tor, ssh, atau custom (WARP sudah bawaan)")
+    sid = check_new_id(sid or kind, kind, reg)
     used = {s["port"] for s in reg["sources"].values()}
     rec = {"kind": kind, "port": alloc_port(kind, used)}
     if kind == "ssh":
@@ -445,6 +451,9 @@ def start_source(sid, run=None):
     if not s:
         raise SourceError(f"sumber '{sid}' tidak ada")
     run = run or _run
+    if s["kind"] == "proxy":
+        _mihomo().start(sid)
+        return "dijalankan"
     if s["kind"] == "tor":
         need_bin(TOR_BIN, "tor")
         data = DIR / "tor-data"
@@ -475,8 +484,12 @@ def start_source(sid, run=None):
 def stop_source(sid, run=None):
     if sid == "warp":
         raise SourceError("WARP diputus lewat `lab warp disconnect`")
-    if sid not in load()["sources"]:
+    s = load()["sources"].get(sid)
+    if not s:
         raise SourceError(f"sumber '{sid}' tidak ada")
+    if s["kind"] == "proxy":
+        _mihomo().stop(sid)
+        return "dihentikan"
     bootout(sid, run, remove_plist=False)
     proxystat.reset_conn(sid)
     return "dihentikan"
@@ -512,6 +525,14 @@ def remove_source(sid, run=None):
     if chosen:
         clear_active()
         reg = load()
+    if reg["sources"][sid]["kind"] == "proxy":
+        with _mihomo().lock():
+            reg = load()
+            reg["sources"].pop(sid)
+            _mihomo().forget(sid, reg)
+            save(reg)
+        proxystat.forget(sid)
+        return "dihapus"
     bootout(sid, run, remove_plist=True)
     for f in (SECRETS / sid, DIR / f"gost-{sid}.json", DIR / f"known_hosts-{sid}"):
         f.unlink(missing_ok=True)
@@ -533,6 +554,10 @@ def use_source(sid, info=None):
         raise SourceError(f"sumber '{sid}' belum melayani di {HOST}:{port}; jalankan dulu")
     if not ready(sid, reg, port):
         raise SourceError(f"Tor belum siap (bootstrap {tor_progress()}%); tunggu sampai 100%")
+    if sid != "warp" and reg["sources"][sid]["kind"] == "proxy":
+        st = _mihomo().state(sid, reg["sources"][sid])
+        if not st["up"]:
+            raise SourceError(f"koneksi belum tersambung: {_mihomo().WHY_TEXT[st['why'] or 'other']}")
     reg["active"] = sid
     save(reg)
     return sid
@@ -571,10 +596,18 @@ def exit_trace(port, run=None):
     return {"country": loc if re.fullmatch(r"[A-Z]{2}", loc) and loc != "XX" else "", "ms": ms if ms > 0 else None}
 
 
-def describe(sid, s, info=None):
+def _mihomo():
+    from labcli import mihomo
+
+    return mihomo
+
+
+def describe(sid, s, info=None, snap=None):
     kind = "warp" if sid == "warp" else s["kind"]
     port = (info or warp_info())["proxy_port"] if sid == "warp" else s["port"]
-    if kind == "ssh":
+    if kind == "proxy":
+        d = {"id": sid, "kind": kind, "port": port, **_mihomo().describe(sid, s, snap or _mihomo().snapshot())}
+    elif kind == "ssh":
         st = tunnel_state(sid, s)
         d = {"id": sid, "kind": kind, "port": port, "alive": st["up"], "running": st["running"]}
         d |= {"host": s["host"], "ssh_port": s["ssh_port"], "user": s["user"], "key": s["key"], "managed": bool(s.get("managed"))}
@@ -599,22 +632,34 @@ def status(info=None):
     active = active_id(reg)
     if active == "warp" and not has_warp:
         active = None
-    out = ([describe("warp", None, info)] if has_warp else []) + [describe(i, s, info) for i, s in sorted(reg["sources"].items())]
+    snap = _mihomo().snapshot() if any(s["kind"] == "proxy" for s in reg["sources"].values()) else None
+    out = ([describe("warp", None, info)] if has_warp else []) + [describe(i, s, info, snap) for i, s in sorted(reg["sources"].items())]
     pending = [{"id": i, "host": p["host"], "ssh_port": p["ssh_port"]} for i, p in sorted(load_pending().items())]
     return {"active": active, "sources": out, "pending": pending}
 
 
 def install_tool(kind, run=None):
-    """brew install tor / gost (formula resmi Homebrew, tanpa sudo)."""
+    """brew install tor / gost / mihomo (formula resmi Homebrew, tanpa sudo)."""
     run = run or _run
-    formula = {"tor": "tor", "custom": "gost"}.get(kind)
+    formula = {"tor": "tor", "custom": "gost", "proxy": "mihomo"}.get(kind)
     if not formula:
-        raise SourceError("hanya tor dan custom yang butuh paket tambahan")
+        raise SourceError("hanya tor, custom, dan proxy yang butuh paket tambahan")
     brew = shutil.which("brew", path=BREW) or f"{BREW}/brew"
     r = run([brew, "install", formula], timeout=900)
     if r.returncode:
         raise SourceError("brew install gagal: " + (r.stderr or r.stdout).strip()[-160:])
     return f"{formula} terpasang"
+
+
+def _exit_or_reason(f_ip, sid, s):
+    """Hasil uji IP keluar. Untuk akun lewat mihomo, kegagalannya dijelaskan dan alasannya ikut tersimpan untuk kartu."""
+    try:
+        return f_ip.result()
+    except (SourceError, subprocess.TimeoutExpired):
+        why = _mihomo().explain(sid, s) if s.get("kind") == "proxy" else ""
+        if why:
+            raise SourceError(f"koneksi belum tersambung: {why}") from None
+        raise
 
 
 def test_source(sid, run=None):
@@ -634,7 +679,7 @@ def test_source(sid, run=None):
         f_direct = ex.submit(run or _run, ["/usr/bin/curl", "-s", "-m", "15", "https://api.ipify.org"], 25)
         f_trace = ex.submit(exit_trace, port, run) if kind != "tor" else None
         f_int = ex.submit(proxystat.internal_access, port, [s["ssh_port"], *s.get("vps_ports", [])]) if kind == "ssh" else None
-        ip, is_tor = f_ip.result()
+        ip, is_tor = _exit_or_reason(f_ip, sid, s)
         direct = f_direct.result().stdout.strip()
         trace = f_trace.result() if f_trace else {"country": "", "ms": None}
         internal = f_int.result() if f_int else None
@@ -671,6 +716,10 @@ def egress_cmd(a):
     try:
         if a.pact == "status":
             print(json.dumps(status(), ensure_ascii=False))
+        elif a.pact == "add" and a.kind == "proxy":
+            print("\n".join(_mihomo().add(a.id, _mihomo().read_stdin(), a.tls, a.allow_http)))
+        elif a.pact in ("servers", "pick", "delay", "refresh"):
+            _mihomo().action(a)
         elif a.pact == "add":
             secret = None
             if a.kind == "custom" and a.user:
@@ -682,8 +731,11 @@ def egress_cmd(a):
             print(f"OK: sumber '{a.id or a.kind}' terdaftar (belum dijalankan)")
         elif a.pact == "start":
             print("OK:", start_source(a.id))
-            if load()["sources"][a.id]["kind"] == "ssh":
+            kind = load()["sources"][a.id]["kind"]
+            if kind == "ssh":
                 print("\n".join(bring_up(a.id)))
+            elif kind == "proxy":
+                print("\n".join(_mihomo().bring_up(a.id)))
         elif a.pact == "stop":
             print("OK:", stop_source(a.id))
         elif a.pact == "remove":

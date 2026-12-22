@@ -45,6 +45,7 @@ export type GetPath =
   | "/api/domain"
   | "/api/egress"
   | `/api/egress-vps/${string}`
+  | `/api/egress/${string}/servers`
   | "/api/exposure"
   | "/api/firewall"
   | "/api/history/storage"
@@ -185,6 +186,7 @@ export type PostPath =
   | `/api/egress-vps/${string}/finish`
   | "/api/egress/install-tool"
   | "/api/egress/sources"
+  | `/api/egress/${string}/pick`
   | `/api/egress/${string}/${string}`
   | "/api/exposure/allow"
   | "/api/exposure/revoke"

@@ -160,7 +160,7 @@ def _source_ports():
 
 
 # Semua port yang bisa dibagikan panel: WARP 40000, sumber lain dari proxysrc.BASE_PORT.
-PANEL_PORTS = range(40000, 40300)
+PANEL_PORTS = range(40000, 40400)
 
 
 def panel_port(port):
@@ -199,6 +199,18 @@ def active_source(run=None):
     return sid, (warp_info(run)["proxy_port"] if sid == "warp" else proxysrc.port_of(sid))
 
 
+def _port_serving(sid, port, probe=False):
+    """Koneksi selain WARP melayani? Untuk akun lewat mihomo port yang terbuka saja belum cukup: server yang dipakai juga harus menjawab."""
+    from labcli import proxysrc
+
+    s = proxysrc.load()["sources"].get(sid) or {}
+    if s.get("kind") == "proxy":
+        from labcli import mihomo
+
+        return mihomo.serving(sid, s, probe)
+    return proxy_alive(PROXY_HOST, port)
+
+
 def egress_info(run=None):
     """Seperti warp_info() untuk kebutuhan proxy aplikasi: port dan keaktifan SUMBER AKTIF (WARP atau sumber lain)."""
     sid, port = active_source(run)
@@ -207,7 +219,7 @@ def egress_info(run=None):
     if sid == "warp":
         i = warp_info(run)
         return {"proxy_port": i["proxy_port"], "proxy_alive": i["proxy_alive"], "source": "warp"}
-    return {"proxy_port": port, "proxy_alive": proxy_alive(PROXY_HOST, port), "source": sid}
+    return {"proxy_port": port, "proxy_alive": _port_serving(sid, port), "source": sid}
 
 
 def is_ours(socks):
@@ -489,7 +501,7 @@ def sysproxy_on(run=None, state_path=None, wait=True):
             raise WarpError(f"proxy sistem hanya untuk mode 'proxy' (sekarang '{info['mode']}')")
         if not info["proxy_alive"]:
             raise WarpError(f"proxy WARP belum menjawab di {PROXY_HOST}:{info['proxy_port']}")
-    elif not proxy_alive(PROXY_HOST, port):
+    elif not _port_serving(sid, port):
         raise WarpError(f"sumber proxy '{sid}' belum menjawab di {PROXY_HOST}:{port}")
     state = load_state(state_path)
     done = []
@@ -601,7 +613,7 @@ def guard_once(run=None, state_path=None, now=None):
         sid, port = active_source(run)
         if sid is None:  # tidak ada yang dipilih: tidak pernah jatuh ke WARP
             return False
-        return warp_info(run)["proxy_alive"] if sid == "warp" else proxy_alive(PROXY_HOST, port)
+        return warp_info(run)["proxy_alive"] if sid == "warp" else _port_serving(sid, port, probe=True)
 
     state = load_state(state_path)
     g = state.setdefault("guard", {})

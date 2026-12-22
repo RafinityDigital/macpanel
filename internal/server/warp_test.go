@@ -329,6 +329,83 @@ func TestEgressAddPasswordGoesViaStdinOnlyAndIsRedacted(t *testing.T) {
 	}
 }
 
+// Akun dan URL langganan adalah rahasia: hanya lewat stdin, tidak pernah di argumen, jawaban, job, atau audit.
+func TestEgressAddAccountsGoViaStdinOnly(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	link := "trojan://Sandi-Rahasia-987@sg1.example:443#SG"
+	body := `{"kind":"proxy","id":"akun","accounts":"` + link + `","tls":"verify","allow_http":true}`
+	if c, _ := o.Post("/api/egress/sources", body); c != 403 || strings.Contains(o.Calls(), "[add]") {
+		t.Fatalf("tanpa step-up harus ditolak: %d %s", c, o.Calls())
+	}
+	o.Stepup()
+	c, b := o.Post("/api/egress/sources", body)
+	if c != 200 || strings.Contains(b, "Sandi-Rahasia-987") || !strings.Contains(b, "[disembunyikan]") {
+		t.Fatalf("%d %s", c, b)
+	}
+	calls := o.Calls()
+	if !strings.Contains(calls, "CALL:[egress][add][proxy][--id][akun][--tls][verify][--allow-http] STDIN=["+link) {
+		t.Fatalf("argumen atau stdin salah: %s", calls)
+	}
+	for _, p := range []string{"/api/jobs", "/api/audit"} {
+		if c, b := o.GetJSON(p); c != 200 || strings.Contains(b, "Sandi-Rahasia-987") || strings.Contains(b, "sg1.example") {
+			t.Fatalf("%s membocorkan akun: %d %s", p, c, b)
+		}
+	}
+	big := strings.Repeat("a", 200<<10) // jauh di atas batas badan bawaan
+	if c, _ := o.Post("/api/egress/sources", `{"kind":"proxy","accounts":"`+big+`"}`); c != 200 {
+		t.Fatalf("tempelan 200 KB harus diterima: %d", c)
+	}
+	n := len(o.Calls())
+	for _, bad := range []string{`{"kind":"proxy"}`, `{"kind":"proxy","accounts":"  "}`, `{"kind":"proxy","accounts":"x","tls":"off"}`, `{"kind":"proxy","id":"A b","accounts":"x"}`, `{"kind":"proxy","accounts":"` + strings.Repeat("a", 1<<20+1) + `"}`} {
+		if c, _ := o.Post("/api/egress/sources", bad); c != 400 {
+			t.Errorf("harus 400: %.60s -> %d", bad, c)
+		}
+	}
+	if c, _ := o.Post("/api/egress/sources", `{"kind":"proxy","accounts":"`+strings.Repeat("a", 3<<20)+`"}`); c != 413 {
+		t.Errorf("badan 3 MB harus 413, dapat %d", c)
+	}
+	if len(o.Calls()) != n {
+		t.Fatal("masukan tak sah sampai ke lab")
+	}
+}
+
+func TestEgressServersPickDelayRefresh(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	if c, b := o.GetJSON("/api/egress/akun/servers"); c != 200 || !strings.Contains(b, `"key":"0123456789ab"`) {
+		t.Fatalf("%d %s", c, b)
+	}
+	if c, b := o.Post("/api/egress/akun/delay", `{}`); c != 200 || !strings.Contains(b, `"ms":42`) {
+		t.Fatalf("%d %s", c, b)
+	}
+	for _, p := range [][2]string{{"/api/egress/akun/pick", `{"server":"auto"}`}, {"/api/egress/akun/refresh", `{}`}} {
+		if c, _ := o.Post(p[0], p[1]); c != 403 {
+			t.Errorf("%s tanpa step-up: %d", p[0], c)
+		}
+	}
+	o.Stepup()
+	for _, bad := range []string{`{}`, `{"server":""}`, `{"server":"--help"}`, `{"server":"0123456789AB"}`, `{"server":"auto;id"}`, `{"server":"auto","x":1}`} {
+		if c, _ := o.Post("/api/egress/akun/pick", bad); c != 400 {
+			t.Errorf("pick %s: %d", bad, c)
+		}
+	}
+	if c, _ := o.Post("/api/egress/Bad/pick", `{"server":"auto"}`); c != 400 {
+		t.Errorf("id buruk: %d", c)
+	}
+	if c, _ := o.GetJSON("/api/egress/Bad/servers"); c != 400 {
+		t.Errorf("id buruk: %d", c)
+	}
+	for _, p := range [][2]string{{"/api/egress/akun/pick", `{"server":"0123456789ab"}`}, {"/api/egress/akun/refresh", `{}`}} {
+		if c, b := o.Post(p[0], p[1]); c != 200 {
+			t.Errorf("%s: %d %s", p[0], c, b)
+		}
+	}
+	for _, want := range []string{"CALL:[egress][pick][akun][0123456789ab]", "CALL:[egress][refresh][akun]", "CALL:[egress][delay][akun]", "CALL:[egress][servers][akun]"} {
+		if !strings.Contains(o.Calls(), want) {
+			t.Errorf("tidak ada %s", want)
+		}
+	}
+}
+
 func TestEgressInstallToolOnlyTorAndCustom(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()

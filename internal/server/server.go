@@ -255,6 +255,8 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/egress", Level: core.Full, H: warp.EgressStatus},
 		{Method: "POST", Path: "/api/egress/sources", Level: core.Full, H: warp.EgressAdd},
 		{Method: "POST", Path: "/api/egress/install-tool", Level: core.Full, H: warp.EgressInstallTool},
+		{Method: "GET", Path: "/api/egress/{id}/servers", Level: core.Full, H: warp.EgressServers},
+		{Method: "POST", Path: "/api/egress/{id}/pick", Level: core.Full, H: warp.EgressPick},
 		{Method: "POST", Path: "/api/egress/{id}/{action}", Level: core.Full, H: warp.EgressAction},
 		{Method: "POST", Path: "/api/egress-vps", Level: core.Full, H: warp.VpsPrepare},
 		{Method: "GET", Path: "/api/egress-vps/{id}", Level: core.Full, H: warp.VpsScript},

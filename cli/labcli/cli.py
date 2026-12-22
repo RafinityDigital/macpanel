@@ -383,11 +383,17 @@ def reg_dev(top):
     for q in (don, doff):
         q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     don.add_argument("--dry-run", dest="dry_run", action="store_true", help="tampilkan rencana tanpa mengubah apa pun")
-    px = top.add_parser("egress", help="sumber proxy keluar: WARP, Tor, VPS sendiri (SSH), proxy kustom; pilih yang aktif").add_subparsers(dest="pact", required=True)
+    px = top.add_parser("egress", help="sumber proxy keluar: WARP, Tor, VPS sendiri (SSH), proxy kustom, akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan; pilih yang aktif").add_subparsers(
+        dest="pact", required=True
+    )
     px.add_parser("status", help="semua sumber dan mana yang aktif")
     pxa = px.add_parser("add", help="daftarkan sumber (belum dijalankan)")
-    pxa.add_argument("kind", choices=["tor", "ssh", "custom"])
+    pxa.add_argument("kind", choices=["tor", "ssh", "custom", "proxy"], help="proxy: akun Trojan/VLESS/VMess/SS/Hysteria2, URL langganan, atau YAML Clash, dibaca dari stdin")
     pxa.add_argument("--id", default=None, help="nama sumber (bawaan: jenisnya)")
+    pxa.add_argument(
+        "--tls", choices=["ask", "verify", "insecure"], default="ask", help="proxy: bila akun meminta sertifikat tidak diperiksa: tolak (ask), tetap diperiksa (verify), atau izinkan (insecure)"
+    )
+    pxa.add_argument("--allow-http", dest="allow_http", action="store_true", help="proxy: izinkan URL langganan http tanpa enkripsi")
     pxa.add_argument("--host")
     pxa.add_argument("--user", help="ssh: pengguna VPS; custom: login proxy (password dibaca dari baris pertama stdin, bukan argumen)")
     pxa.add_argument("--ssh-port", dest="ssh_port", type=int, default=22)
@@ -401,9 +407,15 @@ def reg_dev(top):
         ("remove", "hapus sumber"),
         ("use", "jadikan aktif (proxy sistem dan Docker mengikuti)"),
         ("test", "uji keluar lewat sumber: IP disamarkan, bandingkan dengan langsung"),
+        ("servers", "proxy: daftar server (nama, jenis, alamat tersamar, jeda)"),
+        ("delay", "proxy: uji jeda semua server"),
+        ("refresh", "proxy: perbarui langganan sekarang"),
     ):
         pxs = px.add_parser(nm, help=hp)
         pxs.add_argument("id")
+    pxk = px.add_parser("pick", help="proxy: pilih server, atau auto = yang tercepat")
+    pxk.add_argument("id")
+    pxk.add_argument("server", help="kunci dari `lab egress servers`, nama persis, atau auto")
     pxv = px.add_parser("vps", help="panduan VPS sendiri: kunci khusus, perintah untuk VPS, lalu cocokkan sidik jari").add_subparsers(dest="vact", required=True)
     vp = pxv.add_parser("prepare", help="langkah 1: buat kunci khusus di ~/.ssh dan catat alamat VPS")
     vp.add_argument("id")
@@ -419,8 +431,8 @@ def reg_dev(top):
     vf.add_argument("id")
     vf.add_argument("line", help="baris hasil dari VPS (diawali MACPANEL-PROXY), dalam tanda kutip")
     pxv.add_parser("cancel", help="buang penyiapan yang belum selesai berikut kunci khususnya").add_argument("id")
-    pxi = px.add_parser("install-tool", help="pasang tor atau gost (Homebrew, tanpa sudo)")
-    pxi.add_argument("kind", choices=["tor", "custom"])
+    pxi = px.add_parser("install-tool", help="pasang tor, gost, atau mihomo (Homebrew, tanpa sudo)")
+    pxi.add_argument("kind", choices=["tor", "custom", "proxy"])
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
     ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
     ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")
