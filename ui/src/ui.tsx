@@ -1,7 +1,7 @@
 import { useT } from "./i18n";
 import { ScrollRow, TabIcon } from "./tabicons";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Info, LoaderCircle, RotateCw, TriangleAlert, X } from "lucide-react";
+import { Info, LoaderCircle, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { errText } from "./api";
 import { useRefreshable } from "./refresh";
 import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
@@ -85,34 +85,45 @@ export function OutsideNotice() {
 /** Pesan galat server sering huruf kecil semua ("gagal membaca ..."); tampilkan sebagai kalimat. */
 export const sentence = (m: string) => (m ? m.charAt(0).toUpperCase() + m.slice(1) : m);
 
+/** Galat memuat: satu baris dengan tombol coba lagi. `stale`: data terakhir masih tampil di bawahnya. */
+function LoadError({ error, onRetry, stale }: { error: string; onRetry?: () => void; stale?: boolean }) {
+  const t = useT();
+  return (
+    <div className="state state-bad state-row" role="alert">
+      <span className="state-ic" aria-hidden="true">
+        <TriangleAlert size={18} />
+      </span>
+      <div className="state-main">
+        <p className="state-title">{t(stale ? "state.stale" : "state.failed")}</p>
+        <p className="small muted pre">{sentence(error)}{stale ? `\n${t("state.staleBody")}` : ""}</p>
+      </div>
+      {onRetry && (
+        <button className="btn state-act" onClick={onRetry}>
+          <RotateCw className="icon" size={16} aria-hidden="true" />
+          {t("state.retry")}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /**
  * Memuat / galat / kosong / isi. Kosong: beri `emptyState` (jenis, judul, keterangan, aksi; lihat EmptyState).
  * `emptyText` lama tetap diterima demi kompatibilitas, tetapi kode panel memakai `emptyState` (dijaga empty.guard.test.ts).
+ * `stale`: data sebelumnya sudah ada (`stale={!!q.data}`). Muat ulang yang gagal lalu tidak menghapus isi: galat tampil di atasnya.
  */
-export function State({ loading, error, empty, emptyText, emptyState, onRetry, skeleton, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; emptyState?: EmptyProps; onRetry?: () => void; skeleton?: SkeletonKind; children: ReactNode }) {
+export function State({ loading, error, empty, emptyText, emptyState, onRetry, skeleton, stale, children }: { loading: boolean; error: string; empty?: boolean; emptyText?: string; emptyState?: EmptyProps; onRetry?: () => void; skeleton?: SkeletonKind; stale?: boolean; children: ReactNode }) {
   const t = useT();
   if (error && OUTSIDE_ROOT.test(error)) return <OutsideNotice />;
-  if (error)
-    return (
-      <div className="state state-bad state-row" role="alert">
-        <span className="state-ic" aria-hidden="true">
-          <TriangleAlert size={18} />
-        </span>
-        <div className="state-main">
-          <p className="state-title">{t("state.failed")}</p>
-          <p className="small muted pre">{sentence(error)}</p>
-        </div>
-        {onRetry && (
-          <button className="btn state-act" onClick={onRetry}>
-            <RotateCw className="icon" size={16} aria-hidden="true" />
-            {t("state.retry")}
-          </button>
-        )}
-      </div>
-    );
+  if (error && !stale) return <LoadError error={error} onRetry={onRetry} />;
   if (loading) return <Skeleton kind={skeleton} />;
-  if (empty) return <EmptyState {...(emptyState ?? { kind: "start", title: emptyText ?? t("state.nodata"), compact: true })} />;
-  return <>{children}</>;
+  // Susunannya sama dengan dan tanpa galat, supaya isi (formulir, dialog) tidak dipasang ulang saat galat muncul atau hilang.
+  return (
+    <>
+      {error && <LoadError error={error} onRetry={onRetry} stale />}
+      {empty ? <EmptyState {...(emptyState ?? { kind: "start", title: emptyText ?? t("state.nodata"), compact: true })} /> : children}
+    </>
+  );
 }
 
 export type Tone = "ok" | "warn" | "bad" | "info" | "mute";
@@ -176,12 +187,13 @@ export function statusTone(s: string): Tone {
   return "mute";
 }
 
-export function Card({ title, action, children, className = "" }: { title?: ReactNode; action?: ReactNode; children: ReactNode; className?: string }) {
+/** Kartu. `icon` memberi judul bentuk baku halaman Sistem: ikon 18 px sewarna teks di kiri judul. */
+export function Card({ title, icon: Icon, action, children, className = "" }: { title?: ReactNode; icon?: LucideIcon; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={`card ${className}`}>
       {(title || action) && (
         <header className="card-head">
-          {title && <h2 className="card-title">{title}</h2>}
+          {title && <h2 className="card-title">{Icon ? <span className="with-icon"><Icon size={18} aria-hidden="true" /> {title}</span> : title}</h2>}
           {action}
         </header>
       )}
@@ -322,6 +334,7 @@ export function Alert({ tone = "bad", children }: { tone?: "bad" | "ok" | "warn"
   );
 }
 
+/** Deret tab. Isinya wajib dibungkus <TabPanel id={tab aktif}> supaya aria-controls menunjuk elemen yang ada. */
 export function Tabs({ tabs, value, onChange, label }: { tabs: { id: string; label: string }[]; value: string; onChange: (id: string) => void; label: string }) {
   const onKey = (e: React.KeyboardEvent, i: number) => {
     let n = i;
@@ -338,11 +351,20 @@ export function Tabs({ tabs, value, onChange, label }: { tabs: { id: string; lab
   return (
     <ScrollRow className="tabs" role="tablist" aria-label={label} activeKey={value} prevLabel={t0("common.scrollPrev")} nextLabel={t0("common.scrollNext")}>
       {tabs.map((t, i) => (
-        <button key={t.id} id={`tab-${t.id}`} role="tab" aria-selected={value === t.id} tabIndex={value === t.id ? 0 : -1} className={`tab ${value === t.id ? "on" : ""}`} onClick={() => onChange(t.id)} onKeyDown={(e) => onKey(e, i)}>
+        <button key={t.id} id={`tab-${t.id}`} role="tab" aria-selected={value === t.id} aria-controls={value === t.id ? `panel-${t.id}` : undefined} tabIndex={value === t.id ? 0 : -1} className={`tab ${value === t.id ? "on" : ""}`} onClick={() => onChange(t.id)} onKeyDown={(e) => onKey(e, i)}>
           <TabIcon id={t.id} />
           {t.label}
         </button>
       ))}
     </ScrollRow>
+  );
+}
+
+/** Isi tab yang sedang dipilih di <Tabs>. */
+export function TabPanel({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} className="tabpanel">
+      {children}
+    </div>
   );
 }

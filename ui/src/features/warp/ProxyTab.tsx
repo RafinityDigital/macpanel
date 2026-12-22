@@ -1,5 +1,5 @@
 import { get } from "../../api";
-import { Alert, State, usePoll } from "../../ui";
+import { State, usePoll } from "../../ui";
 import AppsStillOn from "./AppsStillOn";
 import ConnectionsCard from "./ConnectionsCard";
 import ProtectionCard from "./ProtectionCard";
@@ -17,12 +17,11 @@ export default function ProxyTab() {
   const error = wq.error || eq.error;
   const reload = () => Promise.all([wq.reload(), eq.reload()]);
   return (
-    <div className="stack">
-      <State loading={!ready && !error} error={ready ? "" : error} onRetry={() => void reload()} skeleton="cards">
+    <div className="stack-l">
+      {/* stale: data lama tetap tampil supaya formulir yang sedang diisi tidak hilang karena satu permintaan gagal. */}
+      <State loading={!ready && !error} error={error} stale={ready} onRetry={() => void reload()} skeleton="cards">
         {w && e && (
-          <div className="stack">
-            {/* Data lama tetap tampil supaya formulir yang sedang diisi tidak hilang karena satu permintaan gagal. */}
-            {error && <Alert>{error}</Alert>}
+          <div className="stack-l">
             <StatusCard w={w} e={e} reload={reload} />
             <AppsStillOn />
             <ConnectionsCard w={w} e={e} reload={reload} />

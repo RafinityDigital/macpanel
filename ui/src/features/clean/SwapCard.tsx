@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { RotateCw } from "lucide-react";
+import { ArrowLeftRight, RotateCw } from "lucide-react";
 import { post } from "../../api";
 import { fmtMem, prefersReducedMotion } from "../../lib";
 import { t as tr, useT } from "../../i18n";
@@ -46,7 +46,7 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
     h.kind === "service" ? t("system.swap.kind.service") : t(`system.swap.kind.${h.kind}` as "system.swap.kind.app");
   return (
     <div id={SWAP_ANCHOR} className="swap-anchor">
-      <Card title={t("system.swap.title")}>
+      <Card title={t("system.swap.title")} icon={ArrowLeftRight}>
         <ul className="list">
           <li className="list-row">
             <span>{t("system.swap.used")}</span>
@@ -65,7 +65,7 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
         <p className="small muted">{t("system.swap.explain")}</p>
         {note && <Alert tone="ok">{note}</Alert>}
 
-        <h3 className="swap-sub">{t("system.swap.holders")}</h3>
+        <h3 className="h3">{t("system.swap.holders")}</h3>
         {!swap.holders_ok ? (
           <p className="small muted">{t("system.swap.unread")}</p>
         ) : swap.holders.length === 0 ? (

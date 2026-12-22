@@ -3,7 +3,7 @@ import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get, post } from "../../api";
 import Deploy from "../../pages/Deploy";
-import { Alert, Card, ConfirmDialog, PageHead, State, Tabs, useLoad } from "../../ui";
+import { Alert, Card, ConfirmDialog, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { Model } from "./types";
 import { SettingsForm } from "./SettingsForm";
 import { Ssl } from "./Ssl";
@@ -58,7 +58,7 @@ export function SiteDetail({ name }: { name: string }) {
       {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
       {!missing && <Tabs tabs={system ? tabs().filter((x) => x.id !== "deploy" && x.id !== "publik") : tabs()} value={tab} onChange={setTab} label={t("dev.sd.sections")} />}
       {!missing && (
-        <div role="tabpanel" aria-labelledby={`tab-${tab}`} className="tabpanel">
+        <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
           {tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
             <State loading={settings.loading && !settings.data} error={settings.error} onRetry={settings.reload}>
@@ -87,7 +87,7 @@ export function SiteDetail({ name }: { name: string }) {
           ) : (
             <Logs name={name} />
           )}
-        </div>
+        </TabPanel>
       )}
       {missing && <Alert tone="warn">{settings.error}</Alert>}
       {!system && !missing && tab === "umum" && (

@@ -495,13 +495,28 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Tab | Isi |
 |---|---|
 | Keamanan | Status firewall, SSH, enkripsi disk, dan port yang sedang mendengarkan |
-| Proses | Proses pengembangan yang berjalan; dapat dihentikan dengan SIGTERM (proses sistem dilindungi) |
+| Proses | Semua proses milik Anda, urut CPU atau memori, dengan pencarian; proses pengembangan dapat dihentikan |
 | Disk | Pemakaian per folder |
 | Terpasang | Semua paket Homebrew (formula dan aplikasi Mac): versi, jenis, pin, dipakai oleh; hapus alat yang tidak dipakai lagi |
-| DNS | Status dnsmasq dan resolusi tiap situs (hanya baca) |
+| DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat tailnet, beserta langkah perbaikannya (hanya baca) |
 | Docker | Status Docker bila terpasang (hanya baca) |
 
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
+
+Alamat halaman mengikuti tab yang dibuka (misalnya `#/sistem/dns`), jadi muat ulang, tombol Kembali, dan tautan ke satu tab bekerja.
+
+### Tab DNS
+Tab ini memeriksa dua jalur secara terpisah, karena keduanya bisa rusak sendiri-sendiri:
+
+- **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
+- **Di perangkat tailnet**: HP dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
+
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, panel tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di HP Anda. Dari terminal: `lab sys dns`.
+
+### Tab Proses
+Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.
+
+Tombol **Hentikan** (SIGTERM, dengan mengetik ulang nama proses) hanya ada pada proses pengembangan milik Anda seperti node, php, dan python. Proses yang dijaga launchd, turunan layanan panel atau Homebrew, dan program di dalam paket aplikasi lain tidak bisa dihentikan dari sini; semua syarat itu diperiksa ulang tepat sebelum sinyal dikirim. Dari terminal: `lab sys procs` (40 teratas) atau `lab sys procs --all`.
 
 ### Menghapus paket dari tab Terpasang
 Kolom **Aksi** di tiap baris berisi salah satu dari tiga hal:
@@ -699,8 +714,8 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
 lab uninstall --level 1 --apply              # jalankan
 ```
 
-- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, firewall dari `lab firewall`, kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Situs, database, dan aplikasi tidak berubah.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma, serta kunci firewall RustDesk. Paket dan data tetap ada.
+- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, firewall dari `lab firewall` (port yang ditutup di sana, termasuk port RustDesk, terbuka lagi), kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Situs, database, dan aplikasi tidak berubah.
+- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma, serta kunci firewall RustDesk versi lama bila masih terpasang. Paket dan data tetap ada.
 - **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), aplikasi RustDesk, Hermes, Homebrew sendiri, dan toolchain (mise, go, node, composer).
@@ -922,7 +937,7 @@ lab php rotate [--dry-run]                   # lepas seri PHP lama dari formula 
 
 ## Sistem
 ```
-lab sys procs | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
+lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
 
 

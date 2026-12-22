@@ -5,10 +5,11 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import time
 from pathlib import Path
 
-from labcli.core import ENV, HOME, OPS, ROOT, die, du_kb, sh
+from labcli.core import ENV, HOME, ROOT, die, du_kb, sh
 
 DEV_COMM = {"node", "php", "python", "python3", "go", "npm", "pnpm", "bun", "deno", "ruby", "vite", "esbuild", "tsx", "next-server", "composer", "java", "cargo"}
 
@@ -34,15 +35,28 @@ PROTECTED_COMM = {
 
 
 def ps_rows():
-    r = sh(["/bin/ps", "-axo", "pid=,user=,pcpu=,pmem=,rss=,etime=,comm="])
+    r = sh(["/bin/ps", "-axo", "pid=,ppid=,user=,pcpu=,pmem=,rss=,etime=,comm="])
     me = os.environ.get("USER", HOME.name)
     out = []
     for l in r.stdout.splitlines():
-        f = l.split(None, 6)
-        if len(f) < 7:
+        f = l.split(None, 7)
+        if len(f) < 8:
             continue
-        pid, user, cpu, mem, rss, et, comm = f
-        out.append(dict(pid=int(pid), user=user, cpu=float(cpu), mem=float(mem), rss_mb=round(int(rss) / 1024, 1), etime=et, name=os.path.basename(comm), mine=(user == me)))
+        pid, ppid, user, cpu, mem, rss, et, comm = f
+        out.append(
+            dict(
+                pid=int(pid),
+                ppid=int(ppid),
+                user=user,
+                cpu=float(cpu),
+                mem=float(mem),
+                rss_mb=round(int(rss) / 1024, 1),
+                etime=et,
+                name=os.path.basename(comm),
+                path=comm,
+                mine=(user == me),
+            )
+        )
     return out
 
 
@@ -59,17 +73,138 @@ def cmd_map():
     return out
 
 
-def killable(row, cmds):
-    return row["name"] in DEV_COMM and row["name"] not in PROTECTED_COMM and not PROTECT_ARGS.search(cmds.get(row["pid"], ""))
+def dev_name(name):
+    """Nama program tanpa versi: Python (framework Homebrew/Xcode), python3.14, dan php8.4 adalah python dan php yang sama."""
+    return re.sub(r"[\d.]+$", "", name.lower())
 
 
-def sys_procs():
+SERVICE_LABEL = re.compile(r"^(com\.macminiops\.|sh\.brew\.|homebrew\.mxcl\.)")
+
+
+def service_pids():
+    """({pid: label} tiap job launchd milik pengguna ini, {pid: ppid}), atau None bila tidak terbaca.
+    Job "application.*" adalah aplikasi yang dibuka dari Finder (mis. Terminal), bukan layanan."""
+    from labcli.memswap import parse_launchctl
+
+    jobs = {pid: lb for lb, pid in parse_launchctl(sh(["/bin/launchctl", "list"]).stdout).items() if not lb.startswith("application.")}
+    if not jobs:
+        return None
+    parents = {}
+    for l in sh(["/bin/ps", "-axo", "pid=,ppid="]).stdout.splitlines():
+        f = l.split()
+        if len(f) == 2:
+            parents[int(f[0])] = int(f[1])
+    return jobs, parents
+
+
+def managed(pid, services):
+    """Dijaga launchd: proses ini sendiri sebuah job, atau turunan layanan panel/Homebrew. launchd akan menyalakannya lagi;
+    tempat mengaturnya adalah Aplikasi atau Worker. Tidak terbaca = dianggap dijaga."""
+    if services is None:
+        return True
+    jobs, parents = services
+    if pid in jobs:
+        return True
+    for _ in range(20):
+        pid = parents.get(pid, 0)
+        if pid <= 1:
+            return False
+        if SERVICE_LABEL.match(jobs.get(pid, "")):
+            return True
+    return True
+
+
+def bundled(path):
+    """Program di dalam paket aplikasi lain (mis. python milik sebuah aplikasi). Python.app adalah pembungkus Python itu sendiri."""
+    apps = re.findall(r"/([^/]+)\.app/Contents/", path)
+    return bool(apps) and apps[-1] != "Python"
+
+
+def killable(row, cmds, services):
+    return (
+        dev_name(row["name"]) in DEV_COMM
+        and row["name"] not in PROTECTED_COMM
+        and row["pid"] in cmds
+        and not PROTECT_ARGS.search(cmds[row["pid"]])
+        and not bundled(row["path"])
+        and not managed(row["pid"], services)
+    )
+
+
+PROCS_MAX = 1000
+
+
+def own_probes(rows, cmds):
+    """Pembacaan ini sendiri: proses `lab` ini beserta turunannya, dan `lab` lain yang baru saja mulai (panel membaca beberapa hal sekaligus)."""
+    out = {os.getpid()}
+    script = os.path.realpath(sys.argv[0])
+    out |= {r["pid"] for r in rows if r["etime"] in ("00:00", "00:01", "00:02") and script in cmds.get(r["pid"], "")}
+    while True:
+        more = {r["pid"] for r in rows if r["ppid"] in out} - out
+        if not more:
+            return out
+        out |= more
+
+
+def parse_lsof_n(text):
+    """Keluaran `lsof -Fpn` -> [(pid, nama)]."""
+    out, pid = [], None
+    for l in text.splitlines():
+        if l[:1] == "p" and l[1:].isdigit():
+            pid = int(l[1:])
+        elif l[:1] == "n" and pid is not None:
+            out.append((pid, l[1:]))
+    return out
+
+
+def project_name(cwd):
+    """NAMA folder kerja saja. Folder rumah dan folder di luarnya bukan proyek, jadi tidak disebut."""
+    p = Path(cwd)
+    return p.name[:60] if HOME in p.parents else None
+
+
+def whereabouts(pids):
+    """{pid: {project, ports}} supaya beberapa "node" bisa dibedakan. Argumen dan jalur lengkap tidak dibaca di sini: bisa memuat rahasia."""
+    if not pids:
+        return {}
+    out = {p: dict(project=None, ports=[]) for p in pids}
+    ids = ",".join(map(str, pids))
+
+    def lsof(*args):
+        try:
+            return parse_lsof_n(sh(["/usr/sbin/lsof", "-nP", "-a", "-p", ids, *args, "-Fpn"], timeout=5).stdout)
+        except (OSError, subprocess.TimeoutExpired):
+            return []
+
+    for pid, n in lsof("-d", "cwd"):
+        if pid in out:
+            out[pid]["project"] = project_name(n)
+    for pid, n in lsof("-iTCP", "-sTCP:LISTEN"):
+        port = n.rpartition(":")[2]
+        if pid in out and port.isdigit() and int(port) not in out[pid]["ports"]:
+            out[pid]["ports"].append(int(port))
+    for v in out.values():
+        v["ports"] = sorted(v["ports"])[:3]
+    return out
+
+
+def sys_procs(everything=False):
+    """Proses milik pengguna ini, CPU terbesar dulu. Bawaan 40 teratas; `--all` (dipakai panel) semuanya."""
     rows = [r for r in ps_rows() if r["mine"]]
     cmds = cmd_map()
+    skip = own_probes(rows, cmds)
+    rows = [r for r in rows if r["pid"] not in skip]
+    services = service_pids()
     for r in rows:
-        r["killable"] = killable(r, cmds)
+        r["killable"] = killable(r, cmds, services)
     rows.sort(key=lambda r: (-r["cpu"], -r["rss_mb"]))
-    print(json.dumps(dict(procs=rows[:40], total=len(rows))))
+    total = len(rows)
+    rows = rows[: PROCS_MAX if everything else 40]
+    where = whereabouts([r["pid"] for r in rows if dev_name(r["name"]) in DEV_COMM])
+    for r in rows:
+        r.update(where.get(r["pid"], dict(project=None, ports=[])))
+        del r["path"], r["ppid"]  # jalur program tidak keluar dari sini
+    print(json.dumps(dict(procs=rows, total=total)))
 
 
 def sys_kill(pid):
@@ -80,10 +215,8 @@ def sys_kill(pid):
         die("proses tidak ada")
     if not row["mine"]:
         die("proses milik user lain")
-    if not killable(row, cmd_map()):
+    if not killable(row, cmd_map(), service_pids()):
         die(f"'{row['name']}' dilindungi atau bukan proses pengembangan; hentikan lewat halaman Aplikasi atau terminal")
-    if False:
-        die(f"'{row['name']}' bukan proses pengembangan; hentikan lewat halaman Aplikasi atau terminal")
     try:
         os.kill(pid, 15)
     except OSError as e:
@@ -262,42 +395,6 @@ def sys_stats(name):
     )
 
 
-def sys_dns():
-    """Baca saja: konfigurasi dnsmasq, resolver macOS, dan hasil resolusi nyata tiap situs. Tidak mengubah apa pun."""
-    tld = (OPS / "tld").read_text().strip() if (OPS / "tld").exists() else "lab"
-    conf = Path("/opt/homebrew/etc/dnsmasq.conf")
-    lines = []
-    if conf.exists():
-        lines = [l.strip() for l in conf.read_text(errors="replace").splitlines() if l.strip() and not l.strip().startswith("#")]
-    keep = [l for l in lines if l.split("=")[0] in ("address", "listen-address", "port", "server", "no-resolv", "domain-needed")]
-    res = Path(f"/etc/resolver/{tld}")
-    resolver = res.read_text(errors="replace").strip() if res.exists() else None
-    wild = next((l.split("/")[-1] for l in keep if l.startswith(f"address=/{tld}/")), None)
-    tsip = None
-    for exe in ("/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale"):
-        if os.path.exists(exe):
-            try:
-                ts = sh([exe, "ip", "-4"], timeout=5, env=dict(ENV, HOME=str(HOME), USER=HOME.name))
-                cand = ts.stdout.split()[0] if ts.stdout.split() else ""
-                if ts.returncode == 0 and re.fullmatch(r"100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}", cand):
-                    tsip = cand
-                    break
-            except (OSError, subprocess.TimeoutExpired):
-                pass
-    names = [p.name[:-5] for p in sorted((OPS / "nginx/sites").glob("*.conf"))][:60]
-    rows = []
-    for n in names:
-        r = sh(["/usr/bin/dig", "+short", "+time=2", "+tries=1", "@127.0.0.1", f"{n}.{tld}"])
-        ip = r.stdout.split()[0] if r.stdout.split() else None
-        rows.append(dict(name=f"{n}.{tld}", ip=ip, ok=bool(ip) and (wild is None or ip == wild)))
-    port_up = sh(["/usr/bin/dig", "+short", "+time=2", "+tries=1", "@127.0.0.1", f"x-uji.{tld}"]).stdout.split()
-    print(
-        json.dumps(
-            dict(tld=tld, config=keep, resolver=resolver, wildcard=wild, tailscale_ip=tsip, wildcard_matches_tailscale=(tsip == wild) if tsip and wild else None, responding=bool(port_up), rows=rows)
-        )
-    )
-
-
 def sysx(a):
     if a.act == "net":
         from labcli.netcheck import sys_net
@@ -328,9 +425,11 @@ def sysx(a):
 
         return sys_ssd()
     if a.act == "dns":
+        from labcli.dnscheck import sys_dns
+
         return sys_dns()
     if a.act == "procs":
-        return sys_procs()
+        return sys_procs(getattr(a, "all", False))
     if a.act == "kill":
         return sys_kill(a.pid)
     if a.act == "disk":

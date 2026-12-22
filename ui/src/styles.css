@@ -202,7 +202,8 @@ select { padding-right: 8px; }
 @media (hover: hover) and (pointer: fine) { .tbl tbody tr:hover { background: color-mix(in srgb, var(--raised) 50%, transparent); } }
 /* Tabel bertumpuk (baris jadi blok sejajar isi kartu, tanpa padding samping): sorotan baris akan menempel ke teks, jadi dimatikan.
    Tambahkan tabel bertumpuk baru ke sini, dengan breakpoint yang sama dengan aturan tumpuknya. */
-@media (hover: hover) and (pointer: fine) and (max-width: 760px) { :is(.tbl-stack, .app-table, .lv-table) tbody tr:hover, .lv-table tr:hover { background: none; } }
+@media (hover: hover) and (pointer: fine) and (max-width: 760px) { :is(.app-table, .lv-table) tbody tr:hover, .lv-table tr:hover { background: none; } }
+@media (hover: hover) and (pointer: fine) { @container main (max-width: 720px) { .tbl-stack tbody tr:hover { background: none; } } }
 @media (hover: hover) and (pointer: fine) and (max-width: 1279px) { .svc-table tbody tr:hover { background: none; } }
 .tbl .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tbl input, .tbl select { min-width: 140px; }
@@ -315,7 +316,6 @@ select { padding-right: 8px; }
   .ext-act { grid-column: 2; grid-row: 1 / span 3; }
 }
 
-.sec-title { font: 600 var(--t-m, 1rem)/1.3 var(--font); margin: var(--s2) 0 0; }
 
 .env-text { width: 100%; min-height: 280px; resize: vertical; }
 textarea.mono { width: 100%; }
@@ -437,9 +437,15 @@ textarea.mono { width: 100%; }
 .search-wrap .icon { position: absolute; left: var(--s2); color: var(--muted); pointer-events: none; }
 .search-wrap input { width: 100%; padding-left: calc(var(--s2) + 18px + var(--s2)); }
 .pager { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
-@media (min-width: 720px) { .list-tools { grid-template-columns: minmax(0, 420px) 1fr; } .list-tools > p { text-align: right; } }
+/* HP: kedua tombol tetap sebaris, nomor halaman di bawahnya (dulu "Berikutnya" turun sendirian ke baris kedua). */
+@container main (max-width: 420px) { .pager > span { order: 3; flex: 1 1 100%; text-align: center; } }
+/* Mengikuti lebar .main: di jendela 768 px sidebar menyisakan 472 px, dua kolom membuat ringkasan turun satu huruf per baris. */
+@container main (min-width: 640px) { .list-tools { grid-template-columns: minmax(0, 420px) auto; justify-content: space-between; } .list-tools > p { text-align: right; } }
 
 .howto { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); display: flex; flex-direction: column; gap: var(--s2); }
+.cmd { display: grid; gap: var(--s1); min-width: 0; }
+.dns-steps { margin: 0; padding-left: var(--s4); display: grid; gap: var(--s3); }
+.dns-steps li::marker { font-size: var(--t-s); color: var(--muted); }
 .howto-row { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
 .howto-cmd { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; background: var(--raised); border-radius: var(--r-ctl); padding: 10px 12px; user-select: all; }
 
@@ -452,7 +458,8 @@ textarea.mono { width: 100%; }
 .health-label { font-size: var(--t-xs); font-weight: 600; color: var(--muted); }
 .health-value { font-size: var(--t-m, 1.05rem); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .health-hint { margin-top: var(--s1); }
-.stack > .h3 { margin: 0; }
+/* Subjudul di dalam kartu: satu tingkat di bawah .card-title. */
+.h3 { font-size: var(--t-s); font-weight: 700; line-height: 1.4; }
 .bullets { list-style: disc; padding-left: var(--s4); margin: 0; display: flex; flex-direction: column; gap: var(--s1); }
 
 /* Ruang dan memori */
@@ -513,7 +520,8 @@ textarea.mono { width: 100%; }
   .cell-trunc { max-width: 150px; }
   .tbl-fixed { min-width: 0; }
 }
-@media (min-width: 761px) and (max-width: 1279.98px) { .tbl .col-low { display: none; } }
+/* Lebar .main, bukan jendela: sidebar yang diciutkan memberi ruang untuk kolom ini. */
+@media (min-width: 761px) { @container main (max-width: 983.98px) { .tbl .col-low { display: none; } } }
 
 /* Logo */
 .brand-img { border-radius: 6px; object-fit: cover; display: block; }
@@ -530,7 +538,7 @@ textarea.mono { width: 100%; }
 .sk { display: block; background: var(--raised); border-radius: 6px; }
 .sk-row { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line-soft); }
 .sk-dot { width: 28px; height: 28px; border-radius: 50%; flex: none; }
-.sk-row .sk-line { flex: none; }
+.sk-row .sk-line { flex: 0 1 auto; }
 .sk-chip { width: 72px; height: 22px; border-radius: 999px; margin-left: auto; flex: none; }
 .sk-line { height: 12px; }
 .sk-big { height: 34px; width: 55%; }
@@ -575,7 +583,7 @@ textarea.mono { width: 100%; }
 /* Kelola Tailscale */
 .ts-actions { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: var(--s3); }
 .ts-act { border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--s3); display: grid; gap: var(--s2); }
-.ts-act.off { opacity: .6; }
+.ts-act.off, .ts-act.off strong { color: var(--muted); }
 .ts-act-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .check-block { align-items: flex-start; padding: var(--s2) 0; height: auto; }
 .check-block input { margin-top: 3px; }
@@ -643,7 +651,7 @@ textarea.mono { width: 100%; }
 
 .pub-list { list-style: disc; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .pub-kv dd { font-size: var(--t-s); }
-.clean-pick.is-locked { cursor: default; opacity: .75; }
+.clean-pick.is-locked { cursor: default; color: var(--muted); }
 .warn-text { color: var(--warn, #e0a82e); }
 .uplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .uprow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(168px, auto); gap: var(--s3); align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
@@ -955,9 +963,11 @@ tr.row-off td { color: var(--muted); }
      walau selnya .mono), nilai mengalir di kanan sehingga isi multi-elemen (versi + "terbaru x") tetap satu kolom;
    - sel aksi (.cell-end/.cell-act) tanpa label "Aksi", tombol rata kanan;
    - isi baris sejajar dengan isi kartu: tabel tidak lagi dilebarkan ke padding .tbl-wrap (aturan sorotan desktop) dan
-     garis pemisah berhenti di tepi isi kartu, kiri dan kanan sama. */
-@media (max-width: 760px) {
-  .tbl.tbl-stack { min-width: 0; width: 100%; margin-inline: 0; }
+     garis pemisah berhenti di tepi isi kartu, kiri dan kanan sama.
+   Yang menentukan adalah lebar .main (720 px), bukan jendela: di tablet sidebar mengambil 232 px. */
+.tbl.tbl-stack { min-width: 0; }
+@container main (max-width: 720px) {
+  .tbl.tbl-stack { width: 100%; margin-inline: 0; }
   .tbl-stack thead { display: none; }
   .tbl-stack, .tbl-stack tbody { display: block; }
   .tbl-stack tbody tr { --stk-lbl: min(34%, 128px); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); padding: var(--s3) 0; border-bottom: 1px solid var(--line-soft); }
@@ -1115,7 +1125,6 @@ tr.row-off td { color: var(--muted); }
 .dpick-sub { font-size: var(--t-xs, 12px); color: var(--muted); white-space: nowrap; }
 .dpick-opt.on .dpick-sub { color: inherit; opacity: .85; }
 .scroll-wrap:has(> .dpick) .scroll-arrow { bottom: 0; width: 36px; }
-.sub-h { margin: var(--s2, 8px) 0 0; font-size: var(--t-s); font-weight: 700; }
 /* Ruang dan memori: pemakaian per folder (internal dan eksternal sama). Lebar dibatasi agar angka dekat dengan nama. */
 .urows { list-style: none; margin: 0; padding: 0; display: grid; }
 .urow { display: grid; grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px 48px; gap: var(--s3, 12px); align-items: center; min-height: 40px; border-top: 1px solid var(--line-soft); }
@@ -1201,10 +1210,12 @@ tr.row-off td { color: var(--muted); }
 .sec-names { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-weight: 600; }
 .sec-link { justify-content: space-between; }
 .sec-link > p { margin: 0; flex: 1 1 260px; }
-@media (max-width: 760px) {
-  .tbl.sec-tbl { min-width: 0; margin-inline: 0; width: 100%; }
+@container main (max-width: 720px) {
   .sec-tbl .sec-where { display: inline-flex; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
   .sec-tbl td.cell-end:empty { display: none; }
+}
+@media (max-width: 760px) {
+  .tbl.sec-tbl { min-width: 0; margin-inline: 0; width: 100%; }
   .sec-foot .row-end { width: 100%; } .sec-foot .row-end .btn { flex: 1 1 auto; }
 }
 
@@ -1248,10 +1259,22 @@ html { text-size-adjust: 100%; }
 .inv-pkg { display: block; font-weight: 600; color: var(--text); }
 .inv-home { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
 @media (pointer: coarse) { .inv-home { min-height: 44px; } }
-@media (max-width: 760px) { .tbl-stack .inv-name .small.block { margin-top: 2px; } }
+@container main (max-width: 720px) { .tbl-stack .inv-name .small.block { margin-top: 2px; } }
+/* Sistem > Proses: angka rata kanan; di ruang sempit tiap proses dua baris (nama + CPU, lalu memori + lama berjalan). */
+.tbl tbody th.proc-name { font-weight: 400; }
+.proc-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.proc-tools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.proc-tools .seg { flex-wrap: nowrap; } .proc-tools .seg button { min-width: 44px; }
+@container main (max-width: 720px) {
+  .tbl-stack.proc-tbl tbody tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s1) var(--s3); }
+  .tbl.proc-tbl.tbl-stack tbody th { flex: 1 1 calc(100% - 120px); }
+  .tbl.proc-tbl.tbl-stack tbody td[data-label] { padding-left: 0; font-size: var(--t-s); }
+  .tbl.proc-tbl.tbl-stack tbody td.proc-r { text-align: right; }
+  .proc-tbl.tbl-stack td[data-label]::before { position: static; margin-right: var(--s2); }
+  .tbl.proc-tbl.tbl-stack tbody td.cell-end { flex: 1 1 100%; }
+}
 /* Sistem > Ruang dan memori: kartu swap. Tautan peringatan swap menggulir ke sini; jarak supaya judul tidak tertutup bilah atas yang lengket. */
 .swap-anchor { scroll-margin-top: 72px; }
-.swap-sub { font-size: var(--t-m); font-weight: 600; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
 

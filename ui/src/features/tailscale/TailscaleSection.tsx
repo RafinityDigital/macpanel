@@ -1,35 +1,24 @@
 import { useState } from "react";
-import { Copy, Power, RefreshCw, ShieldAlert, Terminal, Waypoints } from "lucide-react";
+import { Lock, Power, ShieldAlert, Waypoints } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, State, useLoad } from "../../ui";
+import { CommandRow } from "../ui/CommandRow";
 import { ACTIONS, applicable, phase, PHASE_TEXT, type TsInfo } from "./model";
 
-// Ikon: Waypoints = jalur tailnet, Power = daemon, RefreshCw = muat ulang status, ShieldAlert = tindakan yang memutus akses, Terminal = perintah.
+// Ikon: Waypoints = jalur tailnet, Power = daemon, ShieldAlert = tindakan yang memutus akses, Lock = belum berlaku untuk keadaan sekarang.
 
 export default function TailscaleSection() {
   const t = useT();
   const q = useLoad(() => get<TsInfo>("/api/tailscale"));
-  const [note, setNote] = useState("");
   const [ack, setAck] = useState(false);
-  const copy = async (v: string) => {
-    try {
-      await navigator.clipboard.writeText(v);
-      setNote(t("system.copied", { v }));
-    } catch {
-      setNote(t("system.clipFail"));
-    }
-  };
   const d = q.data;
   const p = d ? phase(d) : "unknown";
   const pt = PHASE_TEXT[p];
   return (
-    <div className="stack">
-      <Card
-        title={<span className="with-icon"><Waypoints size={18} aria-hidden="true" /> {t("system.ts.title")}</span>}
-        action={<button className="btn btn-sm" onClick={q.reload} disabled={q.loading}><RefreshCw size={16} aria-hidden="true" /> {t("common.reload")}</button>}
-      >
-        <State loading={q.loading && !d} error={q.error} onRetry={q.reload} skeleton="cards">
+    <div className="stack-l">
+      <Card title={t("system.ts.title")} icon={Waypoints}>
+        <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload} skeleton="cards">
           {d && (
             <>
               <ul className="list">
@@ -49,7 +38,7 @@ export default function TailscaleSection() {
         </State>
       </Card>
 
-      <Card title={<span className="with-icon"><Power size={18} aria-hidden="true" /> {t("system.ts.manage")}</span>}>
+      <Card title={t("system.ts.manage")} icon={Power}>
         <p className="small muted">
           {t("system.ts.mg1")} <span className="mono">sudo</span> {t("system.ts.mg2")} <span className="mono">--apply</span> {t("system.ts.mg3")} <span className="mono">lab</span> {t("system.ts.mg4")}
         </p>
@@ -67,6 +56,7 @@ export default function TailscaleSection() {
             return (
               <li key={a.id} className={`ts-act ${ap.ok ? "" : "off"}`}>
                 <div className="ts-act-head">
+                  {!ap.ok && <Lock size={16} className="icon" aria-hidden="true" />}
                   <strong>{a.title}</strong>
                   {a.danger && <Chip tone="bad">{t("system.ts.cuts")}</Chip>}
                   {a.sudo && <Chip tone="mute">sudo</Chip>}
@@ -75,8 +65,8 @@ export default function TailscaleSection() {
                 <p className="small muted">{a.why}</p>
                 {ap.ok && !locked && (
                   <div className="stack">
-                    {a.plan && <CmdRow label={t("system.ts.plan", { title: a.title })} cmd={a.plan} onCopy={copy} />}
-                    <CmdRow label={t("system.ts.run", { title: a.title })} cmd={a.run} onCopy={copy} primary />
+                    {a.plan && <CommandRow label={t("system.ts.plan", { title: a.title })} cmd={a.plan} />}
+                    <CommandRow label={t("system.ts.run", { title: a.title })} cmd={a.run} />
                   </div>
                 )}
                 {ap.ok && locked && <p className="small muted">{t("system.ts.locked")}</p>}
@@ -84,21 +74,7 @@ export default function TailscaleSection() {
             );
           })}
         </ul>
-        <p className="small muted" role="status">{note}</p>
       </Card>
-    </div>
-  );
-}
-
-function CmdRow({ label, cmd, onCopy, primary }: { label: string; cmd: string; onCopy: (v: string) => void; primary?: boolean }) {
-  const t = useT();
-  return (
-    <div className="howto-row">
-      <Terminal size={16} className="icon" aria-hidden="true" />
-      <code className="mono howto-cmd">{cmd}</code>
-      <button className={`btn btn-sm ${primary ? "" : "btn-ghost"}`} onClick={() => onCopy(cmd)}>
-        <Copy size={16} aria-hidden="true" /> {t("system.copyBtn")}<span className="sr">{t("system.ts.copySr", { label })}</span>
-      </button>
     </div>
   );
 }

@@ -495,8 +495,9 @@ def reg_dev(top):
     mm.add_parser("top")
     mm.add_parser("swap", help="swap terpakai, tekanan memori, dan proses pemegang memori terkompresi/swap terbesar (JSON, hanya membaca)")
     sy = top.add_parser("sys").add_subparsers(dest="act", required=True)
-    for x in ("procs", "security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
+    for x in ("security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
         sy.add_parser(x)
+    sy.add_parser("procs", help="proses milik pengguna ini, CPU terbesar dulu (JSON)").add_argument("--all", action="store_true", help="semua proses, bukan hanya 40 teratas")
     sy.add_parser("disk", help="pemakaian per folder di disk internal (du); hasil disimpan").add_argument(
         "--cached", action="store_true", help="tampilkan hasil tersimpan (seketika); hitung hanya bila belum ada"
     )

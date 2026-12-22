@@ -1,0 +1,344 @@
+"""lab sys dns: apakah nama situs lokal terjawab, di Mac ini dan di perangkat tailnet. Hanya membaca, tanpa sudo.
+
+Dua jalur yang berbeda, diperiksa terpisah dan bersamaan:
+- Mac ini: berkas /etc/resolver/<akhiran> menunjuk sebuah server DNS (di sini 127.0.0.1:5354, di pemasangan lain bisa
+  127.0.0.1:53 atau server Tailscale). Tanpa berkas itu yang menjawab adalah DNS sistem.
+- Perangkat tailnet: split DNS di konsol Tailscale meneruskan <akhiran> ke dnsmasq di Mac ini, yang menjawab IP Tailscale-nya.
+
+Tiap pertanyaan DNS dibatasi QUERY_S dan tiap perintah CMD_S, jadi halaman tetap cepat justru saat DNS mati.
+Kegagalan dilaporkan sebagai kode (`cause`) dan langkah (`steps`); kalimatnya milik UI. Yang tidak bisa dibuktikan dari Mac
+ini (mis. pengaturan DNS di HP) tidak diklaim.
+"""
+
+import ipaddress
+import json
+import os
+import plistlib
+import re
+import shlex
+import socket
+import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from labcli.core import ENV, HOME, tld
+from labcli.domain import DNSMASQ_CONF, RESOLVER_DIR, local_names, site_files
+from labcli.securedns import build_query, parse_a
+
+QUERY_S = 1.0
+CMD_S = 2.0
+MAX_SITES = 200
+
+DNSMASQ_D = Path("/opt/homebrew/etc/dnsmasq.d")
+DNSMASQ_OPT = Path("/opt/homebrew/opt/dnsmasq")
+HOSTS = Path("/etc/hosts")
+AGENT = "com.macminiops.dns-local"  # resolver khusus Mac ini (opsional)
+AGENT_PLIST = HOME / "Library/LaunchAgents" / f"{AGENT}.plist"
+TS_EXES = ("/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+TAILNET = ipaddress.ip_network("100.64.0.0/10")
+KEEP = ("address", "listen-address", "port", "server", "no-resolv", "domain-needed")
+
+
+def run_quick(argv, timeout=CMD_S):
+    """Keluaran perintah, atau None bila gagal, tidak ada, atau terlalu lama."""
+    try:
+        r = subprocess.run(argv, env=dict(ENV, HOME=str(HOME), USER=HOME.name), text=True, capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout if r.returncode == 0 else None
+
+
+def ask(server, port, name, timeout=QUERY_S):
+    """Alamat A pertama dari server itu; "" bila dijawab tanpa alamat; None bila tidak menjawab.
+    Soket disambungkan dulu supaya port yang tertutup langsung ditolak, tidak menunggu batas waktu."""
+    ident = int.from_bytes(os.urandom(2), "big")
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(timeout)
+            s.connect((server, port))
+            s.send(build_query(name, ident))
+            data = s.recv(2048)
+    except (OSError, ValueError):
+        return None
+    if len(data) >= 4 and int.from_bytes(data[:2], "big") == ident and data[3] & 0x0F in (3, 5):
+        return ""  # NXDOMAIN atau REFUSED: servernya hidup, tetapi tidak mengenal nama ini
+    ips = parse_a(data, ident)
+    return None if ips is None else (ips[0] if ips else "")
+
+
+def system_lookup(name, run=run_quick):
+    """Jawaban DNS sistem macOS (termasuk /etc/hosts), seperti yang dipakai browser. None bila tidak terbaca tepat waktu."""
+    out = run(["/usr/bin/dscacheutil", "-q", "host", "-a", "name", name])
+    if out is None:
+        return None
+    m = re.search(r"^ip_address:\s*([0-9.]+)\s*$", out, re.M)
+    return m.group(1) if m else ""
+
+
+def read(path):
+    try:
+        return Path(path).read_text(errors="replace")
+    except OSError:
+        return None
+
+
+def parse_resolver(text):
+    """Isi berkas /etc/resolver/<akhiran> -> (server IPv4, port)."""
+    servers, port = [], 53
+    for ln in (text or "").splitlines():
+        p = ln.split("#")[0].split()
+        if len(p) < 2:
+            continue
+        if p[0] == "nameserver" and re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", p[1]):
+            servers.append(p[1])
+        elif p[0] == "port" and p[1].isdigit():
+            port = int(p[1])
+    return servers, port
+
+
+def dnsmasq_lines(paths):
+    out = []
+    for p in paths:
+        out += [ln.strip() for ln in (read(p) or "").splitlines() if ln.strip() and not ln.strip().startswith("#")]
+    return [ln for ln in out if ln.split("=")[0].strip() in KEEP]
+
+
+def wildcard(lines, zone):
+    for ln in lines:
+        m = re.match(r"address\s*=\s*/(.+)/([0-9.]+)$", ln)
+        if m and zone in [z.strip(".") for z in m.group(1).split("/")]:
+            return m.group(2)
+    return None
+
+
+def listens(lines):
+    return [a.strip() for ln in lines if ln.startswith("listen-address") for a in ln.partition("=")[2].split(",") if a.strip()]
+
+
+def hosts_file(text):
+    out = {}
+    for ln in (text or "").splitlines():
+        p = ln.split("#")[0].split()
+        for n in p[1:]:
+            if "." in p[0]:
+                out.setdefault(n.lower(), p[0])
+    return out
+
+
+def parse_tailscale(status, dns, zone):
+    """(state, ip, route) dari `tailscale status --json` dan `tailscale dns status --json`.
+    route: daftar server split DNS untuk zone, [] bila terbaca tetapi tidak ada, None bila tidak terbaca (versi lama)."""
+    try:
+        d = json.loads(status or "")
+        me = d.get("Self") or {}
+        ip = next((x for x in me.get("TailscaleIPs") or d.get("TailscaleIPs") or [] if "." in x), None)
+        state = "running" if d.get("BackendState") == "Running" and ip else "stopped"
+    except (ValueError, AttributeError, TypeError):
+        return "stopped", None, None
+    try:
+        q = json.loads(dns or "")
+        split = q["SplitDNSRoutes"] or {}
+        hit = split.get(zone) or split.get(zone + ".") or q.get("Resolvers") or []
+        route = [str(r["Addr"]).removesuffix(":53") for r in hit]
+    except (ValueError, KeyError, AttributeError, TypeError):
+        route = None
+    return state, ip, route
+
+
+def tailscale(zone, run=run_quick):
+    exe = next((e for e in TS_EXES if os.access(e, os.X_OK)), None)
+    if not exe:
+        return "absent", None, None
+    with ThreadPoolExecutor(2) as ex:
+        st, dns = ex.submit(run, [exe, "status", "--json"]), ex.submit(run, [exe, "dns", "status", "--json"])
+        return parse_tailscale(st.result(), dns.result(), zone)
+
+
+def own_ips(run=run_quick):
+    return set(re.findall(r"\binet ([0-9.]+)", run(["/sbin/ifconfig"]) or ""))
+
+
+def is_here(ip, mine):
+    return ip.startswith("127.") or ip in mine
+
+
+# ---------------------------------------------------------------- langkah perbaikan (dijalankan pemilik, bukan panel)
+
+
+def edit_step(conf, zone, ip, listen=None):
+    """Ganti alamat di berkas dnsmasq. Jalur asli dipakai: `sed -i` pada symlink akan mengganti symlink-nya."""
+    cmd = ["sed", "-i", "", "-e", f"s|^address=/{zone}/.*|address=/{zone}/{ip}|"]
+    if listen:
+        cmd += ["-e", f"s|^listen-address=.*|listen-address={listen}|"]
+    return dict(code="edit", cmd=shlex.join([*cmd, os.path.realpath(conf)]))
+
+
+def record_step(zone, ip):
+    """Aturan <akhiran> belum ada di dnsmasq.conf: tambahkan satu baris."""
+    return dict(code="edit", cmd=f"echo {shlex.quote(f'address=/{zone}/{ip}')} >> {shlex.quote(os.path.realpath(DNSMASQ_CONF))}")
+
+
+def restart_main():
+    return dict(code="restart", cmd="sudo brew services restart dnsmasq")
+
+
+def agent_conf():
+    try:
+        args = plistlib.loads(AGENT_PLIST.read_bytes())["ProgramArguments"]
+        return args[args.index("-C") + 1]
+    except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
+        return None
+
+
+def restart_agent(run=run_quick):
+    if run(["/bin/launchctl", "print", f"gui/{os.getuid()}/{AGENT}"]) is None:
+        return dict(code="restart", cmd=f"launchctl bootstrap gui/$(id -u) {shlex.quote(str(AGENT_PLIST))}")
+    return dict(code="restart", cmd=f"launchctl kickstart -k gui/$(id -u)/{AGENT}")
+
+
+# ---------------------------------------------------------------- dua jalur
+
+
+def side(state, **kw):
+    return dict(dict(state=state, ip=None, server=None, port=None, cause=None, steps=[]), **kw)
+
+
+def fresh_steps(zone, ip):
+    """dnsmasq belum terpasang: pasang, beri satu aturan, nyalakan."""
+    return [dict(code="install", cmd="brew install dnsmasq"), record_step(zone, ip), restart_main()]
+
+
+def resolver_step(zone, port):
+    line = "nameserver 127.0.0.1" + (f"\\nport {port}" if port != 53 else "")
+    return dict(code="resolver", cmd=f"sudo mkdir -p /etc/resolver && printf '{line}\\n' | sudo tee /etc/resolver/{zone}")
+
+
+def check_mac(zone, probe, resolver, mine, main_port=53, ask=ask, lookup=system_lookup, run=run_quick):
+    """Jalur Mac ini. state: ok, down (tidak terjawab), wrong (alamat komputer lain)."""
+    servers, port = parse_resolver(resolver)
+    server = ip = None
+    for s in servers:
+        server, ip = s, ask(s, port, probe)
+        if ip is not None:
+            break
+    local = bool(server) and server.startswith("127.")
+    agent = local and port != main_port and AGENT_PLIST.exists()
+    at = dict(server=server, port=port if server else None)
+    want = "127.0.0.1" if agent else next((x for x in sorted(mine) if ipaddress.ip_address(x) in TAILNET), "127.0.0.1")
+    if server and ip is None:
+        if agent:
+            return side("down", **at, cause="local", steps=[restart_agent(run)])
+        if local and not DNSMASQ_OPT.exists():
+            return side("down", **at, cause="nodnsmasq", steps=fresh_steps(zone, want))
+        return side("down", **at, cause="local" if local else "remote", steps=[restart_main()] if local else [])
+    seen = lookup(probe)
+    if not server:
+        if seen and is_here(seen, mine):
+            return side("ok", ip=seen)
+        if not DNSMASQ_OPT.exists():
+            return side("wrong" if seen else "down", ip=seen or None, cause="nodnsmasq", steps=[*fresh_steps(zone, want), resolver_step(zone, 53)])
+        return side("wrong" if seen else "down", ip=seen or None, cause="elsewhere" if seen else "noresolver", steps=[resolver_step(zone, main_port)])
+    if not ip:
+        return side("down", **at, cause="norecord", steps=[record_step(zone, want), restart_main()] if local and not agent else [])
+    if not is_here(ip, mine):
+        conf = agent_conf() if agent else DNSMASQ_CONF if local else None
+        steps = [edit_step(conf, zone, want), restart_agent(run) if agent else restart_main()] if conf else []
+        return side("wrong", **at, ip=ip, cause="address", steps=steps)
+    if seen == "":
+        return side("down", **at, ip=ip, cause="cache", steps=[dict(code="flush", cmd="sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder")])
+    if seen and not is_here(seen, mine):
+        return side("wrong", **at, ip=seen, cause="hosts")
+    return side("ok", **at, ip=seen or ip)
+
+
+def check_tailnet(zone, probe, ts, lines, ask=ask):
+    """Jalur perangkat tailnet, ditanyakan ke server yang memang akan mereka tanya. state: off, ok, down, wrong.
+    route: set, none (split DNS belum ada), unknown (tidak terbaca)."""
+    state, me, route = ts
+    if state != "running":
+        return side("off", cause=state, route="unknown")
+    server = me if not route or me in route else route[0]
+    ip = ask(server, 53, probe)
+    info = dict(server=server, port=53, ip=ip or None, route="unknown" if route is None else "set" if route else "none")
+    steps, cause = [], None
+    here = server == me
+    if ip != me:
+        conf_ip, listen = wildcard(lines, zone), listens(lines)
+        if not here:
+            cause = "otherserver"
+        elif not DNSMASQ_OPT.exists():
+            cause, steps = "nodnsmasq", fresh_steps(zone, me)
+        else:
+            stale, deaf = conf_ip not in (None, me), bool(listen) and me not in listen
+            cause = "stale" if stale or deaf else "norecord" if conf_ip is None else "local"
+            if stale or deaf:
+                steps.append(edit_step(DNSMASQ_CONF, zone, me, f"127.0.0.1,{me}" if deaf else None))
+            elif conf_ip is None:
+                steps.append(record_step(zone, me))
+            steps.append(restart_main())
+    if route == [] or not here:
+        cause = cause or "noroute"
+        if route == [] or ip != me:
+            steps.append(dict(code="route", ip=me, zone=zone))
+    if ip == me and route != []:
+        return side("ok", **info)
+    return side("wrong" if ip and ip != me else "down", **info, cause=cause, steps=steps)
+
+
+def site_hosts(zone):
+    out = []
+    for f in site_files():
+        out += [n for n in local_names(read(f) or "", [zone]) if not n.startswith("*") and n not in out]
+    return out[:MAX_SITES]
+
+
+def check_sites(hosts, mac, net, mine, me, hosts_map, ask=ask):
+    """Situs yang salah alamat, hanya lewat jalur yang memang menjawab (jalur mati sudah dilaporkan sekali, bukan per situs)."""
+    jobs = [("mac", h) for h in hosts if mac["state"] == "ok"] + [("tailnet", h) for h in hosts if net["state"] == "ok"]
+
+    def one(j):
+        where, h = j
+        if where == "mac" and h in hosts_map:
+            return where, h, hosts_map[h]
+        s = mac if where == "mac" else net
+        return where, h, ask(s["server"], s["port"], h) if s["server"] else system_lookup(h)
+
+    with ThreadPoolExecutor(32) as ex:
+        got = list(ex.map(one, jobs))
+    return [dict(name=h, where=w, ip=ip or None) for w, h, ip in got if not ip or not (is_here(ip, mine) if w == "mac" else ip == me)]
+
+
+def dns_report():
+    zone = tld()
+    probe = f"panel.{zone}"
+    resolver = read(RESOLVER_DIR / zone)
+    lines = dnsmasq_lines([DNSMASQ_CONF, *sorted(DNSMASQ_D.glob("*.conf"))])
+    port = next((int(ln.partition("=")[2]) for ln in lines if re.fullmatch(r"port=\d+", ln)), 53)
+    mine = own_ips()
+    with ThreadPoolExecutor(2) as ex:
+        mac_job = ex.submit(check_mac, zone, probe, resolver, mine, port)
+        ts = tailscale(zone)
+        net = check_tailnet(zone, probe, ts, lines)
+        mac = mac_job.result()
+    hosts = site_hosts(zone)
+    me, wild = ts[1], wildcard(lines, zone)
+    bad = check_sites(hosts, mac, net, mine, me, hosts_file(read(HOSTS)))
+    off = {b["name"] for b in bad}
+    return dict(
+        tld=zone,
+        mac=mac,
+        tailnet=net,
+        sites=dict(total=len(hosts), bad=bad),
+        config=lines,
+        resolver=(resolver or "").strip() or None,
+        # Kunci lama, untuk klien API dan UI yang belum diperbarui.
+        wildcard=wild,
+        tailscale_ip=me,
+        wildcard_matches_tailscale=(me == wild) if me and wild else None,
+        responding=net["ip"] is not None or mac["state"] == "ok",
+        rows=[dict(name=h, ip=next((b["ip"] for b in bad if b["name"] == h), net["ip"] or mac["ip"]), ok=h not in off and "ok" in (mac["state"], net["state"])) for h in hosts],
+    )
+
+
+def sys_dns():
+    print(json.dumps(dns_report()))

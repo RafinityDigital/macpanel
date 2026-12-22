@@ -48,9 +48,10 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
       setNote({ tone: "bad", text: errText(x) });
     }
   };
+  // Tidak ada tombol muat ulang di kartu: "Muat ulang" di bilah atas sudah membaca ulang keduanya.
   return (
-    <Card title={t("vol.title")} action={<button className="btn" onClick={reload}>{t("vol.refresh")}</button>}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+    <Card title={t("vol.title")} icon={HardDrive}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         {q.data && (
           <div className="stack">
             <p className="small muted">{t("vol.intro", { n: vols.length })}</p>
@@ -100,7 +101,7 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
             {dq.error && <p className="small muted">{t("drive.listFail")}</p>}
             {loose.length > 0 && (
               <section className="stack" aria-labelledby="drive-loose">
-                <h3 id="drive-loose" className="sec-title">{t("drive.loose")}</h3>
+                <h3 id="drive-loose" className="h3">{t("drive.loose")}</h3>
                 <p className="small muted">{t("drive.looseIntro")}</p>
                 <ul className={onOpen ? "vol-grid" : "stack vol-list"}>
                   {loose.map(({ vol, drive }) => (

@@ -39,13 +39,14 @@ export default function InventorySection() {
   return (
     <Card
       title={t("system.inv.title")}
+      icon={Package}
       action={
         <button className="btn" onClick={reload} disabled={q.loading}>
           <RotateCw size={16} aria-hidden="true" className={q.loading ? "spin" : ""} /> {t("system.inv.reload")}
         </button>
       }
     >
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { total: sum.total, outdated: sum.outdated, pinned: sum.pinned, auto: sum.auto })}</p>
         {orphans > 0 && (
           <div className="row">

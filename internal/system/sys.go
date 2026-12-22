@@ -10,7 +10,7 @@ import (
 )
 
 func SysProcs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.LabJSON(a, w, []string{"sys", "procs"}, 20e9, "gagal membaca proses")
+	core.LabJSON(a, w, []string{"sys", "procs", "--all"}, 20e9, "gagal membaca proses")
 }
 
 func SysDisk(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -71,8 +71,9 @@ func SysKill(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	a.Record(w, ss, a.ClientIP(r), "proc_kill", pid, a.Mutate([]string{"sys", "kill", pid}, ""))
 }
 
+// SysDNS: GET /api/sys/dns. Tiap pemeriksaan di `lab sys dns` dibatasi 1 sampai 2 detik, jadi batas di sini hanya jaring pengaman.
 func SysDNS(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.LabJSON(a, w, []string{"sys", "dns"}, 60*time.Second, "gagal membaca DNS")
+	core.LabJSON(a, w, []string{"sys", "dns"}, 15*time.Second, "gagal membaca DNS")
 }
 
 func Health(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

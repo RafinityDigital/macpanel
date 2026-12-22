@@ -311,6 +311,7 @@ const dev: Record<string, string> = {
   "dev.search.h.sistem-dns": "System: .{tld} domains",
   "dev.search.h.sistem-proxy": "System: exit IP, connections, encrypted DNS",
   "dev.search.h.sistem-tailscale": "System: install, connect, stop, disconnect",
+  "dev.search.l.sistem-terpasang": "Installed packages",
   "dev.search.l.sistem-docker": "Docker (system)",
   "dev.search.l.sistem-uninstall": "Uninstall panel",
   "dev.search.h.sistem-uninstall": "System: how to remove the panel",

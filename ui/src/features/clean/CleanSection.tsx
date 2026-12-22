@@ -104,7 +104,7 @@ export default function CleanSection() {
   const est = estimate(scan, eff);
 
   return (
-    <div className="stack">
+    <div className="stack-l">
       <Card
         title={
           <span className="with-icon">
@@ -117,7 +117,7 @@ export default function CleanSection() {
           </button>
         }
       >
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+        <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
           {!scan ? (
             <EmptyState kind="start" icon={ScanSearch} title={t("empty.clean.t")} desc={t("empty.clean.d")} action={{ label: busy ? t("system.cl.working") : t("system.cl.scanNow"), onClick: rescan, disabled: busy }} />
           ) : (

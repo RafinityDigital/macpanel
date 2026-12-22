@@ -36,6 +36,7 @@ export const PAGES: Item[] = [
   page("p-sistem-keamanan", "#/sistem/keamanan", () => t("dev.search.l.sistem-keamanan"), () => t("nav.system"), "firewall ssh port paparan lan security exposure"),
   page("p-sistem-proses", "#/sistem/proses", () => t("dev.search.l.sistem-proses"), () => t("nav.system"), "kill htop pid cpu processes"),
   page("p-sistem-disk", "#/sistem/disk", () => t("dev.search.l.sistem-disk"), () => t("dev.search.h.sistem-disk"), "disk ssd bersihkan clean cache sampah ram memori optimasi lega space storage memory free up junk"),
+  page("p-sistem-terpasang", "#/sistem/terpasang", () => t("dev.search.l.sistem-terpasang"), () => t("nav.system"), "paket homebrew brew formula cask pustaka terpasang hapus packages installed libraries remove"),
   page("p-sistem-dns", "#/sistem/dns", () => "DNS", () => t("dev.search.h.sistem-dns"), "dnsmasq resolver wildcard lab"),
   page("p-sistem-tailscale", "#/sistem/tailscale", () => "Tailscale", () => t("dev.search.h.sistem-tailscale"), "vpn tailnet install stop start uninstall login ip"),
   page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi vps ssh tor warp cloudflare doh dns terenkripsi exit connection encrypted hide"),

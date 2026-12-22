@@ -1406,6 +1406,9 @@ func TestSysEndpoints(t *testing.T) {
 			t.Errorf("%s -> %d %s", p, w.Code, w.Body.String())
 		}
 	}
+	if !strings.Contains(o.Calls(), "CALL:[sys][procs][--all]") {
+		t.Errorf("tab Proses harus meminta semua proses: %s", o.Calls())
+	}
 	if w := o.Do("GET", "/api/sites/a;b/stats", "", o.Cookie, "", nil); w.Code != 400 && w.Code != 404 {
 		t.Errorf("nama situs buruk: %d", w.Code)
 	}

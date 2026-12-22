@@ -1,13 +1,14 @@
 import { useState } from "react";
-import { Copy, Gauge, MemoryStick, Power } from "lucide-react";
+import { ChartBar, CirclePower, Eraser, Gauge, MemoryStick, Power } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtMem } from "../../lib";
 import { t as tr, useT } from "../../i18n";
 import { Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { CommandRow } from "../ui/CommandRow";
 import { appUsedMb, pressure, PURGE_COMMAND, validSwap, type MemSuggestion, type MemView } from "./model";
 import SwapCard from "./SwapCard";
 
-// Ikon: MemoryStick = memori, Gauge = tekanan, Power = matikan layanan opsional, Copy = salin perintah.
+// Ikon: MemoryStick = memori, Gauge = tekanan, ChartBar = pemakai terbesar, CirclePower/Power = matikan layanan opsional, Eraser = lepas cache.
 
 const mb = (v: number | undefined) => (v == null ? tr("fmt.na") : fmtMem(v * 1048576));
 
@@ -15,31 +16,15 @@ export default function MemSection() {
   const t = useT();
   const q = useLoad(() => get<MemView>("/api/mem"));
   const [stop, setStop] = useState<MemSuggestion | null>(null);
-  const [note, setNote] = useState("");
   const d = q.data;
   const p = pressure(d?.mem.pressure_free_pct);
   const used = d ? appUsedMb(d.mem) : null;
   const max = Math.max(1, ...(d?.groups.map((x) => x.mb) ?? [1]));
   const sw = d ? validSwap(d.swap) : null;
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(PURGE_COMMAND);
-      setNote(t("system.copied", { v: PURGE_COMMAND }));
-    } catch {
-      setNote(t("system.clipFail"));
-    }
-  };
   return (
-    <div className="stack">
-      <Card
-        title={
-          <span className="with-icon">
-            <MemoryStick aria-hidden="true" size={18} /> {t("system.mem.title")}
-          </span>
-        }
-        action={<button className="btn" onClick={q.reload}>{t("system.refresh")}</button>}
-      >
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+    <div className="stack-l">
+      <Card title={t("system.mem.title")} icon={MemoryStick}>
+        <State loading={q.loading && !q.data} error={q.error} stale={!!d} onRetry={q.reload}>
           {d && (
             <>
               <p className="with-icon">
@@ -61,7 +46,7 @@ export default function MemSection() {
         <>
           {sw && <SwapCard swap={sw} onChanged={q.reload} />}
 
-          <Card title={t("system.mem.top")}>
+          <Card title={t("system.mem.top")} icon={ChartBar}>
             <ul className="bars">
               {d.groups.map((x) => (
                 <li key={x.label} className="bar-row">
@@ -74,7 +59,7 @@ export default function MemSection() {
             <p className="small muted">{t("system.mem.topNote")}</p>
           </Card>
 
-          <Card title={t("system.mem.sugg")}>
+          <Card title={t("system.mem.sugg")} icon={CirclePower}>
             {d.suggestions.length === 0 ? (
               <EmptyState kind="ok" compact title={t("system.mem.suggNone")} />
             ) : (
@@ -92,14 +77,10 @@ export default function MemSection() {
             )}
           </Card>
 
-          <Card title={t("system.mem.purge")}>
+          <Card title={t("system.mem.purge")} icon={Eraser}>
             <p className="small muted">{d.purge_note} {t("system.mem.purgeNote")}</p>
             <p className="small muted">{t("system.mem.purgeRoot")}</p>
-            <div className="row-end">
-              <code className="mono">{PURGE_COMMAND}</code>
-              <button className="btn" onClick={copy}><Copy aria-hidden="true" size={16} /> {t("system.copyBtn")}</button>
-            </div>
-            {note && <p className="small muted" role="status">{note}</p>}
+            <CommandRow cmd={PURGE_COMMAND} />
           </Card>
         </>
       )}

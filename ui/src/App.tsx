@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
+import { takeQuiet } from "./route";
 import { UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { Skeleton, Alert, Chip, Field, Modal, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
@@ -249,6 +250,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   useEffect(() => {
     const h = () => {
       setRoute(parseHash());
+      if (takeQuiet()) return;
       setSheet(false);
       document.getElementById("main")?.focus();
       window.scrollTo(0, 0);

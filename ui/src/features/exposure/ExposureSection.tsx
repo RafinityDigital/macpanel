@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { Copy, ShieldAlert, ShieldCheck, Terminal } from "lucide-react";
+import { ShieldAlert, ShieldCheck, Terminal } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "../../ui";
+import { CommandRow } from "../ui/CommandRow";
 import { closeCommand, displayName, isDefaultEntry, loopbackCount, statusInfo, summary, visibleItems, type ExItem, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak. Keduanya menandai keadaan nyata (ada/tidak ada paparan),
@@ -18,7 +19,6 @@ export default function ExposureSection() {
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState("");
   const [howto, setHowto] = useState<ExItem | null>(null);
-  const [copied, setCopied] = useState("");
   const v = q.data;
   const flagged = v ? v.items.filter((i) => i.status === "flagged").length : 0;
 
@@ -109,24 +109,9 @@ export default function ExposureSection() {
                   <strong>{t("system.ex.closeHead", { port: howto.port })}</strong> {t("system.ex.run1")}{" "}
                   <span className="mono">sudo</span> {t("system.ex.run2")}
                 </p>
-                <div className="howto-row">
-                  <code className="mono howto-cmd">{closeCommand(howto)}</code>
-                  <button
-                    className="btn btn-sm"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(closeCommand(howto) || "");
-                        setCopied(t("system.ex.copiedCmd"));
-                      } catch {
-                        setCopied(t("system.clipFail"));
-                      }
-                    }}
-                  >
-                    <Copy size={16} aria-hidden="true" /> {t("system.ex.copyCmd")}
-                  </button>
-                </div>
-                <p className="small muted" role="status">
-                  {copied || t("system.ex.tailnetOk")} {t("system.ex.checkRules")} <span className="mono">lab firewall verify</span>{t("system.ex.undoWith")}{" "}
+                <CommandRow key={howto.key} cmd={closeCommand(howto) ?? ""} />
+                <p className="small muted">
+                  {t("system.ex.tailnetOk")} {t("system.ex.checkRules")} <span className="mono">lab firewall verify</span>{t("system.ex.undoWith")}{" "}
                   <span className="mono">lab firewall unblock {howto.port}</span>.
                 </p>
               </div>

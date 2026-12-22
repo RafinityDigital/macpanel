@@ -55,7 +55,8 @@ describe("tampilan HP", () => {
   });
 
   it("tabel bertumpuk sejajar isi kartu: tanpa pelebaran sorotan desktop di HP, label kolom kiri, aksi tanpa label", () => {
-    const m = rules(css.styles).filter((r) => r.at.some((a) => /max-width:\s*760px/.test(a)));
+    // Lebar .main yang menentukan, bukan jendela: di tablet sidebar mengambil sebagian besar ruang.
+    const m = rules(css.styles).filter((r) => r.at.some((a) => /^@container main \(max-width:\s*720px\)/.test(a)));
     const one = (sel: string) => m.find((r) => r.sel === sel)?.body ?? "";
     expect(one(".tbl.tbl-stack")).toMatch(/margin-inline:\s*0/);
     expect(one(".tbl.tbl-stack")).toMatch(/width:\s*100%/);
@@ -63,6 +64,24 @@ describe("tampilan HP", () => {
     expect(one(".tbl-stack td:is(.cell-end, .cell-act)::before")).toMatch(/content:\s*none/);
     const svc = rules(css.styles).find((r) => r.sel === ".tbl.svc-table" && r.at.some((a) => /max-width:\s*1279px/.test(a)));
     expect(svc?.body).toMatch(/margin-inline:\s*0/);
+  });
+
+  it("tab setinggi target sentuh di semua gaya: skin tidak menetapkan tinggi tetap yang mengalahkan aturan 44 px", () => {
+    const tab = [...rules(css.styles), ...rules(css.skins)].filter((r) => r.sel.split(",").some((s) => /\.tab$/.test(s.trim())) && /min-height/.test(r.body));
+    expect(tab.length).toBeGreaterThan(1);
+    // 44 px di layar sentuh dan di HP, dan variabel --ctl juga 44 px di keduanya
+    for (const q of [/pointer:\s*coarse/, /max-width:\s*760px/]) {
+      const touch = rules(css.styles).filter((r) => r.at.some((a) => q.test(a)));
+      expect(touch.some((r) => /\.tab(,|$)/.test(r.sel) && /min-height:\s*44px/.test(r.body)), String(q)).toBe(true);
+      expect(touch.some((r) => r.sel === ":root" && /--ctl:\s*44px/.test(r.body)), String(q)).toBe(true);
+    }
+    for (const r of rules(css.skins).filter((x) => /\.tab$/.test(x.sel))) expect(r.body, r.sel).not.toMatch(/min-height:\s*(?!44px)\d+px/);
+  });
+
+  it("kolom cari dan ringkasannya mengikuti lebar .main (dulu turun satu huruf per baris di 768 px)", () => {
+    const two = rules(css.styles).filter((r) => r.sel === ".list-tools" && /420px/.test(r.body));
+    expect(two.length).toBe(1);
+    expect(two[0].at.join()).toMatch(/^@container main \(min-width/);
   });
 
   it("bilah atas muat di 320 px: tombol tema pindah ke menu profil di bawah 375 px", () => {

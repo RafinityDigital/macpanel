@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Chip, ConfirmDialog, Field, Modal, State, Tabs, searchEmpty, useLoad } from "../ui";
+import { Alert, Chip, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, searchEmpty, useLoad } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ext {
@@ -33,9 +33,9 @@ export default function PhpManage({ version, onClose }: { version: string; onClo
   return (
     <Modal title={t("dev.php.manage", { v: version })} onClose={onClose} wide>
       <Tabs tabs={tabs()} value={tab} onChange={setTab} label={t("dev.php.sections")} />
-      <div role="tabpanel" aria-labelledby={`tab-${tab}`} className="tabpanel">
+      <TabPanel id={tab}>
         {tab === "ext" ? <Extensions v={version} /> : tab === "ini" ? <Settings v={version} /> : <Fpm v={version} />}
-      </div>
+      </TabPanel>
     </Modal>
   );
 }
@@ -203,7 +203,7 @@ function Settings({ v }: { v: string }) {
           { g: "fpm", t: t("dev.php.sec.pool") },
         ].map((sec) => (
           <section key={sec.g} className="stack" aria-label={sec.t}>
-            <h3 className="sec-title">{sec.t}</h3>
+            <h3 className="h3">{sec.t}</h3>
             <div className="grid-form">
               {q.data?.keys
                 .filter((k) => (k.group ?? "php") === sec.g)

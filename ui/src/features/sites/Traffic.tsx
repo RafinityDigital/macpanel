@@ -21,7 +21,7 @@ export function Traffic({ name }: { name: string }) {
               <div><dt>{t("dev.traffic.sent")}</dt><dd>{fmtBytes(d.bytes)}</dd></div>
               {["2xx", "3xx", "4xx", "5xx"].map((c) => <div key={c}><dt>{c}</dt><dd>{((d.status ?? {})[c] ?? 0).toLocaleString(localeTag())}</dd></div>)}
             </dl>
-            <h3 className="sec-title">{t("dev.traffic.perDay")}</h3>
+            <h3 className="h3">{t("dev.traffic.perDay")}</h3>
             <ul className="bars">
               {(d.days ?? []).map((x) => (
                 <li key={x.day} className="bar-row">
@@ -32,8 +32,8 @@ export function Traffic({ name }: { name: string }) {
               ))}
             </ul>
             <div className="grid2">
-              <div><h3 className="sec-title">{t("dev.traffic.topPages")}</h3><ul className="list">{(d.paths ?? []).map((x) => <li key={x.path} className="list-row"><span className="mono ellip">{x.path}</span><span className="mono">{x.n}</span></li>)}</ul></div>
-              <div><h3 className="sec-title">{t("dev.traffic.topIps")}</h3><ul className="list">{(d.ips ?? []).map((x) => <li key={x.ip} className="list-row"><span className="mono">{x.ip}</span><span className="mono">{x.n}</span></li>)}</ul></div>
+              <div><h3 className="h3">{t("dev.traffic.topPages")}</h3><ul className="list">{(d.paths ?? []).map((x) => <li key={x.path} className="list-row"><span className="mono ellip">{x.path}</span><span className="mono">{x.n}</span></li>)}</ul></div>
+              <div><h3 className="h3">{t("dev.traffic.topIps")}</h3><ul className="list">{(d.ips ?? []).map((x) => <li key={x.ip} className="list-row"><span className="mono">{x.ip}</span><span className="mono">{x.n}</span></li>)}</ul></div>
             </div>
           </div>
         )}

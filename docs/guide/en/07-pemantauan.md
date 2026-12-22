@@ -91,13 +91,28 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Tab | Contents |
 |---|---|
 | Security | Status of the firewall, SSH, disk encryption, and the ports currently listening |
-| Processes | Running development processes; can be stopped with SIGTERM (system processes are protected) |
+| Processes | All your processes, sorted by CPU or memory, with search; development processes can be stopped |
 | Disk | Usage per folder |
 | Installed | Every Homebrew package (formulas and Mac apps): version, type, pin, used by; remove tools you no longer need |
-| DNS | dnsmasq status and the resolution of each site (read-only) |
+| DNS | Whether `.lab` sites resolve on this Mac and on tailnet devices, with the steps to fix it (read-only) |
 | Docker | Docker status if installed (read-only) |
 
 Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
+
+The page address follows the open tab (for example `#/sistem/dns`), so reload, the Back button and links to a tab work.
+
+### The DNS tab
+The tab checks two paths separately, because either one can break on its own:
+
+- **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
+- **On tailnet devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
+
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, the panel does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From the terminal: `lab sys dns`.
+
+### The Processes tab
+The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.
+
+The **Stop** button (SIGTERM, after retyping the process name) is only there for your own development processes such as node, php and python. Processes kept alive by launchd, children of panel or Homebrew services, and programs inside another app's bundle can't be stopped here; all of these conditions are checked again right before the signal is sent. From the terminal: `lab sys procs` (top 40) or `lab sys procs --all`.
 
 ### Removing packages from the Installed tab
 The **Action** column of each row shows one of three things:

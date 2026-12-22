@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { BrickWallShield, Check, Copy, ShieldBan, Trash2 } from "lucide-react";
+import { BrickWallShield, Check, ShieldBan, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
+import { CommandRow } from "../ui/CommandRow";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -26,7 +27,6 @@ export default function FirewallSection({ prefill, onPrefillUsed, onChanged }: P
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [del, setDel] = useState<number | null>(null);
-  const [copied, setCopied] = useState(false);
   const [pw, setPw] = useState("");
   const [uninst, setUninst] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -106,18 +106,9 @@ export default function FirewallSection({ prefill, onPrefillUsed, onChanged }: P
     }
   };
 
-  const copy = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      setNote({ tone: "bad", text: t("system.clipFail") });
-    }
-  };
-
   return (
-    <Card title={<><BrickWallShield size={18} className="icon" aria-hidden="true" /> {t("fw.title")}</>}>
-      <State loading={q.loading && !fw} error={q.error} onRetry={q.reload}>
+    <Card title={t("fw.title")} icon={BrickWallShield}>
+      <State loading={q.loading && !fw} error={q.error} stale={!!fw} onRetry={q.reload}>
         {fw && (
           <div className="stack">
             <p className="small muted">{t("fw.intro")}</p>
@@ -134,13 +125,7 @@ export default function FirewallSection({ prefill, onPrefillUsed, onChanged }: P
             {!ready && (
               <div className="stack">
                 <Alert tone="warn">{fw.helper.outdated ? t("fw.outdated") : t("fw.setup.body")}</Alert>
-                <div className="row">
-                  <code className="mono">{fw.install_cmd}</code>
-                  <button type="button" className="btn" onClick={() => void copy(fw.install_cmd)}>
-                    {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
-                    {copied ? t("fw.copied") : t("fw.copy")}
-                  </button>
-                </div>
+                <CommandRow cmd={fw.install_cmd} />
                 <p className="small muted">{t("fw.setup.after")}</p>
                 <form
                   className="stack"

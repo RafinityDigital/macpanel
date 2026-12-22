@@ -19,7 +19,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; rese
     if (!this.state.error) return this.props.children;
     return (
       <div className="card stack" role="alert">
-        <h2 className="sec-title">{t("err.title")}</h2>
+        <h2 className="card-title">{t("err.title")}</h2>
         <p className="small muted">{t("err.body")}</p>
         <p className="mono small">{this.state.error.message}</p>
         <div><button className="btn" onClick={() => location.reload()}>{t("err.reload")}</button></div>

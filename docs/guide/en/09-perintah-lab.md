@@ -13,8 +13,8 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
 lab uninstall --level 1 --apply              # execute
 ```
 
-- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, firewall from `lab firewall`, the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. Sites, databases, and apps are unchanged.
-- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma, plus the RustDesk firewall key. Packages and data remain.
+- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, firewall from `lab firewall` (ports closed there, including RustDesk ports, are open again), the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. Sites, databases, and apps are unchanged.
+- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma, plus the old-style RustDesk firewall lock if still installed. Packages and data remain.
 - **Level 3**: adds a final backup to a folder **outside** `~/MacPanel`, verified (hash and archive readability) before anything is deleted; then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted. You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation. It is aborted if free space is insufficient or the backup fails verification.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed at level 3 unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), the RustDesk app, Hermes, Homebrew itself, and toolchains (mise, go, node, composer).
@@ -236,7 +236,7 @@ lab php rotate [--dry-run]                   # move the old PHP series from the 
 
 ## System
 ```
-lab sys procs | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
+lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
 
 

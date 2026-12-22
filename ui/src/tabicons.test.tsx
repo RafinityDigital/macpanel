@@ -14,6 +14,11 @@ describe("ikon tab", () => {
     const b = render(<TabIcon id="status-aneh" />).container.querySelector("svg")!;
     expect(b.getAttribute("width")).toBe("8");
   });
+  it("ikon tab Sistem tidak bertabrakan: Docker bukan ikon Runtime, Aplikasi bukan ikon Semua", () => {
+    const svg = (id: string) => render(<TabIcon id={id} />).container.innerHTML;
+    expect(svg("docker")).not.toBe(svg("runtime"));
+    expect(svg("app")).not.toBe(svg("all"));
+  });
   it("setiap filter situs punya ikon relevan (bukan titik)", () => {
     for (const f of SITE_FACETS) {
       const w = render(<TabIcon id={f.id} />).container.querySelector("svg")!.getAttribute("width");

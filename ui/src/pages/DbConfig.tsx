@@ -2,7 +2,7 @@ import { useState } from "react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { useT } from "../i18n";
-import { Alert, Card, Field, Modal, State, Tabs, useLoad } from "../ui";
+import { Alert, Card, Field, Modal, State, TabPanel, Tabs, useLoad } from "../ui";
 
 interface Key {
   key: string;
@@ -23,9 +23,9 @@ export default function DbConfig() {
   return (
     <Card title={t("db.cfg.title")}>
       <Tabs tabs={ENGINES} value={eng} onChange={setEng} label={t("db.cfg.servers")} />
-      <div role="tabpanel" aria-labelledby={`tab-${eng}`} className="tabpanel">
+      <TabPanel id={eng}>
         <Form key={eng} engine={eng} />
-      </div>
+      </TabPanel>
     </Card>
   );
 }
