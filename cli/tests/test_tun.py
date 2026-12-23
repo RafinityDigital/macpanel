@@ -644,6 +644,19 @@ def lab(monkeypatch):
     return answer
 
 
+def test_off_clears_the_message_of_a_failed_or_expired_trial(lab, monkeypatch):
+    """Regresi 2026-12-23: pesan gagal dan peringatannya tidak bisa ditutup."""
+    asked = lab({})
+    for before in (("failed", "no_internet"), ("off", "timeout")):
+        write_status(*before, port=40200, strict=False, nonce="0" * 16)
+        assert tun.off()["reason"] == "stopped"
+    assert len(asked) == 2
+    assert tun.off()["reason"] == "stopped" and len(asked) == 2, "tidak ada pesan lagi: tidak ada yang dikirim"
+    write_status("failed", "crash", port=40200, strict=False, nonce="0" * 16)
+    monkeypatch.setattr(tun, "loaded", lambda: False)
+    assert tun.off()["state"] == "failed" and len(asked) == 2
+
+
 def test_everything_is_harmless_when_not_installed(lab, err_code):
     assert tun.status() == {"installed": False, "state": "absent", "trial": 180}
     assert tun.off() is None and tun.sync() is False and not tun.active()

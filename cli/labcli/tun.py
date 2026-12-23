@@ -301,8 +301,11 @@ def keep():
 def off():
     """Aman dipanggil kapan saja, juga bila tidak terpasang atau sudah mati."""
     st = raw_status()
-    if st is None or (st["state"] in ("off", "failed")):
+    if st is None or (st["state"] == "off" and st["reason"] in ("", "stopped") and not st["changed"]):
         return st
+    if st["state"] in ("off", "failed") and not loaded():
+        return st
+    # Sudah mati tetapi masih membawa pesan (gagal, waktunya habis): permintaan ini yang membersihkannya, juga dari peringatan panel.
     st = send("off")
     if st["state"] != "off":
         raise fail("no_answer")

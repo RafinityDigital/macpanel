@@ -536,6 +536,15 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(sw().getAttribute("aria-checked")).toBe("false");
   });
 
+  it("pesan gagal bisa ditutup, dan pilihannya kembali", async () => {
+    ready({ state: "failed", reason: "no_internet" });
+    await show();
+    click("Tutup pesan");
+    await waitFor(() => expect(within(statusCard()).queryByText(/tidak bisa dipakai/)).toBeNull());
+    expect(posts).toEqual([{ path: "/api/tun/off", body: {} }]);
+    expect(screen.queryByRole("button", { name: "Tutup pesan" })).toBeNull();
+  });
+
   it("percobaan habis waktunya: dikatakan, dan pilihannya tetap terlihat", async () => {
     ready({ reason: "timeout", changed: "dns" });
     await show();

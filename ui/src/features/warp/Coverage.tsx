@@ -5,7 +5,7 @@ import { Alert, Chip } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import type { WarpStatus } from "./model";
 import type { Cover, ProxyView } from "./proxyModel";
-import { clock, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
+import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
 
 interface Props {
   w: WarpStatus;
@@ -93,6 +93,11 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
       {tun.state === "failed" && <Alert tone="bad">{t("proxy.all.failed", { reason })}</Alert>}
       {tun.state === "off" && tun.reason === "timeout" && <Alert tone="warn">{t("proxy.all.timeout")}</Alert>}
       {!!tun.changed && <Alert tone="warn">{t("proxy.all.changed")}</Alert>}
+      {(lastWord(tun) || !!tun.changed) && tun.loaded !== false && (
+        <div className="row">
+          <button type="button" className="btn" disabled={!!busy} onClick={() => void act("dismiss", () => post("/api/tun/off", {}))}>{busy === "dismiss" ? t("common.processing") : t("proxy.all.dismiss")}</button>
+        </div>
+      )}
       {pending}
       {needsSetup(tun) ? (
         <Setup again={tun.installed ? t(tun.outdated ? "err.tun.outdated" : "err.tun.unloaded") : ""} />

@@ -38,6 +38,7 @@ const proxy: Record<string, string> = {
   "proxy.all.trialDown": "{name} is not answering right now.",
   "proxy.all.timeout": "The last trial ended by itself because it was not kept. The network is back to how it was.",
   "proxy.all.failed": "All apps could not be used: {reason}. The network is back to how it was.",
+  "proxy.all.dismiss": "Dismiss message",
   "proxy.all.changed": "The Mac's route or DNS differs from before it was turned on. If the internet misbehaves, turn Wi-Fi off and on again or unplug the cable for a moment.",
   "proxy.all.held": "Strict mode is holding all apps, so they do not go out without a proxy. Tailscale, the home network and local sites keep working. The internet comes back as soon as {name} answers again.",
   "proxy.all.heldOther": "Strict mode is holding all apps: {reason}. It tries again by itself.",

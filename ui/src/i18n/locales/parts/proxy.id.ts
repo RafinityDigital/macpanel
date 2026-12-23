@@ -38,6 +38,7 @@ const proxy: Record<string, string> = {
   "proxy.all.trialDown": "{name} sedang tidak menjawab.",
   "proxy.all.timeout": "Percobaan terakhir berakhir sendiri karena tidak dipertahankan. Jaringan sudah kembali seperti sebelumnya.",
   "proxy.all.failed": "Semua aplikasi tidak bisa dipakai: {reason}. Jaringan sudah kembali seperti sebelumnya.",
+  "proxy.all.dismiss": "Tutup pesan",
   "proxy.all.changed": "Rute atau DNS Mac berbeda dari sebelum dinyalakan. Bila internet bermasalah, matikan lalu nyalakan lagi Wi-Fi atau cabut kabelnya sebentar.",
   "proxy.all.held": "Mode ketat menahan semua aplikasi, supaya tidak keluar tanpa proxy. Tailscale, jaringan rumah, dan situs lokal tetap jalan. Internet kembali begitu {name} menjawab lagi.",
   "proxy.all.heldOther": "Mode ketat menahan semua aplikasi: {reason}. Dicoba lagi sendiri.",
