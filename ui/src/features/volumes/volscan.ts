@@ -44,6 +44,11 @@ export function volsFor(sel: DiskSel, vols: Volume[]): Volume[] {
   return p.filter((v) => v.mount === sel);
 }
 
+/** Nama disk yang isinya pernah dianalisis tetapi sekarang tidak terpasang: disebut, supaya tidak hilang diam-diam. */
+export function missingScans(scans: Record<string, VolScan>, vols: readonly Volume[]): string[] {
+  return Object.values(scans).filter((s) => !vols.some((v) => v.mount === s.mount)).map((s) => s.name);
+}
+
 /** Bagian internal (pemakaian folder rumah, pembersihan, memori) tampil di "all" dan "internal". */
 export const showInternal = (sel: DiskSel) =>
   sel === "all" || sel === "internal";

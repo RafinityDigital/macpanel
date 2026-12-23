@@ -122,4 +122,11 @@ describe("tab Paket", () => {
     expect(gets[1]).toBe("/api/updates/inventory?fresh=1");
     expect(names().length).toBe(10);
   });
+
+  it("Bersihkan pustaka tetap terlihat saat tidak ada yang perlu dibersihkan", async () => {
+    await show();
+    const b = screen.getByRole<HTMLButtonElement>("button", { name: /Bersihkan pustaka tak terpakai/ });
+    expect(b.disabled).toBe(true);
+    expect(document.getElementById(b.getAttribute("aria-describedby")!)!.textContent).toBe("Saat ini tidak ada.");
+  });
 });

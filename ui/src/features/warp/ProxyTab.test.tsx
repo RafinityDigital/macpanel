@@ -27,6 +27,7 @@ const posts: { path: string; body: unknown }[] = [];
 vi.mock("../../api", () => ({
   get: async (p: string) => {
     gets.push(p);
+    if (fail[p]) throw new Error(fail[p]);
     if (p === "/api/warp") return warp;
     if (p === "/api/egress") return eg;
     if (p.startsWith("/api/warp/apps")) return { apps };
@@ -577,5 +578,38 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     click("Matikan proxy", screen.getByRole("dialog"));
     await screen.findByPlaceholderText("vps");
     expect(posts).toEqual([{ path: "/api/tun/off", body: {} }]);
+  });
+
+  it("keadaan Semua aplikasi gagal dibaca: pilihannya terkunci dan sebabnya tertulis", async () => {
+    fail = { "/api/tun": "putus" };
+    await show();
+    expect(await screen.findByText(/^Pilihan ini terkunci karena keadaan Semua aplikasi tidak terbaca/)).toBeTruthy();
+    for (const r of screen.getAllByRole<HTMLInputElement>("radio")) expect(r.disabled).toBe(true);
+  });
+
+  it("status proxy gagal dibaca: Mode ketat tetap disebut, tidak hilang", async () => {
+    fail = { "/api/warp": "putus" };
+    render(<ProxyTab />);
+    const h = await screen.findByRole("heading", { name: "Mode ketat" });
+    expect(h.closest("section")!.textContent).toContain("Keadaannya tidak terbaca");
+  });
+
+  it("satu alasan gagal tidak ditulis dua kali, dan nama tombol salin bukan kunci mentah", async () => {
+    eg = { active: "warp", sources: [WARP, { id: "akun", kind: "proxy", port: 40300, alive: false, running: true, check: null, count: 2, types: { trojan: 2 }, why: "timeout", why_first: "timeout" } as EgressSource] };
+    await show();
+    expect(await screen.findByText("Server tidak menjawab sampai batas waktu.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Rincian Cloudflare WARP" }));
+    expect(await screen.findByRole("button", { name: "Salin" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/\b(fw|cmd)\.[a-z]+/);
+  });
+
+  it("tautan dari tab DNS mendarat di bagian DNS terenkripsi", async () => {
+    location.hash = "#/sistem/proxy/dns";
+    try {
+      await show();
+      await waitFor(() => expect(document.activeElement?.id).toBe("px-doh"));
+    } finally {
+      location.hash = "";
+    }
   });
 });

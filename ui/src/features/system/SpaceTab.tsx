@@ -12,7 +12,7 @@ import ExtScanCard from "../volumes/ExtScanCard";
 import UsageRows from "../volumes/UsageRows";
 import VolumesCard, { loadVolumes } from "../volumes/VolumesCard";
 import type { Volume } from "../volumes/model";
-import { parseScans, validSel, volsFor, type DiskSel } from "../volumes/volscan";
+import { missingScans, parseScans, validSel, volsFor, type DiskSel } from "../volumes/volscan";
 
 // Ikon: FolderOpen = pemakaian per folder, ScanSearch = analisis ulang.
 
@@ -31,8 +31,8 @@ export default function SpaceTab() {
   const open = (v: Volume) => setPick(v.kind === "internal" ? "internal" : v.mount);
   return (
     <div className="stack-l">
-      {vols.length > 0 && <DiskPicker vols={vols} sel={sel} onSel={setPick} />}
-      {sel === "all" && <VolumesCard q={vq} onOpen={open} />}
+      {(vq.data || vq.error) && <DiskPicker vols={vols} failed={!!vq.error} sel={sel} onSel={setPick} />}
+      {sel === "all" && <VolumesCard q={vq} onOpen={open} missing={missingScans(scans, vols)} />}
       {sel === "internal" && (
         <>
           <Disk name={internal?.name} used={internal?.used} an={an} />
@@ -49,6 +49,8 @@ function Disk({ name, used, an }: { name?: string; used?: number; an: Analysis }
   // Hasil tersimpan tampil seketika; penghitungan (belasan detik) hanya berjalan saat Analisis ulang, sebagai job di latar.
   const q = useLoad(() => get<{ rows: { name: string; kb: number }[]; total: number; free: number; at?: number }>("/api/sys/disk"), [an.tick]);
   const now = Math.floor(Date.now() / 1000);
+  const usedNow = used ?? (q.data ? q.data.total - q.data.free : 0);
+  const listed = (q.data?.rows ?? []).reduce((a, r) => a + r.kb * 1024, 0);
   return (
     <Card
       title={name ? t("system.disk.titleOf", { name }) : t("system.disk.title")}
@@ -65,7 +67,8 @@ function Disk({ name, used, an }: { name?: string; used?: number; an: Analysis }
           <>
             <p className="px-line">{t("system.disk.d1", { free: fmtBytes(q.data.free), total: fmtBytes(q.data.total) })}</p>
             {typeof q.data.at === "number" && <p className="small muted">{t("vol.scan.meta", { age: scanAge(q.data.at, now) })}</p>}
-            <UsageRows rows={q.data.rows.map((r) => ({ name: r.name, bytes: r.kb * 1024 }))} used={used ?? q.data.total - q.data.free} label={t("system.disk.title")} />
+            <UsageRows rows={q.data.rows.map((r) => ({ name: r.name, bytes: r.kb * 1024 }))} used={usedNow} label={t("system.disk.title")} />
+            <p className="small muted">{t("system.disk.rest", { sum: fmtBytes(listed), rest: fmtBytes(Math.max(0, usedNow - listed)) })}</p>
           </>
         )}
       </State>

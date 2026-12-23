@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ChartBar, MemoryStick, Power } from "lucide-react";
+import { ArrowLeftRight, ChartBar, MemoryStick, Power } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtMem } from "../../lib";
 import { t as tr, useT } from "../../i18n";
-import { Alert, Card, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import SwapCard from "../clean/SwapCard";
 import { appUsedMb, groupName, memLevel, suggestionText, validSwap, type MemSuggestion, type MemView } from "../clean/model";
 import UsageRows from "../volumes/UsageRows";
@@ -34,7 +34,7 @@ export default function MemTab() {
                 <summary>{t("proxy.more")}</summary>
                 <div className="stack">
                   <p className="small">{t("system.mem.note", { cache: mb(d.mem.inactive_mb) })}</p>
-                  <p className="small">{t("system.mem.usedHow")}</p>
+                  <p className="small">{t("system.mem.usedHow")}{d.mem.pressure_free_pct != null && ` ${t("system.mem.freePct", { pct: d.mem.pressure_free_pct })}`}</p>
                 </div>
               </details>
             </div>
@@ -44,17 +44,24 @@ export default function MemTab() {
 
       {d && (
         <>
-          {d.groups.length > 0 && (
-            <Card title={t("system.mem.top")} icon={ChartBar}>
+          <Card title={t("system.mem.top")} icon={ChartBar}>
+            {d.groups.length === 0 ? (
+              <EmptyState kind="off" compact icon={ChartBar} title={t("system.mem.topUnread")} />
+            ) : (
+              <>
               <UsageRows rows={d.groups.map((x) => ({ name: `${groupName(x.label)}${x.procs > 1 ? ` ${t("system.mem.procs", { n: x.procs })}` : ""}`, bytes: x.mb * 1048576, size: mb(x.mb) }))} used={0} label={t("system.mem.top")} />
               <p className="small muted">{t("system.mem.topNote")}</p>
-            </Card>
-          )}
+              </>
+            )}
+          </Card>
 
-          {(d.suggestions.length > 0 || done) && (
-            <Card title={t("system.mem.sugg")} icon={Power}>
+          <Card title={t("system.mem.sugg")} icon={Power}>
+            {done && <Alert tone="ok">{done}</Alert>}
+            {d.suggestions.length === 0 ? (
+              <EmptyState kind="ok" compact title={t("empty.memsugg.t")} desc={t("empty.memsugg.d")} />
+            ) : (
+              <>
               <p className="small muted">{t("system.mem.suggHint")}</p>
-              {done && <Alert tone="ok">{done}</Alert>}
               <ul className="list">
                 {d.suggestions.map((s) => (
                   <li key={s.id} className="list-row clean-row">
@@ -69,10 +76,17 @@ export default function MemTab() {
                   </li>
                 ))}
               </ul>
+              </>
+            )}
+          </Card>
+
+          {sw ? (
+            <SwapCard swap={sw} onChanged={q.reload} />
+          ) : (
+            <Card title={t("system.swap.title")} icon={ArrowLeftRight}>
+              <p>{d.mem.swap_used_mb == null ? t("system.swap.lost") : t("system.swap.high", { usage: mb(d.mem.swap_used_mb) })}</p>
             </Card>
           )}
-
-          {sw && <SwapCard swap={sw} onChanged={q.reload} />}
         </>
       )}
 

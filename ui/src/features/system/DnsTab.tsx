@@ -75,7 +75,7 @@ function Report({ d }: { d: DnsReport }) {
 
       <div className="row">
         <a className="btn" href="#/pengaturan">{t("system.dns.toSuffix")}</a>
-        <a className="btn" href="#/sistem/proxy">{t("doh.title")}</a>
+        <a className="btn" href="#/sistem/proxy/dns">{t("system.dns.toDoh")}</a>
       </div>
 
       <details className="px-more">

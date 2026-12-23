@@ -225,6 +225,7 @@ export const SWAP_HOLD_FREE_PCT = 50;
 
 /** Swap tertinggal: banyak terpakai padahal RAM longgar. Tidak memperlambat; dibebaskan saat pemiliknya ditutup/dimulai ulang. */
 export function swapLeftover(s: MemSwap): boolean {
+  if (s.level && s.level !== "normal") return false; // macOS sendiri bilang memori tertekan: jangan bilang longgar
   return s.used_mb != null && s.free_pct != null && s.used_mb > SWAP_HOLD_MB && s.free_pct > SWAP_HOLD_FREE_PCT;
 }
 

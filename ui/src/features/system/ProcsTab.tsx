@@ -28,6 +28,10 @@ export default function ProcsTab() {
     <Card title={t("system.tab.proc")} icon={Cpu}>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "off", compact: true, icon: Cpu, title: t("system.proc.unread.t"), desc: t("system.proc.unread.d"), action: { label: t("common.reload"), onClick: q.reload } }} onRetry={q.reload}>
+        <div className="row sec-link">
+          <p className="small muted">{t("system.proc.note")}</p>
+          <a className="btn btn-sm" href="#/aplikasi">{t("system.proc.toApps")}</a>
+        </div>
         <div className="proc-tools">
           <div className="seg" role="group" aria-label={t("system.proc.sort")}>
             {(["cpu", "mem"] as const).map((v) => (
@@ -80,10 +84,6 @@ export default function ProcsTab() {
           </div>
         )}
         <Pager lv={lv} />
-        <div className="row sec-link">
-          <p className="small muted">{t("system.proc.note")}</p>
-          <a className="btn btn-sm" href="#/aplikasi">{t("system.proc.toApps")}</a>
-        </div>
       </State>
       {kill && (
         <ConfirmDialog

@@ -24,7 +24,7 @@ const level = (id: LevelId, what: number, keeps: number, danger = false): Level 
   };
 };
 
-export const LEVELS: Level[] = [level(1, 4, 4), level(2, 4, 3), level(3, 4, 3, true)];
+export const LEVELS: Level[] = [level(1, 5, 4), level(2, 4, 3), level(3, 4, 3, true)];
 
 /** Rencana dan pertanyaannya dicetak dalam bahasa panel; bahasa Indonesia adalah bawaan perintahnya. */
 export const uninstallLang = () => (currentLang() === "id" ? "" : " --lang en");
