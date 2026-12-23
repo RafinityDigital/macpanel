@@ -5,7 +5,7 @@ import { t } from "./i18n";
 // Warna aksen pilihan pengguna diubah menjadi token yang AMAN KONTRAS: apa pun warnanya, teks di atas tombol aksen dan teks aksen di atas
 // latar gaya terpilih selalu mencapai 4,5:1 (WCAG AA). Warna diubah terang/gelapnya sampai lolos, bukan ditolak.
 
-export type Skin = "kertas" | "bengkel" | "mesin" | "kaca" | "studio" | "terakota" | "laut";
+export type Skin = "studio" | "kertas" | "bengkel" | "mesin" | "kaca" | "terakota" | "laut";
 export type Mode = "light" | "dark";
 
 export interface SkinInfo {
@@ -16,9 +16,21 @@ export interface SkinInfo {
   preview: Record<Mode, { bg: string; surface: string; ink: string; accent: string }>;
 }
 
-export const DEFAULT_SKIN: Skin = "kertas";
+/** Dipakai siapa pun yang belum memilih gaya. Nilai dan warnanya dicerminkan di public/theme.js (dijaga skins.test.ts). */
+export const DEFAULT_SKIN: Skin = "studio";
 
 export const SKINS: SkinInfo[] = [
+  {
+    id: "studio",
+    label: "Studio",
+    get desc() {
+      return t("settings.skin.studio");
+    },
+    preview: {
+      light: { bg: "#e9e8e4", surface: "#f6f5f2", ink: "#1d1d1b", accent: "#e8590c" },
+      dark: { bg: "#1a1a19", surface: "#232322", ink: "#ecebe6", accent: "#ff7a1a" },
+    },
+  },
   {
     id: "kertas",
     label: "Kertas Teknis",
@@ -61,17 +73,6 @@ export const SKINS: SkinInfo[] = [
     preview: {
       light: { bg: "#eef3f1", surface: "#ffffff", ink: "#10302c", accent: "#0f766e" },
       dark: { bg: "#0c1a18", surface: "#132624", ink: "#e3f2ef", accent: "#2dd4bf" },
-    },
-  },
-  {
-    id: "studio",
-    label: "Studio",
-    get desc() {
-      return t("settings.skin.studio");
-    },
-    preview: {
-      light: { bg: "#e9e8e4", surface: "#f6f5f2", ink: "#1d1d1b", accent: "#e8590c" },
-      dark: { bg: "#1a1a19", surface: "#232322", ink: "#ecebe6", accent: "#ff7a1a" },
     },
   },
   {
@@ -185,6 +186,8 @@ export function readableOn(hex: string, backs: string[], dark: boolean): string 
 export interface AccentTokens {
   accent: string;
   onAccent: string;
+  /** Warna campuran tombol aksen saat disorot: lawan dari onAccent, supaya kontrasnya naik, bukan turun. */
+  hoverMix: string;
   primary: string;
   tint: string;
 }
@@ -196,30 +199,44 @@ export function accentTokens(hex: string, bg: string, surface: string, dark: boo
   const onAccent = (contrast(accent, "#111111") >= 4.5 ? "#111111" : contrast(accent, "#ffffff") >= 4.5 ? "#ffffff" : "#000000") as string;
   const tint = mix(surface, accent, dark ? 0.22 : 0.14);
   const primary = readableOn(accent, [bg, surface, tint], dark);
-  return { accent, onAccent, primary, tint };
+  return { accent, onAccent, hoverMix: onAccent === "#ffffff" ? "#000000" : "#ffffff", primary, tint };
 }
 
 // ---------------------------------------------------------------- penerapan ke DOM
 
 /** Variabel CSS yang diisi dari warna aksen pilihan. Dihapus bila pengguna memakai warna bawaan gaya. */
 export function accentVars(t: AccentTokens): Record<string, string> {
-  return { "--accent": t.accent, "--on-accent": t.onAccent, "--primary": t.primary, "--on-tint": t.primary, "--focus": t.primary, "--tint": t.tint };
+  return { "--accent": t.accent, "--on-accent": t.onAccent, "--hover-mix": t.hoverMix, "--primary": t.primary, "--on-tint": t.primary, "--focus": t.primary, "--tint": t.tint };
 }
 
-export const ACCENT_VAR_NAMES = Object.keys(accentVars({ accent: "", onAccent: "", primary: "", tint: "" }));
+export const ACCENT_VAR_NAMES = Object.keys(accentVars({ accent: "", onAccent: "", hoverMix: "", primary: "", tint: "" }));
 
-/** Muat huruf gaya (dibundel lokal, bukan CDN). Hanya huruf gaya yang dipilih yang diunduh browser. */
+const JAKARTA = ['400 1em "Plus Jakarta Sans"', '600 1em "Plus Jakarta Sans"', '700 1em "Plus Jakarta Sans"'];
+const PLEX = ['400 1em "IBM Plex Sans"', '600 1em "IBM Plex Sans"'];
+/** Huruf yang tampak di layar pertama tiap gaya; dipanaskan lebih dulu supaya teks tidak berganti huruf setelah tampil. */
+export const SKIN_FACES: Record<Skin, string[]> = {
+  studio: ['400 1em "Archivo"', '600 1em "Archivo"'],
+  kertas: [...JAKARTA, '700 1em "Fraunces"'],
+  bengkel: ['400 1em "Archivo"', '600 1em "Archivo"', '800 1em "Archivo"'],
+  mesin: PLEX,
+  kaca: JAKARTA,
+  terakota: JAKARTA,
+  laut: PLEX,
+};
+
+/** Muat huruf gaya (dibundel lokal, bukan CDN). Hanya huruf gaya yang dipilih yang diunduh browser. Selesai saat hurufnya siap dipakai.
+ *  Archivo 400/600 (Studio, gaya bawaan) dan Plus Jakarta Sans sudah ada di CSS utama (main.tsx), jadi tidak menunggu berkas CSS kedua. */
 export async function loadSkinFonts(skin: Skin): Promise<void> {
   try {
     if (skin === "kertas") {
       await Promise.all([import("@fontsource/fraunces/latin-600.css"), import("@fontsource/fraunces/latin-700.css")]);
     } else if (skin === "bengkel") {
-      await Promise.all([import("@fontsource/archivo/latin-400.css"), import("@fontsource/archivo/latin-600.css"), import("@fontsource/archivo/latin-800.css")]);
-    } else if (skin === "studio") {
-      await Promise.all([import("@fontsource/archivo/latin-400.css"), import("@fontsource/archivo/latin-600.css")]);
+      await import("@fontsource/archivo/latin-800.css");
     } else if (skin === "mesin" || skin === "laut") {
       await Promise.all([import("@fontsource/ibm-plex-sans/latin-400.css"), import("@fontsource/ibm-plex-sans/latin-600.css")]);
     }
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    if (fonts) await Promise.all(SKIN_FACES[skin].map((f) => fonts.load(f)));
   } catch {
     /* huruf cadangan sistem tetap dipakai */
   }

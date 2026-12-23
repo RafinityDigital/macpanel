@@ -30,7 +30,7 @@ export function VersionSwitch({ engine, onClose, onDone }: { engine: DbEngine; o
                 const st = rowState(r);
                 const id = `ver-${engine}-${r.version}`;
                 return (
-                  <label key={r.version} htmlFor={id} className="list-row ver-row" style={{ cursor: selectable(r) ? "pointer" : "default", opacity: selectable(r) || st === "active" ? 1 : 0.6 }}>
+                  <label key={r.version} htmlFor={id} className="list-row ver-row" style={{ cursor: selectable(r) ? "pointer" : "default", color: selectable(r) || st === "active" ? undefined : "var(--muted)" }}>
                     <span className="ver-pick">
                       <input id={id} type="radio" name={`ver-${engine}`} checked={pick === r.version} disabled={!selectable(r)} onChange={() => setPicked(r.version)} />
                       <span className="mono">

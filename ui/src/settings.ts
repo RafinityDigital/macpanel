@@ -22,6 +22,7 @@ export function currentPref(): Pref {
 const SKIN_KEY = "panel-skin";
 const ACCENT_KEY = "panel-accent";
 
+/** Gaya yang dipakai: pilihan tersimpan pengguna selalu menang; yang belum memilih mendapat gaya bawaan. */
 export function currentSkin(): Skin {
   const v = localStorage.getItem(SKIN_KEY);
   return isSkin(v) ? v : DEFAULT_SKIN;
@@ -33,25 +34,37 @@ export function currentAccent(): string | null {
   return isHex(v) ? normHex(v) : null;
 }
 
+export function hasDeviceSkin(): boolean {
+  return isSkin(localStorage.getItem(SKIN_KEY));
+}
+
+let fontsLoading: Promise<void> = Promise.resolve();
+/** Selesai saat huruf gaya aktif siap, atau setelah `ms` (jaringan lambat tidak boleh menahan halaman). */
+export const skinFontsReady = (ms = 400): Promise<void> => Promise.race([fontsLoading, new Promise<void>((r) => setTimeout(r, ms))]);
+
 /** Terapkan gaya dan aksen ke <html>. Aksen dihitung ulang tiap gaya atau mode berubah supaya kontrasnya tetap aman. */
 export function applyAppearance() {
   const el = document.documentElement;
   const skin = currentSkin();
   const dark = el.getAttribute("data-theme") === "dark";
   el.setAttribute("data-skin", skin);
-  void loadSkinFonts(skin);
+  fontsLoading = loadSkinFonts(skin);
+  const pv = SKINS.find((x) => x.id === skin)!.preview[dark ? "dark" : "light"];
+  // Bilah browser di HP mengikuti latar gaya. Nilai awalnya dipasang public/theme.js sebelum halaman digambar.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pv.bg);
   const a = currentAccent();
   if (!a) {
     ACCENT_VAR_NAMES.forEach((n) => el.style.removeProperty(n));
     return;
   }
-  const pv = SKINS.find((x) => x.id === skin)!.preview[dark ? "dark" : "light"];
   const vars = accentVars(accentTokens(a, pv.bg, pv.surface, dark));
   Object.entries(vars).forEach(([k, v]) => el.style.setProperty(k, v));
 }
 
-export function setSkin(s: Skin) {
-  localStorage.setItem(SKIN_KEY, s);
+/** null = lupakan pilihan perangkat ini, kembali ke gaya bawaan panel. */
+export function setSkin(s: Skin | null) {
+  if (s === null) localStorage.removeItem(SKIN_KEY);
+  else localStorage.setItem(SKIN_KEY, s);
   applyAppearance();
   emit();
 }
@@ -109,6 +122,7 @@ const subscribe = (f: () => void) => {
 };
 
 export const useSkin = () => useSyncExternalStore(subscribe, currentSkin);
+export const useHasDeviceSkin = () => useSyncExternalStore(subscribe, hasDeviceSkin);
 export const useAccent = () => useSyncExternalStore(subscribe, currentAccent);
 export const useThemePref = () => useSyncExternalStore(subscribe, currentPref);
 export const usePanelName = () => useSyncExternalStore(subscribe, () => panelName);
