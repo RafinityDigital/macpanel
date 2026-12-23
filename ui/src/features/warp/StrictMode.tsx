@@ -3,10 +3,11 @@ import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Modal } from "../../ui";
 import type { WarpStatus } from "./model";
+import type { TunStatus } from "./tunModel";
 import { useAct } from "./useAct";
 
-/** Mode ketat: koneksi yang mati menahan lalu lintas proxy sistem, bukan membuka IP rumah. */
-export default function StrictMode({ w, reload }: { w: WarpStatus; reload: () => Promise<unknown> }) {
+/** Mode ketat: koneksi yang mati menahan lalu lintas yang tercakup, bukan membiarkannya keluar tanpa proxy. */
+export default function StrictMode({ w, tun, reload }: { w: WarpStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy, note, act } = useAct(reload);
   const [ask, setAsk] = useState(false);
@@ -16,7 +17,7 @@ export default function StrictMode({ w, reload }: { w: WarpStatus; reload: () =>
     <section className="stack" aria-labelledby="px-strict">
       <div className="px-protect-head">
         <h3 className="h3" id="px-strict">{t("proxy.strict")}</h3>
-        <button type="button" role="switch" aria-checked={on} aria-labelledby="px-strict" aria-describedby="px-strict-d" disabled={!!busy} className={`switch ${on ? "on" : ""}`} onClick={() => (on && w.sysproxy.held ? setAsk(true) : void set(!on))}>
+        <button type="button" role="switch" aria-checked={on} aria-labelledby="px-strict" aria-describedby="px-strict-d" disabled={!!busy} className={`switch ${on ? "on" : ""}`} onClick={() => (on && (w.sysproxy.held || tun?.state === "held") ? setAsk(true) : void set(!on))}>
           <span className="switch-knob" />
         </button>
       </div>

@@ -132,6 +132,10 @@ const jobsum: Record<string, string> = {
   "jobsum.strict_holding": "mode ketat menahan lalu lintas; aplikasi yang memakai proxy sistem kehilangan internet",
   "jobsum.webrtc_on": "WebRTC di Firefox dimatikan; buka ulang Firefox",
   "jobsum.webrtc_off": "pengaturan WebRTC Firefox dikembalikan; buka ulang Firefox",
+  "jobsum.tun_trial": "percobaan berjalan; mati sendiri dalam {n} detik bila tidak dipertahankan (lab tun keep)",
+  "jobsum.tun_keep": "semua aplikasi keluar lewat koneksi yang dipilih, juga sesudah Mac dimulai ulang",
+  "jobsum.tun_off": "cakupan Semua aplikasi mati",
+  "jobsum.tun_changed": "rute atau DNS Mac berbeda dari sebelum dinyalakan; periksa jaringan Anda",
   "jobsum.px_not_up": "koneksi belum tersambung: {reason}",
   "jobsum.px_ip": "IP keluar {ip}",
 };

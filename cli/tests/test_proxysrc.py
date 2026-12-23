@@ -437,7 +437,7 @@ def test_the_stored_login_is_never_sent_to_a_new_address(custom, err_code):
     assert "auth" not in node(custom["cfg"][0])["connector"] and not (P.SECRETS / "kantor").exists() and P.load()["sources"]["kantor"]["user"] == ""
 
 
-# ---- IP sama dengan IP rumah
+# ---- IP sama dengan IP tanpa proxy
 
 
 @pytest.mark.parametrize("direct,want", [("203.0.113.9", False), ("203.0.7.7", True), ("", None)])

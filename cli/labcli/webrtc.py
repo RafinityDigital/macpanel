@@ -1,6 +1,6 @@
 """WebRTC di browser: apa yang bisa ditutup dari akun biasa (tanpa root), dan apa yang harus disetel sendiri di browsernya.
 
-WebRTC bisa memakai UDP langsung, di luar proxy sistem, sehingga situs melihat IP rumah.
+WebRTC bisa memakai UDP langsung, di luar proxy sistem, sehingga situs melihat IP tanpa proxy.
 
 - Firefox membaca kebijakan dari ~/Library/Preferences/org.mozilla.firefox tanpa sudo (didokumentasikan Mozilla), jadi bisa dimatikan dari sini:
   Preferences > media.peerconnection.enabled = false, terkunci. Kebijakan administrator selalu menang; DisableMacOSUserPolicies mematikan jalur ini.

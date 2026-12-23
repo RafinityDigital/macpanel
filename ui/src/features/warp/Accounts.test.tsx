@@ -250,10 +250,10 @@ describe("EditConnection", () => {
     expect(posts).toEqual([{ path: "/api/egress/akun/edit", body: { name: "Baru" } }]);
   });
 
-  it("isi baru ditolak: dialog tetap terbuka dengan alasannya; menyebut proxy sistem tidak dimatikan", async () => {
+  it("isi baru ditolak: dialog tetap terbuka dengan alasannya; menyebut proxy tidak dimatikan", async () => {
     fail["/api/egress/akun/edit"] = new Error("yang lama tetap dipakai");
     const close = open(SRC, true);
-    expect(screen.getByRole("dialog").textContent).toMatch(/proxy sistem tidak dimatikan/);
+    expect(screen.getByRole("dialog").textContent).toMatch(/proxy tidak dimatikan/);
     fireEvent.change(document.querySelector("textarea")!, { target: { value: LINK } });
     fireEvent.click(save());
     expect(await screen.findByText("yang lama tetap dipakai")).toBeTruthy();

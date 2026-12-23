@@ -1,0 +1,710 @@
+"""Cakupan "Semua aplikasi" (TUN). Skrip root dijalankan sungguhan oleh /bin/bash, tetapi sebagai akun biasa di folder sementara, dengan route,
+netstat, sudo, launchctl, dan inti mihomo palsu: tidak ada rute, DNS, atau layanan mesin ini yang disentuh."""
+
+import hashlib
+import json
+import os
+import plistlib
+import re
+import shutil
+import signal
+import subprocess
+import tarfile
+import time
+from pathlib import Path
+
+import pytest
+from labcli import mihomo, proxyacct, tun, warp
+from labcli import proxysrc as P
+
+FAKES = {
+    "id": "echo 0",
+    "chown": 'echo "$*" >>"$F/chown"',
+    "sw_vers": "echo 27.3",
+    "uname": "echo arm64",
+    "pkill": ":",
+    "sudo": 'shift 3; exec "$@"',  # -n -u nobody <perintah>
+    "stat": 'if [ "$2" = %u ]; then n=$(basename "$3"); [ -f "$F/owner-$n" ] && cat "$F/owner-$n" || echo 0; else /usr/bin/stat "$@"; fi',
+    "launchctl": 'echo "$*" >>"$F/launchctl"; [ "$1" != print ]',
+    "netstat": '[ "$3" = inet ] && [ -f "$F/gw" ] && echo "default $(cat "$F/gw") UGScg en1"; exit 0',
+    "scutil": 'sed "s/^/  nameserver[0] : /" "$F/dns"',
+    "curl": """case "$*" in
+  *--socks5-hostname*) cat "$F/conn" ;;
+  *40399*) cat "$F/seen" ;;
+  *ghcr.io*) while [ "$1" != -o ]; do shift; done; cp "$F/bottle" "$2" ;;
+  *) [ -s "$F/tun" ] && cat "$F/inet" || echo 000 ;;
+esac""",
+    "route": """shift; op=$1; shift
+up() { [ -s "$F/tun" ] && kill -0 "$(cat "$F/tun")" 2>/dev/null; }
+case $op in
+  add) echo "$*" >>"$F/routes"; echo "add net $*" ;;
+  delete) grep -vxF -e "$*" -e "-reject $*" "$F/routes" >"$F/r.new"; mv "$F/r.new" "$F/routes" ;;
+  get)
+    case "$*" in
+      100.100.100.100) up && [ -f "$F/tsif-after" ] && i=$(cat "$F/tsif-after") || i=utun0 ;;
+      *) if up; then i=utun233; elif grep -q -- "-reject" "$F/routes"; then i=lo0; else i=$(cat "$F/iface"); fi ;;
+    esac
+    echo "  interface: $i" ;;
+esac""",
+}
+CORE = """#!/bin/bash
+F="@F@"
+case "$*" in *check/config.json*) exec sleep 30 ;; esac
+[ -f "$F/nostart" ] && exit 1
+echo $$ >"$F/tun"
+trap 'rm -f "$F/tun"; exit 0' TERM
+while :; do sleep 0.1; done
+"""
+FENCE = ["-reject -inet -net 0.0.0.0/1 127.0.0.1", "-reject -inet -net 128.0.0.0/1 127.0.0.1", "-reject -inet6 -net ::/1 ::1", "-reject -inet6 -net 8000::/1 ::1"]
+
+
+class Root:
+    """Sisi root dalam folder sementara."""
+
+    def __init__(self, tmp):
+        self.f, self.dir, self.bin = tmp / "f", tmp / "Library" / "MacPanelTun", tmp / "bin"
+        for d in (self.f, self.bin, self.dir.parent):
+            d.mkdir(parents=True)
+        for n, body in FAKES.items():
+            (self.bin / n).write_text(f'#!/bin/bash\nF="{self.f}"\n{body}\n')
+            (self.bin / n).chmod(0o755)
+        self.set(conn="204", seen="400", inet="204", gw="192.168.0.1", dns="1.1.1.1", iface="en1", routes="")
+        self.core = CORE.replace("@F@", str(self.f)).encode()
+        self.over = {"PATH": f"{self.bin}:/usr/bin:/bin:/usr/sbin:/sbin", "DIR": str(self.dir), "PLIST": str(tmp / "daemon.plist"), "LOCAL": str(tmp / "mihomo")}
+        self.over |= {"TRIAL": "5", "GRACE": "2", "PROBE": "1", "SETTLE": "1", "FUSE": "2"}
+        self.proc = None
+
+    def set(self, **kw):
+        for k, v in kw.items():
+            (self.f / k.replace("_", "-")).write_text(v + "\n" if v else "")
+
+    def put(self):
+        """Isi folder seperti sesudah dipasang."""
+        for d in ("run", "box"):
+            (self.dir / d).mkdir(parents=True)
+        for n in ("tun", "stop", "remove"):
+            (self.dir / f"{n}.sh").write_text(tun._part(f"{n}.sh", self.over))
+        (self.dir / "macpanel-tun").write_bytes(self.core)
+        (self.dir / "macpanel-tun").chmod(0o755)
+        (self.dir / "core.sha256").write_text(hashlib.sha256(self.core).hexdigest() + "\n")
+        (self.dir / "events.log").write_text("")
+        (self.dir / "box" / "request").write_text("")
+        return self
+
+    def ask(self, act, port=40300, strict=False, eps=(), **kw):
+        (self.dir / "box" / "request").write_text(tun.request_text(act, port, strict, eps, **kw))
+
+    def start(self):
+        self.proc = subprocess.Popen(["/bin/bash", str(self.dir / "tun.sh"), "run"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        return self
+
+    def trial(self, **kw):
+        self.ask("trial", **kw)
+        return self.start().wait("trial")
+
+    def status(self):
+        try:
+            return json.loads((self.dir / "box" / "status.json").read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def wait(self, state, reason=None, s=15):
+        end = time.monotonic() + s
+        while time.monotonic() < end:
+            st = self.status()
+            if st.get("state") == state and reason in (None, st["reason"]):
+                return self
+            time.sleep(0.05)
+        raise AssertionError(f"menunggu {state}/{reason}, dapat {self.status()}; log: {(self.dir / 'events.log').read_text()}")
+
+    def routes(self):
+        return (self.f / "routes").read_text().split("\n")[:-1]
+
+    def tun_pid(self):
+        f = self.f / "tun"
+        return int(f.read_text()) if f.exists() and f.read_text().strip() else 0
+
+    def clean(self):
+        """Jaringan seperti semula dan tidak ada proses inti yang tertinggal."""
+        pid = self.tun_pid()
+        if pid:  # mati, atau tinggal menunggu dipungut induknya yang macet
+            assert subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] in ("", "Z")
+        assert self.routes() == []
+        return True
+
+    def ended(self, s=10):
+        assert self.proc.wait(s) == 0, self.proc.stderr.read()
+        return self
+
+    def kill(self):
+        if self.proc and self.proc.poll() is None:
+            os.killpg(self.proc.pid, signal.SIGKILL)
+            self.proc.wait()
+
+
+@pytest.fixture
+def root(tmp_path):
+    r = Root(tmp_path)
+    yield r
+    r.kill()
+
+
+# ---- percobaan
+
+
+def test_nothing_starts_without_a_request_or_a_confirmed_trial(root):
+    root.put().start().ended()
+    assert root.clean() and root.status()["state"] == "off" and not root.tun_pid()
+
+
+def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
+    root.put().trial()
+    assert root.tun_pid() and 0 < root.status()["left"] <= 5
+    root.wait("off", "timeout").ended()
+    assert root.clean() and root.status()["changed"] == ""
+    root.start().ended()  # Mac dimulai ulang
+    assert root.clean() and root.status()["state"] == "off"
+
+
+def test_the_trial_ends_even_when_the_supervisor_hangs(root):
+    root.put().trial(strict=True)
+    assert root.routes()[:4] == FENCE
+    root.proc.send_signal(signal.SIGSTOP)
+    end = time.monotonic() + 15
+    while root.routes() and time.monotonic() < end:
+        time.sleep(0.1)
+    time.sleep(0.2)
+    assert root.clean()
+
+
+def test_a_killed_supervisor_leaves_nothing_after_launchd_restarts_it(root):
+    root.put().trial(strict=True)
+    root.kill()
+    assert root.routes()  # pagar masih berdiri: lalu lintas ditahan, bukan bocor
+    root.start().ended()
+    assert root.clean() and root.status()["reason"] == "interrupted"
+
+
+def test_a_crash_during_the_trial_restores_everything(root):
+    root.put().trial(strict=True)
+    os.kill(root.tun_pid(), signal.SIGKILL)
+    root.wait("failed", "crash").ended()
+    assert root.clean()
+
+
+@pytest.mark.parametrize(
+    "why,world",
+    [
+        ("health", {"conn": "000"}),
+        ("other_vpn", {"iface": "utun9"}),
+        ("no_network", {"gw": ""}),
+        ("process_unseen", {"seen": "000"}),
+        ("tun_failed", {"nostart": "1"}),
+        ("tailscale_moved", {"tsif_after": "utun233"}),
+        ("no_internet", {"inet": "000"}),
+        ("untrusted", {"owner_macpanel-tun": "501"}),
+    ],
+)
+def test_a_trial_that_cannot_work_changes_nothing(root, why, world):
+    root.put().set(**world)
+    if why == "no_network":
+        (root.f / "gw").unlink()
+    root.ask("trial", strict=True)
+    root.start().wait("failed", why).ended()
+    assert root.clean() and not (root.dir / "run" / "kept").exists()
+
+
+def test_a_changed_core_is_never_run(root):
+    root.put()
+    (root.dir / "macpanel-tun").write_bytes(root.core + b"# lain\n")
+    root.ask("trial")
+    root.start().wait("failed", "untrusted").ended()
+    assert not (root.f / "tun").exists()
+
+
+def test_what_differs_afterwards_is_reported(root):
+    root.put().trial()
+    root.set(dns="8.8.8.8")
+    root.ask("off")
+    root.wait("off", "stopped").ended()
+    assert root.status()["changed"] == "dns"
+
+
+# ---- sesudah dikonfirmasi
+
+
+def kept(root, **kw):
+    root.put().trial(**kw)
+    root.ask("confirm")
+    return root.wait("on")
+
+
+def test_confirmed_mode_survives_a_restart_until_turned_off(root):
+    kept(root)
+    root.proc.send_signal(signal.SIGTERM)  # shutdown
+    root.ended()
+    assert root.clean() and root.status()["reason"] == "interrupted"
+    root.start().wait("on")
+    root.ask("off")
+    root.wait("off", "stopped").ended()
+    root.start().ended()
+    assert root.clean() and root.status()["state"] == "off"
+
+
+def test_without_strict_mode_a_dead_connection_pauses_and_comes_back(root):
+    kept(root)
+    root.set(conn="000")
+    root.wait("waiting", "dead")
+    assert root.clean()
+    root.set(conn="204")
+    root.wait("on")
+    assert root.tun_pid()
+
+
+def test_strict_mode_holds_when_the_connection_dies(root):
+    kept(root, strict=True, eps=["203.0.113.9"])
+    root.set(conn="000")
+    root.wait("held", "dead")
+    time.sleep(3)  # jauh melewati batas 2 detik: tetap ditahan
+    assert root.status()["state"] == "held" and root.tun_pid()
+    assert root.routes()[:4] == FENCE and "-inet -host 203.0.113.9 192.168.0.1" in root.routes() and "-inet -net 10.0.0.0/8 192.168.0.1" in root.routes()
+    root.set(conn="204")
+    root.wait("on")
+    root.ask("off")
+    root.wait("off").ended()
+    assert root.clean()
+
+
+def test_strict_mode_holds_through_a_crash_with_no_gap(root):
+    kept(root, strict=True)
+    root.set(nostart="1")
+    os.kill(root.tun_pid(), signal.SIGKILL)
+    assert [x for x in root.routes() if "-reject" in x] == FENCE  # sudah berdiri sebelum pengawas sempat bereaksi
+    root.wait("held", "crash")
+    time.sleep(6)
+    assert root.status()["state"] == "held" and [x for x in root.routes() if "-reject" in x] == FENCE
+    (root.f / "nostart").unlink()
+    root.wait("on")
+
+
+def test_a_power_cut_does_not_leave_a_fence_that_exists_only_on_paper(root):
+    kept(root, strict=True)
+    os.kill(root.tun_pid(), signal.SIGKILL)
+    root.kill()
+    root.set(routes="", nostart="1")  # rute hilang bersama reboot, catatannya tidak
+    (root.dir / "run" / "boot").write_text("boot-lama\n")
+    root.start().wait("held", "tun_failed", s=30)
+    assert root.routes()[:4] == FENCE
+
+
+def test_after_boot_strict_mode_holds_before_anything_else(root):
+    kept(root, strict=True)
+    root.proc.send_signal(signal.SIGTERM)
+    root.ended()
+    (root.f / "gw").unlink()  # jaringan belum siap
+    root.start().wait("held", "no_network")
+    assert root.routes() == FENCE
+    root.set(gw="192.168.0.1")
+    root.wait("on", s=20)
+
+
+def test_direct_paths_return_when_the_same_network_returns(root):
+    kept(root, eps=["203.0.113.9"])
+    (root.f / "gw").unlink()
+    root.set(routes="")  # macOS menghapus rute milik antarmuka yang putus
+    time.sleep(6)
+    root.set(gw="192.168.0.1")
+    end = time.monotonic() + 10
+    while not root.routes() and time.monotonic() < end:
+        time.sleep(0.1)
+    assert root.routes() == ["-inet -host 203.0.113.9 192.168.0.1"]
+
+
+def test_without_strict_mode_repeated_crashes_give_up(root):
+    kept(root)
+    root.set(nostart="1")
+    os.kill(root.tun_pid(), signal.SIGKILL)
+    root.wait("waiting", "crash")
+    root.wait("failed", s=25).ended(15)
+    assert root.clean() and not (root.dir / "run" / "kept").exists()
+
+
+def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
+    kept(root, strict=True)
+    root.ask("set", port=40010, strict=True)
+    seen = []
+    end = time.monotonic() + 10
+    while time.monotonic() < end and root.status()["port"] != 40010:
+        seen.append(len([x for x in root.routes() if "-reject" in x]))
+    assert root.wait("on").status()["port"] == 40010 and set(seen) == {4}
+    assert json.loads((root.dir / "run" / "config.json").read_text())["proxies"][0]["port"] == 40010
+
+
+def test_direct_paths_follow_a_new_router(root):
+    kept(root, eps=["203.0.113.9"])
+    root.set(gw="10.1.1.1")
+    end = time.monotonic() + 10
+    while "-inet -host 203.0.113.9 10.1.1.1" not in root.routes() and time.monotonic() < end:
+        time.sleep(0.1)
+    assert root.routes() == ["-inet -host 203.0.113.9 10.1.1.1"]
+
+
+# ---- permintaan dari akun biasa
+
+
+def parse(root, text):
+    """Hanya parse_request, dari skrip yang sama persis."""
+    f = root.f / "req"
+    f.write_bytes(text if isinstance(text, bytes) else text.encode())
+    src = tun._part("tun.sh", root.over)
+    src = src[: src.index("take_request()")]
+    r = subprocess.run(["/bin/bash", "-c", src + f'\nparse_request "{f}" && echo "$R_ACT $R_PORT $R_STRICT ${{R_EP[*]:-}}"'], capture_output=True, text=True, cwd=root.f)
+    return r.stdout.strip()
+
+
+H = "v1 0123456789abcdef 1700000000 trial 40300 1\n"
+
+
+def test_a_valid_request_is_read_whole(root):
+    ip6 = "2606:4700:4700:0000:0000:0000:0000:1111"
+    assert parse(root, H + f"ep 203.0.113.9\nep {ip6}\nend\n") == f"trial 40300 1 203.0.113.9 {ip6}"
+    assert parse(root, tun.request_text("off")) == "off 0 0"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "",
+        H,  # terpotong di tengah
+        H + "end",  # tanpa baris baru: juga terpotong
+        H + "end\nep 1.1.1.1\n",
+        H.replace("40300", "22") + "end\n",
+        H.replace("40300", "40399") + "end\n",
+        H.replace("40300", "99999") + "end\n",
+        H.replace("trial", "run") + "end\n",
+        H.replace("v1", "v2") + "end\n",
+        H.replace("trial", "set $(touch pwned)") + "end\n",
+        H + "ep $(touch pwned)\nend\n",
+        H + "ep 1.1.1.1;touch pwned\nend\n",
+        H + "ep 0.0.0.0\nend\n",
+        H + "ep 0.0.0.0/0\nend\n",
+        H + "ep 127.0.0.1\nend\n",
+        H + "ep 224.0.0.1\nend\n",
+        H + "ep 1.1.1.256\nend\n",
+        H + "ep 01.1.1.1\nend\n",
+        H + "ep ::\nend\n",
+        H + "ep fd7a:115c:a1e0:0000:0000:0000:0000:0001\nend\n",
+        H + "ep -reject\nend\n",
+        H + 'ep 1.1.1.1","x":"\nend\n',
+        H + "ep 1.1.1.1\n" * 33 + "end\n",
+        (H + "end\n").encode() + b"\0",
+        H + "end\n" + "a" * 5000,
+    ],
+)
+def test_hostile_requests_are_refused_whole(root, text):
+    assert parse(root, text) == "" and not (root.f / "pwned").exists()
+
+
+def test_old_and_replayed_requests_do_nothing(root):
+    root.put().ask("trial", now=time.time() - 3600)
+    root.start().ended()
+    assert root.clean() and not (root.f / "tun").exists()
+    root.trial()
+    root.wait("off", "timeout").ended()
+    root.start().ended()  # permintaan yang sama masih ada di berkasnya
+    assert root.clean() and root.status()["reason"] == "timeout"
+
+
+def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
+    root.put().trial(eps=["203.0.113.9"])
+    raw = (root.dir / "run" / "config.json").read_text()
+    c = json.loads(raw)
+    assert "203.0.113.9" not in raw and c["proxies"][0] == {"name": "chosen", "type": "socks5", "server": "127.0.0.1", "port": 40300, "udp": False}
+    assert {"100.64.0.0/10", "fc00::/7", "192.168.0.0/16", "127.0.0.0/8", "224.0.0.0/3"} <= set(c["tun"]["route-exclude-address"])
+    assert c["tun"]["dns-mode"] == "disabled" and c["tun"]["dns-hijack"] == [] and c["ipv6"] is True and c["tun"]["inet6-address"]
+    rules = c["rules"]
+    stop = rules.index("NETWORK,UDP,REJECT")
+    for name in ("tailscaled", "mihomo", "tor", "gost", "CloudflareWARP", "mDNSResponder", "dnsmasq", "dnscrypt-proxy", "timed"):
+        assert rules.index(f"PROCESS-NAME,{name},DIRECT") < stop
+    assert rules[stop + 1 :] == ["IP-CIDR6,::/0,REJECT,no-resolve", "MATCH,chosen"]
+    assert not any(k in raw for k in ("external-controller", "listeners", "secret"))
+
+
+@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo tidak terpasang")
+def test_real_mihomo_accepts_the_configuration(root, tmp_path):
+    root.put().trial()
+    d = tmp_path / "mh"
+    d.mkdir()
+    r = subprocess.run([mihomo.BIN, "-t", "-d", str(d), "-f", str(root.dir / "run" / "config.json")], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout[-300:]
+
+
+# ---- hentikan darurat, pasang, hapus
+
+
+def sh(root, path, **env):
+    return subprocess.run(["/bin/bash", str(path)], capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", **env})
+
+
+def test_emergency_stop_works_without_the_supervisor(root):
+    kept(root, strict=True)
+    os.kill(root.tun_pid(), signal.SIGKILL)
+    root.kill()
+    assert root.routes()
+    r = sh(root, root.dir / "stop.sh")
+    assert r.returncode == 0 and "OK:" in r.stdout, r.stdout + r.stderr
+    assert root.clean() and root.status()["reason"] == "emergency" and not (root.dir / "run" / "kept").exists()
+    assert f"bootout system/{tun.LABEL}" in (root.f / "launchctl").read_text()
+
+
+def bottle(root, content):
+    p = root.f / "x" / "mihomo" / tun.VERSION / "bin"
+    p.mkdir(parents=True)
+    (p / "mihomo").write_bytes(content)
+    with tarfile.open(root.f / "bottle", "w:gz") as t:
+        t.add(root.f / "x" / "mihomo", "mihomo")
+    return hashlib.sha256((root.f / "bottle").read_bytes()).hexdigest()
+
+
+def install(root, monkeypatch, local=None, pin=None, **env):
+    monkeypatch.setattr(tun, "PINS", {"27": (pin or "0" * 64, hashlib.sha256(root.core).hexdigest())})
+    if local is not None:
+        Path(root.over["LOCAL"]).write_bytes(local)
+    f = root.f / "install.sh"
+    f.write_text(tun.script("install", **root.over))
+    return sh(root, f, **{"SUDO_UID": "501", **env})
+
+
+def test_install_puts_everything_in_place_but_starts_nothing(root, monkeypatch):
+    r = install(root, monkeypatch, local=root.core)
+    assert r.returncode == 0 and "masih MATI" in r.stdout, r.stdout + r.stderr
+    mode = lambda p: oct((root.dir / p).stat().st_mode & 0o777)  # noqa: E731
+    assert [mode(p) for p in (".", "run", "box", "box/request", "macpanel-tun", "tun.sh", "core.sha256")] == ["0o755", "0o700", "0o755", "0o600", "0o755", "0o755", "0o644"]
+    owners = (root.f / "chown").read_text().split("\n")
+    assert owners[0].startswith("-R root:wheel ") and re.fullmatch(r"501 .*/box/request", owners[1]) and len(owners) == 3
+    pl = plistlib.loads(Path(root.over["PLIST"]).read_bytes())
+    assert pl["ProgramArguments"] == ["/bin/bash", f"{root.dir}/tun.sh", "run"] and pl["Label"] == tun.LABEL
+    assert (root.dir / "tun.sh").read_text() == tun._part("tun.sh", root.over) + "\n"
+    assert root.routes() == [] and not (root.f / "tun").exists() and root.status()["state"] == "off"
+    assert not list(root.dir.parent.glob(".macpanel-tun.*"))
+    r = sh(root, root.dir / "remove.sh")
+    assert r.returncode == 0 and not root.dir.exists() and not Path(root.over["PLIST"]).exists(), r.stdout + r.stderr
+
+
+def test_install_takes_the_official_package_when_the_local_binary_differs(root, monkeypatch):
+    r = install(root, monkeypatch, local=b"diubah", pin=bottle(root, root.core))
+    assert r.returncode == 0 and (root.dir / "macpanel-tun").read_bytes() == root.core, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("bad", ["bottle", "binary"])
+def test_install_refuses_anything_that_does_not_match_its_fingerprint(root, monkeypatch, bad):
+    pin = bottle(root, b"jahat")
+    r = install(root, monkeypatch, local=b"diubah", pin=pin if bad == "binary" else "1" * 64)
+    assert r.returncode == 1 and "tidak cocok" in r.stderr
+    assert list(root.dir.parent.iterdir()) == [] and not Path(root.over["PLIST"]).exists()
+
+
+@pytest.mark.parametrize("env", [{"SUDO_UID": ""}, {"SUDO_UID": "0"}, {"SUDO_UID": "501;id"}, {"SUDO_UID": "200"}])
+def test_install_needs_a_real_account(root, monkeypatch, env):
+    assert install(root, monkeypatch, local=root.core, **env).returncode == 1 and not root.dir.exists()
+
+
+def test_install_refuses_a_parent_folder_others_can_write(root, monkeypatch):
+    root.dir.parent.chmod(0o777)
+    assert install(root, monkeypatch, local=root.core).returncode == 1 and not root.dir.exists()
+    root.dir.parent.chmod(0o755)
+    root.set(owner_Library="501")
+    assert install(root, monkeypatch, local=root.core).returncode == 1 and not root.dir.exists()
+
+
+def test_install_undoes_itself_when_apps_cannot_be_recognised(root, monkeypatch):
+    root.set(seen="000")
+    r = install(root, monkeypatch, local=root.core)
+    assert r.returncode == 1 and not root.dir.exists() and not Path(root.over["PLIST"]).exists()
+    assert not (root.f / "launchctl").exists()
+
+
+def test_scripts_are_complete_and_change_their_revision_with_their_content(monkeypatch):
+    text = tun.script("install")
+    assert not re.search(r"@[A-Z_]+@", text + tun.script("remove")) and str(tun.DIR) in text
+    for end in ("AKHIR_TUN_SH", "AKHIR_STOP_SH", "AKHIR_REMOVE_SH", "AKHIR_PLIST"):
+        assert text.count(f"\n{end}\n") == 1
+    assert f'echo "{tun.revision()}" >"$STAGE/version"' in text
+    before = tun.revision()
+    monkeypatch.setattr(tun, "TRIAL_S", 60)
+    assert tun.revision() != before
+
+
+def test_root_scripts_never_reach_into_user_folders():
+    """Satu-satunya jalur milik akun biasa di skrip root adalah salinan mihomo yang sidik jarinya diperiksa saat memasang."""
+    for n in ("tun", "stop", "remove"):
+        body = tun._part(f"{n}.sh", {})
+        assert not re.search(r"/opt/homebrew|/Users/|\$HOME|~/|eval |source ", body), n
+    assert tun.script("install").count("/opt/homebrew") == 1
+
+
+def test_shell_scripts_pass_shellcheck(tmp_path):
+    exe = shutil.which("shellcheck")
+    if not exe:
+        pytest.skip("shellcheck tidak terpasang")
+    for n in ("tun", "stop", "remove"):
+        f = tmp_path / f"{n}.sh"
+        f.write_text(tun._part(f"{n}.sh", {}) + "\n")
+        assert subprocess.run([exe, str(f)], capture_output=True, text=True).stdout == ""
+
+
+# ---- sisi lab (tanpa root)
+
+
+def write_status(state="off", reason="", port=40300, strict=False, nonce="", beat=None):
+    b = tun.DIR / "box"
+    b.mkdir(parents=True, exist_ok=True)
+    d = {
+        "v": 1,
+        "state": state,
+        "reason": reason,
+        "port": port,
+        "strict": strict,
+        "answers": True,
+        "left": 9,
+        "since": 1,
+        "beat": int(time.time() if beat is None else beat),
+        "nonce": nonce,
+        "changed": "",
+    }
+    (b / "status.json").write_text(json.dumps(d))
+    (b / "request").touch()
+    (tun.DIR / "version").write_text(tun.revision() + "\n")
+
+
+@pytest.fixture
+def lab(monkeypatch):
+    monkeypatch.setattr(tun, "ROOT_UID", os.getuid())
+    monkeypatch.setattr(tun, "loaded", lambda: True)
+    monkeypatch.setattr(tun, "_names_are_fake", lambda: False)
+    monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": False, "installed": False, "mode": "unknown", "proxy_port": 40000, "proxy_alive": False})
+    monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: True)
+    P.save({"active": "a", "sources": {"a": {"kind": "custom", "port": 40200, "scheme": "http", "host": "vpn.example", "up_port": 1, "user": ""}, "tor": {"kind": "tor", "port": 40010}}})
+    monkeypatch.setattr(proxyacct, "resolve", lambda hosts, **kw: {h: ["93.184.216.34", "100.100.1.1", "10.0.0.2", "2606:4700::1", "fd7a:115c:a1e0::1"] for h in hosts})
+    asked = []
+
+    def answer(after):
+        def write(text):
+            head = text.split("\n")[0].split(" ")
+            asked.append(text)
+            write_status(*after.get(head[3], ("off", "stopped")), port=int(head[4]), strict=head[5] == "1", nonce=head[1])
+
+        monkeypatch.setattr(tun, "_write", write)
+        return asked
+
+    return answer
+
+
+def test_everything_is_harmless_when_not_installed(lab, err_code):
+    assert tun.status() == {"installed": False, "state": "absent", "trial": 180}
+    assert tun.off() is None and tun.sync() is False and not tun.active()
+    with pytest.raises(P.SourceError) as e:
+        tun.trial()
+    assert err_code(str(e.value))[0] == "err.tun.absent" and not tun.DIR.exists()
+
+
+def test_a_trial_sends_the_port_and_public_server_addresses_only(lab):
+    write_status()
+    asked = lab({"trial": ("trial", "")})
+    assert tun.trial()["state"] == "trial"
+    lines = asked[0].split("\n")
+    assert lines[0].split(" ")[3:] == ["trial", "40200", "0"] and lines[1:] == ["ep 93.184.216.34", "ep 2606:4700:0000:0000:0000:0000:0000:0001", "end", ""]
+    assert "vpn.example" not in asked[0]
+
+
+@pytest.mark.parametrize("why", ["warp_mode", "fake_ip", "outdated", "unloaded", "dead"])
+def test_a_trial_is_refused_before_root_is_asked(lab, monkeypatch, why, err_code):
+    write_status()
+    asked = lab({})
+    if why == "warp_mode":
+        monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": True, "mode": "warp", "proxy_port": 40000, "proxy_alive": False})
+    elif why == "fake_ip":
+        monkeypatch.setattr(tun, "_names_are_fake", lambda: True)
+    elif why == "outdated":
+        (tun.DIR / "version").write_text("lama\n")
+    elif why == "unloaded":
+        monkeypatch.setattr(tun, "loaded", lambda: False)
+    else:
+        monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: False)
+    with pytest.raises(P.SourceError) as e:
+        tun.trial()
+    assert err_code(str(e.value))[0] == f"err.tun.{why}" and asked == []
+
+
+def test_a_failed_trial_says_why(lab, err_code):
+    write_status()
+    lab({"trial": ("failed", "tailscale_moved")})
+    with pytest.raises(P.SourceError) as e:
+        tun.trial()
+    assert err_code(str(e.value))[0] == "err.tun.tailscale_moved"
+
+
+def test_choosing_another_connection_or_strict_mode_follows_only_a_confirmed_mode(lab, monkeypatch):
+    asked = lab({"set": ("on", "")})
+    write_status("trial", port=40200)
+    P.save({**P.load(), "active": "tor"})
+    assert tun.sync() is False
+    write_status("on", port=40200)
+    assert tun.sync() is True and " set 40010 0" in asked[0]
+    assert tun.sync() is False
+    monkeypatch.setattr(warp, "is_strict", lambda state_path=None: True)
+    assert tun.sync() is True and " set 40010 1" in asked[1]
+
+
+@pytest.mark.parametrize("state", ["on", "held", "trial", "waiting"])
+def test_a_connection_in_use_by_all_apps_cannot_be_removed(lab, state, err_code):
+    write_status(state, port=40200)
+    with pytest.raises(P.SourceError) as e:
+        P.remove_source("a")
+    assert err_code(str(e.value))[0] == "err.tun.carries" and "a" in P.load()["sources"]
+
+
+def test_a_silent_root_side_is_not_reported_as_running(lab):
+    write_status("on", beat=time.time() - 60)
+    assert tun.status()["state"] == "unknown"
+    write_status("off", beat=0)
+    assert tun.status()["state"] == "off"
+
+
+def test_requests_are_only_written_into_the_file_root_prepared(tmp_path, monkeypatch):
+    with pytest.raises(P.SourceError):
+        tun._write("x")  # tidak terpasang: tidak membuat apa pun
+    assert not tun.DIR.exists()
+    write_status()
+    with pytest.raises(P.SourceError):
+        tun._write("x")  # foldernya bukan milik root
+    monkeypatch.setattr(tun, "ROOT_UID", os.getuid())
+    tun._write("halo")
+    assert (tun.DIR / "box" / "request").read_text() == "halo"
+    target = tmp_path / "lain"
+    target.write_text("utuh")
+    (tun.DIR / "box" / "request").unlink()
+    (tun.DIR / "box" / "request").symlink_to(target)
+    with pytest.raises(P.SourceError):
+        tun._write("x")
+    assert target.read_text() == "utuh"
+
+
+def test_the_direct_ip_is_not_guessed_while_all_apps_are_covered(lab, monkeypatch):
+    write_status("on", port=40200)
+    runs = []
+
+    def run(argv, timeout=20):
+        runs.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "ip=203.0.113.7\ncolo=SIN\n", "")
+
+    out = warp.ip_check(run)
+    assert out["unknown"] and not out["hidden"] and out["direct"]["ip"] == "" and out["proxy"]["ip"] == "203.0.*.*"
+    assert all("--socks5-hostname" in a for a in runs)
+
+
+def test_every_reason_is_known_and_translated(err_code):
+    src = (tun.SRC / "tun.sh").read_text()
+    used = set(re.findall(r"WHY=([a-z_]+)", src)) | set(re.findall(r"(?:finish failed|retry|to waiting|to held) ([a-z_]+)", src))
+    assert used <= set(tun.WHY_TEXT)
+    assert [k for k, v in tun.WHY_TEXT.items() if err_code(v)[0] != f"err.tun.{k}"] == []

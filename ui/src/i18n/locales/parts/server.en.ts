@@ -84,7 +84,7 @@ const server: Record<string, string> = {
   "alert.net.dns.t": "Local names cannot be resolved",
   "alert.net.dns.d": ".{tld} domains do not answer; access by name fails, access by IP still works",
   "alert.warp.autooff.t": "System proxy turned off by the guard",
-  "alert.warp.autooff.d": "since {time}; the chosen connection is not answering, so apps go out directly and your real IP is visible. It turns back on by itself when that connection recovers (up to 12 hours), or turn it on from the Proxy tab.",
+  "alert.warp.autooff.d": "since {time}; the chosen connection is not answering, so apps go out without a proxy. It turns back on by itself when that connection recovers (up to 12 hours), or turn it on from the Proxy tab.",
   "alert.exposure.stale.t": "Service exposure check stopped",
   "alert.exposure.stale.d": "last sample {n} minutes ago",
   "alert.exposure.open.t": "{name} is open to the home network (port {port})",
@@ -314,5 +314,14 @@ const server: Record<string, string> = {
   "audit.act.warp_strict": "Strict mode changed",
   "alert.warp.held.t": "Strict mode is holding traffic",
   "alert.warp.held.d": "since {time}; the chosen connection is not answering, so apps that use the system proxy have no internet. Reconnect, choose another connection, or turn off the system proxy from the Proxy tab.",
+  "alert.tun.held.t": "Strict mode is holding all apps",
+  "alert.tun.held.d": "since {time}; apps on this Mac have no internet until the connection recovers. Tailscale and the home network keep working. Manage it from the Proxy tab.",
+  "alert.tun.waiting.t": "All apps go out without a proxy",
+  "alert.tun.waiting.d": "since {time}; the connection is having trouble. It turns back on by itself after it recovers.",
+  "alert.tun.failed.t": "All apps coverage stopped",
+  "alert.tun.failed.d": "since {time}. The reason is in the Proxy tab.",
+  "audit.act.tun_trial": "All apps trial started",
+  "audit.act.tun_keep": "All apps kept on",
+  "audit.act.tun_off": "All apps turned off",
 };
 export default server;

@@ -119,6 +119,9 @@ const jobs: Record<string, string> = {
   "job.egress_server_rename": "Rename server in {detail}",
   "job.egress_server_remove": "Remove server from {detail}",
   "job.warp_strict": "Strict mode {detail}",
+  "job.tun_trial": "All apps trial",
+  "job.tun_keep": "Keep All apps on",
+  "job.tun_off": "Turn off All apps",
   "job.webrtc_firefox": "Block WebRTC in Firefox {detail}",
 };
 

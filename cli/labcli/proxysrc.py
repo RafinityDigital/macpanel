@@ -512,7 +512,7 @@ def clear_active():
 
 
 def remove_source(sid, run=None):
-    """Hapus sumber, juga yang sedang dipilih (lalu tidak ada yang dipilih). Ditolak selama proxy sistem memakainya: IP rumah tidak boleh terbuka diam-diam."""
+    """Hapus sumber, juga yang sedang dipilih (lalu tidak ada yang dipilih). Ditolak selama proxy sistem atau cakupan Semua aplikasi memakainya: aplikasi tidak boleh tiba-tiba keluar tanpa proxy."""
     reg = load()
     if sid not in reg["sources"]:
         if sid in load_pending():
@@ -522,6 +522,7 @@ def remove_source(sid, run=None):
     chosen = reg.get("active") == sid
     if any(r["enabled"] and (chosen or r["port"] == reg["sources"][sid]["port"]) for r in sysproxy_rows()):
         raise SourceError(CARRIES)
+    _tun().need_free(reg["sources"][sid]["port"])
     if chosen:
         clear_active()
         reg = load()
@@ -574,16 +575,20 @@ def switch_to(sid):
 
     before = load()["active"]
     use_source(sid)
-    if not warp.sysproxy_info()["enabled"]:
-        return False
+    on = warp.sysproxy_info()["enabled"]
     try:
-        warp.sysproxy_on()
+        if on:
+            warp.sysproxy_on()
+        on = _tun().sync() or on
     except WarpError:
         reg = load()
         reg["active"] = before
         save(reg)
+        if on:  # yang sudah sempat pindah dikembalikan juga
+            with contextlib.suppress(WarpError):
+                warp.sysproxy_on()
         raise
-    return True
+    return on
 
 
 def egress_ip(port, run=None, tor=False):
@@ -624,6 +629,12 @@ def _mihomo():
     from labcli import mihomo
 
     return mihomo
+
+
+def _tun():
+    from labcli import tun
+
+    return tun
 
 
 def describe(sid, s, info=None, snap=None):
@@ -685,7 +696,8 @@ def _exit_or_reason(f_ip, sid, s):
 
 
 def test_source(sid, run=None):
-    """Uji nyata: keluar lewat sumber itu dan bandingkan dengan IP langsung. IP disamarkan; Tor juga dicek lewat check.torproject.org."""
+    """Uji nyata: keluar lewat sumber itu dan bandingkan dengan IP tanpa proxy. IP disamarkan; Tor juga dicek lewat check.torproject.org.
+    Selama cakupan Semua aplikasi menyala, permintaan "langsung" pun lewat koneksi, jadi pembandingnya tidak ada dan tidak ada kesimpulan."""
     reg = load()
     port = port_of(sid, reg)
     if not alive(port):
@@ -699,7 +711,7 @@ def test_source(sid, run=None):
         f_direct = ex.submit(run or _run, ["/usr/bin/curl", "-s", "-m", "15", "https://api.ipify.org"], 25)
         f_trace = ex.submit(exit_trace, port, run) if kind != "tor" else None
         ip, is_tor = _exit_or_reason(f_ip, sid, s)
-        direct = f_direct.result().stdout.strip()
+        direct = "" if _tun().active() else f_direct.result().stdout.strip()
         trace = f_trace.result() if f_trace else {"country": "", "ms": None}
     if kind == "proxy" and s.get("count") == 1:
         _mihomo().sweep(sid, only_current=True)  # satu server: tombol Uji yang sama juga memperbarui jeda server itu

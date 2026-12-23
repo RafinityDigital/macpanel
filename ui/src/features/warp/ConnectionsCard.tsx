@@ -8,10 +8,12 @@ import EditConnection from "./EditConnection";
 import ServerPicker from "./ServerPicker";
 import SourceFacts from "./SourceFacts";
 import WarpDetail from "./WarpDetail";
-import { liveState, showsHomeIp, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
+import { liveState, sameIp, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
 import { phase, PHASE_TONE, type WarpStatus } from "./model";
 import { carriesProxy, isReady, needsAttention, proxyView, rowState, sourceName } from "./proxyModel";
 import { typeList } from "./serverModel";
+import type { TunStatus } from "./tunModel";
+import { turnOff } from "./turnOff";
 import { useAct } from "./useAct";
 
 // Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, Pencil = ubah, ChevronDown = buka rincian.
@@ -21,7 +23,7 @@ const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute
 const ROW_TONE = { old: "mute", exposed: "warn", used: "ok", chosen: "info", ready: "mute" } as const;
 
 /** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
-export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: EgressStatus; reload: () => Promise<unknown> }) {
+export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy, note, setNote, act } = useAct(reload);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -32,7 +34,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
   const [blockedErr, setBlockedErr] = useState("");
   const [del, setDel] = useState<EgressSource | null>(null);
   const [pw, setPw] = useState("");
-  const v = proxyView(w, e);
+  const v = proxyView(w, e, tun);
 
   const describe = (s: EgressSource) => {
     if (s.kind === "warp") return t("egress.d.warp");
@@ -56,13 +58,13 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
   };
   const remove = (s: EgressSource) => {
     setBlockedErr("");
-    if (carriesProxy(s, w, e)) setBlocked(s);
+    if (carriesProxy(s, w, e, tun)) setBlocked(s);
     else setDel(s);
   };
   const proxyOffThenRemove = async (s: EgressSource) => {
     setBlockedErr("");
     try {
-      await post("/api/warp/sysproxy", { enabled: false });
+      await turnOff(w, tun);
       await reload();
       setBlocked(null);
       setDel(s);
@@ -96,7 +98,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
             {st === "starting" && <p className="small">{t("egress.starting", { pct: s.progress ?? 0 })}</p>}
             {st === "failing" && <p className="small px-why">{sentence(t(`err.px.why_${s.why}`))}{s.why_first && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
             {s.kind === "proxy" && st === "ready" && s.server && (s.count ?? 0) > 1 && <p className="small">{t(s.server.ms ? "proxy.via" : "proxy.viaUntested", { name: s.server.name, ms: s.server.ms ?? 0 })}</p>}
-            {ready && showsHomeIp(s) && <p className="small">{t("proxy.exposed.row")}</p>}
+            {ready && sameIp(s) && <p className="small">{t("proxy.exposed.row")}</p>}
             {chosen && !["used", "chosen"].includes(rowState(s, w, v)) && <p className="small">{t(v.on ? "proxy.chosenOn" : "proxy.chosenOff")}</p>}
             {old && <p className="small">{t("proxy.old.why")}</p>}
           </div>
@@ -190,7 +192,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
         )}
       </div>
 
-      {edit && <EditConnection s={edit} carrying={carriesProxy(edit, w, e)} onClose={() => setEdit(null)} onSaved={async () => { setNote({ tone: "ok", text: t("proxy.edit.saved") }); await reload(); }} />}
+      {edit && <EditConnection s={edit} carrying={carriesProxy(edit, w, e, tun)} onClose={() => setEdit(null)} onSaved={async () => { setNote({ tone: "ok", text: t("proxy.edit.saved") }); await reload(); }} />}
 
       {blocked && (
         <Modal title={t("proxy.blocked.title", { name: sourceName(blocked) })} onClose={() => setBlocked(null)}>

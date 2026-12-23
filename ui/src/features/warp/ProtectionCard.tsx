@@ -6,6 +6,7 @@ import { Alert, Card, Chip, Field, State, usePoll } from "../../ui";
 import { defaultProvider, dohPhase, servicesLabel, testVerdict, type DohStatus, type DohTest } from "./dohModel";
 import type { WarpStatus } from "./model";
 import StrictMode from "./StrictMode";
+import { tunActive, type TunStatus } from "./tunModel";
 import { useAct } from "./useAct";
 import WebrtcGuard from "./WebrtcGuard";
 
@@ -14,13 +15,13 @@ import WebrtcGuard from "./WebrtcGuard";
 const PHASE_TONE = { off: "mute", on: "ok", broken: "bad" } as const;
 
 /** Perlindungan yang tidak bergantung pada koneksi yang dipilih. Tiap perlindungan satu bagian <section>. */
-export default function ProtectionCard({ w, reload }: { w: WarpStatus | null | undefined; reload: () => Promise<unknown> }) {
+export default function ProtectionCard({ w, tun, reload }: { w: WarpStatus | null | undefined; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   return (
     <Card title={<span className="with-icon"><ShieldCheck size={18} aria-hidden="true" /> {t("proxy.protection")}</span>}>
       <div className="px-protect">
-        {w && <StrictMode w={w} reload={reload} />}
-        <WebrtcGuard />
+        {w && <StrictMode w={w} tun={tun} reload={reload} />}
+        <WebrtcGuard covered={tunActive(tun)} />
         <EncryptedDns />
       </div>
     </Card>

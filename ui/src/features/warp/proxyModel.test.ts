@@ -33,7 +33,7 @@ it("WARP siap hanya dalam mode proxy, walau portnya menjawab", () => {
   expect(isReady(vps, w({ state: "disconnected", proxy_alive: false }))).toBe(true);
 });
 
-it("satu keadaan per baris; yang tidak menyembunyikan IP tidak pernah disebut Siap, Dipilih, atau Dipakai", () => {
+it("satu keadaan per baris; yang tidak mengubah IP tidak pernah disebut Siap, Dipilih, atau Dipakai", () => {
   const st = (s: EgressSource, on: boolean, active: string | null) => rowState(s, w({}, on), proxyView(w({}, on), e(active, warp, s)));
   expect([st(vps, true, "vps"), st(vps, false, "vps"), st(vps, false, "warp"), st({ ...vps, alive: false }, true, "vps")]).toEqual(["used", "chosen", "ready", "live"]);
   const same = { ...vps, check: { via: "1.2.*.*", at: 1, different: false } };

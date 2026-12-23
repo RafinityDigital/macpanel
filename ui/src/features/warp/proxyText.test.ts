@@ -13,9 +13,15 @@ describe("teks tab Proxy", () => {
     }
   });
 
+  it("tidak ada yang mengaku tahu IP rumah: yang diukur hanya IP dengan dan tanpa proxy", () => {
+    for (const l of ["en", "id"])
+      for (const [k, v] of Object.entries(msgs(l)))
+        if (/^(proxy|warp|egress|alert\.(warp|tun)|err\.tun)\./.test(k)) expect(v, `${l} ${k}`).not.toMatch(/IP rumah|home IP|IP asli|real IP|OpenClash/i);
+  });
+
   it("yang berlaku untuk koneksi aktif tidak menyebut WARP", () => {
     for (const l of ["en", "id"])
       for (const [k, v] of Object.entries(msgs(l)))
-        if (/^(proxy\.|warp\.sys\.|warp\.ip\.(?!limits)|egress\.state\.|alert\.warp\.|audit\.act\.warp_|job\.warp_(sysproxy|app)|jobsum\.sysproxy)/.test(k)) expect(v, `${l} ${k}`).not.toMatch(/WARP/i);
+        if (/^(proxy\.|warp\.sys\.|warp\.ip\.(?!limits)|egress\.state\.|alert\.warp\.|audit\.act\.warp_|job\.warp_(sysproxy|app)|jobsum\.sysproxy)/.test(k)) expect(v, `${l} ${k}`).not.toMatch(k === "proxy.all.warpMode" ? /^$/ : /WARP/i);
   });
 });

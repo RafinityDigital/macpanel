@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBody, addProblem, countryName, EMPTY_FORM, liveState, showsHomeIp, slug, sourceReady, type AddForm, type EgressSource } from "./egressModel";
+import { addBody, addProblem, countryName, EMPTY_FORM, liveState, sameIp, slug, sourceReady, type AddForm, type EgressSource } from "./egressModel";
 
 const src = (o: Partial<EgressSource>): EgressSource => ({ id: "tor", kind: "tor", port: 40010, alive: true, running: true, installed: true, progress: 100, ...o });
 const f = (o: Partial<AddForm>): AddForm => ({ ...EMPTY_FORM, ...o });
@@ -54,9 +54,9 @@ describe("akun lewat mihomo", () => {
   it("sedang dijalankan tetapi belum melayani: menyambungkan, atau gagal bila alasannya diketahui", () => {
     expect([liveState(acc({})), liveState(acc({ why: "auth" })), liveState(acc({ alive: true, why: "" })), liveState(acc({ running: false, why: "refused" }))]).toEqual(["connecting", "failing", "ready", "stopped"]);
   });
-  it("IP rumah terlihat hanya bila server memastikannya sama; tidak tahu bukan berarti sama", () => {
-    const c = (different?: boolean | null) => showsHomeIp(acc({ check: { via: "1.2.*.*", at: 1, different } }));
-    expect([c(false), c(true), c(null), c(), showsHomeIp(acc({ check: null }))]).toEqual([true, false, false, false, false]);
+  it("IP yang sama hanya bila server memastikannya sama; tidak tahu bukan berarti sama", () => {
+    const c = (different?: boolean | null) => sameIp(acc({ check: { via: "1.2.*.*", at: 1, different } }));
+    expect([c(false), c(true), c(null), c(), sameIp(acc({ check: null }))]).toEqual([true, false, false, false, false]);
   });
   it("nama negara mengikuti bahasa; kode aneh diabaikan", () => {
     expect([countryName("SG", "id-ID"), countryName("T1", "id-ID"), countryName(undefined, "id-ID")]).toEqual(["Singapura", "", ""]);

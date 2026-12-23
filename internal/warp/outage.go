@@ -67,5 +67,5 @@ func Findings(o *Outage) []Finding {
 	if o.Held {
 		return []Finding{{"warp-sysproxy-held", "warn", "Mode ketat menahan lalu lintas", "sejak " + t + "; koneksi proxy tidak menjawab, jadi aplikasi yang memakai proxy sistem kehilangan internet", "warp.held", map[string]any{"time": t}}}
 	}
-	return []Finding{{"warp-sysproxy-off", "warn", "Proxy sistem dimatikan penjaga", "sejak " + t + "; aplikasi keluar langsung tanpa proxy (IP asli terlihat)", "warp.autooff", map[string]any{"time": t}}}
+	return []Finding{{"warp-sysproxy-off", "warn", "Proxy sistem dimatikan penjaga", "sejak " + t + "; aplikasi keluar langsung tanpa proxy", "warp.autooff", map[string]any{"time": t}}}
 }
