@@ -260,6 +260,8 @@ export type PostPath =
   | `/api/tasks/${string}/${string}/enable`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`
+  | "/api/tun/remove"
+  | "/api/tun/setup"
   | `/api/tun/${string}`
   | "/api/updates/apply"
   | "/api/updates/auto"

@@ -58,6 +58,7 @@ const fakeWarp = `case "$1 $2" in
 "egress test") printf '{"id":"%s","via":"185.22…1.5","direct":"109.12….156","different":true}' "$3";;
 "egress servers"|"egress delay") printf '{"id":"%s","pick":"auto","now":"0123456789ab","running":true,"servers":[{"key":"0123456789ab","name":"SG 01","type":"trojan","host":"***.example.com","ms":42,"ok":true,"insecure":"","plain":false,"blocked":false}]}' "$3";;
 "tun status") printf '{"installed":true,"state":"off","reason":"","port":0,"strict":false,"answers":true,"left":0,"since":0,"changed":"","source":null,"outdated":false,"loaded":true,"trial":180,"folder":"/Library/MacPanelTun"}';;
+"tun setup"|"tun remove") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "tun trial"|"tun keep"|"tun off") echo "OK: $2";;
 "webrtc status") printf '{"browsers":[{"id":"chrome","name":"Google Chrome","can_set":false,"on":null,"why":""}]}';;
 "egress edit"|"egress server") echo "OK $2 $3 pw=$line";;

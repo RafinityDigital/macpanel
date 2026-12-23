@@ -437,13 +437,34 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts).toEqual([]);
   });
 
+  it("disiapkan dari panel: kata sandi dikirim sekali lalu kolomnya kosong", async () => {
+    await show();
+    allApps();
+    const pw = within(statusCard()).getByLabelText("Kata sandi login Mac") as HTMLInputElement;
+    expect((within(statusCard()).getByRole("button", { name: "Siapkan" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(pw, { target: { value: "rahasia" } });
+    click("Siapkan");
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/setup", body: { password: "rahasia" } }]));
+    expect(document.querySelector<HTMLInputElement>("input[type=password]")?.value ?? "").toBe("");
+  });
+
+  it("bisa dihapus dari panel selama mati", async () => {
+    ready();
+    await show();
+    allApps();
+    click("Hapus dari Mac ini");
+    fireEvent.change(within(statusCard()).getByLabelText("Kata sandi login Mac"), { target: { value: "rahasia" } });
+    click("Hapus dari Mac ini");
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/remove", body: { password: "rahasia" } }]));
+  });
+
   it("belum disiapkan: langkah bernomor dengan perintah, sakelar terkunci, tidak ada tombol percobaan", async () => {
     await show();
     expect(within(statusCard()).getByText("Perlu disiapkan")).toBeTruthy();
     expect(sw().disabled).toBe(false);
     allApps();
     expect(sw().disabled).toBe(true);
-    const steps = within(statusCard()).getByRole("heading", { name: "Siapkan sekali di Terminal Mac ini" }).parentElement!.querySelectorAll("ol > li");
+    const steps = within(statusCard()).getByRole("heading", { name: "Siapkan sekali" }).parentElement!.querySelectorAll("ol > li");
     expect([...steps].map((x) => x.querySelector("code")?.textContent)).toEqual(["lab tun script install > ~/macpanel-semua-aplikasi.sh", "less ~/macpanel-semua-aplikasi.sh", "sudo /bin/bash ~/macpanel-semua-aplikasi.sh", undefined]);
     expect(within(statusCard()).queryByRole("button", { name: /percobaan/ })).toBeNull();
     expect(posts).toEqual([]);

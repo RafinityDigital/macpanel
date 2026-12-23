@@ -144,6 +144,8 @@ const jobsum: Record<string, string> = {
   "jobsum.tun_trial": "percobaan berjalan; mati sendiri dalam {n} detik bila tidak dipertahankan (lab tun keep)",
   "jobsum.tun_keep": "semua aplikasi keluar lewat koneksi yang dipilih, juga sesudah Mac dimulai ulang",
   "jobsum.tun_off": "cakupan Semua aplikasi mati",
+  "jobsum.tun_setup": "Semua aplikasi siap dan masih mati",
+  "jobsum.tun_remove": "Semua aplikasi dihapus dari Mac ini",
   "jobsum.tun_changed": "rute atau DNS Mac berbeda dari sebelum dinyalakan; periksa jaringan Anda",
   "jobsum.px_not_up": "koneksi belum tersambung: {reason}",
   "jobsum.px_ip": "IP keluar {ip}",

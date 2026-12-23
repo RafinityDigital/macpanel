@@ -248,6 +248,8 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/warp/sysproxy", Level: core.Full, H: warp.SetSysProxy},
 		{Method: "POST", Path: "/api/warp/strict", Level: core.Full, H: warp.SetStrict},
 		{Method: "GET", Path: "/api/tun", Level: core.Full, H: warp.TunStatus},
+		{Method: "POST", Path: "/api/tun/setup", Level: core.Full, H: warp.TunSetup},
+		{Method: "POST", Path: "/api/tun/remove", Level: core.Full, H: warp.TunRemove},
 		{Method: "POST", Path: "/api/tun/{action}", Level: core.Full, H: warp.TunAction},
 		{Method: "GET", Path: "/api/webrtc", Level: core.Full, H: warp.WebrtcStatus},
 		{Method: "POST", Path: "/api/webrtc/firefox", Level: core.Full, H: warp.SetWebrtc},

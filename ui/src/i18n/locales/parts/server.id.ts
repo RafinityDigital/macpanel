@@ -330,5 +330,7 @@ const server: Record<string, string> = {
   "audit.act.tun_trial": "Percobaan Semua aplikasi dimulai",
   "audit.act.tun_keep": "Semua aplikasi dipertahankan",
   "audit.act.tun_off": "Semua aplikasi dimatikan",
+  "audit.act.tun_setup": "Semua aplikasi disiapkan",
+  "audit.act.tun_remove": "Semua aplikasi dihapus",
 };
 export default server;

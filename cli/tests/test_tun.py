@@ -12,6 +12,7 @@ import subprocess
 import tarfile
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from labcli import mihomo, proxyacct, tun, warp
@@ -765,3 +766,48 @@ def test_every_reason_is_known_and_translated(err_code):
     used = set(re.findall(r"WHY=([a-z_]+)", src)) | set(re.findall(r"(?:finish failed|retry|to waiting|to held) ([a-z_]+)", src))
     assert used <= set(tun.WHY_TEXT)
     assert [k for k, v in tun.WHY_TEXT.items() if err_code(v)[0] != f"err.tun.{k}"] == []
+
+
+def _sudo(monkeypatch, state=None, good=True):
+    from labcli import firewall
+
+    monkeypatch.setattr(firewall, "read_password_stdin", lambda: "Sandi-Uji")
+    monkeypatch.setattr(firewall, "check_sudo_password", lambda pw: good and pw == "Sandi-Uji")
+    monkeypatch.setattr(tun, "raw_status", lambda: state)
+    return firewall.EXIT_BAD_PASSWORD
+
+
+def _never(*a, **k):
+    raise AssertionError("sudo tidak boleh dipanggil")
+
+
+@pytest.mark.parametrize("act,done", [("setup", "siap dan masih mati"), ("remove", "dihapus")])
+def test_root_part_is_run_from_memory_with_the_password_only_on_stdin(monkeypatch, capsys, act, done):
+    calls = []
+    _sudo(monkeypatch)
+
+    def run(argv, **kw):
+        calls.append((argv, kw))
+        return SimpleNamespace(returncode=0, stdout="OK")
+
+    assert tun.root_cmd(SimpleNamespace(act=act, password_stdin=True), run) == 0 and done in capsys.readouterr().out
+    argv, kw = calls[0]
+    assert argv[:6] == ["sudo", "-S", "-p", "", "/bin/bash", "-c"] and argv[6].startswith("exec </dev/null\n")
+    assert kw["input"] == "Sandi-Uji\n" and "Sandi-Uji" not in " ".join(argv)
+
+
+def test_root_part_is_refused_with_a_wrong_password_or_while_on(monkeypatch):
+    a = SimpleNamespace(act="setup", password_stdin=True)
+    code = _sudo(monkeypatch, good=False)
+    assert tun.root_cmd(a, _never) == code
+    _sudo(monkeypatch, state={"state": "on"})
+    with pytest.raises(tun.P.SourceError, match="sedang menyala"):
+        tun.root_cmd(a, _never)
+
+
+def test_a_failed_setup_says_why_without_the_password(monkeypatch):
+    _sudo(monkeypatch)
+    failed = SimpleNamespace(returncode=1, stdout="x\nBATAL: unduhan gagal Sandi-Uji")
+    with pytest.raises(tun.P.SourceError) as e:
+        tun.root_cmd(SimpleNamespace(act="setup", password_stdin=True), lambda *a, **k: failed)
+    assert str(e.value) == "unduhan gagal ***"

@@ -588,6 +588,7 @@ const err: Record<string, string> = {
   "err.tun.interrupted": "stopped because the Mac or its service restarted",
   "err.tun.emergency": "stopped from Terminal with the emergency command",
   "err.tun.carries": "all apps still go out through this connection; turn the proxy off first, then remove it",
+  "err.tun.busy": "All apps is on; turn the proxy off first",
   "err.tun.could_not_read": "could not read the All apps state",
   "err.tun.invalid_action": "invalid All apps action",
   "err.px.could_not_read_servers": "could not read the server list",

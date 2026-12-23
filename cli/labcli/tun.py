@@ -15,6 +15,7 @@ import plistlib
 import secrets
 import socket
 import stat
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -63,6 +64,7 @@ WHY_TEXT = {
     "interrupted": "terhenti karena Mac atau layanannya dimulai ulang",
     "emergency": "dihentikan darurat dari Terminal",
     "carries": "semua aplikasi masih keluar lewat koneksi ini; matikan proxy dulu, baru hapus koneksinya",
+    "busy": "Semua aplikasi sedang menyala; matikan proxy dulu",
 }
 
 
@@ -325,8 +327,35 @@ def sync(run=None):
     return True
 
 
+def root_cmd(a, run=subprocess.run):
+    """Pasang atau hapus bagian root. Skripnya diberikan utuh lewat argumen bash, bukan lewat berkas: berkas di folder akun biasa bisa diganti
+    program lain tepat sebelum dijalankan root. Password hanya lewat stdin sudo; skripnya sendiri tidak mendapat stdin."""
+    from labcli.firewall import EXIT_BAD_PASSWORD, check_sudo_password, read_password_stdin
+
+    pw = None
+    if a.password_stdin:
+        pw = read_password_stdin()
+        if not check_sudo_password(pw):
+            print("lab: password sudo salah", file=sys.stderr)
+            return EXIT_BAD_PASSWORD
+    st = raw_status()
+    if st and st["state"] in (*ACTIVE, "waiting"):
+        raise fail("busy")
+    text = "exec </dev/null\n" + script("install" if a.act == "setup" else "remove")
+    sudo = ["sudo"] if pw is None else ["sudo", "-S", "-p", ""]
+    r = run([*sudo, "/bin/bash", "-c", text], input=None if pw is None else pw + "\n", stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    out = (r.stdout or "").strip()
+    if r.returncode:
+        last = (out.splitlines() or [f"kode {r.returncode}"])[-1]
+        raise P.SourceError(last.removeprefix("BATAL: ").replace(pw or "\0", "***"))
+    print("OK: Semua aplikasi siap dan masih mati" if a.act == "setup" else "OK: Semua aplikasi dihapus dari Mac ini")
+    return 0
+
+
 def tun_cmd(a):
     try:
+        if a.act in ("setup", "remove"):
+            return root_cmd(a)
         if a.act == "status":
             print(json.dumps(status(), ensure_ascii=False))
         elif a.act == "script":

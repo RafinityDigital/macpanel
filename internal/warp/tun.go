@@ -20,6 +20,27 @@ func TunStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 	core.LabJSON(a, w, []string{"tun", "status"}, 30*time.Second, "gagal membaca keadaan cakupan Semua aplikasi")
 }
 
+// TunSetup dan TunRemove memasang atau menghapus layanan root-nya. Password lewat stdin `lab`, dengan pembatas percobaan yang sama dengan firewall.
+func TunSetup(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	tunSudo(a, w, r, ss, "setup", 420*time.Second) // bisa mengunduh paket resmi mihomo
+}
+
+func TunRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	tunSudo(a, w, r, ss, "remove", 120*time.Second)
+}
+
+func tunSudo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session, act string, timeout time.Duration) {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	runSudo(a, w, r, ss, "tun_"+act, []string{"tun", act, "--password-stdin"}, in.Password, timeout)
+}
+
 // TunAction: trial dan keep butuh step-up. off tidak: mengembalikan jaringan tidak boleh tertahan oleh kolom password.
 func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	act := r.PathValue("action")

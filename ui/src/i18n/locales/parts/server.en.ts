@@ -330,5 +330,7 @@ const server: Record<string, string> = {
   "audit.act.tun_trial": "All apps trial started",
   "audit.act.tun_keep": "All apps kept on",
   "audit.act.tun_off": "All apps turned off",
+  "audit.act.tun_setup": "All apps set up",
+  "audit.act.tun_remove": "All apps removed",
 };
 export default server;

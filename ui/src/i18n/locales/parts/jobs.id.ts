@@ -122,6 +122,8 @@ const jobs: Record<string, string> = {
   "job.tun_trial": "Percobaan Semua aplikasi",
   "job.tun_keep": "Pertahankan Semua aplikasi",
   "job.tun_off": "Matikan Semua aplikasi",
+  "job.tun_setup": "Siapkan Semua aplikasi",
+  "job.tun_remove": "Hapus Semua aplikasi",
   "job.webrtc_firefox": "Tutup WebRTC di Firefox {detail}",
 };
 

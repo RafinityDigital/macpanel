@@ -453,9 +453,12 @@ def reg_dev(top):
     wr.add_parser("status", help="browser terpasang dan mana yang bisa diatur dari sini")
     wr.add_parser("on", help="matikan WebRTC di Firefox").add_argument("browser", choices=["firefox"])
     wr.add_parser("off", help="kembalikan pengaturan Firefox seperti semula").add_argument("browser", choices=["firefox"])
-    tn = top.add_parser("tun", help='cakupan "Semua aplikasi" lewat koneksi yang dipilih (TUN); bagian root-nya dipasang sendiri lewat satu skrip').add_subparsers(dest="act", required=True)
+    tn = top.add_parser("tun", help='cakupan "Semua aplikasi" lewat koneksi yang dipilih (TUN); bagian root-nya dipasang sekali dengan sudo').add_subparsers(dest="act", required=True)
     tn.add_parser("status", help="terpasang, mati, percobaan, menyala, ditahan, atau gagal")
     tn.add_parser("script", help="cetak skrip yang dijalankan dengan sudo; tidak menjalankan apa pun").add_argument("kind", choices=["install", "remove"])
+    for act, hlp in (("setup", "pasang bagian root-nya (sudo); tidak menyalakan apa pun"), ("remove", "hapus bagian root-nya (sudo)")):
+        q = tn.add_parser(act, help=hlp)
+        q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     tn.add_parser("trial", help="nyalakan 3 menit; kembali seperti semula sendiri bila tidak dipertahankan")
     tn.add_parser("keep", help="pertahankan percobaan yang sedang berjalan, juga sesudah Mac dimulai ulang")
     tn.add_parser("off", help="matikan dan kembalikan jaringan seperti semula")

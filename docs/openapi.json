@@ -4060,6 +4060,30 @@
         "x-token": true
       }
     },
+    "/api/tun/remove": {
+      "post": {
+        "operationId": "post_api_tun_remove",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/tun/setup": {
+      "post": {
+        "operationId": "post_api_tun_setup",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/tun/{action}": {
       "post": {
         "operationId": "post_api_tun_action",

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "All apps" coverage is now set up and removed from the Proxy tab with your Mac password, like encrypted DNS. Terminal is optional. New: `lab tun setup` and `lab tun remove`.
 - Fix: the message and the bell alert about a failed "All apps" trial could not be closed. The Status card now has **Dismiss message**, which clears both; `lab tun off` does the same.
 - Fix: the "All apps" trial could stop within a second with "the internet does not work through this connection", because it tested the internet once while macOS was still switching routes. It now keeps testing for about 20 seconds and logs why a test failed. Run the setup script again to get this version.
 

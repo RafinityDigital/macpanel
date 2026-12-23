@@ -633,3 +633,25 @@ func TestTunActionsMapToLab(t *testing.T) {
 		t.Error("aksi tak dikenal sampai ke lab")
 	}
 }
+
+func TestTunSetupAndRemoveSendThePasswordOnlyViaStdin(t *testing.T) {
+	for _, act := range []string{"setup", "remove"} {
+		resetSudoLimiter()
+		o := testenv.NewWarpEnv(t)
+		if c, _ := o.Post("/api/tun/"+act, `{"password":"Sandi-Rahasia-123"}`); c == 200 || strings.Contains(o.Calls(), "[tun]["+act+"]") {
+			t.Fatalf("%s tanpa step-up harus ditolak: %d", act, c)
+		}
+		o.Stepup()
+		c, b := o.Post("/api/tun/"+act, `{"password":"Sandi-Rahasia-123"}`)
+		if c != 200 || !strings.Contains(o.Calls(), "CALL:[tun]["+act+"][--password-stdin] STDIN=[Sandi-Rahasia-123]") {
+			t.Fatalf("%s: %d %s %s", act, c, b, o.Calls())
+		}
+		if strings.Contains(b, "Sandi-Rahasia-123") {
+			t.Fatalf("password bocor di jawaban: %s", b)
+		}
+		if c, _ := o.Post("/api/tun/"+act, `{"password":"salah"}`); c != 403 {
+			t.Fatalf("%s password salah: %d", act, c)
+		}
+	}
+	resetSudoLimiter()
+}

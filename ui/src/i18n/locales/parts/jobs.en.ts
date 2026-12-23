@@ -122,6 +122,8 @@ const jobs: Record<string, string> = {
   "job.tun_trial": "All apps trial",
   "job.tun_keep": "Keep All apps on",
   "job.tun_off": "Turn off All apps",
+  "job.tun_setup": "Set up All apps",
+  "job.tun_remove": "Remove All apps",
   "job.webrtc_firefox": "Block WebRTC in Firefox {detail}",
 };
 

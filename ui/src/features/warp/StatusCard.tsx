@@ -122,7 +122,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
         {back && !all && <Alert tone="warn">{t("warp.sys.backOn", { from: fmtTime(back.from), to: fmtTime(back.to) })}</Alert>}
         {foreign.length > 0 && <Alert tone="warn">{t("warp.sys.foreignNote", { names: foreign.join(", ") })}</Alert>}
 
-        {sel === "all" ? <AllAppsMore tun={tun} /> : <details className="px-more">
+        {sel === "all" ? <AllAppsMore tun={tun} busy={busy} act={run} /> : <details className="px-more">
           <summary>{t("proxy.more")}</summary>
           <div className="stack">
             <p className="small">{t(sp.strict ? "proxy.guardStrict" : "warp.sys.guard")}</p>

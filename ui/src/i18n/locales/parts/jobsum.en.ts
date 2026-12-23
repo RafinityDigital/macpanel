@@ -144,6 +144,8 @@ const jobsum: Record<string, string> = {
   "jobsum.tun_trial": "trial running; turns itself off in {n} seconds unless you keep it (lab tun keep)",
   "jobsum.tun_keep": "all apps go out through the chosen connection, also after the Mac restarts",
   "jobsum.tun_off": "All apps coverage is off",
+  "jobsum.tun_setup": "All apps is ready and still off",
+  "jobsum.tun_remove": "All apps was removed from this Mac",
   "jobsum.tun_changed": "the Mac's route or DNS differs from before it was turned on; check your network",
   "jobsum.px_not_up": "connection not up: {reason}",
   "jobsum.px_ip": "exit IP {ip}",
