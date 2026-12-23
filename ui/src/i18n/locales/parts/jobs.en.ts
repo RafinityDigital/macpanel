@@ -104,9 +104,6 @@ const jobs: Record<string, string> = {
   "job.egress_pick": "Choose server for {detail}",
   "job.egress_refresh": "Update subscription {detail}",
   "job.egress_install_tool": "Install proxy connection package {detail}",
-  "job.egress_vps_prepare": "Prepare VPS {detail}",
-  "job.egress_vps_finish": "Connect VPS {detail}",
-  "job.egress_vps_cancel": "Cancel VPS setup {detail}",
   "job.warp_connect": "Connect WARP",
   "job.warp_disconnect": "Disconnect WARP",
   "job.warp_mode": "Set WARP mode to {detail}",
@@ -117,6 +114,12 @@ const jobs: Record<string, string> = {
   "job.domain_set": "Change the local domain suffix",
   "job.domain_finish": "Finish the domain suffix change",
   "job.domain_rollback": "Roll back the domain suffix change",
+  "job.egress_edit": "Edit proxy connection {detail}",
+  "job.egress_server_add": "Add server to {detail}",
+  "job.egress_server_rename": "Rename server in {detail}",
+  "job.egress_server_remove": "Remove server from {detail}",
+  "job.warp_strict": "Strict mode {detail}",
+  "job.webrtc_firefox": "Block WebRTC in Firefox {detail}",
 };
 
 export default jobs;

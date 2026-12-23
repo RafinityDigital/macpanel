@@ -68,6 +68,7 @@ from labcli.tailscale import tailscale_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
 from labcli.warp import warp_cmd
+from labcli.webrtc import webrtc_cmd
 from labcli.worker import TYPES, run
 
 # ---------- pendaftaran parser, satu fungsi per kelompok perintah ----------
@@ -361,9 +362,10 @@ def reg_dev(top):
     wm = wp.add_parser("mode", help="proxy | doh | dot (mode terowongan penuh ditolak: memutus Tailscale)")
     wm.add_argument("value")
     wp.add_parser("ip", help="IP yang terlihat dunia luar: langsung vs lewat koneksi aktif (disamarkan)")
-    wsx = wp.add_parser("sysproxy", help="proxy sistem macOS (Chrome/Safari) lewat koneksi aktif; mati otomatis bila koneksi itu putus")
+    wsx = wp.add_parser("sysproxy", help="proxy sistem macOS (Chrome/Safari) lewat koneksi aktif; mati otomatis bila koneksi itu putus, kecuali mode ketat")
     wsx.add_argument("value", choices=["status", "on", "off"])
-    wp.add_parser("guard", help="dipanggil LaunchAgent: matikan proxy sistem bila koneksi aktif tidak melayani")
+    wp.add_parser("strict", help="mode ketat: koneksi yang mati menahan lalu lintas, proxy sistem tidak dimatikan").add_argument("value", choices=["status", "on", "off"])
+    wp.add_parser("guard", help="dipanggil LaunchAgent: matikan proxy sistem bila koneksi aktif tidak melayani (mode ketat: tahan)")
     wa = wp.add_parser("app", help="proxy koneksi aktif untuk aplikasi Docker (katalog dan proyek Compose)").add_subparsers(dest="aact", required=True)
     wa.add_parser("status").add_argument("--no-probe", dest="no_probe", action="store_true", help="tanpa uji jangkauan dari container (lebih cepat)")
     for nm in ("on", "off"):
@@ -383,24 +385,36 @@ def reg_dev(top):
     for q in (don, doff):
         q.add_argument("--password-stdin", dest="password_stdin", action="store_true", help="baca password sudo dari baris pertama stdin (dipakai panel; jangan lewat argumen)")
     don.add_argument("--dry-run", dest="dry_run", action="store_true", help="tampilkan rencana tanpa mengubah apa pun")
-    px = top.add_parser("egress", help="sumber proxy keluar: WARP, Tor, VPS sendiri (SSH), proxy kustom, akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan; pilih yang aktif").add_subparsers(
-        dest="pact", required=True
-    )
+    px = top.add_parser("egress", help="sumber proxy keluar: WARP, Tor, proxy kustom, akun Trojan/VLESS/VMess/SS/Hysteria2 atau langganan; pilih yang aktif").add_subparsers(dest="pact", required=True)
     px.add_parser("status", help="semua sumber dan mana yang aktif")
     pxa = px.add_parser("add", help="daftarkan sumber (belum dijalankan)")
-    pxa.add_argument("kind", choices=["tor", "ssh", "custom", "proxy"], help="proxy: akun Trojan/VLESS/VMess/SS/Hysteria2, URL langganan, atau YAML Clash, dibaca dari stdin")
-    pxa.add_argument("--id", default=None, help="nama sumber (bawaan: jenisnya)")
-    pxa.add_argument(
-        "--tls", choices=["ask", "verify", "insecure"], default="ask", help="proxy: bila akun meminta sertifikat tidak diperiksa: tolak (ask), tetap diperiksa (verify), atau izinkan (insecure)"
-    )
-    pxa.add_argument("--allow-http", dest="allow_http", action="store_true", help="proxy: izinkan URL langganan http tanpa enkripsi")
-    pxa.add_argument("--host")
-    pxa.add_argument("--user", help="ssh: pengguna VPS; custom: login proxy (password dibaca dari baris pertama stdin, bukan argumen)")
-    pxa.add_argument("--ssh-port", dest="ssh_port", type=int, default=22)
-    pxa.add_argument("--key", help="ssh: kunci privat di ~/.ssh (isinya tidak dibaca panel)")
-    pxa.add_argument("--fingerprint", help="ssh: sidik jari kunci host VPS (SHA256:...), dari `ssh-keygen -lf` di VPS")
-    pxa.add_argument("--scheme", choices=["http", "https", "socks5"], help="custom: jenis proxy hulu")
-    pxa.add_argument("--up-port", dest="up_port", type=int, help="custom: port proxy hulu")
+    pxa.add_argument("kind", choices=["tor", "custom", "proxy"], help="proxy: akun Trojan/VLESS/VMess/SS/Hysteria2, URL langganan, atau YAML Clash, dibaca dari stdin")
+    pxa.add_argument("--id", default=None, help="id tetap sumber (bawaan: dari namanya, atau jenisnya)")
+    pxa.add_argument("--name", default=None, help="nama tampil; proxy: bawaannya nama akun atau langganan")
+    pxe = px.add_parser("edit", help="ubah nama atau isi koneksi; isi baru diuji dulu, yang lama tetap dipakai bila gagal")
+    pxe.add_argument("id")
+    pxe.add_argument("--name", default=None, help="nama tampil baru (kosong: kembali memakai id)")
+    pxe.add_argument("--config-stdin", dest="config_stdin", action="store_true", help="proxy: ganti akun atau URL langganan dengan isi stdin")
+    pxe.add_argument("--no-login", dest="no_login", action="store_true", help="custom: hapus login")
+    pxv = px.add_parser("server", help="proxy: tambah, ganti nama, atau hapus server di satu koneksi").add_subparsers(dest="sact", required=True)
+    pxn = pxv.add_parser("add", help="tambah server dari tautan akun atau YAML di stdin (bukan langganan)")
+    pxn.add_argument("id")
+    for nm, hp in (("rename", "ganti nama tampil server"), ("remove", "hapus server (bukan langganan)")):
+        q = pxv.add_parser(nm, help=hp)
+        q.add_argument("id")
+        q.add_argument("server", help="kunci dari `lab egress servers`, atau nama persis")
+        if nm == "rename":
+            q.add_argument("name", help="nama baru (kosong: nama dari akunnya)")
+    for q in (pxa, pxe, pxn):
+        q.add_argument(
+            "--tls", choices=["ask", "verify", "insecure"], default="ask", help="proxy: bila akun meminta sertifikat tidak diperiksa: tolak (ask), tetap diperiksa (verify), atau izinkan (insecure)"
+        )
+    for q in (pxa, pxe):
+        q.add_argument("--allow-http", dest="allow_http", action="store_true", help="proxy: izinkan URL langganan http tanpa enkripsi")
+        q.add_argument("--host", help="custom: alamat proxy hulu")
+        q.add_argument("--user", help="custom: login proxy (password dibaca dari baris pertama stdin, bukan argumen)")
+        q.add_argument("--scheme", choices=["http", "https", "socks5"], help="custom: jenis proxy hulu")
+        q.add_argument("--up-port", dest="up_port", type=int, help="custom: port proxy hulu")
     for nm, hp in (
         ("start", "jalankan sumber (launchd)"),
         ("stop", "hentikan sumber"),
@@ -416,23 +430,12 @@ def reg_dev(top):
     pxk = px.add_parser("pick", help="proxy: pilih server, atau auto = yang tercepat")
     pxk.add_argument("id")
     pxk.add_argument("server", help="kunci dari `lab egress servers`, nama persis, atau auto")
-    pxv = px.add_parser("vps", help="panduan VPS sendiri: kunci khusus, perintah untuk VPS, lalu cocokkan sidik jari").add_subparsers(dest="vact", required=True)
-    vp = pxv.add_parser("prepare", help="langkah 1: buat kunci khusus di ~/.ssh dan catat alamat VPS")
-    vp.add_argument("id")
-    vp.add_argument("--host", required=True)
-    vp.add_argument("--ssh-port", dest="ssh_port", type=int, default=22)
-    vp.add_argument("--user", default="macpanel-proxy", help="akun khusus yang dibuat di VPS (berawalan macpanel-)")
-    vs = pxv.add_parser("script", help="langkah 2: tampilkan perintah untuk ditempel di terminal VPS")
-    vs.add_argument("id")
-    vs.add_argument("--undo", action="store_true", help="tampilkan perintah pembatalan")
-    vs.add_argument("--lang", choices=["id", "en"], default="id", help="bahasa komentar dan pesan di dalam perintah")
-    vs.add_argument("--json", action="store_true")
-    vf = pxv.add_parser("finish", help="langkah 3: cocokkan sidik jari, simpan, jalankan, dan uji")
-    vf.add_argument("id")
-    vf.add_argument("line", help="baris hasil dari VPS (diawali MACPANEL-PROXY), dalam tanda kutip")
-    pxv.add_parser("cancel", help="buang penyiapan yang belum selesai berikut kunci khususnya").add_argument("id")
     pxi = px.add_parser("install-tool", help="pasang tor, gost, atau mihomo (Homebrew, tanpa sudo)")
     pxi.add_argument("kind", choices=["tor", "custom", "proxy"])
+    wr = top.add_parser("webrtc", help="WebRTC di browser: status, dan matikan di Firefox (satu-satunya yang bisa diatur tanpa root)").add_subparsers(dest="act", required=True)
+    wr.add_parser("status", help="browser terpasang dan mana yang bisa diatur dari sini")
+    wr.add_parser("on", help="matikan WebRTC di Firefox").add_argument("browser", choices=["firefox"])
+    wr.add_parser("off", help="kembalikan pengaturan Firefox seperti semula").add_argument("browser", choices=["firefox"])
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
     ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
     ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")
@@ -700,6 +703,7 @@ HANDLERS = {
     "clean": clean_cmd,
     "tailscale": tailscale_cmd,
     "warp": warp_cmd,
+    "webrtc": webrtc_cmd,
     "doh": doh_cmd,
     "proxy": proxy_cmd,
     "mem": mem_cmd,

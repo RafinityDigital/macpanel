@@ -294,9 +294,6 @@ const server: Record<string, string> = {
   "audit.act.warp": "WARP",
   "audit.act.warp_app": "Docker app proxy changed",
   "audit.act.warp_sysproxy": "System proxy changed",
-  "audit.act.egress_vps_prepare": "Dedicated VPS key created",
-  "audit.act.egress_vps_finish": "VPS added as a proxy connection",
-  "audit.act.egress_vps_cancel": "VPS setup cancelled",
   "audit.act.doh": "DNS over HTTPS",
   "audit.act.doh_on": "DNS over HTTPS turned on",
   "audit.act.domain": "Domain suffix",
@@ -314,5 +311,8 @@ const server: Record<string, string> = {
   "audit.act.notify_test": "Test notification sent",
   "audit.act.job_add": "Task added",
   "audit.act.job_remove": "Task removed",
+  "audit.act.warp_strict": "Strict mode changed",
+  "alert.warp.held.t": "Strict mode is holding traffic",
+  "alert.warp.held.d": "since {time}; the chosen connection is not answering, so apps that use the system proxy have no internet. Reconnect, choose another connection, or turn off the system proxy from the Proxy tab.",
 };
 export default server;

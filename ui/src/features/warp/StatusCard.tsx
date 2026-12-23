@@ -5,7 +5,7 @@ import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip } from "../../ui";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
-import type { EgressStatus } from "./egressModel";
+import { showsHomeIp, type EgressStatus } from "./egressModel";
 import { knownIp, proxyView, sourceName } from "./proxyModel";
 import { useAct } from "./useAct";
 
@@ -27,6 +27,12 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
   const verdict = result && v.chosen ? ipVerdict(result) : null;
 
   const toggle = () => act("sys", () => post("/api/warp/sysproxy", { enabled: !v.on }), t(v.on ? "warp.sys.turnedOff" : "warp.sys.turnedOn"));
+  const reconnect = () => act("again", () => post(v.chosen?.kind === "warp" ? "/api/warp/connect" : `/api/egress/${v.chosen?.id}/start`, {}), t("proxy.held.sent"));
+  const toConnections = () => {
+    const h = document.getElementById("px-connections");
+    h?.scrollIntoView({ block: "start" });
+    h?.focus({ preventScroll: true });
+  };
   const check = () => act("ip", async () => setIp(await post<IpCheck>("/api/warp/ip", {})));
 
   return (
@@ -36,10 +42,10 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
         <div className="px-now">
           <div className="px-exit">
             <p className="px-line">
-              {t(v.on ? "proxy.exit.via" : `proxy.exit.${v.exit}`, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
+              {t(v.exit === "down" ? "proxy.exit.via" : `proxy.exit.${v.exit}`, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
             </p>
-            {!result && v.exit !== "foreign" && v.exit !== "down" && (
-              <p className="small muted">{known ? <>{t("vps.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
+            {!result && v.exit !== "foreign" && v.exit !== "down" && v.exit !== "held" && (
+              <p className="small muted">{known ? <>{t("proxy.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
             )}
           </div>
           <div className="px-switch">
@@ -52,6 +58,18 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
 
         {!v.on && <p id="px-sw-hint" className="small">{!v.chosen ? t("proxy.hint.pick") : t(v.ready ? "proxy.hint.ready" : "proxy.hint.notReady", { name })}</p>}
         {v.exit === "down" && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}
+        {v.exit === "held" && (
+          <div className="alert alert-warn stack" role="alert">
+            <p>{v.chosen ? t("proxy.held", { name }) : t("proxy.heldNoChoice")}{sp.held && ` ${t("proxy.heldSince", { time: fmtTime(sp.held.at) })}`}</p>
+            <div className="row">
+              {v.chosen && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void reconnect()}>{busy === "again" ? t("common.processing") : t("proxy.held.again")}</button>}
+              <button type="button" className="btn btn-sm" onClick={toConnections}>{t("proxy.held.other")}</button>
+              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void toggle()}>{t("proxy.held.off")}</button>
+            </div>
+            <p className="small">{t("proxy.held.offHint")}</p>
+          </div>
+        )}
+        {v.chosen && v.ready && showsHomeIp(v.chosen) && verdict !== "hidden" && <Alert tone="warn">{t("proxy.exposed.status", { name })}</Alert>}
         {!v.on && sp.auto_off && <Alert tone="warn">{t("warp.sys.autoOff", { time: fmtTime(sp.auto_off.at), name })}</Alert>}
         {back && <Alert tone="warn">{t("warp.sys.backOn", { from: fmtTime(back.from), to: fmtTime(back.to) })}</Alert>}
         {foreign.length > 0 && <Alert tone="warn">{t("warp.sys.foreignNote", { names: foreign.join(", ") })}</Alert>}
@@ -83,7 +101,7 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
         <details className="px-more">
           <summary>{t("proxy.more")}</summary>
           <div className="stack">
-            <p className="small">{t("warp.sys.guard")}</p>
+            <p className="small">{t(sp.strict ? "proxy.guardStrict" : "warp.sys.guard")}</p>
             <p className="small">{t("warp.sys.safari")}</p>
             <p className="small">{t("warp.sys.limits")}</p>
             <p className="small">{t("warp.sys.bypass")} <span className="mono">{sp.bypass.join(", ")}</span></p>

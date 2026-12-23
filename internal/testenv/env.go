@@ -57,7 +57,8 @@ const fakeWarp = `case "$1 $2" in
 "egress status") printf '{"active":"warp","sources":[{"id":"warp","kind":"warp","port":40000,"alive":true,"running":true},{"id":"tor","kind":"tor","port":40010,"alive":true,"running":true,"installed":true,"progress":100}]}';;
 "egress test") printf '{"id":"%s","via":"185.22…1.5","direct":"109.12….156","different":true}' "$3";;
 "egress servers"|"egress delay") printf '{"id":"%s","pick":"auto","now":"0123456789ab","running":true,"servers":[{"key":"0123456789ab","name":"SG 01","type":"trojan","host":"***.example.com","ms":42,"ok":true,"insecure":"","plain":false,"blocked":false}]}' "$3";;
-"egress vps") case "$3" in script) printf '{"id":"%s","host":"vps.example","ssh_port":22,"user":"macpanel-proxy","setup":"ssh-ed25519 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA key=x %s","undo":"batal"}' "$4" "$7";; *) echo "OK $3 $4";; esac;;
+"webrtc status") printf '{"browsers":[{"id":"chrome","name":"Google Chrome","can_set":false,"on":null,"why":""}]}';;
+"egress edit"|"egress server") echo "OK $2 $3 pw=$line";;
 "egress add"|"egress start"|"egress stop"|"egress remove"|"egress use"|"egress pick"|"egress refresh"|"egress install-tool") echo "OK $2 $3 pw=$line";;
 "warp app") case "$3" in status) printf '{"apps":[{"id":"scopeweaver","name":"ScopeWeaver","state":"running","supported":true,"available":true,"reason":"","uses_warp":false,"other":false,"value":"","login":false,"reachable":true}]}';; *) echo "OK: $3 $4";; esac;;
 "warp ip") printf '{"source":"warp","direct":{"ip":"109.123.*.*","colo":"SIN","warp":"off","error":""},"proxy":{"ip":"104.28.*.*","colo":"SIN","warp":"on","error":""},"hidden":true,"at":1700000000}';;

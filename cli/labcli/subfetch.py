@@ -7,6 +7,7 @@
 URL langganan adalah rahasia (biasanya memuat token): tidak pernah masuk ke argumen proses, log, atau teks galat.
 """
 
+import base64
 import http.client
 import os
 import re
@@ -15,7 +16,7 @@ import ssl
 import threading
 import time
 import zlib
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import unquote, urljoin, urlsplit
 
 from labcli import proxyacct
 
@@ -186,8 +187,23 @@ def usage_of(value, now=None):
     return out
 
 
+def title_of(headers):
+    """Nama langganan dari penyedianya (Profile-Title, atau nama berkas), atau "". Belum disaring: pemanggil yang membersihkannya."""
+    raw = headers.get("Profile-Title") or ""
+    if raw.lower().startswith("base64:"):
+        try:
+            return base64.b64decode(raw[7:] + "=" * (-len(raw[7:]) % 4)).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            return ""
+    if raw:
+        return raw
+    cd = headers.get("Content-Disposition") or ""
+    m = re.search(r"filename\*=UTF-8''([^;]+)", cd, re.I) or re.search(r'filename="?([^";]+)', cd, re.I)
+    return re.sub(r"\.(?:ya?ml|txt|conf)$", "", unquote(m[1]), flags=re.I) if m else ""
+
+
 def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic):
-    """(teks, usage). Melempar FetchError."""
+    """(teks, usage; ditambah "title" bila penyedia memberi nama). Melempar FetchError."""
     end = now() + TOTAL_S
     left = lambda: end - now()  # noqa: E731
     secure = False
@@ -206,5 +222,6 @@ def fetch(url, allow_http=False, lookup=None, context=None, now=time.monotonic):
             continue
         if code != 200:
             raise FetchError("status", code)
-        return body.decode("utf-8", "replace"), usage_of(headers.get("Subscription-Userinfo"))
+        usage, title = usage_of(headers.get("Subscription-Userinfo")), title_of(headers)
+        return body.decode("utf-8", "replace"), {**usage, "title": title} if title else usage
     raise FetchError("redirect")

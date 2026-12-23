@@ -17,6 +17,9 @@ export interface WarpStatus {
     enabled: boolean;
     services: { service: string; enabled: boolean; server: string; port: number; foreign: boolean }[];
     guard: boolean;
+    /** Mode ketat: koneksi yang mati menahan lalu lintas, proxy sistem tidak dimatikan. */
+    strict?: boolean;
+    held?: { at: number } | null;
     bypass: string[];
     auto_off?: { at: number } | null;
     last_off?: { off_at: number; on_at: number | null } | null;

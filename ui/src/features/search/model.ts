@@ -39,7 +39,7 @@ export const PAGES: Item[] = [
   page("p-sistem-terpasang", "#/sistem/terpasang", () => t("dev.search.l.sistem-terpasang"), () => t("nav.system"), "paket homebrew brew formula cask pustaka terpasang hapus packages installed libraries remove"),
   page("p-sistem-dns", "#/sistem/dns", () => "DNS", () => t("dev.search.h.sistem-dns"), "dnsmasq resolver wildcard lab"),
   page("p-sistem-tailscale", "#/sistem/tailscale", () => "Tailscale", () => t("dev.search.h.sistem-tailscale"), "vpn tailnet install stop start uninstall login ip"),
-  page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi vps ssh tor warp cloudflare doh dns terenkripsi exit connection encrypted hide"),
+  page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi trojan vless langganan tor warp mode ketat strict webrtc cloudflare doh dns terenkripsi exit connection encrypted hide"),
   page("p-sistem-docker", "#/sistem/docker", () => t("dev.search.l.sistem-docker"), () => t("nav.system"), "colima engine"),
   page("p-sistem-uninstall", "#/sistem/uninstall", () => t("dev.search.l.sistem-uninstall"), () => t("dev.search.h.sistem-uninstall"), "hapus lepas copot remove"),
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),

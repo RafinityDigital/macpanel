@@ -47,3 +47,34 @@ export function asksInsecure(e: unknown): { n: string; m: string } | null {
   }
   return null;
 }
+
+const HASH = /^(?=.*[0-9])(?=.*[a-f])[0-9a-f][0-9a-f-]{7,}$/i;
+
+function linkName(line: string): string {
+  try {
+    const vmess = /^vmess:\/\/([A-Za-z0-9+/=_-]+)$/i.exec(line);
+    if (vmess) {
+      const bytes = Uint8Array.from(atob(vmess[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+      return String((JSON.parse(new TextDecoder().decode(bytes)) as { ps?: unknown }).ps ?? "");
+    }
+    return decodeURIComponent(line.split("#").slice(1).join("#"));
+  } catch {
+    return "";
+  }
+}
+
+/** Nama yang sudah ada di tempelan, untuk mengisi kolom nama. "" bila tidak ada, acak, atau berupa URL langganan (lab yang mengambilnya dari penyedia). */
+export function suggestName(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const links = lines.filter((l) => /^(trojan|vless|vmess|ss|hysteria2|hy2):\/\//i.test(l));
+  const yaml = /(?:^|[{,\s-])name:\s*(?:"([^"]+)"|'([^']+)'|([^,}\n]+))/.exec(text.slice(Math.max(0, text.indexOf("proxies:"))));
+  const count = links.length || (text.match(/(?:^|[{,\s-])server:/g) ?? []).length;
+  const raw = links.length ? linkName(links[0]) : text.includes("proxies:") && yaml ? (yaml[1] ?? yaml[2] ?? yaml[3]) : "";
+  const name = raw.replace(/\s+/g, " ").trim();
+  if (!name || HASH.test(name) || name.includes("://")) return "";
+  const more = count > 1 ? ` +${count - 1}` : "";
+  return name.slice(0, 40 - more.length).trim() + more;
+}
+
+/** Cari dan saring baru berguna untuk daftar panjang. */
+export const LONG_LIST = 10;

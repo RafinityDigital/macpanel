@@ -1,30 +1,24 @@
 // Model murni (tanpa React) untuk koneksi di kartu Koneksi. Diuji di egressModel.test.ts.
 
-export type SourceKind = "warp" | "tor" | "ssh" | "custom" | "proxy";
+export type SourceKind = "warp" | "tor" | "custom" | "proxy" | "old";
 
 export interface EgressSource {
   id: string;
+  /** old = sisa jenis yang tidak didukung lagi: tidak pernah dijalankan, hanya bisa dihapus. */
   kind: SourceKind;
+  /** Nama tampil dari pengguna; "" = pakai id. */
+  label?: string;
   port: number;
   alive: boolean;
   running: boolean;
   installed?: boolean;
   progress?: number;
   host?: string;
-  ssh_port?: number;
-  user?: string;
-  key?: string;
   scheme?: string;
   up_port?: number;
   login?: boolean;
-  /** Dibuat lewat panduan VPS: kunci khusus dan perintah pembatalan dikenal panel. */
-  managed?: boolean;
-  /** Kode alasan tunnel VPS belum tersambung (err.vps.why_<kode>), "" bila tidak ada. */
+  /** Kode alasan akun belum tersambung (err.px.why_<kode>), "" bila tidak ada. */
   why?: string;
-  since?: number | null;
-  last_down?: number | null;
-  /** true: tidak ada yang mengamati saat putus, jadi last_down hanya batas akhirnya. */
-  down_approx?: boolean;
   check?: EgressCheck | null;
   /** Hanya jenis proxy (akun atau langganan lewat mihomo). */
   mode?: "links" | "sub";
@@ -39,12 +33,10 @@ export interface EgressSource {
   tls?: "verify" | "insecure";
   http?: boolean;
   /** Server yang dipakai sekarang; ms null = belum diuji atau gagal. */
-  server?: { name: string; type: string; ms: number | null; at: number | null } | null;
+  server?: { name: string; type: string; host?: string; ms: number | null; at: number | null } | null;
   /** Saat semua server gagal: alasan yang terlihat pada salah satunya. */
   why_first?: string;
 }
-
-export type Access = "blocked" | "open" | "unknown";
 
 /** Hasil ukur terakhir (saat Uji atau sesudah tersambung), bukan keadaan saat ini. */
 export interface EgressCheck {
@@ -52,27 +44,21 @@ export interface EgressCheck {
   country?: string;
   ms?: number | null;
   at: number;
-  internal?: { loopback: Access; metadata: Access };
-}
-
-export interface VpsPending {
-  id: string;
-  host: string;
-  ssh_port: number;
+  /** false = sama dengan IP rumah (dibandingkan utuh di server); null = tidak diketahui. */
+  different?: boolean | null;
 }
 
 export interface EgressStatus {
   /** null = tidak ada koneksi yang dipilih; panel tidak pernah memilihkan sendiri. */
   active: string | null;
   sources: EgressSource[];
-  pending?: VpsPending[];
 }
 
 export interface EgressTest {
   id: string;
   via: string;
   direct: string;
-  different: boolean;
+  different: boolean | null;
   is_tor?: boolean;
 }
 
@@ -89,15 +75,8 @@ export function liveState(s: EgressSource): SourceState {
   if (s.installed === false) return "missing";
   if (s.kind === "tor" && s.running && !sourceReady(s)) return "starting";
   if (sourceReady(s)) return "ready";
-  if ((s.kind === "ssh" || s.kind === "proxy") && s.running) return s.why ? "failing" : "connecting";
+  if (s.kind === "proxy" && s.running) return s.why ? "failing" : "connecting";
   return "stopped";
-}
-
-/** Satu kesimpulan dari dua uji akses internal: satu saja terbuka = terbuka; "diblokir" hanya bila keduanya terbukti. */
-export function internalAccess(c: EgressCheck | null | undefined): Access | null {
-  if (!c?.internal) return null;
-  const v = [c.internal.loopback, c.internal.metadata];
-  return v.includes("open") ? "open" : v.every((x) => x === "blocked") ? "blocked" : "unknown";
 }
 
 /** Nama negara dari kode dua huruf dalam bahasa UI; kode apa adanya bila browser tidak mengenalnya. */
@@ -110,46 +89,31 @@ export function countryName(code: string | undefined, locale: string): string {
   }
 }
 
-// ---------------------------------------------------------------- formulir tambah (cermin validasi di server; server tetap memeriksa)
+/** Sudah terbukti keluar dengan IP yang sama dengan IP rumah. */
+export const showsHomeIp = (s: EgressSource) => s.check?.different === false;
 
-export type AddKind = "tor" | "ssh" | "custom";
+// ---------------------------------------------------------------- formulir tambah dan ubah (cermin validasi di server; server tetap memeriksa)
 
 export interface AddForm {
-  kind: AddKind;
-  id: string;
+  kind: "tor" | "custom";
+  name: string;
   host: string;
   user: string;
-  ssh_port: string;
-  key: string;
-  fingerprint: string;
   scheme: string;
   up_port: string;
   password: string;
 }
 
-export const EMPTY_FORM: AddForm = { kind: "tor", id: "", host: "", user: "", ssh_port: "22", key: "", fingerprint: "", scheme: "http", up_port: "", password: "" };
+export const EMPTY_FORM: AddForm = { kind: "tor", name: "", host: "", user: "", scheme: "http", up_port: "", password: "" };
 
-const ID_RE = /^[a-z][a-z0-9-]{1,19}$/;
 const HOST_RE = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}$/;
-const USER_RE = /^[A-Za-z_][A-Za-z0-9_.-]{0,31}$/;
-const FP_RE = /^SHA256:[A-Za-z0-9+/]{43}$/;
 const CRED_RE = /^[\x21-\x7e]{1,128}$/;
-const KEY_RE = /^\/[A-Za-z0-9._/@+-]{1,200}$/;
-
 const portOk = (v: string) => /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535;
+export const NAME_MAX = 40;
 
 /** Kunci i18n kolom pertama yang salah, atau "" bila formulir sah. */
-export function addProblem(f: AddForm): "" | "id" | "host" | "user" | "port" | "key" | "fingerprint" | "scheme" | "login" {
-  if (f.id !== "" && !ID_RE.test(f.id)) return "id";
+export function addProblem(f: AddForm): "" | "host" | "port" | "scheme" | "login" {
   if (f.kind === "tor") return "";
-  if (f.kind === "ssh") {
-    if (!HOST_RE.test(f.host)) return "host";
-    if (!USER_RE.test(f.user)) return "user";
-    if (!portOk(f.ssh_port)) return "port";
-    if (!KEY_RE.test(f.key) || f.key.includes("..")) return "key";
-    if (!FP_RE.test(f.fingerprint)) return "fingerprint";
-    return "";
-  }
   if (!["http", "https", "socks5"].includes(f.scheme)) return "scheme";
   if (!HOST_RE.test(f.host)) return "host";
   if (!portOk(f.up_port)) return "port";
@@ -158,41 +122,24 @@ export function addProblem(f: AddForm): "" | "id" | "host" | "user" | "port" | "
   return "";
 }
 
-// ---------------------------------------------------------------- panduan VPS
+const RESERVED = ["warp", "tor", "custom", "proxy"];
 
-export interface VpsForm {
-  id: string;
-  host: string;
-  ssh_port: string;
+/** Id tetap untuk koneksi baru, dari namanya. Sama dengan proxyacct.slug di lab; pengguna tidak perlu mengisinya. */
+export function slug(name: string, taken: readonly string[]): string {
+  const s = name.normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+/, "").slice(0, 16).replace(/-+$/, "");
+  const base = s.length > 1 ? s : "akun";
+  let out = base;
+  for (let n = 2; taken.includes(out) || RESERVED.includes(out); n++) out = `${base}-${n}`;
+  return out;
 }
-
-export interface VpsScript extends VpsPending {
-  user: string;
-  setup: string;
-  undo: string;
-}
-
-/** Nama wajib di panduan: dipakai juga untuk nama berkas kunci. */
-export function vpsProblem(f: VpsForm, taken: string[]): "" | "id" | "taken" | "host" | "port" {
-  if (!ID_RE.test(f.id)) return "id";
-  if (taken.includes(f.id)) return "taken";
-  if (!HOST_RE.test(f.host)) return "host";
-  return portOk(f.ssh_port) ? "" : "port";
-}
-
-const RESULT_RE = /MACPANEL-PROXY v1 user=macpanel-[a-z0-9]{1,20} port=(?:-|[0-9]{1,5}(?:,[0-9]{1,5}){0,7}) hostkey=SHA256:[A-Za-z0-9+/]{43}/;
-
-/** Tempelan memuat baris hasil? Baris yang terpotong lebar terminal tetap diterima, sama seperti di server. */
-export const hasResult = (text: string) => RESULT_RE.test(text.trim().split(/\s+/).join(" ")) || RESULT_RE.test(text.replace(/[\r\n]+/g, ""));
 
 /** Badan JSON untuk POST /api/egress/sources. Kolom yang tidak relevan untuk jenisnya tidak ikut terkirim. */
-export function addBody(f: AddForm): Record<string, unknown> {
+export function addBody(f: AddForm, taken: readonly string[]): Record<string, unknown> {
+  const name = f.name.trim() || (f.kind === "custom" ? f.host.slice(0, NAME_MAX) : "");
   const b: Record<string, unknown> = { kind: f.kind };
-  if (f.id) b.id = f.id;
-  if (f.kind === "ssh") Object.assign(b, { host: f.host, user: f.user, ssh_port: Number(f.ssh_port), key: f.key, fingerprint: f.fingerprint });
-  if (f.kind === "custom") {
-    Object.assign(b, { scheme: f.scheme, host: f.host, up_port: Number(f.up_port) });
-    if (f.user) Object.assign(b, { user: f.user, password: f.password });
-  }
+  if (name) b.name = name;
+  if (f.kind === "tor") return b;
+  Object.assign(b, { id: slug(name, taken), scheme: f.scheme, host: f.host, up_port: Number(f.up_port) });
+  if (f.user) Object.assign(b, { user: f.user, password: f.password });
   return b;
 }

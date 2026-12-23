@@ -2,7 +2,6 @@ package server_test
 
 import (
 	"encoding/json"
-	"os"
 	"reflect"
 	"strings"
 	"testing"
@@ -280,15 +279,8 @@ func TestEgressActionValidatesIdAndAction(t *testing.T) {
 func TestEgressAddValidatesEveryField(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()
-	fp := "SHA256:" + strings.Repeat("A", 43)
 	bad := []string{
-		`{"kind":"wireguard"}`, `{"kind":"tor","id":"Bad Id"}`, `{"kind":"tor","id":"x"}`,
-		`{"kind":"ssh","host":"vps.example","user":"u","key":"/opt/keys/.ssh/k","fingerprint":"SHA256:short"}`,
-		`{"kind":"ssh","host":"bad host","user":"u","key":"/opt/keys/.ssh/k","fingerprint":"` + fp + `"}`,
-		`{"kind":"ssh","host":"vps.example","user":"u;id","key":"/opt/keys/.ssh/k","fingerprint":"` + fp + `"}`,
-		`{"kind":"ssh","host":"vps.example","user":"u","key":"/opt/keys/../../etc/k","fingerprint":"` + fp + `"}`,
-		`{"kind":"ssh","host":"vps.example","user":"u","key":"relatif","fingerprint":"` + fp + `"}`,
-		`{"kind":"ssh","host":"vps.example","user":"u","key":"/k","fingerprint":"` + fp + `","ssh_port":70000}`,
+		`{"kind":"wireguard"}`, `{"kind":"ssh","host":"vps.example"}`, `{"kind":"tor","name":"a\nb"}`, `{"kind":"tor","name":"` + strings.Repeat("x", 41) + `"}`, `{"kind":"tor","id":"Bad Id"}`, `{"kind":"tor","id":"x"}`,
 		`{"kind":"custom","scheme":"ftp","host":"h.example","up_port":1}`,
 		`{"kind":"custom","scheme":"http","host":"h.example","up_port":0}`,
 		`{"kind":"custom","scheme":"http","host":"h.example","up_port":1,"user":"u","password":"has space"}`,
@@ -323,10 +315,6 @@ func TestEgressAddPasswordGoesViaStdinOnlyAndIsRedacted(t *testing.T) {
 	if strings.Contains(b, "Sandi-Proxy-987") || !strings.Contains(b, "[disembunyikan]") {
 		t.Fatalf("password harus disamarkan dari jawaban: %s", b)
 	}
-	okSSH := `{"kind":"ssh","id":"vps1","host":"vps.example","user":"tunnel","key":"/opt/keys/.ssh/vps","fingerprint":"SHA256:` + strings.Repeat("B", 43) + `"}`
-	if c, b := o.Post("/api/egress/sources", okSSH); c != 200 || !strings.Contains(o.Calls(), "[--ssh-port][22]") {
-		t.Fatalf("ssh sah ditolak: %d %s %s", c, b, o.Calls())
-	}
 }
 
 // Akun dan URL langganan adalah rahasia: hanya lewat stdin, tidak pernah di argumen, jawaban, job, atau audit.
@@ -343,7 +331,7 @@ func TestEgressAddAccountsGoViaStdinOnly(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	calls := o.Calls()
-	if !strings.Contains(calls, "CALL:[egress][add][proxy][--id][akun][--tls][verify][--allow-http] STDIN=["+link) {
+	if !strings.Contains(calls, "CALL:[egress][add][proxy][--id][akun][--name=][--tls][verify][--allow-http] STDIN=["+link) {
 		t.Fatalf("argumen atau stdin salah: %s", calls)
 	}
 	for _, p := range []string{"/api/jobs", "/api/audit"} {
@@ -533,82 +521,85 @@ func TestDohTestValidatesProviderAndPassesThrough(t *testing.T) {
 	}
 }
 
-const vpsLine = "MACPANEL-PROXY v1 user=macpanel-proxy port=2222,22 hostkey=SHA256:"
-
-func TestVpsWizardMapsToLab(t *testing.T) {
+// Mengubah koneksi: rahasia baru hanya lewat stdin, tidak ada yang bocor ke jawaban, job, atau audit, dan semuanya butuh step-up.
+func TestEgressEditMapsToLabAndHidesSecrets(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
-	fp := strings.Repeat("A", 43)
-	finish, _ := json.Marshal(map[string]string{"result": "Selesai.\n  " + vpsLine[:40] + "\r\n" + vpsLine[40:] + fp + "\nroot@vps:~# "})
-	posts := [][2]string{{"/api/egress-vps", `{"id":"vps-sg","host":"vps.example"}`}, {"/api/egress-vps/vps-sg/finish", string(finish)}, {"/api/egress-vps/vps-sg/cancel", `{}`}}
+	link := "trojan://Sandi-Rahasia-987@sg1.example:443#SG"
+	cases := [][3]string{
+		{"/api/egress/akun/edit", `{"name":"-Akun rumah"}`, "CALL:[egress][edit][akun][--name=-Akun rumah]"},
+		{"/api/egress/akun/edit", `{"accounts":"` + link + `","tls":"verify","allow_http":true}`, "CALL:[egress][edit][akun][--config-stdin][--tls][verify][--allow-http] STDIN=[" + link},
+		{"/api/egress/kantor/edit", `{"name":"","scheme":"http","host":"up.example","up_port":3128,"user":"u1","password":"Sandi-Rahasia-987"}`, "CALL:[egress][edit][kantor][--name=][--scheme][http][--host][up.example][--up-port][3128][--user=u1] STDIN=[Sandi-Rahasia-987"},
+		{"/api/egress/kantor/edit", `{"scheme":"http","host":"up.example","up_port":3128,"no_login":true}`, "[--up-port][3128][--no-login]"},
+		{"/api/egress/akun/servers", `{"op":"add","accounts":"` + link + `"}`, "CALL:[egress][server][add][akun] STDIN=[" + link},
+		{"/api/egress/akun/servers", `{"op":"rename","server":"0123456789ab","name":"-Satu"}`, "CALL:[egress][server][rename][akun][--][0123456789ab][-Satu]"},
+		{"/api/egress/akun/servers", `{"op":"remove","server":"0123456789ab"}`, "CALL:[egress][server][remove][akun][0123456789ab]"},
+	}
 	before := o.Calls()
-	for _, p := range posts {
-		if c, _ := o.Post(p[0], p[1]); c != 403 {
-			t.Errorf("%s tanpa step-up harus 403, dapat %d", p[0], c)
+	for _, c := range cases {
+		if code, _ := o.Post(c[0], c[1]); code != 403 {
+			t.Errorf("tanpa step-up harus 403: %s %d", c[1], code)
 		}
 	}
 	if o.Calls() != before {
 		t.Fatalf("lab terpanggil tanpa step-up: %s", o.Calls())
 	}
 	o.Stepup()
-	for _, p := range posts {
-		if c, b := o.Post(p[0], p[1]); c != 200 {
-			t.Errorf("%s: %d %s", p[0], c, b)
+	for _, c := range cases {
+		code, b := o.Post(c[0], c[1])
+		if code != 200 || strings.Contains(b, "Sandi-Rahasia-987") {
+			t.Errorf("%s: %d %s", c[1], code, b)
+		}
+		if !strings.Contains(o.Calls(), c[2]) {
+			t.Errorf("tidak ada %s di:\n%s", c[2], o.Calls())
 		}
 	}
-	for _, want := range []string{
-		"CALL:[egress][vps][prepare][vps-sg][--host][vps.example][--ssh-port][22]",
-		"CALL:[egress][vps][finish][vps-sg][" + vpsLine + fp + "]",
-		"CALL:[egress][vps][cancel][vps-sg]",
-	} {
-		if !strings.Contains(o.Calls(), want) {
-			t.Errorf("tidak ada %s di:\n%s", want, o.Calls())
+	for _, p := range []string{"/api/jobs", "/api/audit"} {
+		if _, b := o.GetJSON(p); strings.Contains(b, "Sandi-Rahasia-987") || strings.Contains(b, "sg1.example") {
+			t.Errorf("%s membocorkan rahasia: %s", p, b)
 		}
 	}
 }
 
-func TestVpsWizardRejectsBadInput(t *testing.T) {
+func TestEgressEditRejectsBadInput(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
 	o.Stepup()
-	fp := strings.Repeat("A", 43)
-	for _, tc := range [][2]string{
-		{"/api/egress-vps", `{"id":"Bad","host":"vps.example"}`}, {"/api/egress-vps", `{"id":"","host":"vps.example"}`},
-		{"/api/egress-vps", `{"id":"v1","host":"a;id"}`}, {"/api/egress-vps", `{"id":"v1","host":"-oProxyCommand=x"}`},
-		{"/api/egress-vps", `{"id":"v1","host":"h.example","ssh_port":70000}`}, {"/api/egress-vps", `{"id":"v1","host":"h.example","user":"root"}`},
-		{"/api/egress-vps/Bad/finish", `{"result":"` + vpsLine + fp + `"}`}, {"/api/egress-vps/v1/finish", `{"result":"x"}`},
-		{"/api/egress-vps/v1/finish", `{"result":"MACPANEL-PROXY v1 user=root port=22 hostkey=SHA256:` + fp + `"}`},
-		{"/api/egress-vps/v1/finish", `{"result":"` + vpsLine + `pendek"}`}, {"/api/egress-vps/Bad/cancel", `{}`},
+	for _, c := range [][2]string{
+		{"/api/egress/Bad/edit", `{"name":"x"}`}, {"/api/egress/akun/edit", `{}`}, {"/api/egress/akun/edit", `{"name":"a\nb"}`},
+		{"/api/egress/akun/edit", `{"accounts":"  "}`}, {"/api/egress/akun/edit", `{"accounts":"x","tls":"off"}`}, {"/api/egress/akun/edit", `{"accounts":"x","host":"h.example"}`},
+		{"/api/egress/k1/edit", `{"host":"h.example"}`}, {"/api/egress/k1/edit", `{"scheme":"http","host":"-x","up_port":1}`}, {"/api/egress/k1/edit", `{"password":"p"}`},
+		{"/api/egress/k1/edit", `{"scheme":"http","host":"h.example","up_port":1,"user":"u"}`}, {"/api/egress/k1/edit", `{"scheme":"http","host":"h.example","up_port":1,"user":"u","password":"p","no_login":true}`},
+		{"/api/egress/akun/servers", `{"op":"hapus","server":"0123456789ab"}`}, {"/api/egress/akun/servers", `{"op":"remove","server":"auto"}`}, {"/api/egress/akun/servers", `{"op":"remove","server":"--x"}`},
+		{"/api/egress/akun/servers", `{"op":"add","accounts":""}`}, {"/api/egress/akun/servers", `{"op":"rename","server":"0123456789ab","name":"` + strings.Repeat("x", 41) + `"}`},
 	} {
-		if c, b := o.Post(tc[0], tc[1]); c != 400 {
-			t.Errorf("%s %s harus 400, dapat %d %s", tc[0], tc[1], c, b)
+		if code, b := o.Post(c[0], c[1]); code != 400 {
+			t.Errorf("%s %s harus 400, dapat %d %s", c[0], c[1], code, b)
 		}
-	}
-	if c, _ := o.GetJSON("/api/egress-vps/Bad"); c != 400 {
-		t.Errorf("GET id buruk: %d", c)
 	}
 	if strings.Contains(o.Calls(), "[egress]") {
 		t.Fatalf("masukan tak sah sampai ke lab: %s", o.Calls())
 	}
 }
 
-// Penyaring rahasia (Scrub) mengganti deretan 40+ karakter; kunci publik di perintah VPS harus tetap utuh.
-func TestVpsScriptIsNotScrubbedAndPassesLanguage(t *testing.T) {
+func TestStrictAndWebrtcMapToLab(t *testing.T) {
 	o := testenv.NewWarpEnv(t)
-	c, b := o.GetJSON("/api/egress-vps/vps-sg?lang=en")
-	if c != 200 || !strings.Contains(b, "ssh-ed25519 "+strings.Repeat("A", 68)+" key=x en") || strings.Contains(b, "disamarkan") {
-		t.Fatalf("%d %s", c, b)
+	for _, p := range []string{"/api/warp/strict", "/api/webrtc/firefox"} {
+		if c, _ := o.Post(p, `{"enabled":true}`); c != 403 {
+			t.Errorf("%s tanpa step-up: %d", p, c)
+		}
 	}
-	if o.GetJSON("/api/egress-vps/vps-sg?lang=x;id"); !strings.Contains(o.Calls(), "[script][vps-sg][--json][--lang][id]") || strings.Contains(o.Calls(), "x;id") {
-		t.Fatalf("bahasa tak dikenal harus jatuh ke id: %s", o.Calls())
+	if c, b := o.GetJSON("/api/webrtc"); c != 200 || !strings.Contains(b, `"id":"chrome"`) {
+		t.Errorf("status: %d %s", c, b)
 	}
-}
-
-func TestVpsResultPatternMatchesCLI(t *testing.T) {
-	py, err := os.ReadFile("../../cli/labcli/vpsscript.py")
-	if err != nil {
-		t.Fatal(err)
+	o.Stepup()
+	for _, c := range [][3]string{
+		{"/api/warp/strict", "true", "CALL:[warp][strict][on]"}, {"/api/warp/strict", "false", "CALL:[warp][strict][off]"},
+		{"/api/webrtc/firefox", "true", "CALL:[webrtc][on][firefox]"}, {"/api/webrtc/firefox", "false", "CALL:[webrtc][off][firefox]"},
+	} {
+		if code, b := o.Post(c[0], `{"enabled":`+c[1]+`}`); code != 200 || !strings.Contains(o.Calls(), c[2]) {
+			t.Errorf("%v: %d %s", c, code, b)
+		}
 	}
-	want := `RESULT_RE = re.compile(r"MACPANEL-PROXY v1 user=(macpanel-[a-z0-9]{1,20}) port=(-|[0-9]{1,5}(?:,[0-9]{1,5}){0,7}) hostkey=(SHA256:[A-Za-z0-9+/]{43})`
-	if !strings.Contains(string(py), want) {
-		t.Fatal("RESULT_RE di CLI berubah; samakan resultRE di internal/warp/vps.go")
+	if c, _ := o.Post("/api/egress-vps", `{}`); c != 404 && c != 405 {
+		t.Errorf("rute VPS lama harus hilang, dapat %d", c)
 	}
 }

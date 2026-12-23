@@ -661,6 +661,50 @@ def show_name(name, p):
     return s[:NAME_MAX].strip() or mask_host(p["server"])
 
 
+LABEL_MAX = 40
+
+
+def clean_label(v):
+    """Nama pilihan pengguna (koneksi atau server): None bila kosong, terlalu panjang, berisi karakter kendali, atau menyerupai tautan atau rahasia."""
+    if not isinstance(v, str) or any(unicodedata.category(c).startswith("C") for c in v):
+        return None
+    s = re.sub(r"\s+", " ", unicodedata.normalize("NFC", v)).strip()
+    return s if 0 < len(s) <= LABEL_MAX and "://" not in s and not _LOOKS_SECRET.search(s) else None
+
+
+def leaks(name, servers):
+    """Nama memuat password, kunci, atau alamat salah satu akunnya?"""
+    low = name.lower()
+    return any(x["proxy"]["server"] in low or any(len(v) > 3 and v.lower() in low for v in secrets_of(x["proxy"])) for x in servers)
+
+
+_HASH = re.compile(r"(?=[a-f-]*[0-9])(?=[0-9-]*[a-f])[0-9a-f][0-9a-f-]{7,}(?: \([0-9]+\))?", re.I)
+
+
+def server_name(x, labels=None):
+    """Nama server untuk ditampilkan: pilihan pengguna, lalu nama dari akunnya. Nama acak atau kosong diganti jenis dan alamat tersamar.
+    x["name"] sendiri tidak diubah karena ikut menentukan kunci server."""
+    if labels and x["key"] in labels:
+        return labels[x["key"]]
+    host = mask_host(x["proxy"]["server"])
+    if _HASH.fullmatch(x["name"]) or x["name"].partition(" (")[0] == host:
+        return f"{TYPE_LABEL[x['proxy']['type']]} {host}"
+    return x["name"]
+
+
+def slug(name, taken):
+    """Id koneksi dari namanya: huruf kecil, angka, dan '-', belum dipakai."""
+    s = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    s = re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+    s = re.sub(r"^[^a-z]+", "", s)[:16].strip("-")
+    s = s if len(s) > 1 else "akun"
+    n, out = 1, s
+    while out in taken:
+        n += 1
+        out = f"{s}-{n}"
+    return out
+
+
 # ------------------------------------------------------------------ alamat
 
 

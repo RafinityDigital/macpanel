@@ -64,20 +64,7 @@ func SetMode(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 
 // SetSysProxy menyalakan/mematikan proxy sistem macOS (berlaku untuk Chrome, Safari, dan aplikasi yang mengikuti pengaturan sistem).
 func SetSysProxy(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	var in struct {
-		Enabled bool `json:"enabled"`
-	}
-	if !core.DecodeJSON(w, r, &in) {
-		return
-	}
-	if !a.RequireStepUp(w, ss) {
-		return
-	}
-	v := "off"
-	if in.Enabled {
-		v = "on"
-	}
-	a.Record(w, ss, a.ClientIP(r), "warp_sysproxy", v, a.Mutate([]string{"warp", "sysproxy", v}, ""))
+	setOnOff(a, w, r, ss, "warp_sysproxy", []string{"warp", "sysproxy"}, nil)
 }
 
 // IPCheck membandingkan IP yang terlihat dunia luar: langsung vs lewat koneksi aktif. Alamat dikembalikan sudah disamarkan oleh lab.

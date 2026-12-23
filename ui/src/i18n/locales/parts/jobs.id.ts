@@ -104,9 +104,6 @@ const jobs: Record<string, string> = {
   "job.egress_pick": "Pilih server untuk {detail}",
   "job.egress_refresh": "Perbarui langganan {detail}",
   "job.egress_install_tool": "Pasang paket koneksi proxy {detail}",
-  "job.egress_vps_prepare": "Siapkan VPS {detail}",
-  "job.egress_vps_finish": "Sambungkan VPS {detail}",
-  "job.egress_vps_cancel": "Batalkan penyiapan VPS {detail}",
   "job.warp_connect": "Sambungkan WARP",
   "job.warp_disconnect": "Putuskan WARP",
   "job.warp_mode": "Ganti mode WARP ke {detail}",
@@ -117,6 +114,12 @@ const jobs: Record<string, string> = {
   "job.domain_set": "Ganti akhiran domain lokal",
   "job.domain_finish": "Selesaikan pergantian akhiran domain",
   "job.domain_rollback": "Batalkan pergantian akhiran domain",
+  "job.egress_edit": "Ubah koneksi proxy {detail}",
+  "job.egress_server_add": "Tambah server ke {detail}",
+  "job.egress_server_rename": "Ganti nama server di {detail}",
+  "job.egress_server_remove": "Hapus server dari {detail}",
+  "job.warp_strict": "Mode ketat {detail}",
+  "job.webrtc_firefox": "Tutup WebRTC di Firefox {detail}",
 };
 
 export default jobs;

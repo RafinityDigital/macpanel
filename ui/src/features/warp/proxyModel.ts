@@ -1,12 +1,12 @@
 // Model murni (tanpa React) untuk susunan tab Proxy: apa yang sedang dipakai, apa yang boleh dilakukan. Diuji di proxyModel.test.ts.
 import { canSysproxy, foreignServices, type AppProxy, type IpCheck, type WarpStatus } from "./model";
-import { liveState, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
+import { liveState, showsHomeIp, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
 
-/** Nama yang dibaca pengguna. Sumber selain WARP dan Tor memakai nama yang ia beri sendiri. */
-export const sourceName = (s: Pick<EgressSource, "id" | "kind">) => (s.kind === "warp" ? "Cloudflare WARP" : s.kind === "tor" ? "Tor" : s.id);
+/** Nama yang dibaca pengguna: pilihannya sendiri, lalu nama baku atau id. */
+export const sourceName = (s: Pick<EgressSource, "id" | "kind" | "label">) => s.label || (s.kind === "warp" ? "Cloudflare WARP" : s.kind === "tor" ? "Tor" : s.id);
 
-/** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; foreign = macOS memakai proxy lain; direct = tanpa proxy. */
-export type Exit = "via" | "down" | "foreign" | "direct";
+/** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; held = sama, tetapi mode ketat menahannya; foreign = macOS memakai proxy lain; direct = tanpa proxy. */
+export type Exit = "via" | "down" | "held" | "foreign" | "direct";
 
 export interface ProxyView {
   chosen: EgressSource | null;
@@ -24,12 +24,17 @@ export function proxyView(w: WarpStatus, e: EgressStatus): ProxyView {
   const chosen = e.sources.find((s) => s.id === e.active) ?? null;
   const on = w.sysproxy.enabled;
   const ready = !!chosen && isReady(chosen, w);
-  return { chosen, on, ready, exit: on ? (ready ? "via" : "down") : foreignServices(w).length ? "foreign" : "direct" };
+  return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : "direct" };
 }
 
-/** Tanda pilihan. "Dipakai" hanya bila proxy sistem benar-benar menyala; selain itu pilihan saja, tanpa peringatan. */
-export function choice(s: EgressSource, v: ProxyView): "used" | "chosen" | "" {
-  if (s.id !== v.chosen?.id) return "";
+/** Satu keadaan per baris. Urutan: yang rusak, yang tidak menyembunyikan IP, lalu tanda pilihan. */
+export type RowState = "old" | "live" | "exposed" | "used" | "chosen" | "ready";
+
+export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState {
+  if (s.kind === "old") return "old";
+  if (!isReady(s, w)) return "live";
+  if (showsHomeIp(s)) return "exposed";
+  if (s.id !== v.chosen?.id) return "ready";
   return v.on ? "used" : "chosen";
 }
 
@@ -40,6 +45,7 @@ export function carriesProxy(s: EgressSource, w: WarpStatus, e: EgressStatus): b
 
 /** Rincian dibuka sendiri bila ada yang harus dikerjakan di dalamnya. */
 export function needsAttention(s: EgressSource, w: WarpStatus, e: EgressStatus): boolean {
+  if (s.kind === "old") return false;
   if (s.kind === "warp" && (!w.registered || !w.mode_safe)) return true;
   return s.id === e.active && !isReady(s, w) && liveState(s) !== "starting";
 }

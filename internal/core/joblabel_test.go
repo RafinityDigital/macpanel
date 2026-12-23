@@ -22,7 +22,7 @@ type jobSink struct {
 
 var jobSinks = map[string]jobSink{
 	"Record": {3, ""}, "StartAsync": {2, ""}, "StartAsyncThen": {2, ""}, "AddJob": {1, ""},
-	"RunSudo": {3, ""}, "runSudo": {4, ""}, "sudoAction": {4, "warp_"}, "simple": {5, ""},
+	"RunSudo": {3, ""}, "runSudo": {4, ""}, "sudoAction": {4, "warp_"}, "simple": {5, ""}, "setOnOff": {4, ""},
 }
 
 // jobExpand: aksi yang dirangkai dari awalan + nilai rute; setiap awalan di kode harus terdaftar di sini, dan setiap
@@ -39,6 +39,7 @@ var jobExpand = map[string][]string{
 	"install_":           {"laravel", "wordpress", "go", "python", "nextjs"},
 	"site_":              {"enable", "disable"},
 	"egress_":            {"start", "stop", "remove", "use", "test", "refresh"},
+	"egress_server_":     {"add", "rename", "remove"},
 	"warp_":              {"install", "uninstall"},
 }
 

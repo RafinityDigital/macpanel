@@ -4,14 +4,30 @@ import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, Field, State, usePoll } from "../../ui";
 import { defaultProvider, dohPhase, servicesLabel, testVerdict, type DohStatus, type DohTest } from "./dohModel";
+import type { WarpStatus } from "./model";
+import StrictMode from "./StrictMode";
 import { useAct } from "./useAct";
+import WebrtcGuard from "./WebrtcGuard";
 
 // Ikon: ShieldCheck = perlindungan / menyalakan, ShieldOff = mematikan, FlaskConical = uji pencegatan.
 
 const PHASE_TONE = { off: "mute", on: "ok", broken: "bad" } as const;
 
 /** Perlindungan yang tidak bergantung pada koneksi yang dipilih. Tiap perlindungan satu bagian <section>. */
-export default function ProtectionCard() {
+export default function ProtectionCard({ w, reload }: { w: WarpStatus | null | undefined; reload: () => Promise<unknown> }) {
+  const t = useT();
+  return (
+    <Card title={<span className="with-icon"><ShieldCheck size={18} aria-hidden="true" /> {t("proxy.protection")}</span>}>
+      <div className="px-protect">
+        {w && <StrictMode w={w} reload={reload} />}
+        <WebrtcGuard />
+        <EncryptedDns />
+      </div>
+    </Card>
+  );
+}
+
+function EncryptedDns() {
   const t = useT();
   const q = usePoll(() => get<DohStatus>("/api/doh"), 15000);
   const { busy, note, act } = useAct(q.reload);
@@ -31,7 +47,6 @@ export default function ProtectionCard() {
   };
 
   return (
-    <Card title={<span className="with-icon"><ShieldCheck size={18} aria-hidden="true" /> {t("proxy.protection")}</span>}>
       <State loading={q.loading && !d} error={q.error} onRetry={q.reload} skeleton="cards">
         {d && (
           <section className="stack" aria-labelledby="px-doh">
@@ -110,6 +125,5 @@ export default function ProtectionCard() {
           </section>
         )}
       </State>
-    </Card>
   );
 }

@@ -28,7 +28,7 @@ export default function ProxyTab() {
           </div>
         )}
       </State>
-      <ProtectionCard />
+      <ProtectionCard w={w} reload={reload} />
     </div>
   );
 }

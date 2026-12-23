@@ -294,9 +294,6 @@ const server: Record<string, string> = {
   "audit.act.warp": "WARP",
   "audit.act.warp_app": "Proxy aplikasi Docker diubah",
   "audit.act.warp_sysproxy": "Proxy sistem diubah",
-  "audit.act.egress_vps_prepare": "Kunci khusus untuk VPS dibuat",
-  "audit.act.egress_vps_finish": "VPS ditambahkan sebagai koneksi proxy",
-  "audit.act.egress_vps_cancel": "Penyiapan VPS dibatalkan",
   "audit.act.doh": "DNS over HTTPS",
   "audit.act.doh_on": "DNS over HTTPS dinyalakan",
   "audit.act.domain": "Akhiran domain",
@@ -314,5 +311,8 @@ const server: Record<string, string> = {
   "audit.act.notify_test": "Notifikasi uji dikirim",
   "audit.act.job_add": "Tugas ditambah",
   "audit.act.job_remove": "Tugas dihapus",
+  "audit.act.warp_strict": "Mode ketat diubah",
+  "alert.warp.held.t": "Mode ketat menahan lalu lintas",
+  "alert.warp.held.d": "sejak {time}; koneksi yang dipilih tidak menjawab, jadi aplikasi yang memakai proxy sistem kehilangan internet. Sambungkan lagi, pilih koneksi lain, atau matikan proxy sistem dari tab Proxy.",
 };
 export default server;

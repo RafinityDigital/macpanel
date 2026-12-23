@@ -12,12 +12,13 @@ const warpUp: WarpStatus = {
   safe_modes: ["proxy", "doh", "dot"], proxy_url: "socks5://127.0.0.1:40000", docker_proxy_url: "",
 };
 const WARP: EgressSource = { id: "warp", kind: "warp", port: 40000, alive: true, running: true, check: null };
-const VPS: EgressSource = { id: "vps", kind: "ssh", port: 40100, alive: true, running: true, host: "vps.example", ssh_port: 22, user: "ubuntu", key: "/k/.ssh/kunci_vps", managed: false, why: "", since: T, last_down: null, check: { via: "203.0.*.*", at: T } };
+const VPS: EgressSource = { id: "vps", kind: "custom", port: 40200, alive: true, running: true, scheme: "http", host: "vps.example", up_port: 3128, check: { via: "203.0.*.*", at: T } };
 
 let warp: WarpStatus;
 let eg: EgressStatus;
 let apps: Record<string, unknown>[];
 let ip: Record<string, unknown>;
+let browsers: Record<string, unknown>[];
 let fail: Record<string, string>;
 const gets: string[] = [];
 const posts: { path: string; body: unknown }[] = [];
@@ -28,7 +29,8 @@ vi.mock("../../api", () => ({
     if (p === "/api/egress") return eg;
     if (p.startsWith("/api/warp/apps")) return { apps };
     if (p === "/api/doh") return { installed: true, enabled: false, provider: "cloudflare", providers: ["cloudflare", "quad9"], agent: false, guard: false, snippet: true, upstream_ok: false, system_ok: false, services: [{ name: "Wi-Fi", dns: [], ours: false }] };
-    return { id: "x", host: "h", ssh_port: 22, user: "u", setup: "PERINTAH-SIAP", undo: "PERINTAH-BATAL" };
+    if (p === "/api/webrtc") return { browsers };
+    return {};
   },
   post: async (path: string, body: unknown) => {
     posts.push({ path, body });
@@ -49,12 +51,12 @@ const sys = (on: boolean) => {
 };
 const show = async () => {
   render(<ProxyTab />);
-  await screen.findByRole("switch");
+  await screen.findByRole("switch", { name: "Proxy sistem macOS" });
 };
 const card = (title: RegExp) => screen.getByRole("heading", { name: title }).closest("section, .card") as HTMLElement;
 const statusCard = () => card(/^\s*Status$/);
 const row = (name: string) => screen.getByText(name, { selector: "strong" }).closest("li") as HTMLElement;
-const sw = () => screen.getByRole("switch") as HTMLButtonElement;
+const sw = () => screen.getByRole("switch", { name: "Proxy sistem macOS" }) as HTMLButtonElement;
 const click = (name: RegExp | string, root: HTMLElement = document.body) => fireEvent.click(within(root).getByRole("button", { name }));
 const openRow = (name: string) => {
   const b = within(row(name)).getByRole("button", { name: `Rincian ${name}` });
@@ -65,8 +67,9 @@ const type = (word: string) => fireEvent.change(within(screen.getByRole("dialog"
 beforeEach(() => {
   setLang("id");
   warp = structuredClone(warpUp);
-  eg = { active: "vps", sources: [WARP, VPS], pending: [] };
+  eg = { active: "vps", sources: [WARP, VPS] };
   apps = [];
+  browsers = [{ id: "chrome", name: "Google Chrome", can_set: false, on: null, why: "" }, { id: "safari", name: "Safari", can_set: false, on: null, why: "" }];
   ip = { source: "vps", direct: { ip: "198.51.*.*", colo: "SIN", warp: "off", error: "" }, proxy: { ip: "203.0.*.*", colo: "SIN", warp: "off", error: "" }, hidden: true, unknown: false, at: T };
   fail = {};
   gets.length = posts.length = 0;
@@ -80,8 +83,8 @@ describe("kartu Status", () => {
     expect(within(statusCard()).getByText("Langsung, tanpa proxy")).toBeTruthy();
     expect(sw().getAttribute("aria-checked")).toBe("false");
     expect(sw().disabled).toBe(true);
-    const chip = within(row("vps")).getByText("Dipilih");
-    expect(chip.closest(".chip")!.className).not.toMatch(/warn|bad/);
+    expect(row("vps").querySelectorAll(".chip")).toHaveLength(1);
+    expect(row("vps").textContent).toMatch(/Berhenti.*Koneksi ini dipilih\. Proxy sistem masih mati/);
     expect(within(row("vps")).queryByText("Dipakai")).toBeNull();
     expect(row("vps").textContent).not.toMatch(/penjaga/i);
   });
@@ -101,7 +104,7 @@ describe("kartu Status", () => {
 
   it("menyala tetapi koneksinya mati: keadaan dan akibatnya jelas", async () => {
     sys(true);
-    eg.sources = [WARP, { ...VPS, alive: false, why: "refused" }];
+    eg.sources = [WARP, { ...VPS, alive: false, running: true }];
     await show();
     const s = statusCard();
     expect(within(s).getByText("Tidak menjawab")).toBeTruthy();
@@ -177,7 +180,7 @@ describe("kartu Koneksi", () => {
 
   it("WARP belum terpasang: tidak ada barisnya, ditawarkan di Tambah koneksi", async () => {
     warp = { ...warp, installed: false, cli: false, registered: false, state: "unavailable", proxy_alive: false };
-    eg = { active: null, sources: [], pending: [] };
+    eg = { active: null, sources: [] };
     await show();
     expect(screen.queryByText("Cloudflare WARP", { selector: "strong" })).toBeNull();
     expect(screen.getByText("Belum ada koneksi")).toBeTruthy();
@@ -199,13 +202,11 @@ describe("kartu Koneksi", () => {
 });
 
 describe("menghapus koneksi", () => {
-  it("proxy sistem mati: koneksi terpilih boleh dihapus, dialognya jujur soal kunci manual dan pilihan yang kosong", async () => {
+  it("proxy sistem mati: koneksi terpilih boleh dihapus, dialognya menyebut pilihan yang kosong", async () => {
     await show();
     openRow("vps");
     click("Hapus vps", row("vps"));
     const d = screen.getByRole("dialog").textContent!;
-    expect(d).toContain("/k/.ssh/kunci_vps");
-    expect(d).toMatch(/authorized_keys/);
     expect(d).toMatch(/tidak ada koneksi yang dipilih/);
     type("vps");
     click("Hapus koneksi", screen.getByRole("dialog"));
@@ -272,19 +273,91 @@ describe("menghapus koneksi", () => {
   });
 });
 
-describe("penyiapan VPS yang belum selesai", () => {
-  it("bisa dibatalkan, dan perintah pembatalan untuk VPS ikut ditampilkan", async () => {
-    eg.pending = [{ id: "vps-sg", host: "h.example", ssh_port: 22 }];
+describe("sisa versi lama", () => {
+  it("SSH lama hanya bisa dihapus: tanpa Pilih, Rincian, Jalankan, atau Ubah", async () => {
+    eg = { active: null, sources: [{ id: "vps-lama", kind: "old", port: 0, alive: false, running: false, check: null }] };
     await show();
-    expect(screen.getByRole("button", { name: "Lanjutkan" })).toBeTruthy();
-    click("Batalkan penyiapan vps-sg");
-    const d = screen.getByRole("dialog");
-    expect(d.textContent).toMatch(/sudah dijalankan di VPS/);
-    expect(await within(d).findByText("PERINTAH-BATAL")).toBeTruthy();
-    type("vps-sg");
-    click("Batalkan penyiapan", d);
-    await waitFor(() => expect(posts).toEqual([{ path: "/api/egress-vps/vps-sg/cancel", body: {} }]));
+    const r = row("vps-lama");
+    expect(r.textContent).toMatch(/Tidak didukung lagi/);
+    expect(within(r).getAllByRole("button").map((b) => b.textContent)).toEqual(["Hapus"]);
+    click("Hapus vps-lama", r);
+    expect(screen.getByRole("dialog").textContent).toMatch(/LaunchAgent lamanya dihapus.*tidak disentuh/);
+    type("vps-lama");
+    click("Hapus koneksi", screen.getByRole("dialog"));
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/egress/vps-lama/remove", body: {} }]));
   });
+  it("VPS lewat SSH tidak ditawarkan lagi", async () => {
+    await show();
+    click("Tambah koneksi");
+    expect(screen.getByLabelText("Jenis koneksi").textContent).not.toMatch(/SSH|VPS/);
+  });
+});
+
+describe("mode ketat", () => {
+  const strict = (o: object = {}) => { warp = { ...warp, sysproxy: { ...warp.sysproxy, strict: true, ...o } }; };
+  it("koneksi mati: jelas ditahan, dengan tiga jalan keluar; tidak mengaku keluar langsung", async () => {
+    sys(true);
+    strict({ held: { at: 9 } });
+    eg.sources = [WARP, { ...VPS, alive: false }];
+    await show();
+    const s = statusCard();
+    expect(within(s).getByText(/Internet ditahan: vps tidak menjawab/)).toBeTruthy();
+    expect(within(s).getByRole("alert").textContent).toMatch(/Sejak jam-9/);
+    expect(s.textContent).not.toMatch(/45 detik, penjaga mematikan/);
+    expect(within(s).getByRole("button", { name: "Pilih koneksi lain" })).toBeTruthy();
+    click("Sambungkan lagi", s);
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/egress/vps/start", body: {} }]));
+    click("Matikan proxy sistem", s);
+    await waitFor(() => expect(posts.at(-1)).toEqual({ path: "/api/warp/sysproxy", body: { enabled: false } }));
+  });
+  it("WARP yang putus disambungkan lewat jalurnya sendiri", async () => {
+    eg.active = "warp";
+    sys(true);
+    strict();
+    warp.state = "disconnected";
+    await show();
+    click("Sambungkan lagi", statusCard());
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/connect", body: {} }]));
+  });
+  it("sakelar: menyalakan langsung; mematikan saat menahan bertanya dulu karena IP rumah akan terbuka", async () => {
+    await show();
+    fireEvent.click(screen.getByRole("switch", { name: "Mode ketat" }));
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/strict", body: { enabled: true } }]));
+    cleanup();
+    posts.length = 0;
+    sys(true);
+    strict({ held: { at: 9 } });
+    await show();
+    fireEvent.click(screen.getByRole("switch", { name: "Mode ketat" }));
+    expect(screen.getByRole("dialog").textContent).toMatch(/IP rumah/);
+    expect(posts).toEqual([]);
+    click("Matikan mode ketat", screen.getByRole("dialog"));
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/strict", body: { enabled: false } }]));
+  });
+});
+
+describe("IP keluar sama dengan IP rumah", () => {
+  it("dikatakan di baris dan di Status, tidak pernah Siap atau Dipakai", async () => {
+    sys(true);
+    eg.sources = [WARP, { ...VPS, label: "VPS rumah", check: { via: "198.51.*.*", at: T, different: false } }];
+    await show();
+    expect(within(row("VPS rumah")).getByText("IP rumah terlihat")).toBeTruthy();
+    expect(row("VPS rumah").textContent).toMatch(/tidak menyembunyikan IP rumah/);
+    expect(row("VPS rumah").textContent).not.toMatch(/Siap|Dipakai/);
+    expect(statusCard().textContent).toMatch(/VPS rumah keluar dengan IP yang sama dengan IP rumah/);
+  });
+});
+
+it("petunjuk 'tersambung dulu' hanya di baris yang tombolnya terkunci, dan terhubung ke tombolnya", async () => {
+  await show();
+  expect(screen.queryByText(/baru bisa dipilih setelah tersambung/)).toBeNull();
+  cleanup();
+  warp.state = "disconnected";
+  await show();
+  const r = row("Cloudflare WARP");
+  const b = within(r).getByRole("button", { name: "Pilih Cloudflare WARP" });
+  expect(document.getElementById(b.getAttribute("aria-describedby")!)!.textContent).toMatch(/setelah tersambung/);
+  expect(screen.getAllByText(/baru bisa dipilih setelah tersambung/)).toHaveLength(1);
 });
 
 describe("aplikasi Docker dari kartu lama", () => {
@@ -308,19 +381,31 @@ describe("aplikasi Docker dari kartu lama", () => {
 });
 
 describe("Perlindungan dan bahasa", () => {
-  it("DNS terenkripsi: password baru diminta setelah tombolnya ditekan; tidak ada janji fitur lain", async () => {
+  it("DNS terenkripsi: password baru diminta setelah tombolnya ditekan; tidak ada janji anonim", async () => {
     await show();
     const btn = await screen.findByRole("button", { name: "Nyalakan DNS terenkripsi" });
     expect(document.querySelector("input[type=password]")).toBeNull();
     fireEvent.click(btn);
     expect(document.querySelector("input[type=password]")).toBeTruthy();
-    expect(card(/Perlindungan/).textContent).not.toMatch(/WebRTC|mode ketat/i);
+    expect(card(/Perlindungan/).textContent).not.toMatch(/anonim|100%/i);
+  });
+
+  it("WebRTC: hanya Firefox yang punya sakelar; browser lain berisi langkah, bukan sakelar palsu", async () => {
+    browsers.push({ id: "firefox", name: "Firefox", can_set: true, on: false, why: "" });
+    await show();
+    const s = (await screen.findByText(/Google Chrome: atur sendiri/)).closest("section")!;
+    expect(within(s).getAllByRole("switch")).toHaveLength(1);
+    expect(within(s).getAllByRole("listitem", { hidden: true }).length).toBeGreaterThan(3);
+    expect(within(s).getByText(/panggilan video di browser gagal/)).toBeTruthy();
+    expect(within(s).getByText(/Tidak ditemukan pengaturan resmi/)).toBeTruthy();
+    fireEvent.click(within(s).getByRole("switch"));
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/webrtc/firefox", body: { enabled: true } }]));
   });
 
   it("Inggris: tidak ada kalimat Indonesia yang tersisa", async () => {
     setLang("en");
     sys(true);
-    eg.pending = [{ id: "vps-sg", host: "h.example", ssh_port: 22 }];
+    eg.sources.push({ id: "old1", kind: "old", port: 0, alive: false, running: false });
     render(<ProxyTab />);
     expect(await screen.findByText(/Going out through: vps/)).toBeTruthy();
     await screen.findByRole("button", { name: "Turn on encrypted DNS" });

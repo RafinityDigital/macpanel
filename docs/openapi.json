@@ -1854,84 +1854,6 @@
         "x-token": true
       }
     },
-    "/api/egress-vps": {
-      "post": {
-        "operationId": "post_api_egress_vps",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/egress-vps/{id}": {
-      "get": {
-        "operationId": "get_api_egress_vps_id",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/egress-vps/{id}/cancel": {
-      "post": {
-        "operationId": "post_api_egress_vps_id_cancel",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/egress-vps/{id}/finish": {
-      "post": {
-        "operationId": "post_api_egress_vps_id_finish",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
-      }
-    },
     "/api/egress/install-tool": {
       "post": {
         "operationId": "post_api_egress_install_tool",
@@ -1947,6 +1869,28 @@
     "/api/egress/sources": {
       "post": {
         "operationId": "post_api_egress_sources",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/egress/{id}/edit": {
+      "post": {
+        "operationId": "post_api_egress_id_edit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -1981,6 +1925,26 @@
     "/api/egress/{id}/servers": {
       "get": {
         "operationId": "get_api_egress_id_servers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      },
+      "post": {
+        "operationId": "post_api_egress_id_servers",
         "parameters": [
           {
             "in": "path",
@@ -4172,6 +4136,18 @@
         "x-token": true
       }
     },
+    "/api/warp/strict": {
+      "post": {
+        "operationId": "post_api_warp_strict",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/warp/sysproxy": {
       "post": {
         "operationId": "post_api_warp_sysproxy",
@@ -4187,6 +4163,30 @@
     "/api/warp/uninstall": {
       "post": {
         "operationId": "post_api_warp_uninstall",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/webrtc": {
+      "get": {
+        "operationId": "get_api_webrtc",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/webrtc/firefox": {
+      "post": {
+        "operationId": "post_api_webrtc_firefox",
         "responses": {
           "200": {
             "description": "OK"

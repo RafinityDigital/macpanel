@@ -1,12 +1,12 @@
 # Proxy dan Cloudflare WARP
 
-Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: langsung, atau lewat koneksi yang Anda pilih (akun atau langganan Trojan/VLESS dan sejenisnya, VPS sendiri, Tor, Cloudflare WARP, atau proxy kustom). Situs yang Anda kunjungi lalu melihat IP koneksi itu, bukan IP rumah. Ini **bukan anonimitas**: pemilik koneksi itu tetap bisa melihat lalu lintasnya.
+Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: langsung, atau lewat koneksi yang Anda pilih (akun atau langganan Trojan/VLESS dan sejenisnya, Tor, Cloudflare WARP, atau proxy kustom). Situs yang Anda kunjungi lalu melihat IP koneksi itu, bukan IP rumah. Ini **bukan anonimitas**: pemilik koneksi itu tetap bisa melihat lalu lintasnya.
 
 ## Kartu di panel
 
 - **Status**: "Keluar lewat: ..." atau "Langsung, tanpa proxy", IP keluar yang terakhir diukur (disamarkan), satu sakelar **Proxy sistem macOS**, dan **Cek IP**.
 - **Koneksi**: semua koneksi yang Anda punya. Satu yang dipilih. Tombol, hasil uji, dan pengaturan tiap koneksi ada di **Rincian**.
-- **Perlindungan**: DNS terenkripsi.
+- **Perlindungan**: mode ketat, WebRTC di browser, dan DNS terenkripsi.
 
 ### Proxy sistem macOS
 
@@ -20,16 +20,15 @@ Membandingkan IP yang terlihat situs luar tanpa proxy dan lewat koneksi yang dip
 
 ### Siapa yang ikut proxy sistem
 
-Proxy sistem hanya berlaku untuk lalu lintas web (TCP) dari aplikasi yang memilih mengikutinya. Alat command-line (`curl`, `git`, `brew`, `npm`), program Go/Node, aplikasi dengan pengaturan proxy sendiri (termasuk Firefox), dan lalu lintas UDP (WebRTC, RustDesk) **tidak** ikut. Karena WebRTC tidak ikut, situs seperti whoer.net bisa tetap menampilkan IP asli.
+Proxy sistem hanya berlaku untuk lalu lintas web (TCP) dari aplikasi yang memilih mengikutinya. Alat command-line (`curl`, `git`, `brew`, `npm`), program Go/Node, aplikasi dengan pengaturan proxy sendiri (misalnya Firefox bila proxy-nya diatur di dalam Firefox), dan lalu lintas UDP (WebRTC, RustDesk) **tidak** ikut. Karena WebRTC tidak ikut, situs seperti whoer.net bisa tetap menampilkan IP asli; lihat "WebRTC di browser" di bawah.
 
-## Koneksi: akun atau langganan, VPS sendiri, Tor, WARP, proxy kustom
+## Koneksi: akun atau langganan, Tor, WARP, proxy kustom
 
 Tiap koneksi hanya menyediakan satu port lokal di `127.0.0.1`. Tambahkan lewat **Tambah koneksi**.
 
 | Koneksi | Biaya | Catatan |
 |---|---|---|
 | Akun atau langganan | Dari penyedia Anda | Trojan, VLESS (termasuk Reality), VMess, Shadowsocks, Hysteria2. Tempel tautan, URL langganan, atau YAML Clash. Memakai `mihomo` dari Homebrew. |
-| VPS sendiri | Yang Anda punya | Mac menyambung ke VPS lewat SSH (`ssh -D`); lalu lintas keluar dengan IP VPS. Tanpa pihak ketiga. |
 | Tor | Gratis | Dipasang lewat Homebrew. Lambat, IP berganti, banyak situs memblokir exit Tor, dan scan keamanan lewat Tor bisa terdeteksi sebagai serangan. Baru "siap" setelah bootstrap 100%. |
 | Cloudflare WARP | Gratis | Aplikasi Cloudflare yang dipasang di Mac. Tampil di daftar hanya bila terpasang. |
 | Proxy kustom | Dari Anda | HTTP, HTTPS, atau SOCKS5, boleh dengan login. |
@@ -37,10 +36,22 @@ Tiap koneksi hanya menyediakan satu port lokal di `127.0.0.1`. Tambahkan lewat *
 Proxy gratis publik sengaja tidak disediakan: operatornya bisa melihat lalu lintas Anda, dan banyak yang dipasang untuk mengintip atau menyuntik konten.
 
 - **Memilih:** tekan **Pilih** pada koneksi yang sudah tersambung. Proxy sistem yang sedang menyala langsung diarahkan ke koneksi baru.
-- **Dipilih dan Dipakai:** **Dipilih** berarti koneksi itu akan dipakai begitu proxy sistem dinyalakan. **Dipakai** berarti proxy sistem sedang menyala lewat koneksi itu.
+- **Satu keadaan per koneksi:** **Siap** berarti tersambung dan bisa dipilih. **Dipilih** berarti akan dipakai begitu proxy sistem dinyalakan. **Dipakai** berarti proxy sistem sedang menyala lewat koneksi itu. **IP rumah terlihat** berarti IP keluarnya sama dengan IP rumah, jadi koneksi itu tidak menyembunyikannya; Status menuliskannya juga. Perbandingannya memakai alamat utuh di Mac, yang tampil hanya sebagian.
 - **Uji:** keluar lewat koneksi itu dan membandingkan dengan IP langsung (disamarkan). Untuk Tor juga diverifikasi lewat `check.torproject.org`. Bila hasilnya "sama", koneksi itu tidak mengubah IP yang terlihat.
 - **Proxy kustom dengan login:** login disimpan di berkas izin 600 dan dipakai oleh penerus lokal (`gost`, dipasang lewat Homebrew). Login tidak masuk ke argumen proses, ke registry, ke status yang dikirim ke panel, maupun ke container Docker.
 - Yang bisa dibuktikan panel hanyalah IP keluar koneksi; panel tidak bisa memeriksa isi lalu lintas aplikasi.
+
+### Nama dan perubahan
+
+Saat menambah, kolom **Nama** terisi dari akun yang ditempel. Bila kosong, panel memakai nama dari langganan, atau jenis dan alamat tersamar. Nama hanya untuk tampilan: id, port, dan pilihan koneksi tidak berubah saat Anda menggantinya.
+
+**Ubah** di **Rincian** mengganti nama, atau isinya:
+
+- **Akun atau langganan:** tempel tautan, URL langganan, atau YAML yang baru. Kolomnya selalu kosong karena yang tersimpan tidak pernah dikirim ke browser; kosongkan bila tidak diubah.
+- **Proxy kustom:** skema, alamat, port, dan login. Bila alamatnya diganti, login harus diisi lagi atau dihapus, supaya login lama tidak terkirim ke alamat baru.
+- **Tor:** hanya nama. WARP tidak bisa diganti namanya.
+
+Isi baru **diuji dulu** selagi yang lama tetap berjalan. Bila tidak menjawab, tidak ada yang berubah. Proxy sistem tidak dimatikan selama proses ini, jadi aplikasi tidak keluar dengan IP rumah.
 
 ### Menghapus koneksi
 
@@ -48,8 +59,7 @@ Semua koneksi bisa dihapus dari **Rincian**, termasuk yang dipilih.
 
 - Selama proxy sistem menyala lewat koneksi itu, penghapusan **ditolak**, karena aplikasi akan tiba-tiba keluar dengan IP rumah. Dialognya menawarkan mematikan proxy sistem dulu.
 - Setelah koneksi yang dipilih dihapus, **tidak ada** koneksi yang dipilih. Panel tidak memilihkan yang lain.
-- VPS yang ditambahkan dengan panduan: kunci buatan panel dihapus dari Mac, dan dialognya menampilkan perintah untuk menghapus akun di VPS.
-- VPS yang diisi manual: berkas kunci dan barisnya di `authorized_keys` VPS **tidak** dihapus. Hapus sendiri bila tidak dipakai lagi.
+- **VPS lewat SSH** dari versi lama tampil sebagai "Tidak didukung lagi". Koneksi itu tidak pernah dijalankan dan hanya bisa dihapus; LaunchAgent lamanya ikut dihapus. Kunci di `~/.ssh` dan akun di VPS tidak disentuh.
 - Akun atau langganan: akun, password, dan URL langganannya ikut dihapus dari Mac dan tidak bisa dikembalikan.
 - WARP: menghapus berarti mencopot aplikasi Cloudflare dari Mac; lihat "Pasang dan hapus WARP" di bawah.
 
@@ -63,7 +73,12 @@ Pilih **Tambah koneksi**, jenis **Akun atau langganan**, lalu tempel salah satu:
 
 Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi **satu koneksi**, berapa pun servernya. Bila paket `mihomo` belum ada, koneksinya tetap tersimpan dan **Rincian** menawarkan pemasangannya.
 
-**Memilih server.** Di **Rincian** ada daftar server dengan jenis, alamat tersamar, dan jedanya. **Otomatis** memakai yang tercepat dan pindah sendiri bila server itu mati; **Pilih** mengunci satu server. **Uji jeda semua** mengukur ulang. Mengganti server hanya memutus sambungan lewat koneksi itu.
+**Server di dalam koneksi.** Satu koneksi bisa berisi beberapa server, dan hanya satu yang dipakai pada satu waktu. Koneksi dengan satu server hanya menampilkan nama, jenis, alamat tersamar, dan jedanya. Bila ada beberapa, **Rincian** menampilkan "Server di koneksi ini":
+
+- **Otomatis** memakai yang tercepat dan pindah sendiri bila server itu mati.
+- **Pakai server ini** mengunci satu server (**Manual**). Panel tidak pindah sendiri; **Kembali ke otomatis** membatalkannya. Mengganti server hanya memutus sambungan lewat koneksi itu.
+- **Uji jeda semua server** mengukur ulang. Pencarian dan saringan jenis muncul bila servernya lebih dari 10.
+- Nama server bisa diganti. Pada akun yang ditempel, server juga bisa ditambah (hanya disimpan bila menjawab) atau dihapus. Daftar server langganan diatur penyedianya, jadi hanya namanya yang bisa diubah.
 
 **Langganan.** **Perbarui langganan** mengunduh daftar terbaru; panel tidak memperbaruinya sendiri. Daftar lama tetap dipakai bila unduhan gagal atau isinya kosong. Kuota dan masa berlaku tampil bila penyedia mengirimnya.
 
@@ -76,24 +91,6 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 **Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya.
 
 Penyedia akun bisa melihat situs mana yang Anda tuju. Hanya lalu lintas web (TCP) yang lewat; UDP tidak.
-
-## Menambah VPS sendiri
-
-Pilih **Tambah koneksi**, jenis **VPS saya sendiri**, **Dengan panduan**:
-
-1. **Alamat.** Isi nama, host, dan port SSH. Panel membuat kunci khusus di `~/.ssh/macpanel_proxy_<nama>`; berkas yang sudah ada tidak pernah ditimpa.
-2. **Perintah.** Salin satu perintah yang ditampilkan dan tempel di terminal VPS (bash atau zsh). Perintah itu tidak mengunduh apa pun dan aman dijalankan ulang.
-3. **Hasil.** Tempel baris yang diawali `MACPANEL-PROXY` ke panel. Panel memindai sendiri kunci host VPS; bila sidik jarinya berbeda, tidak ada yang disimpan. Bila cocok, koneksi disimpan, dijalankan, dan diuji.
-
-Penyiapan yang belum selesai tetap tampil di kartu Koneksi dengan tombol **Lanjutkan** dan **Batalkan**. Bila perintahnya sudah dijalankan di VPS, salin perintah pembatalan dari dialog Batalkan sebelum melanjutkan; sesudahnya panel tidak menyimpannya lagi.
-
-**Isi manual** tetap ada untuk akun dan kunci yang sudah Anda siapkan sendiri. Kunci privat harus di `~/.ssh` dengan izin 600 dan tanpa passphrase; hanya `ssh` dan `ssh-keygen` yang membacanya.
-
-Kunci host VPS **dipin**: panel menolak VPS yang sidik jarinya berbeda, dan `ssh` berjalan dengan `StrictHostKeyChecking=yes` serta berkas `known_hosts` khusus.
-
-**Pengaman di VPS.** Perintah itu membuat akun `macpanel-proxy` (tanpa sudo, password, atau shell) dan tabel nftables sendiri yang hanya berlaku untuk akun itu: loopback, alamat VPS sendiri, jaringan pribadi, tailnet, dan metadata cloud ditolak; DNS ke resolver VPS boleh. Firewall lain dan `sshd_config` tidak diubah; bila `AllowUsers` atau pengaturan sshd lain menghalangi, Anda hanya diberi tahu. Tanpa nftables, systemd, atau kunci host ED25519, perintah berhenti sebelum mengubah apa pun. Perintah pembatalannya ada di panduan dan di dialog hapus. Yang tidak dibatasi: IP publik VPS di balik NAT bila host yang Anda isi bukan IP publik itu, dan soket Unix di VPS bagi pemegang berkas kunci.
-
-**Status.** IP keluar, negara, jeda, dan "Akses internal VPS" hanya diukur sesudah tersambung atau saat Anda menekan **Uji**. Waktu putus ditulis "sebelum ..." bila tidak ada yang mengamati saat itu. Bila gagal tersambung, alasannya tampil di koneksi itu.
 
 ## Cloudflare WARP
 
@@ -115,13 +112,45 @@ Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. 
 
 ## Penjaga otomatis
 
-Proxy sistem yang menunjuk ke koneksi mati akan memutus internet di aplikasi yang mengikutinya. Karena itu, saat proxy sistem menyala, sebuah LaunchAgent kecil memeriksa koneksi yang dipilih tiap beberapa detik, apa pun jenisnya. Gangguan beberapa detik diabaikan; penjaga baru bertindak bila koneksi tidak melayani **45 detik berturut-turut**: proxy sistem dimatikan dan pengaturan lama dikembalikan, jadi aplikasi keluar langsung dengan IP rumah.
+Proxy sistem yang menunjuk ke koneksi mati akan memutus internet di aplikasi yang mengikutinya. Karena itu, saat proxy sistem menyala, sebuah LaunchAgent kecil memeriksa koneksi yang dipilih tiap beberapa detik, apa pun jenisnya. Gangguan beberapa detik diabaikan; penjaga baru bertindak bila koneksi tidak melayani **45 detik berturut-turut**: proxy sistem dimatikan dan pengaturan lama dikembalikan, jadi aplikasi keluar langsung dengan IP rumah. Bila Anda tidak mau itu terjadi, nyalakan **Mode ketat**.
 
 Untuk akun atau langganan, "melayani" berarti server yang dipakai menjawab uji kecil lewat koneksi itu, bukan hanya port lokalnya terbuka. Dalam mode Otomatis, server lain dicoba dulu.
 
 Penjaga tetap berjalan, dan begitu koneksi melayani stabil **30 detik** proxy sistem dinyalakan lagi otomatis (paling lama 12 jam, setelah itu nyalakan sendiri dari kartu Status). Nyala ulang otomatis dibatalkan bila Anda mematikan proxy sistem sendiri, memutus WARP saat WARP yang dipilih, atau menghapus koneksi yang dipilih.
 
 Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman. Setelah menyala lagi, kartu Status menampilkan rentang waktu matinya selama 6 jam. Aplikasi yang sudah terbuka selama proxy mati, terutama browser, bisa tetap memakai koneksi langsung: tutup lalu buka lagi aplikasinya. Kejadian tercatat di `~/Library/Logs/macminiops-warp-guard.log` (hanya kejadian, tidak ada baris rutin).
+
+## Mode ketat
+
+Bawaannya mati. Selama menyala, penjaga **tidak** mematikan proxy sistem saat koneksinya mati. Proxy sistem tetap menunjuk ke koneksi itu, jadi aplikasi yang mengikutinya kehilangan internet, bukan keluar dengan IP rumah.
+
+Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungkan lagi**, **Pilih koneksi lain**, atau **Matikan proxy sistem** (aplikasi lalu keluar dengan IP rumah). Peringatannya juga muncul di lonceng. Alamat lokal, jaringan rumah, tailnet, dan `.lab` tetap langsung.
+
+| Kejadian | Yang terjadi |
+|---|---|
+| Koneksi menjawab lagi | Internet kembali sendiri |
+| Mac atau penjaga dimulai ulang | Proxy sistem tetap menyala; lalu lintas ditahan sampai koneksinya siap |
+| Memilih koneksi lain | Proxy sistem diarahkan ke koneksi baru. Bila gagal, tetap ke koneksi lama |
+| Menghapus koneksi yang dipakai | Ditolak sampai proxy sistem dimatikan |
+| Mematikan proxy sistem | Selalu bisa. Mode ketat tetap tersimpan untuk pemakaian berikutnya |
+| Mematikan mode ketat saat menahan | Penjaga segera mematikan proxy sistem; panel bertanya dulu |
+
+**Yang tidak dijaga:** aplikasi yang tidak mengikuti proxy sistem (alat terminal, UDP, aplikasi dengan pengaturan proxy sendiri), dan jaringan yang baru muncul sesudah proxy sistem dinyalakan, misalnya adaptor yang baru dicolok. Menjaga semua aplikasi butuh mode TUN, yang belum ada di panel.
+
+## WebRTC di browser
+
+Panggilan video di browser (WebRTC) bisa memakai UDP langsung, di luar proxy sistem, sehingga situs bisa membaca IP rumah. Bagian **WebRTC** di kartu Perlindungan hanya menampilkan browser yang terpasang. Menutupnya bisa membuat panggilan video gagal atau lebih lambat.
+
+| Browser | Yang bisa dilakukan |
+|---|---|
+| Firefox | Sakelar di panel. Mematikan WebRTC sepenuhnya lewat kebijakan Firefox di akun Anda, tanpa hak administrator. Nilai sebelumnya disimpan dan dikembalikan saat dimatikan. Berlaku setelah Firefox dibuka ulang. |
+| Chrome, Edge | Atur sendiri: pasang ekstensi Google **WebRTC Network Limiter**, lalu pilih **Use my proxy server (if present)** di tiap profil. |
+| Brave | Atur sendiri: `brave://settings/privacy`, **WebRTC IP handling policy**, **Disable non-proxied UDP**. |
+| Safari | Tidak ada pengaturan resmi yang ditemukan. Pakai browser lain untuk situs yang tidak boleh mengetahui IP rumah. |
+
+Panel tidak membuat sakelar untuk Chrome, Edge, dan Brave. Aturan yang wajib diikuti browser itu hanya bisa dipasang lewat profil perangkat dengan hak administrator, dan panel tidak memegangnya.
+
+Ini hanya menutup satu jalur. Situs masih bisa mengenali Anda dari akun yang masuk, cookie, zona waktu, dan ciri browser.
 
 ## DNS terenkripsi
 
@@ -151,19 +180,23 @@ Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak lagi punya kartu 
 
 ```
 lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
+lab warp strict on | off | status       # mode ketat
+lab webrtc status                       # browser terpasang dan yang bisa diatur
+lab webrtc on | off firefox
 lab warp ip                             # IP langsung vs lewat koneksi yang dipilih (disamarkan)
 lab egress status                       # semua koneksi; active: null = tidak ada yang dipilih
-lab egress add tor | ssh | custom ...   # daftarkan koneksi (belum dijalankan)
-lab egress add proxy --id <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
+lab egress add tor | custom ...         # daftarkan koneksi (belum dijalankan)
+lab egress add proxy --name <nama> < akun.yaml                 # akun, URL langganan, atau YAML Clash dari stdin
     [--tls ask|verify|insecure] [--allow-http]               # bawaan ask: berhenti bila akun minta sertifikat tidak diperiksa
 lab egress start | stop | remove | use | test <koneksi>
 lab egress servers | delay | refresh <koneksi>               # daftar server, uji jeda semua, perbarui langganan
+lab egress edit <koneksi> --name=<nama>                      # ganti nama tampil
+lab egress edit <koneksi> --config-stdin < akun.yaml         # ganti isi: diuji dulu, yang lama tetap bila gagal
+lab egress server add <koneksi> < akun.txt                   # tambah server ke akun yang ditempel
+lab egress server rename <koneksi> <server> <nama>
+lab egress server remove <koneksi> <server>
 lab egress pick <koneksi> <kunci|nama server|auto>
 lab egress install-tool tor | custom | proxy   # pasang tor, gost, atau mihomo lewat Homebrew
-lab egress vps prepare <nama> --host <host> [--ssh-port N]   # buat kunci khusus
-lab egress vps script <nama> [--undo] [--lang id|en]         # perintah untuk VPS
-lab egress vps finish <nama> '<baris hasil>'                 # cocokkan, simpan, jalankan, uji
-lab egress vps cancel <nama>                                 # batalkan penyiapan
 lab warp status                         # status gabungan (JSON)
 lab warp connect | disconnect
 lab warp mode proxy                     # proxy | doh | dot; mode terowongan penuh ditolak

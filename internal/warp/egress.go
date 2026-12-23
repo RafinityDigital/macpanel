@@ -6,25 +6,24 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/store"
 )
 
-// Sumber proxy keluar (WARP, Tor, VPS lewat SSH, proxy kustom, akun atau langganan lewat mihomo). Semua tindakan lewat `lab egress` (tanpa sudo, tanpa shell dari string).
+// Sumber proxy keluar (WARP, Tor, proxy kustom, akun atau langganan lewat mihomo). Semua tindakan lewat `lab egress` (tanpa sudo, tanpa shell dari string).
 // Pola validasi sengaja sama dengan cli/labcli/proxysrc.py; keduanya memeriksa (dua lapis).
 var (
 	SourceIDRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,19}$`)
 	hostRE     = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?){0,8}$`)
-	userRE     = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.-]{0,31}$`)
-	fpRE       = regexp.MustCompile(`^SHA256:[A-Za-z0-9+/]{43}$`)
 	credRE     = regexp.MustCompile(`^[\x21-\x7e]{1,128}$`)
 	serverRE   = regexp.MustCompile(`^(?:auto|[0-9a-f]{12})$`)
-	keyPathRE  = regexp.MustCompile(`^/[A-Za-z0-9._/@+-]{1,200}$`)
 )
 
 // EgressKinds dijaga tes agar sama dengan pilihan `lab egress add`.
-var EgressKinds = []string{"tor", "ssh", "custom", "proxy"}
+var EgressKinds = []string{"tor", "custom", "proxy"}
 
 // Batas tempelan akun: sama dengan MAX_PASTE di cli/labcli/mihomo.py. Badan JSON boleh lebih besar karena baris baru dan kutip di-escape.
 const (
@@ -42,19 +41,35 @@ func EgressStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 }
 
 type addIn struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Host        string `json:"host"`
-	User        string `json:"user"`
-	SSHPort     int    `json:"ssh_port"`
-	Key         string `json:"key"`
-	Fingerprint string `json:"fingerprint"`
-	Scheme      string `json:"scheme"`
-	UpPort      int    `json:"up_port"`
-	Password    string `json:"password"`
-	Accounts    string `json:"accounts"`
-	TLS         string `json:"tls"`
-	AllowHTTP   bool   `json:"allow_http"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Kind      string `json:"kind"`
+	Host      string `json:"host"`
+	User      string `json:"user"`
+	Scheme    string `json:"scheme"`
+	UpPort    int    `json:"up_port"`
+	Password  string `json:"password"`
+	Accounts  string `json:"accounts"`
+	TLS       string `json:"tls"`
+	AllowHTTP bool   `json:"allow_http"`
+}
+
+// validName: pemeriksaan kasar sebelum masuk argumen; aturan lengkapnya (bukan tautan, bukan rahasia, belum dipakai) ada di lab.
+func validName(s string) bool {
+	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= 40 && !strings.ContainsFunc(s, unicode.IsControl)
+}
+
+func validScheme(s string) bool { return s == "http" || s == "https" || s == "socks5" }
+
+// tlsArgs: jawaban pengguna soal sertifikat; kosong atau "ask" = lab berhenti dan bertanya.
+func tlsArgs(v string) ([]string, bool) {
+	switch v {
+	case "", "ask":
+		return nil, true
+	case "verify", "insecure":
+		return []string{"--tls", v}, true
+	}
+	return nil, false
 }
 
 // buildAddArgs memvalidasi masukan dan menyusun argumen `lab egress add`. Mengembalikan pesan galat bila tidak sah.
@@ -62,26 +77,20 @@ func buildAddArgs(in addIn) ([]string, string) {
 	if in.ID != "" && !SourceIDRE.MatchString(in.ID) {
 		return nil, "id sumber tidak valid"
 	}
+	if !validName(in.Name) {
+		return nil, "nama harus 1-40 karakter, satu baris, dan bukan tautan atau password"
+	}
 	args := []string{"egress", "add", in.Kind}
 	if in.ID != "" {
 		args = append(args, "--id", in.ID)
 	}
+	if in.Name != "" || in.Kind == "proxy" { // akun tanpa nama: lab mengambilnya dari akun atau langganannya
+		args = append(args, "--name="+in.Name)
+	}
 	switch in.Kind {
 	case "tor":
-	case "ssh":
-		if !hostRE.MatchString(in.Host) || !userRE.MatchString(in.User) || !fpRE.MatchString(in.Fingerprint) || !keyPathRE.MatchString(in.Key) || strings.Contains(in.Key, "..") {
-			return nil, "host, pengguna, sidik jari (SHA256:...), atau jalur kunci tidak valid"
-		}
-		port := in.SSHPort
-		if port == 0 {
-			port = 22
-		}
-		if !validPort(port) {
-			return nil, "port SSH tidak valid"
-		}
-		args = append(args, "--host", in.Host, "--user", in.User, "--ssh-port", strconv.Itoa(port), "--key", in.Key, "--fingerprint", in.Fingerprint)
 	case "custom":
-		if (in.Scheme != "http" && in.Scheme != "https" && in.Scheme != "socks5") || !hostRE.MatchString(in.Host) || !validPort(in.UpPort) {
+		if !validScheme(in.Scheme) || !hostRE.MatchString(in.Host) || !validPort(in.UpPort) {
 			return nil, "skema, host, atau port proxy tidak valid"
 		}
 		args = append(args, "--scheme", in.Scheme, "--host", in.Host, "--up-port", strconv.Itoa(in.UpPort))
@@ -97,18 +106,16 @@ func buildAddArgs(in addIn) ([]string, string) {
 		if strings.TrimSpace(in.Accounts) == "" || len(in.Accounts) > maxAccounts {
 			return nil, "tempelan akun kosong atau terlalu besar (maks 1 MB)"
 		}
-		switch in.TLS {
-		case "", "ask":
-		case "verify", "insecure":
-			args = append(args, "--tls", in.TLS)
-		default:
+		tls, ok := tlsArgs(in.TLS)
+		if !ok {
 			return nil, "pilihan sertifikat tidak valid"
 		}
+		args = append(args, tls...)
 		if in.AllowHTTP {
 			args = append(args, "--allow-http")
 		}
 	default:
-		return nil, "jenis sumber harus tor, ssh, custom, atau proxy"
+		return nil, "jenis sumber harus tor, custom, atau proxy"
 	}
 	return args, ""
 }
@@ -190,6 +197,146 @@ func EgressPick(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	res := a.RunLabTimeout([]string{"egress", "pick", id, in.Server}, "", actionTimeout)
 	a.Mu.Unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_pick", id, res)
+}
+
+type editIn struct {
+	Name      *string `json:"name"`
+	Accounts  string  `json:"accounts"`
+	TLS       string  `json:"tls"`
+	AllowHTTP bool    `json:"allow_http"`
+	Scheme    string  `json:"scheme"`
+	Host      string  `json:"host"`
+	UpPort    int     `json:"up_port"`
+	User      string  `json:"user"`
+	Password  string  `json:"password"`
+	NoLogin   bool    `json:"no_login"`
+}
+
+// buildEditArgs: isian kosong berarti tidak diubah. Mengembalikan (argumen, stdin, pesan galat).
+func buildEditArgs(id string, in editIn) ([]string, string, string) {
+	args, stdin := []string{"egress", "edit", id}, ""
+	if in.Name != nil {
+		if !validName(*in.Name) {
+			return nil, "", "nama harus 1-40 karakter, satu baris, dan bukan tautan atau password"
+		}
+		args = append(args, "--name="+*in.Name)
+	}
+	custom := in.Scheme != "" || in.Host != "" || in.UpPort != 0 || in.User != "" || in.NoLogin
+	if in.Accounts != "" {
+		if custom || strings.TrimSpace(in.Accounts) == "" || len(in.Accounts) > maxAccounts {
+			return nil, "", "tempelan akun kosong atau terlalu besar (maks 1 MB)"
+		}
+		tls, ok := tlsArgs(in.TLS)
+		if !ok {
+			return nil, "", "pilihan sertifikat tidak valid"
+		}
+		args = append(append(args, "--config-stdin"), tls...)
+		if in.AllowHTTP {
+			args = append(args, "--allow-http")
+		}
+		stdin = in.Accounts
+	}
+	if custom {
+		if !validScheme(in.Scheme) || !hostRE.MatchString(in.Host) || !validPort(in.UpPort) {
+			return nil, "", "skema, host, atau port proxy tidak valid"
+		}
+		args = append(args, "--scheme", in.Scheme, "--host", in.Host, "--up-port", strconv.Itoa(in.UpPort))
+		if in.User != "" {
+			if in.NoLogin || !credRE.MatchString(in.User) || !credRE.MatchString(in.Password) {
+				return nil, "", "login proxy tidak valid (tanpa spasi atau karakter kendali, maks 128)"
+			}
+			args = append(args, "--user="+in.User)
+			stdin = in.Password + "\n"
+		} else if in.NoLogin {
+			args = append(args, "--no-login")
+		}
+	}
+	if in.Password != "" && in.User == "" {
+		return nil, "", "password diberikan tanpa user"
+	}
+	if len(args) == 3 {
+		return nil, "", "tidak ada perubahan yang dikirim"
+	}
+	return args, stdin, ""
+}
+
+// EgressEdit mengganti nama atau isi koneksi. Rahasia hanya lewat stdin dan tidak pernah dikirim balik; lab menguji isi baru sebelum menukarnya.
+func EgressEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in editIn
+	if !core.DecodeJSONLimit(w, r, &in, maxAddBody) {
+		return
+	}
+	id := r.PathValue("id")
+	if !SourceIDRE.MatchString(id) {
+		core.WriteError(w, 400, "sumber atau aksi tidak valid")
+		return
+	}
+	args, stdin, msg := buildEditArgs(id, in)
+	if msg != "" {
+		core.WriteError(w, 400, msg)
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	a.Mu.Lock()
+	res := a.RunLabTimeout(args, stdin, actionTimeout)
+	a.Mu.Unlock()
+	res.Out = hideLines(res.Out, stdin)
+	if in.Password != "" {
+		res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
+	}
+	a.Record(w, ss, a.ClientIP(r), "egress_edit", id, res)
+}
+
+// EgressServerEdit menambah, mengganti nama, atau menghapus satu server di dalam koneksi akun.
+func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct {
+		Op       string `json:"op"`
+		Server   string `json:"server"`
+		Name     string `json:"name"`
+		Accounts string `json:"accounts"`
+		TLS      string `json:"tls"`
+	}
+	if !core.DecodeJSONLimit(w, r, &in, maxAddBody) {
+		return
+	}
+	id := r.PathValue("id")
+	known := in.Op == "add" || (in.Server != "auto" && serverRE.MatchString(in.Server) && (in.Op == "rename" || in.Op == "remove"))
+	if !SourceIDRE.MatchString(id) || !known {
+		core.WriteError(w, 400, "sumber atau server tidak valid")
+		return
+	}
+	args, stdin := []string{"egress", "server", in.Op, id}, ""
+	switch in.Op {
+	case "add":
+		if strings.TrimSpace(in.Accounts) == "" || len(in.Accounts) > maxAccounts {
+			core.WriteError(w, 400, "tempelan akun kosong atau terlalu besar (maks 1 MB)")
+			return
+		}
+		tls, ok := tlsArgs(in.TLS)
+		if !ok {
+			core.WriteError(w, 400, "pilihan sertifikat tidak valid")
+			return
+		}
+		args, stdin = append(args, tls...), in.Accounts
+	case "rename":
+		if !validName(in.Name) {
+			core.WriteError(w, 400, "nama harus 1-40 karakter, satu baris, dan bukan tautan atau password")
+			return
+		}
+		args = append(args, "--", in.Server, in.Name) // "--": nama boleh diawali tanda minus
+	default:
+		args = append(args, in.Server)
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	a.Mu.Lock()
+	res := a.RunLabTimeout(args, stdin, actionTimeout)
+	a.Mu.Unlock()
+	res.Out = hideLines(res.Out, stdin)
+	a.Record(w, ss, a.ClientIP(r), "egress_server_"+in.Op, id, res)
 }
 
 // EgressAction menjalankan start|stop|remove|use|refresh|test|delay untuk satu sumber (WARP hanya untuk use dan test).

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { liveState, type EgressSource } from "./egressModel";
-import { asksInsecure, bySpeed, isPlainHttp, typeList, type ProxyServer } from "./serverModel";
+import { asksInsecure, bySpeed, isPlainHttp, suggestName, typeList, type ProxyServer } from "./serverModel";
 
 const sv = (key: string, o: Partial<ProxyServer> = {}): ProxyServer => ({ key, name: key, type: "trojan", host: "***.example.com", ms: null, ok: null, insecure: "", plain: false, blocked: false, ...o });
 
@@ -33,4 +33,13 @@ describe("serverModel", () => {
     expect(liveState(s({ alive: false, running: false }))).toBe("stopped");
     expect(liveState(s({ installed: false }))).toBe("missing");
   });
+});
+
+it("nama diusulkan dari akun; hash, URL langganan, dan isi rusak tidak dijadikan nama", () => {
+  const vmess = `vmess://${btoa(JSON.stringify({ ps: "SG VMess", add: "a.example" }))}`;
+  expect(suggestName("trojan://pw@a.example:443?sni=x#SG%2001")).toBe("SG 01");
+  expect(suggestName("trojan://pw@a.example:443#SG\nvless://u@b.example:443#ID")).toBe("SG +1");
+  expect(suggestName(vmess)).toBe("SG VMess");
+  expect(suggestName('proxies:\n  - {name: "JP 1", type: ss, server: a.example}\n  - name: JP 2\n    server: b.example')).toBe("JP 1 +1");
+  for (const s of ["", "trojan://pw@a.example:443", "trojan://pw@a.example:443#21b8603d", "https://sub.example/x?token=abc", "vmess://!!", "trojan://pw@a.example:443#%E0%A4%A"]) expect(suggestName(s), s).toBe("");
 });

@@ -124,7 +124,6 @@ var routeVals = map[string]map[string]string{
 	"/api/sites/{name}/deploy":                     {},
 	"/api/exposure/allow":                          {"entry": `"foo:9999"`},
 	"/api/exposure/revoke":                         {"entry": `"foo:9999"`},
-	"/api/egress-vps/{id}/finish":                  {"result": `"MACPANEL-PROXY v1 user=macpanel-proxy port=22 hostkey=SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"`},
 	"/api/egress/{id}/pick":                        {"server": `"auto"`},
 	"/api/packages/autoremove":                     {"confirm": `"autoremove"`, "expect": `"abcdef012345"`},
 }

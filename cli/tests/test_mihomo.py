@@ -23,7 +23,7 @@ SECRETS = (PW, UUID, "TokenRahasia42", "sub.penyedia", "sg1.penyedia", "sg2.peny
 @pytest.fixture()
 def env(monkeypatch):
     """mihomo tiruan: `box` mencatat konfigurasi yang dimuat dan panggilan kendali."""
-    box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, fail_load=False, fetched=[], body="", usage={}, ips={})
+    box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, answers=None, fail_load=False, fetched=[], body="", usage={}, ips={})
 
     def test(cfg):
         return box.bad(cfg) if box.bad else None
@@ -46,11 +46,15 @@ def env(monkeypatch):
             px[p["name"]] = {"history": [] if ms is None else [{"time": "2026-12-22T10:00:00.123456+07:00", "delay": ms}]}
         return {"pid": 1 if box.up else None, "ports": {x["port"] for x in cfg["listeners"]} if box.ports is None else box.ports, "proxies": px}
 
+    def sweep(sid, only_current=False):
+        """box.answers: alamat server yang menjawab; None = tidak ada satu pun."""
+        return {p["name"].split("|")[1]: 50 for p in box.loaded[-1]["proxies"] if p["name"].startswith(sid + "|") and p["server"] in (box.answers or ())}
+
     def fetch(url, allow_http=False):
         box.fetched.append((url, allow_http))
         if isinstance(box.body, Exception):
             raise box.body
-        return box.body, box.usage
+        return box.body, dict(box.usage)
 
     monkeypatch.setattr(M, "_test", test)
     monkeypatch.setattr(M, "_load", load)
@@ -59,7 +63,7 @@ def env(monkeypatch):
     monkeypatch.setattr(M, "listening", lambda pid: snapshot()["ports"])
     monkeypatch.setattr(M, "agent_stop", lambda: setattr(box, "up", False))
     monkeypatch.setattr(M, "agent_start", lambda: None)
-    monkeypatch.setattr(M, "sweep", lambda sid, only_current=False: {})
+    monkeypatch.setattr(M, "sweep", sweep)
     monkeypatch.setattr(M, "diagnose", lambda sid, port, run=None: "timeout")
     monkeypatch.setattr(M.os, "access", lambda *a: True)
     monkeypatch.setattr(M.time, "sleep", lambda s: None)
@@ -308,7 +312,7 @@ def test_state_and_reasons(env):
     assert (st["up"], st["ms"], st["key"]) == (True, None, k["SG"])  # belum diuji bukan berarti gagal
     env.delays = {k["SG"]: 120}
     d = P.status()["sources"][0]
-    assert d["alive"] and d["server"] == {"name": "SG", "type": "trojan", "ms": 120, "at": 1797908400} and d["why"] == ""
+    assert d["alive"] and d["server"] == {"name": "SG", "type": "trojan", "host": "***.penyedia.example", "ms": 120, "at": 1797908400} and d["why"] == ""
     env.delays = {k["SG"]: 0}
     assert M.explain("xx", rec()) == M.WHY_TEXT["all_down"]
     st = M.state("xx", rec())
@@ -420,9 +424,9 @@ def test_input_rules(env):
         with pytest.raises(P.SourceError, match=why):
             M.add(sid, body)
     M.add(None, TJ)
-    assert set(P.load()["sources"]) == {"proxy"}
+    assert rec("sg")["label"] == "SG"
     with pytest.raises(P.SourceError, match="sudah ada"):
-        M.add("proxy", TJ)
+        M.add("sg", TJ)
     P.add_source("tor", "tor", {})
     for f in (M.servers, M.refresh, M.delay, lambda s: M.pick(s, "auto")):
         with pytest.raises(P.SourceError, match="tidak punya daftar server"):
@@ -479,3 +483,212 @@ def test_lock_is_released(env):
                 pass
     with M.lock(tries=1):
         assert os.path.exists(P.DIR / "mihomo.lock")
+
+
+# ---- nama saat menambah
+
+
+HASH = "21b8603d"
+
+
+def names(sid="xx"):
+    return [s["name"] for s in M.servers(sid)["servers"]]
+
+
+def test_default_names_come_from_the_account_never_a_hash_or_the_word_proxy(env):
+    M.add(None, f"trojan://{PW}@sg1.penyedia.example:443#{HASH}")
+    (sid,) = P.load()["sources"]
+    assert rec(sid)["label"] == "Trojan ***.penyedia.example" and sid == "trojan-penyedia" and names(sid) == ["Trojan ***.penyedia.example"]
+    M.add(None, f"{TJ}\n{VL}")
+    assert rec("sg-1")["label"] == "SG +1"
+    M.add(None, TJ, name="Kantor Jakarta")
+    M.add("lama", TJ)
+    assert rec("kantor-jakarta")["label"] == "Kantor Jakarta" and "label" not in rec("lama")
+    M.add("dari-panel", TJ, name="")
+    assert rec("dari-panel")["label"] == "SG"
+
+
+@pytest.mark.parametrize("title,want", [("Penyedia SG", "Penyedia SG"), ("", "***.penyedia.example"), ("TokenRahasia42", "***.penyedia.example"), ("https://x", "***.penyedia.example")])
+def test_a_subscription_is_named_by_its_provider_without_leaking_the_url(env, title, want):
+    env.body, env.usage = TJ, {"title": title} if title else {}
+    M.add(None, URL)
+    (s,) = P.load()["sources"].values()
+    assert s["label"] == want and "title" not in s["usage"]
+
+
+def test_titles_from_headers():
+    f = subfetch.title_of
+    assert f({"Profile-Title": "base64:U0cgQ2VwYXQ="}) == "SG Cepat" and f({"Profile-Title": "SG"}) == "SG" and f({"Profile-Title": "base64:!!"}) == ""
+    assert f({"Content-Disposition": "attachment; filename*=UTF-8''Paket%20SG.yaml"}) == "Paket SG" and f({"Content-Disposition": 'attachment; filename="a.txt"'}) == "a" and f({}) == ""
+
+
+@pytest.mark.parametrize(
+    "name,shown", [(HASH, True), ("a1b2c3d4-0000-4000-8000-1234567890ab", True), (HASH + " (2)", True), ("SG 01", False), ("2026-12-31", False), ("facade", False), ("Singapore", False)]
+)
+def test_hash_like_server_names_are_replaced(name, shown):
+    srv = {"key": "k", "name": name, "proxy": {"type": "vless", "server": "1.2.3.4"}}
+    assert A.server_name(srv) == ("VLESS 1.2.*.*" if shown else name)
+    assert A.server_name(srv, {"k": "Rumah"}) == "Rumah"
+
+
+# ---- mengubah koneksi
+
+
+@pytest.fixture()
+def running(env):
+    """Koneksi `xx` (server SG) sedang berjalan dan dipilih."""
+    M.add("xx", TJ, name="Akun saya")
+    M.start("xx")
+    P.save({**P.load(), "active": "xx"})
+    return env
+
+
+NEW = "trojan://Sandi-Pengganti@baru.example:443#Baru"
+
+
+def test_replacing_keeps_id_port_and_choice(running):
+    port, n = rec()["port"], len(running.loaded)
+    running.answers = {"baru.example"}
+    out = M.replace("xx", NEW)
+    assert out[0] == "OK: pengaturan koneksi diganti" and names() == ["Baru"]
+    assert rec()["port"] == port and rec()["label"] == "Akun saya" and rec()["enabled"] and P.active_id() == "xx"
+    for cfg in running.loaded[n:]:  # tidak pernah ada saat port yang dipakai proxy sistem hilang
+        assert port in {x["port"] for x in cfg["listeners"]}
+    assert PW not in M.secret_path("xx").read_text() + M.cfg_path().read_text() and not M.secret_path(P.TRIAL).exists() and P.TRIAL not in M.cfg_path().read_text()
+
+
+@pytest.mark.parametrize("answers", [None, {"sg1.penyedia.example"}])
+def test_a_replacement_that_does_not_answer_is_rolled_back(running, answers, err_code):
+    before = (P.REG.read_text(), M.secret_path("xx").read_text(), M.cfg_path().read_text())
+    running.answers = answers
+    with pytest.raises(P.SourceError) as e:
+        M.replace("xx", NEW)
+    code, args = err_code(str(e.value))
+    assert code == "err.vps.edit_kept" and err_code(args["reason"])[0] == "err.px.why_timeout" and "Sandi" not in str(e.value)
+    assert (P.REG.read_text(), M.secret_path("xx").read_text(), M.cfg_path().read_text()) == before
+    assert json.loads(before[2]) == running.loaded[-1], "mihomo kembali memuat konfigurasi lama"
+    assert not any("Sandi-Pengganti" in f.read_text() for f in P.DIR.rglob("*") if f.is_file())
+
+
+def test_failure_while_swapping_puts_the_old_one_back(running, monkeypatch):
+    before = (P.REG.read_text(), M.secret_path("xx").read_text(), M.cfg_path().read_text())
+    running.answers = {"baru.example"}
+    real = M._load
+
+    def load(text):
+        c = json.loads(text)
+        if P.TRIAL not in text and any(p["server"] == "baru.example" for p in c["proxies"]):
+            raise P.SourceError(M.REFUSED)
+        real(text)
+
+    monkeypatch.setattr(M, "_load", load)
+    with pytest.raises(P.SourceError):
+        M.replace("xx", NEW)
+    assert (P.REG.read_text(), M.secret_path("xx").read_text(), M.cfg_path().read_text()) == before
+
+
+def test_editing_a_stopped_connection_leaves_it_stopped(env):
+    M.add("xx", TJ)
+    env.answers = {"baru.example"}
+    M.replace("xx", NEW)
+    assert names() == ["Baru"] and rec()["enabled"] is False and not env.up
+
+
+def test_replacing_with_unverified_certificates_still_asks(running, err_code):
+    with pytest.raises(P.SourceError) as e:
+        M.replace("xx", "trojan://p@baru.example:443?allowInsecure=1#B")
+    assert err_code(str(e.value))[0] == "err.px.asks_insecure" and names() == ["SG"]
+
+
+def test_adding_and_removing_servers(running, err_code):
+    running.answers = {"sg1.penyedia.example", "sg2.penyedia.example"}
+    assert M.server_add("xx", VL)[0] == "OK: 1 server ditambahkan" and names() == ["SG", "VL"] and rec()["count"] == 2
+    for fn, code in [
+        (lambda: M.server_add("xx", VL), "server_exists"),
+        (lambda: M.server_add("xx", URL), "links_only"),
+        (lambda: M.server_remove("xx", "tidak-ada"), "server_gone"),
+    ]:
+        with pytest.raises(P.SourceError) as e:
+            fn()
+        assert err_code(str(e.value))[0] == f"err.px.{code}"
+    M.pick("xx", "SG")
+    running.answers = set()
+    with pytest.raises(P.SourceError, match="pengaturan lama tetap dipakai"):
+        M.server_remove("xx", "SG")  # yang sedang dipakai; sisanya tidak menjawab
+    assert names() == ["SG", "VL"]
+    M.server_remove("xx", "VL")  # tidak dipakai: tidak perlu diuji
+    assert names() == ["SG"]
+    with pytest.raises(P.SourceError) as e:
+        M.server_remove("xx", "SG")
+    assert err_code(str(e.value))[0] == "err.px.last_server"
+
+
+def test_removing_the_picked_server_returns_to_automatic(running):
+    running.answers = {"sg1.penyedia.example", "sg2.penyedia.example"}
+    M.server_add("xx", VL)
+    M.pick("xx", "SG")
+    M.server_remove("xx", "SG")
+    assert rec()["pick"] == "auto" and names() == ["VL"] and PW not in M.cfg_path().read_text()
+
+
+def test_a_dead_new_server_is_not_added(running):
+    running.answers = {"sg1.penyedia.example"}
+    with pytest.raises(P.SourceError):
+        M.server_add("xx", VL)
+    assert names() == ["SG"]
+
+
+def test_certificate_consent_is_per_question(env):
+    a, b = "trojan://p1@a.example:443?allowInsecure=1#A", "trojan://p2@b.example:443?allowInsecure=1#B"
+    env.answers = {"a.example", "b.example"}
+    M.add("xx", a, tls="verify")
+    M.start("xx")
+    M.server_add("xx", b, tls="insecure")
+    got = {p["server"]: p.get("skip-cert-verify") for p in env.loaded[-1]["proxies"]}
+    assert got == {"a.example": None, "b.example": True}
+    assert {s["name"]: s["insecure"] for s in M.servers("xx")["servers"]} == {"A": "refused", "B": "allowed"}
+
+
+def test_server_names_survive_a_refresh_and_reject_secrets(env, err_code):
+    env.body = f"{TJ}\n{VL}"
+    M.add("xx", URL)
+    M.server_rename("xx", "SG", "Singapura 1")
+    M.refresh("xx")
+    assert names() == ["Singapura 1", "VL"] and M.pick("xx", "Singapura 1") == "Singapura 1"
+    for bad, code in [(PW, "err.vps.name_secret"), ("sg1.penyedia.example", "err.vps.name_secret"), ("vl", "err.px.server_name_taken"), ("a\nb", "err.vps.name_rule")]:
+        with pytest.raises(P.SourceError) as e:
+            M.server_rename("xx", "Singapura 1", bad)
+        assert err_code(str(e.value))[0] == code
+    for fn in (lambda: M.server_add("xx", TJ), lambda: M.server_remove("xx", "VL")):
+        with pytest.raises(P.SourceError) as e:
+            fn()
+        assert err_code(str(e.value))[0] == "err.px.sub_locked"
+    M.server_rename("xx", "Singapura 1", "")
+    assert names() == ["SG", "VL"]
+
+
+def test_edit_commands_print_no_secrets(running, monkeypatch, capsys):
+    running.answers = {"baru.example", "sg2.penyedia.example"}
+    shown = ""
+    for argv, stdin in [
+        (("edit", "xx", "--name=Akun rumah"), ""),
+        (("edit", "xx", f"--name={PW}"), ""),
+        (("edit", "xx", "--config-stdin", "--name=Akun baru"), NEW),
+        (("server", "add", "xx"), VL),
+        (("server", "add", "xx"), TJ),
+        (("server", "rename", "xx", "--", "VL", "-Dua"), ""),
+        (("server", "remove", "xx", "Baru"), ""),
+        (("servers", "xx"), ""),
+        (("status",), ""),
+    ]:
+        shown += cli(monkeypatch, capsys, *argv, stdin=stdin)[1]
+    assert names() == ["-Dua"] and rec()["label"] == "Akun baru" and "nama tidak boleh memuat" in shown
+    shown += P.REG.read_text()
+    for s in (*SECRETS, "Sandi-Pengganti", "baru.example"):
+        assert s not in shown, s
+
+
+def test_an_interrupted_trial_leaves_no_secret_behind(env):
+    M.save_doc(P.TRIAL, {"servers": []})
+    M.add("xx", TJ)
+    assert not M.secret_path(P.TRIAL).exists()

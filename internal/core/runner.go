@@ -83,11 +83,6 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 
 // runLab: onTick (opsional) dipanggil tiap 2 detik dengan keluaran sementara (sudah disamarkan) selama perintah berjalan.
 func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
-	return a.execLab(args, stdin, timeout, onTick, Scrub)
-}
-
-// execLab: clean menyaring keluaran sebelum keluar dari fungsi ini (Scrub untuk semua perintah kecuali LabPublicJSON).
-func (a *App) execLab(args []string, stdin string, timeout time.Duration, onTick func(string), clean func(string) string) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, a.LabBin, args...)
@@ -113,14 +108,14 @@ func (a *App) execLab(args []string, stdin string, timeout time.Duration, onTick
 				case <-tk.C:
 					if cur := buf.String(); len(cur) != seen {
 						seen = len(cur)
-						onTick(clean(cur))
+						onTick(Scrub(cur))
 					}
 				}
 			}
 		}()
 	}
 	err := cmd.Run()
-	res := Result{Out: clean(buf.String())}
+	res := Result{Out: Scrub(buf.String())}
 	var ee *exec.ExitError
 	switch {
 	case ctx.Err() == context.DeadlineExceeded:
@@ -308,18 +303,6 @@ func (a *App) LabSecret(w http.ResponseWriter, args []string, pw string) (map[st
 		return nil, false
 	}
 	return out, true
-}
-
-// LabPublicJSON seperti LabJSON tetapi TANPA Scrub: hanya untuk perintah yang keluarannya memang untuk ditampilkan utuh dan tidak memuat rahasia.
-// Scrub merusak kunci publik dan sidik jari (deretan 40+ karakter). Bila gagal, keluaran mentah tidak dikirim, hanya msg.
-func LabPublicJSON(a *App, w http.ResponseWriter, args []string, timeout time.Duration, msg string) {
-	res := a.execLab(args, "", timeout, nil, func(s string) string { return s })
-	var raw map[string]any
-	if res.Code != 0 || !ParseLabJSON(res.Out, &raw) {
-		WriteError(w, 502, msg)
-		return
-	}
-	WriteJSON(w, 200, raw)
 }
 
 func LabJSON(a *App, w http.ResponseWriter, args []string, timeout time.Duration, msg string) {

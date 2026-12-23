@@ -44,7 +44,6 @@ export type GetPath =
   | "/api/doh"
   | "/api/domain"
   | "/api/egress"
-  | `/api/egress-vps/${string}`
   | `/api/egress/${string}/servers`
   | "/api/exposure"
   | "/api/firewall"
@@ -109,6 +108,7 @@ export type GetPath =
   | "/api/users"
   | "/api/warp"
   | "/api/warp/apps"
+  | "/api/webrtc"
   | "/healthz";
 
 export type PostPath =
@@ -181,12 +181,11 @@ export type PostPath =
   | "/api/domain/finish"
   | "/api/domain/rollback"
   | "/api/domain/set"
-  | "/api/egress-vps"
-  | `/api/egress-vps/${string}/cancel`
-  | `/api/egress-vps/${string}/finish`
   | "/api/egress/install-tool"
   | "/api/egress/sources"
+  | `/api/egress/${string}/edit`
   | `/api/egress/${string}/pick`
+  | `/api/egress/${string}/servers`
   | `/api/egress/${string}/${string}`
   | "/api/exposure/allow"
   | "/api/exposure/revoke"
@@ -262,8 +261,10 @@ export type PostPath =
   | "/api/warp/install"
   | "/api/warp/ip"
   | "/api/warp/mode"
+  | "/api/warp/strict"
   | "/api/warp/sysproxy"
-  | "/api/warp/uninstall";
+  | "/api/warp/uninstall"
+  | "/api/webrtc/firefox";
 
 /** Path GET dengan query string opsional (mis. ?limit=25). */
 export type GetUrl = GetPath | `${GetPath}?${string}`;

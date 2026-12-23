@@ -1,23 +1,24 @@
 import { useState } from "react";
-import { ChevronDown, Download, FlaskConical, Play, Plug, Plus, Route, Square, Trash2, Unplug } from "lucide-react";
+import { ChevronDown, Download, FlaskConical, Pencil, Play, Plug, Plus, Route, Square, Trash2, Unplug } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, sentence, type Tone } from "../../ui";
 import AddConnection from "./AddConnection";
-import CancelSetup from "./CancelSetup";
-import { UndoCommand } from "./CopyBlock";
+import EditConnection from "./EditConnection";
 import ServerPicker from "./ServerPicker";
 import SourceFacts from "./SourceFacts";
 import WarpDetail from "./WarpDetail";
-import { liveState, type EgressSource, type EgressStatus, type EgressTest, type VpsPending } from "./egressModel";
+import { liveState, showsHomeIp, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
 import { phase, PHASE_TONE, type WarpStatus } from "./model";
-import { carriesProxy, choice, isReady, needsAttention, proxyView, sourceName } from "./proxyModel";
-import { typeLabel, typeList } from "./serverModel";
+import { carriesProxy, isReady, needsAttention, proxyView, rowState, sourceName } from "./proxyModel";
+import { typeList } from "./serverModel";
 import { useAct } from "./useAct";
 
-// Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, ChevronDown = buka rincian.
+// Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, Pencil = ubah, ChevronDown = buka rincian.
 
 const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute", missing: "bad", failing: "bad" } as const;
+
+const ROW_TONE = { old: "mute", exposed: "warn", used: "ok", chosen: "info", ready: "mute" } as const;
 
 /** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
 export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: EgressStatus; reload: () => Promise<unknown> }) {
@@ -25,23 +26,25 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
   const { busy, note, setNote, act } = useAct(reload);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [test, setTest] = useState<EgressTest | null>(null);
-  const [adding, setAdding] = useState<{ resume: VpsPending | null } | null>(null);
-  const [cancel, setCancel] = useState<VpsPending | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [edit, setEdit] = useState<EgressSource | null>(null);
   const [blocked, setBlocked] = useState<EgressSource | null>(null);
   const [blockedErr, setBlockedErr] = useState("");
   const [del, setDel] = useState<EgressSource | null>(null);
   const [pw, setPw] = useState("");
   const v = proxyView(w, e);
-  const pending = e.pending ?? [];
 
   const describe = (s: EgressSource) => {
     if (s.kind === "warp") return t("egress.d.warp");
     if (s.kind === "tor") return t("egress.d.tor");
+    if (s.kind === "old") return t("proxy.old.d");
+    if (s.kind === "proxy" && s.count === 1 && s.server) return t("proxy.d.one", { type: typeList(s.types), host: s.server.host ?? "" });
     if (s.kind === "proxy") return t(s.mode === "sub" ? "proxy.d.sub" : "proxy.d.links", { n: s.count ?? 0, types: typeList(s.types) });
-    if (s.kind === "ssh") return t("egress.d.ssh", { user: s.user ?? "", host: s.host ?? "", port: s.ssh_port ?? 22 });
     return t(s.login ? "egress.d.customLogin" : "egress.d.custom", { scheme: s.scheme ?? "", host: s.host ?? "", port: s.up_port ?? 0 });
   };
   const state = (s: EgressSource): { tone: Tone; text: string } => {
+    const r = rowState(s, w, v);
+    if (r !== "live") return { tone: ROW_TONE[r], text: t(`proxy.row.${r}`) };
     if (s.kind === "warp") return { tone: PHASE_TONE[phase(w)], text: t(`warp.phase.${phase(w)}`) };
     const st = liveState(s);
     return { tone: TONE[st], text: t(`egress.state.${st}`) };
@@ -74,7 +77,9 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
     const warp = s.kind === "warp";
     const ph = warp ? phase(w) : null;
     const ready = isReady(s, w);
-    const pick = choice(s, v);
+    const chosen = s.id === v.chosen?.id;
+    const old = s.kind === "old";
+    const lock = !chosen && !ready && !old;
     const live = state(s);
     const shown = open[s.id] ?? needsAttention(s, w, e);
     const box = `px-d-${s.id}`;
@@ -85,32 +90,43 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
           <div className="px-conn-id">
             <div className="row">
               <strong>{name}</strong>
-              {pick && <Chip tone={pick === "used" && ready ? "ok" : "mute"}>{t(`egress.state.${pick}`)}</Chip>}
-              {!(pick === "used" && ready) && <Chip tone={live.tone} busy={ph === "connecting"}>{live.text}</Chip>}
+              <Chip tone={live.tone} busy={ph === "connecting"}>{live.text}</Chip>
             </div>
             <p className="small muted">{describe(s)}</p>
             {st === "starting" && <p className="small">{t("egress.starting", { pct: s.progress ?? 0 })}</p>}
-            {st === "failing" && <p className="small vps-why">{sentence(t(`err.${s.kind === "proxy" ? "px" : "vps"}.why_${s.why}`))}{s.why_first && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
-            {s.kind === "proxy" && st === "ready" && s.server && <p className="small">{t(s.server.ms ? "proxy.via" : "proxy.viaUntested", { name: s.server.name, type: typeLabel(s.server.type), ms: s.server.ms ?? 0 })}</p>}
+            {st === "failing" && <p className="small px-why">{sentence(t(`err.px.why_${s.why}`))}{s.why_first && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
+            {s.kind === "proxy" && st === "ready" && s.server && (s.count ?? 0) > 1 && <p className="small">{t(s.server.ms ? "proxy.via" : "proxy.viaUntested", { name: s.server.name, ms: s.server.ms ?? 0 })}</p>}
+            {ready && showsHomeIp(s) && <p className="small">{t("proxy.exposed.row")}</p>}
+            {chosen && !["used", "chosen"].includes(rowState(s, w, v)) && <p className="small">{t(v.on ? "proxy.chosenOn" : "proxy.chosenOff")}</p>}
+            {old && <p className="small">{t("proxy.old.why")}</p>}
           </div>
           <div className="row px-conn-act">
-            {!pick && (
-              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
+            {!chosen && !old && (
+              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} aria-describedby={lock ? `px-l-${s.id}` : undefined} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
                 {t("proxy.pick")}
               </button>
             )}
-            <button type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={box} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
-              {t("proxy.detail")}
-              <ChevronDown size={16} aria-hidden="true" />
-            </button>
+            {old && (
+              <button type="button" className="btn btn-sm btn-danger-ghost" disabled={!!busy} aria-label={t("proxy.removeAria", { name })} onClick={() => remove(s)}>
+                <Trash2 size={16} aria-hidden="true" />
+                {t("proxy.remove")}
+              </button>
+            )}
+            {!old && (
+              <button type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={box} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
+                {t("proxy.detail")}
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            )}
+            {lock && <p id={`px-l-${s.id}`} className="small muted px-lock">{t("proxy.pickHint")}</p>}
           </div>
         </div>
-        {shown && (
+        {shown && !old && (
           <div id={box} className="px-detail stack">
             {st === "missing" && <p className="small">{t(`egress.missing.${s.kind}`)}</p>}
             <div className="row">
               {warp && ph !== "notinstalled" && ph !== "unregistered" && (
-                <button type="button" className="btn btn-sm" disabled={!!busy || (!connected && ph === "unsafe")} onClick={() => void run(s, "conn", () => post(connected ? "/api/warp/disconnect" : "/api/warp/connect", {}), t(!connected ? "warp.connected" : pick === "used" ? "warp.disconnectedUsed" : "warp.disconnected"))}>
+                <button type="button" className="btn btn-sm" disabled={!!busy || (!connected && ph === "unsafe")} onClick={() => void run(s, "conn", () => post(connected ? "/api/warp/disconnect" : "/api/warp/connect", {}), t(!connected ? "warp.connected" : chosen && v.on ? (w.sysproxy.strict ? "warp.disconnectedStrict" : "warp.disconnectedUsed") : "warp.disconnected"))}>
                   {connected ? <Unplug size={16} aria-hidden="true" /> : <Plug size={16} aria-hidden="true" />}
                   {busy === `conn-${s.id}` ? t("common.processing") : t(connected ? "warp.disconnect" : "warp.connect")}
                 </button>
@@ -131,6 +147,12 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
                 <FlaskConical size={16} aria-hidden="true" />
                 {busy === `test-${s.id}` ? t("warp.ip.checking") : t("egress.test")}
               </button>
+              {!warp && (
+                <button type="button" className="btn btn-sm" disabled={!!busy} aria-label={t("proxy.editAria", { name })} onClick={() => setEdit(s)}>
+                  <Pencil size={16} aria-hidden="true" />
+                  {t("proxy.edit")}
+                </button>
+              )}
               <button type="button" className="btn btn-sm btn-danger-ghost" disabled={!!busy} aria-label={t("proxy.removeAria", { name })} onClick={() => remove(s)}>
                 <Trash2 size={16} aria-hidden="true" />
                 {t("proxy.remove")}
@@ -138,12 +160,12 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
             </div>
             {test?.id === s.id && (
               <Alert tone={test.different && test.is_tor !== false ? "ok" : "warn"}>
-                {t(test.different ? "egress.test.diff" : "egress.test.same", { id: name, via: test.via, direct: test.direct })}
+                {t(test.different == null ? "proxy.test.unknown" : test.different ? "egress.test.diff" : "egress.test.same", { id: name, via: test.via, direct: test.direct })}
                 {test.is_tor != null && ` ${t(test.is_tor ? "egress.test.isTor" : "egress.test.notTor")}`}
               </Alert>
             )}
             <SourceFacts s={s} />
-            {s.kind === "proxy" && <ServerPicker s={s} busy={busy} run={(key, call, ok) => run(s, key, call, ok)} />}
+            {s.kind === "proxy" && <ServerPicker s={s} busy={busy} reload={reload} run={(key, call, ok) => run(s, key, call, ok)} />}
             {warp && <WarpDetail w={w} busy={busy} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode }))} />}
           </div>
         )}
@@ -152,24 +174,15 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
   };
 
   return (
-    <Card title={<span className="with-icon"><Route size={18} aria-hidden="true" /> {t("egress.title")}</span>}>
+    <Card title={<span className="with-icon" id="px-connections" tabIndex={-1}><Route size={18} aria-hidden="true" /> {t("egress.title")}</span>}>
       <div className="stack">
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
         {e.sources.length > 0 ? <ul className="px-conns">{e.sources.map(row)}</ul> : !adding && <EmptyState kind="start" compact icon={Route} title={t("empty.connections.t")} desc={t("empty.connections.d")} />}
-        {e.sources.some((s) => s.id !== v.chosen?.id && !isReady(s, w)) && <p className="small muted">{t("proxy.pickHint")}</p>}
-
-        {!adding && pending.map((p) => (
-          <div key={p.id} className="row vps-pending">
-            <span className="small">{t("vps.pending", { id: p.id, host: p.host })}</span>
-            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setAdding({ resume: p }); }}>{t("vps.resume")}</button>
-            <button type="button" className="btn btn-sm btn-danger-ghost" disabled={!!busy} aria-label={t("vps.discard.aria", { id: p.id })} onClick={() => setCancel(p)}>{t("vps.cancel")}</button>
-          </div>
-        ))}
         {adding ? (
-          <AddConnection w={w} e={e} resume={adding.resume} reload={reload} onClose={(n) => { setAdding(null); setNote(n ?? null); void reload(); }} />
+          <AddConnection w={w} e={e} reload={reload} onClose={(n) => { setAdding(false); setNote(n ?? null); void reload(); }} />
         ) : (
           <div className="row">
-            <button type="button" className="btn" disabled={!!busy} onClick={() => { setNote(null); setAdding({ resume: null }); }}>
+            <button type="button" className="btn" disabled={!!busy} onClick={() => { setNote(null); setAdding(true); }}>
               <Plus size={18} aria-hidden="true" />
               {t("egress.add")}
             </button>
@@ -177,7 +190,7 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
         )}
       </div>
 
-      {cancel && <CancelSetup id={cancel.id} onClose={() => setCancel(null)} onDone={() => { setNote({ tone: "ok", text: t("vps.discarded", { id: cancel.id }) }); void reload(); }} />}
+      {edit && <EditConnection s={edit} carrying={carriesProxy(edit, w, e)} onClose={() => setEdit(null)} onSaved={async () => { setNote({ tone: "ok", text: t("proxy.edit.saved") }); await reload(); }} />}
 
       {blocked && (
         <Modal title={t("proxy.blocked.title", { name: sourceName(blocked) })} onClose={() => setBlocked(null)}>
@@ -197,12 +210,11 @@ export default function ConnectionsCard({ w, e, reload }: { w: WarpStatus; e: Eg
           title={t("egress.del.title", { name: sourceName(del) })}
           body={
             <div className="stack">
-              <p>{del.kind === "proxy" ? t("proxy.del.accounts") : del.managed ? t("vps.del.body") : del.kind === "ssh" ? t("proxy.del.manual", { key: del.key ?? "~/.ssh" }) : t("egress.del.body")}</p>
+              <p>{t(del.kind === "proxy" ? "proxy.del.accounts" : del.kind === "old" ? "proxy.old.del" : "egress.del.body")}</p>
               {del.id === e.active && <p>{t("proxy.del.chosen")}</p>}
-              {del.managed && <UndoCommand id={del.id} />}
             </div>
           }
-          word={del.id}
+          word={sourceName(del)}
           verb={t("egress.remove")}
           onClose={() => setDel(null)}
           onConfirm={async () => {

@@ -1,13 +1,10 @@
-"""Tes sumber proxy: validasi, pin kunci host SSH, kerahasiaan login proxy kustom, registry, pembuat konfigurasi. Tanpa jaringan dan tanpa launchd nyata."""
+"""Tes sumber proxy: validasi, sisa versi lama (tunnel SSH), kerahasiaan login proxy kustom, registry, pembuat konfigurasi. Tanpa jaringan dan tanpa launchd nyata."""
 
 import json
 import subprocess
 
 import pytest
 from labcli import proxysrc as P
-
-FP = "SHA256:" + "A" * 43
-FP2 = "SHA256:" + "B" * 43
 
 
 @pytest.fixture()
@@ -21,25 +18,8 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "LOGDIR", home / "Logs")
     monkeypatch.setattr(P, "AGENTS", home / "Agents")
     monkeypatch.setattr(P, "warp_info", lambda *a, **k: {"proxy_port": 40000})
-    key = home / ".ssh" / "vps_key"
-    key.write_text("PRIVATE")
-    key.chmod(0o600)
-    return home, key
-
-
-def keyscan_run(match_fp=FP, lines=("vps.example ssh-ed25519 AAAA",)):
-    calls = []
-
-    def run(argv, timeout=30, input=None):
-        calls.append(argv)
-        if argv[0] == P.KEYSCAN:
-            return subprocess.CompletedProcess(argv, 0, "# c\n" + "\n".join(lines) + "\n", "")
-        if argv[0] == P.KEYGEN:
-            return subprocess.CompletedProcess(argv, 0, f"256 {match_fp} vps.example (ED25519)\n", "")
-        raise AssertionError(argv)
-
-    run.calls = calls
-    return run
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [])
+    return home
 
 
 # ---- validasi
@@ -61,111 +41,15 @@ def test_check_port_rejects(bad):
         P.check_port(bad)
 
 
-@pytest.mark.parametrize("bad", ["", "a b", "a;b", "1abc", "x" * 40, "u\n"])
-def test_check_user_rejects(bad):
-    with pytest.raises(P.SourceError):
-        P.check_user(bad)
-
-
 @pytest.mark.parametrize("bad", ["", "a b", "pa\nss", "x" * 129, "tab\tx", "é"])
 def test_check_cred_rejects_spaces_control_and_non_ascii(bad):
     with pytest.raises(P.SourceError):
         P.check_cred(bad, "x")
 
 
-def test_key_path_rules(env):
-    home, key = env
-    assert P.check_key_path(str(key), home) == str(key)
-    with pytest.raises(P.SourceError, match="absolut"):
-        P.check_key_path("vps_key", home)
-    with pytest.raises(P.SourceError, match=r"\.\."):
-        P.check_key_path(str(home / ".ssh" / ".." / ".ssh" / "vps_key"), home)
-    other = home / "elsewhere"
-    other.write_text("x")
-    other.chmod(0o600)
-    with pytest.raises(P.SourceError, match=r"~/\.ssh"):
-        P.check_key_path(str(other), home)
-    (home / ".ssh" / "link").symlink_to(key)
-    with pytest.raises(P.SourceError, match="symlink"):
-        P.check_key_path(str(home / ".ssh" / "link"), home)
-    key.chmod(0o644)
-    with pytest.raises(P.SourceError, match="longgar"):
-        P.check_key_path(str(key), home)
-    with pytest.raises(P.SourceError, match="tidak ditemukan"):
-        P.check_key_path(str(home / ".ssh" / "tidak-ada"), home)
-
-
-def test_key_content_is_never_read(env, monkeypatch):
-    home, key = env
-    monkeypatch.setattr(type(key), "read_text", lambda *a, **k: (_ for _ in ()).throw(AssertionError("kunci privat dibaca")), raising=False)
-    monkeypatch.setattr(type(key), "read_bytes", lambda *a, **k: (_ for _ in ()).throw(AssertionError("kunci privat dibaca")), raising=False)
-    P.check_key_path(str(key), home)
-
-
 def test_mask_ip_never_shows_middle():
     assert P.mask_ip("109.123.232.156") == "109.123.*.*" and P.mask_ip("8.8.4.4") == "8.8.*.*" and P.mask_ip("") == "(kosong)"
     assert P.mask_ip("2001:db8::9") == "2001:db8::*"
-
-
-# ---- pin kunci host
-
-
-def test_pin_accepts_only_matching_fingerprint_and_writes_only_that_line(env):
-    home, _ = env
-    kh = home / "kh"
-    run = keyscan_run(FP, ("vps.example ssh-ed25519 AAAA", "vps.example ssh-rsa BBBB"))
-    assert P.pin_host_key("vps.example", 22, FP, kh, run) == "ssh-ed25519"
-    assert kh.read_text() == "vps.example ssh-ed25519 AAAA\n" and oct(kh.stat().st_mode & 0o777) == "0o600"
-
-
-def test_pin_rejects_mismatch_and_writes_nothing(env):
-    home, _ = env
-    kh = home / "kh"
-    with pytest.raises(P.SourceError, match="TIDAK cocok"):
-        P.pin_host_key("vps.example", 22, FP2, kh, keyscan_run(FP))
-    assert not kh.exists()
-
-
-@pytest.mark.parametrize("bad", ["", "SHA256:short", "MD5:aa:bb", "sha256:" + "A" * 43, "SHA256:" + "A" * 43 + "x", None])
-def test_pin_rejects_malformed_fingerprint_before_any_network_call(env, bad):
-    home, _ = env
-    run = keyscan_run()
-    with pytest.raises(P.SourceError):
-        P.pin_host_key("vps.example", 22, bad, home / "kh", run)
-    assert run.calls == []
-
-
-def test_pin_fails_when_host_is_silent(env):
-    home, _ = env
-
-    def run(argv, timeout=30, input=None):
-        return subprocess.CompletedProcess(argv, 1, "", "")
-
-    with pytest.raises(P.SourceError, match="tidak menjawab"):
-        P.pin_host_key("vps.example", 22, FP, home / "kh", run)
-
-
-def test_pin_validates_host_and_port_first(env):
-    home, _ = env
-    run = keyscan_run()
-    with pytest.raises(P.SourceError):
-        P.pin_host_key("bad host", 22, FP, home / "kh", run)
-    with pytest.raises(P.SourceError):
-        P.pin_host_key("vps.example", 0, FP, home / "kh", run)
-    assert run.calls == []
-
-
-# ---- ssh argv
-
-
-def test_ssh_argv_is_strict_loopback_and_never_trusts_first_use(env):
-    home, key = env
-    s = {"port": 40100, "ssh_port": 2222, "key": str(key), "user": "tunnel", "host": "vps.example"}
-    a = P.ssh_argv(s, str(home / "kh"))
-    j = " ".join(a)
-    assert a[0] == "/usr/bin/ssh" and "-D 127.0.0.1:40100" in j and "StrictHostKeyChecking=yes" in j and "BatchMode=yes" in j
-    assert "UserKnownHostsFile=" + str(home / "kh") in j and "GlobalKnownHostsFile=/dev/null" in j and "IdentitiesOnly=yes" in j
-    assert "ExitOnForwardFailure=yes" in j and a[-1] == "tunnel@vps.example" and "accept-new" not in j and "StrictHostKeyChecking=no" not in j
 
 
 # ---- gost / tor
@@ -197,7 +81,6 @@ def test_launchd_plist_runs_keepalive_without_shell():
 
 
 def test_add_custom_stores_password_0600_outside_registry(env):
-    home, _ = env
     P.add_source("kantor", "custom", {"scheme": "http", "host": "up.example", "up_port": 3128, "user": "u1"}, secret="Rahasia-123")
     reg = (P.REG).read_text()
     assert "Rahasia-123" not in reg, "password tidak boleh ada di registry"
@@ -234,20 +117,6 @@ def test_ports_are_unique_and_per_kind(env):
     b = P.add_source("c2", "custom", {"scheme": "http", "host": "h.example", "up_port": 1})
     t = P.add_source("tor", "tor", {})
     assert len({a["port"], b["port"], t["port"]}) == 3 and a["port"] == 40200 and t["port"] == 40010
-
-
-def test_add_ssh_pins_host_key_and_records_no_secret(env):
-    home, key = env
-    rec = P.add_source("vps1", "ssh", {"host": "vps.example", "ssh_port": 22, "user": "tunnel", "key": str(key), "fingerprint": FP}, run=keyscan_run(FP))
-    assert rec["key_type"] == "ssh-ed25519" and (P.DIR / "known_hosts-vps1").exists()
-    assert "PRIVATE" not in P.REG.read_text()
-
-
-def test_add_ssh_with_wrong_fingerprint_registers_nothing(env):
-    home, key = env
-    with pytest.raises(P.SourceError, match="TIDAK cocok"):
-        P.add_source("vps1", "ssh", {"host": "vps.example", "ssh_port": 22, "user": "tunnel", "key": str(key), "fingerprint": FP2}, run=keyscan_run(FP))
-    assert P.load()["sources"] == {} and not (P.DIR / "known_hosts-vps1").exists()
 
 
 def test_use_requires_a_listening_source(env, monkeypatch):
@@ -407,3 +276,175 @@ def test_bootstrap_still_fails_loudly_after_retries(env):
 
     with pytest.raises(P.SourceError, match="launchctl gagal: Bootstrap failed: 5"):
         P.bootstrap("tor", ["/bin/true"], run=run)
+
+
+# ---- sisa versi lama: tunnel SSH dan penyiapan VPS yang belum selesai
+
+OLD = {"kind": "ssh", "port": 40100, "host": "vps.example", "ssh_port": 22, "user": "u", "key": "/k", "known_hosts": "/kh"}
+
+
+@pytest.fixture()
+def legacy(env):
+    P.DIR.mkdir(parents=True)
+    P.AGENTS.mkdir(parents=True)
+    P.save({"active": "vps", "sources": {"vps": dict(OLD), "tor": {"kind": "tor", "port": 40010}, "rusak": {"kind": "ssh"}, "aneh": 5}})
+    (P.DIR / "pending.json").write_text(json.dumps({"vps-aman": {"host": "h", "ssh_port": 22, "user": "u"}, "lain": {}}))
+    (P.DIR / "known_hosts-vps").write_text("x")
+    P.plist_path("vps").write_text("x")
+    calls = []
+
+    def run(argv, timeout=30, input=None):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 113, "", "")
+
+    return run, calls
+
+
+def test_old_ssh_records_are_listed_but_never_chosen_or_started(legacy, monkeypatch, err_code):
+    run, calls = legacy
+    monkeypatch.setattr(P, "_run", run)
+    d = P.status({"proxy_port": 40000, "installed": False})
+    old = {s["id"]: s for s in d["sources"] if s["kind"] == "old"}
+    assert set(old) == {"vps", "rusak", "vps-aman", "lain"} and d["active"] is None and "h" not in old["vps-aman"]
+    assert all(s["alive"] is False and s["running"] is False for s in old.values())
+    monkeypatch.setattr(P, "alive", lambda *a, **k: True)
+    calls.clear()
+    for fn in (P.start_source, P.use_source, P.test_source, lambda i: P.rename_source(i, "x")):
+        with pytest.raises(P.SourceError) as e:
+            fn("vps")
+        assert err_code(str(e.value))[0] == "err.vps.unsupported"
+    assert calls == []
+
+
+def test_removing_an_old_ssh_record_takes_its_launchagent_but_not_ssh_files(legacy, env):
+    run, calls = legacy
+    key = env / ".ssh" / "macpanel_proxy_vps"
+    key.write_text("k")
+    assert P.remove_source("vps", run) == "dihapus"
+    assert ["/bin/launchctl", "bootout", f"gui/{P._uid()}/com.macminiops.proxy.vps"] in calls
+    assert not P.plist_path("vps").exists() and not (P.DIR / "known_hosts-vps").exists() and key.exists()
+    assert P.load()["active"] is None and set(P.load()["sources"]) == {"tor", "rusak"}
+    for sid in ("vps-aman", "lain"):
+        assert P.remove_source(sid, run) == "dihapus"
+    assert not (P.DIR / "pending.json").exists() and P.load_pending() == []
+    with pytest.raises(P.SourceError, match="tidak ada"):
+        P.remove_source("lain", run)
+
+
+def test_an_old_ssh_record_still_carrying_the_system_proxy_is_refused(legacy, monkeypatch):
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"enabled": True, "port": 40100}])
+    with pytest.raises(P.SourceError) as e:
+        P.remove_source("vps", legacy[0])
+    assert str(e.value) == P.CARRIES
+
+
+# ---- nama tampil
+
+
+def test_a_name_is_only_a_label(env, err_code):
+    P.add_source("tor", "tor", {})
+    P.add_source("kantor", "custom", {"scheme": "http", "host": "h.example", "up_port": 1}, name="Proxy kantor")
+    before = P.load()["sources"]["tor"]["port"]
+    P.rename_source("tor", "  Tor   rumah ")
+    s = P.load()["sources"]["tor"]
+    assert s["label"] == "Tor rumah" and s["port"] == before and P.display("tor", s) == "Tor rumah"
+    for bad, code in [
+        ("proxy KANTOR", "name_taken"),
+        ("cloudflare warp", "name_taken"),
+        ("x" * 41, "name_rule"),
+        ("a\nb", "name_rule"),
+        ("trojan://x", "name_rule"),
+        ("password=abc", "name_rule"),
+        ("a\u202eb", "name_rule"),
+    ]:
+        with pytest.raises(P.SourceError) as e:
+            P.rename_source("tor", bad)
+        assert err_code(str(e.value))[0] == f"err.vps.{code}", bad
+    P.rename_source("tor", "")
+    assert "label" not in P.load()["sources"]["tor"] and P.display("tor", {"kind": "tor"}) == "Tor"
+
+
+# ---- mengubah proxy kustom
+
+
+class Proc:
+    def __init__(self):
+        self.ended = False
+
+    def terminate(self):
+        self.ended = True
+
+    def wait(self, t):
+        return 0
+
+
+@pytest.fixture()
+def custom(env, monkeypatch):
+    P.add_source("kantor", "custom", {"scheme": "http", "host": "lama.example", "up_port": 3128, "user": "u"}, secret="Sandi-Lama")
+    box = {"exit": 0, "alive": True, "procs": [], "started": [], "loaded": True, "cfg": []}
+    monkeypatch.setattr(P, "GOST_BIN", "/bin/ls")
+    monkeypatch.setattr(P, "alive", lambda port, timeout=2.0: box["alive"] if port == 40200 else True)
+    monkeypatch.setattr(P, "loaded", lambda *a: box["loaded"])
+    monkeypatch.setattr(P, "bootstrap", lambda sid, argv, run=None: box["started"].append(json.loads((P.DIR / "gost-kantor.json").read_text())))
+
+    def spawn(argv):
+        box["cfg"].append(json.loads(open(argv[2]).read()))
+        assert "Sandi" not in " ".join(argv)
+        box["procs"].append(Proc())
+        return box["procs"][-1]
+
+    run = lambda argv, timeout=30, input=None: subprocess.CompletedProcess(argv, box["exit"], "203.0.113.9", "")  # noqa: E731
+    box["edit"] = lambda opts, secret=None, **k: P.edit_custom("kantor", opts, secret, run=run, spawn=spawn, sleep=lambda s: None, **k)
+    return box
+
+
+def node(cfg):
+    return cfg["chains"][0]["hops"][0]["nodes"][0]
+
+
+def test_custom_edit_is_tried_on_another_port_first(custom):
+    assert custom["edit"]({"host": "baru.example", "user": "u2"}, "Sandi-Baru") is True
+    assert custom["cfg"][0]["services"][0]["addr"] != "127.0.0.1:40200" and custom["procs"][0].ended
+    s = P.load()["sources"]["kantor"]
+    assert (s["host"], s["up_port"], s["user"], s["port"]) == ("baru.example", 3128, "u2", 40200)
+    assert (P.SECRETS / "kantor").read_text() == "Sandi-Baru" and node(custom["started"][-1])["addr"] == "baru.example:3128"
+    assert not (P.DIR / "gost-0uji.json").exists()
+    assert custom["edit"]({}) is False
+
+
+def test_custom_edit_that_cannot_get_out_changes_nothing(custom, err_code):
+    before = P.REG.read_text()
+    custom["exit"] = 7
+    with pytest.raises(P.SourceError) as e:
+        custom["edit"]({"up_port": 9, "user": "u"}, "Sandi-Baru")
+    assert err_code(str(e.value))[0] == "err.vps.edit_kept"
+    assert P.REG.read_text() == before and (P.SECRETS / "kantor").read_text() == "Sandi-Lama" and custom["started"] == [] and custom["procs"][0].ended
+
+
+def test_custom_edit_that_does_not_start_puts_the_old_one_back(custom):
+    custom["alive"] = False
+    with pytest.raises(P.SourceError, match="pengaturan lama tetap dipakai"):
+        custom["edit"]({"up_port": 9, "user": "u"}, "Sandi-Baru")
+    assert P.load()["sources"]["kantor"]["up_port"] == 3128 and (P.SECRETS / "kantor").read_text() == "Sandi-Lama"
+    assert [node(c)["addr"] for c in custom["started"]] == ["lama.example:9", "lama.example:3128"]
+
+
+def test_the_stored_login_is_never_sent_to_a_new_address(custom, err_code):
+    with pytest.raises(P.SourceError) as e:
+        custom["edit"]({"host": "jahat.example"})
+    assert err_code(str(e.value))[0] == "err.vps.login_again" and custom["cfg"] == []
+    custom["edit"]({"host": "baru.example"}, no_login=True)
+    assert "auth" not in node(custom["cfg"][0])["connector"] and not (P.SECRETS / "kantor").exists() and P.load()["sources"]["kantor"]["user"] == ""
+
+
+# ---- IP sama dengan IP rumah
+
+
+@pytest.mark.parametrize("direct,want", [("203.0.113.9", False), ("203.0.7.7", True), ("", None)])
+def test_same_exit_ip_is_decided_on_full_addresses_and_remembered(env, monkeypatch, direct, want):
+    P.add_source("kantor", "custom", {"scheme": "http", "host": "h.example", "up_port": 1})
+    monkeypatch.setattr(P, "alive", lambda *a, **k: True)
+    r = P.test_source("kantor", lambda argv, timeout=30, input=None: subprocess.CompletedProcess(argv, 0, "203.0.113.9" if "--socks5-hostname" in argv else direct, ""))
+    d = next(s for s in P.status({"proxy_port": 40000})["sources"] if s["id"] == "kantor")
+    assert r["different"] is want and d["check"]["different"] is want and r["via"] == "203.0.*.*"
+    assert "113.9" not in json.dumps([r, d])

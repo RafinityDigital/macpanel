@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { addBody, addProblem, countryName, EMPTY_FORM, hasResult, internalAccess, liveState, sourceReady, vpsProblem, type AddForm, type EgressSource } from "./egressModel";
+import { addBody, addProblem, countryName, EMPTY_FORM, liveState, showsHomeIp, slug, sourceReady, type AddForm, type EgressSource } from "./egressModel";
 
 const src = (o: Partial<EgressSource>): EgressSource => ({ id: "tor", kind: "tor", port: 40010, alive: true, running: true, installed: true, progress: 100, ...o });
-const FP = "SHA256:" + "A".repeat(43);
 const f = (o: Partial<AddForm>): AddForm => ({ ...EMPTY_FORM, ...o });
 
 describe("sourceReady / liveState", () => {
@@ -10,7 +9,7 @@ describe("sourceReady / liveState", () => {
     expect(sourceReady(src({ progress: 60 }))).toBe(false);
     expect(sourceReady(src({ progress: 100 }))).toBe(true);
     expect(sourceReady(src({ alive: false }))).toBe(false);
-    expect(sourceReady(src({ kind: "ssh", progress: undefined }))).toBe(true);
+    expect(sourceReady(src({ kind: "proxy", progress: undefined }))).toBe(true);
   });
   it("memilah siap, memulai, berhenti, belum terpasang", () => {
     expect(liveState(src({}))).toBe("ready");
@@ -21,22 +20,7 @@ describe("sourceReady / liveState", () => {
 });
 
 describe("addProblem", () => {
-  it("Tor tanpa isian lain sah; id harus berpola bila diisi", () => {
-    expect(addProblem(f({ kind: "tor" }))).toBe("");
-    expect(addProblem(f({ kind: "tor", id: "Bad Id" }))).toBe("id");
-    expect(addProblem(f({ kind: "tor", id: "x" }))).toBe("id");
-  });
-  it("SSH butuh host, pengguna, port, jalur kunci absolut tanpa '..', dan sidik jari SHA256", () => {
-    const ok = f({ kind: "ssh", host: "vps.example.com", user: "tunnel", key: "/opt/keys/.ssh/vps", fingerprint: FP });
-    expect(addProblem(ok)).toBe("");
-    expect(addProblem({ ...ok, host: "bad host" })).toBe("host");
-    expect(addProblem({ ...ok, user: "a;b" })).toBe("user");
-    expect(addProblem({ ...ok, ssh_port: "70000" })).toBe("port");
-    expect(addProblem({ ...ok, key: "relatif" })).toBe("key");
-    expect(addProblem({ ...ok, key: "/a/../b" })).toBe("key");
-    expect(addProblem({ ...ok, fingerprint: "SHA256:pendek" })).toBe("fingerprint");
-    expect(addProblem({ ...ok, fingerprint: "MD5:aa" })).toBe("fingerprint");
-  });
+  it("Tor tanpa isian lain sah", () => expect(addProblem(f({ kind: "tor" }))).toBe(""));
   it("proxy kustom: skema, host, port, dan login berpasangan tanpa spasi", () => {
     const ok = f({ kind: "custom", scheme: "http", host: "up.example", up_port: "3128" });
     expect(addProblem(ok)).toBe("");
@@ -50,46 +34,31 @@ describe("addProblem", () => {
 });
 
 describe("addBody", () => {
-  it("hanya mengirim kolom yang relevan, dan password hanya bila ada user", () => {
-    expect(addBody(f({ kind: "tor", host: "sisa", password: "sisa" }))).toEqual({ kind: "tor" });
-    const c = addBody(f({ kind: "custom", id: "kantor", host: "up.example", up_port: "3128", user: "u", password: "pw", key: "sisa" }));
-    expect(c).toEqual({ kind: "custom", id: "kantor", scheme: "http", host: "up.example", up_port: 3128, user: "u", password: "pw" });
-    expect(addBody(f({ kind: "custom", host: "up.example", up_port: "3128", password: "tanpa-user" }))).not.toHaveProperty("password");
-    expect(addBody(f({ kind: "ssh", host: "h.example", user: "t", key: "/k", fingerprint: FP, password: "sisa" }))).toEqual({ kind: "ssh", host: "h.example", user: "t", ssh_port: 22, key: "/k", fingerprint: FP });
+  it("hanya mengirim kolom yang relevan; id dibuat dari nama, nama bawaan dari alamat", () => {
+    expect(addBody(f({ kind: "tor", host: "sisa", password: "sisa" }), [])).toEqual({ kind: "tor" });
+    expect(addBody(f({ kind: "tor", name: "Tor rumah" }), [])).toEqual({ kind: "tor", name: "Tor rumah" });
+    const c = f({ kind: "custom", name: "Proxy Kantor", host: "up.example", up_port: "3128", user: "u", password: "pw" });
+    expect(addBody(c, ["proxy-kantor"])).toEqual({ kind: "custom", id: "proxy-kantor-2", name: "Proxy Kantor", scheme: "http", host: "up.example", up_port: 3128, user: "u", password: "pw" });
+    expect(addBody({ ...c, name: "", user: "", password: "sisa" }, [])).toEqual({ kind: "custom", id: "up-example", name: "up.example", scheme: "http", host: "up.example", up_port: 3128 });
   });
 });
 
-describe("tunnel VPS", () => {
-  const vps = (o: Partial<EgressSource>) => src({ kind: "ssh", alive: false, running: true, ...o });
+it("slug sama dengan aturan id di lab, tidak pernah memakai id yang dicadangkan", () => {
+  expect([slug("Singapura 01", []), slug("Café Paris", []), slug("🇸🇬", []), slug("9 Naga", []), slug("proxy", []), slug("tor", [])]).toEqual(["singapura-01", "cafe-paris", "akun", "naga", "proxy-2", "tor-2"]);
+  expect(slug("Langganan Singapura Cepat Sekali", ["langganan-singap"])).toBe("langganan-singap-2");
+  for (const n of ["a", "-x-", "x".repeat(60), "a b c d e f g h i j k"]) expect(slug(n, [])).toMatch(/^[a-z][a-z0-9-]{1,19}$/);
+});
+
+describe("akun lewat mihomo", () => {
+  const acc = (o: Partial<EgressSource>) => src({ kind: "proxy", alive: false, running: true, ...o });
   it("sedang dijalankan tetapi belum melayani: menyambungkan, atau gagal bila alasannya diketahui", () => {
-    expect(liveState(vps({}))).toBe("connecting");
-    expect(liveState(vps({ why: "key_rejected" }))).toBe("failing");
-    expect(liveState(vps({ alive: true, why: "" }))).toBe("ready");
-    expect(liveState(vps({ running: false, why: "refused" }))).toBe("stopped");
+    expect([liveState(acc({})), liveState(acc({ why: "auth" })), liveState(acc({ alive: true, why: "" })), liveState(acc({ running: false, why: "refused" }))]).toEqual(["connecting", "failing", "ready", "stopped"]);
   });
-  it("akses internal: satu terbuka sudah cukup, diblokir hanya bila keduanya terbukti", () => {
-    const c = (loopback: "blocked" | "open" | "unknown", metadata: "blocked" | "open" | "unknown") => internalAccess({ via: "", at: 0, internal: { loopback, metadata } });
-    expect([c("blocked", "blocked"), c("blocked", "open"), c("blocked", "unknown"), c("open", "unknown")]).toEqual(["blocked", "open", "unknown", "open"]);
-    expect(internalAccess(null)).toBeNull();
+  it("IP rumah terlihat hanya bila server memastikannya sama; tidak tahu bukan berarti sama", () => {
+    const c = (different?: boolean | null) => showsHomeIp(acc({ check: { via: "1.2.*.*", at: 1, different } }));
+    expect([c(false), c(true), c(null), c(), showsHomeIp(acc({ check: null }))]).toEqual([true, false, false, false, false]);
   });
   it("nama negara mengikuti bahasa; kode aneh diabaikan", () => {
-    expect(countryName("SG", "id-ID")).toBe("Singapura");
-    expect(countryName("T1", "id-ID")).toBe("");
-    expect(countryName(undefined, "id-ID")).toBe("");
-  });
-  it("vpsProblem mewajibkan nama yang belum dipakai", () => {
-    const f = { id: "vps-sg", host: "vps.example", ssh_port: "22" };
-    expect(vpsProblem(f, [])).toBe("");
-    expect(vpsProblem({ ...f, id: "" }, [])).toBe("id");
-    expect(vpsProblem(f, ["vps-sg"])).toBe("taken");
-    expect(vpsProblem({ ...f, host: "a;b" }, [])).toBe("host");
-    expect(vpsProblem({ ...f, ssh_port: "70000" }, [])).toBe("port");
-  });
-  it("hasResult menerima baris yang terpotong lebar terminal, menolak yang tidak lengkap", () => {
-    const line = `MACPANEL-PROXY v1 user=macpanel-proxy port=22 hostkey=SHA256:${"A".repeat(43)}`;
-    expect(hasResult(`Selesai\n${line}\nroot@vps:~#`)).toBe(true);
-    expect(hasResult(`${line.slice(0, 70)}\r\n${line.slice(70)}`)).toBe(true);
-    expect(hasResult(line.slice(0, -5))).toBe(false);
-    expect(hasResult("")).toBe(false);
+    expect([countryName("SG", "id-ID"), countryName("T1", "id-ID"), countryName(undefined, "id-ID")]).toEqual(["Singapura", "", ""]);
   });
 });

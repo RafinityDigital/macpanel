@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Gauge, RefreshCw } from "lucide-react";
+import { Gauge, Pencil, Plus, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
 import { Alert, Chip, sentence } from "../../ui";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { AddServer, EditServer } from "./ServerDialogs";
+import { Fact } from "./SourceFacts";
 import type { EgressSource } from "./egressModel";
-import { bySpeed, typeLabel, type ProxyServer, type ServerList } from "./serverModel";
+import { bySpeed, LONG_LIST, typeLabel, type ProxyServer, type ServerList } from "./serverModel";
 
-// Ikon: Gauge = uji jeda, RefreshCw = perbarui langganan.
+// Ikon: Gauge = uji jeda, RefreshCw = perbarui langganan, Plus = tambah server, Pencil = ubah server.
 
 export const SERVER_PAGE = 10;
 const FACETS = ["trojan", "vless", "vmess", "ss", "hysteria2"].map((id) => ({ id, label: typeLabel(id), test: (s: ProxyServer) => s.type === id }));
@@ -16,11 +18,12 @@ const FACETS = ["trojan", "vless", "vmess", "ss", "hysteria2"].map((id) => ({ id
 interface Props {
   s: EgressSource;
   busy: string;
+  reload: () => Promise<unknown>;
   run: (key: string, call: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 }
 
-/** Rincian akun atau langganan: masa berlaku, server yang dipakai, uji jeda, dan pilihan server. */
-export default function ServerPicker({ s, busy, run }: Props) {
+/** Server di dalam satu koneksi. Satu server: fakta saja. Beberapa server: satu dipakai pada satu waktu, dipilih otomatis atau dikunci. */
+export default function ServerPicker({ s, busy, run, reload }: Props) {
   const t = useT();
   const [data, setData] = useState<ServerList | null>(null);
   const [err, setErr] = useState("");
@@ -33,14 +36,28 @@ export default function ServerPicker({ s, busy, run }: Props) {
     }
   }, [s.id]);
   // Dimuat ulang saat keadaannya berubah, juga bila diubah dari terminal.
-  useEffect(() => { void load(); }, [load, s.running, s.updated, s.pick, s.server?.name, s.server?.at]);
+  useEffect(() => { void load(); }, [load, s.running, s.updated, s.pick, s.server?.name, s.server?.at, s.check?.at]);
   const rows = useMemo(() => bySpeed(data?.servers ?? []), [data]);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<ProxyServer | null>(null);
   const lv = useListView(rows, (x) => `${x.name} ${typeLabel(x.type)} ${x.host}`, SERVER_PAGE, FACETS);
+  const saved = () => Promise.all([load(), reload()]);
   const auto = (data?.pick ?? s.pick) === "auto";
   const u = s.usage ?? {};
   const choose = (key: string, name: string) => run("pick", () => post(`/api/egress/${s.id}/pick`, { server: key }), key === "auto" ? t("proxy.sv.pickedAuto") : t("proxy.sv.picked", { name }));
   const delay = () => run("delay", async () => setData(await post<ServerList>(`/api/egress/${s.id}/delay`, {})));
   const skipped = Object.entries(s.skipped ?? {});
+  const one = rows.length === 1 ? rows[0] : null;
+  const long = rows.length > LONG_LIST;
+  const links = s.mode === "links";
+  const locked = auto ? null : (rows.find((x) => x.key === data?.pick) ?? null);
+  const current = rows.find((x) => x.key === data?.now);
+  const warnings = (x: ProxyServer) => (
+    <>
+      {x.insecure && <span className="small">{t(`proxy.sv.cert.${x.insecure}`)}</span>}
+      {x.plain && <span className="small">{t("proxy.sv.plain")}</span>}
+    </>
+  );
 
   const speed = (x: ProxyServer) => {
     if (x.blocked) return <Chip tone="mute">{t("proxy.sv.blocked")}</Chip>;
@@ -49,7 +66,7 @@ export default function ServerPicker({ s, busy, run }: Props) {
   };
 
   return (
-    <section className="stack px-servers" aria-label={t("proxy.sv.title", { name: s.id })}>
+    <section className="stack px-servers" aria-label={t("proxy.sv.title", { name: s.label || s.id })}>
       {s.mode === "sub" && (
         <div className="px-facts">
           <dl>
@@ -62,49 +79,52 @@ export default function ServerPicker({ s, busy, run }: Props) {
       {s.tls === "insecure" && <Alert tone="warn">{t("proxy.sv.insecure")}</Alert>}
       {s.http && <Alert tone="warn">{t("proxy.sv.http")}</Alert>}
       {skipped.map(([code, n]) => <p key={code} className="small">{t("proxy.sv.skipped", { n })} {sentence(t(`err.px.skip_${code}`))}.</p>)}
-      <div className="row">
-        <button type="button" className="btn btn-sm" disabled={!!busy || !s.running || s.installed === false} onClick={() => void delay()}>
-          <Gauge size={16} aria-hidden="true" />
-          {busy === `delay-${s.id}` ? t("proxy.sv.testing") : t("proxy.sv.test")}
-        </button>
-        {s.mode === "sub" && (
-          <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void run("refresh", () => post(`/api/egress/${s.id}/refresh`, {}), t("proxy.sv.refreshed"))}>
-            <RefreshCw size={16} aria-hidden="true" />
-            {busy === `refresh-${s.id}` ? t("proxy.sv.refreshing") : t("proxy.sv.refresh")}
-          </button>
-        )}
-      </div>
-      {!s.running && s.installed !== false && <p className="small muted">{t("proxy.sv.needRun")}</p>}
       {err && <Alert>{err}</Alert>}
-      {data && (
+      {one && (
+        <div className="px-facts">
+          <dl>
+            <Fact k={t("proxy.sv.one")}>{one.name}</Fact>
+            <Fact k={t("proxy.sv.type")}>{typeLabel(one.type)}</Fact>
+            <Fact k={t("proxy.sv.host")}><span className="mono">{one.host}</span></Fact>
+            <Fact k={t("proxy.f.ms")}>{speed(one)}</Fact>
+          </dl>
+          {warnings(one)}
+        </div>
+      )}
+      {rows.length > 1 && (
         <>
-          <div className="px-server px-auto">
-            <div className="px-server-id">
-              <strong>{t("proxy.sv.auto")}</strong>
-              <span className="small muted">{t("proxy.sv.autoHint")}</span>
-            </div>
-            {auto ? <Chip tone="ok">{t("egress.state.chosen")}</Chip> : <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void choose("auto", "")}>{t("proxy.sv.useAuto")}</button>}
+          <div>
+            <h3 className="h3">{t("proxy.sv.heading", { n: rows.length })}</h3>
+            <p className="small muted">{t("proxy.sv.about")}</p>
           </div>
-          <FilterTabs lv={lv} label={t("proxy.sv.filter")} />
-          <ListSearch lv={lv} label={t("proxy.sv.search")} hint={t("proxy.sv.searchPh")} />
+          <div className="px-mode">
+            <p className="small">
+              <strong>{t(auto ? "proxy.sv.auto" : "proxy.sv.manual")}</strong>{" "}
+              {auto ? t("proxy.sv.autoHint") : t("proxy.sv.manualHint", { name: locked?.name ?? "" })}
+              {auto && data?.running && current && ` ${t("proxy.sv.nowIs", { name: current.name })}`}
+            </p>
+            {!auto && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void choose("auto", "")}>{t("proxy.sv.useAuto")}</button>}
+          </div>
+          {long && <FilterTabs lv={lv} label={t("proxy.sv.filter")} />}
+          {long && <ListSearch lv={lv} label={t("proxy.sv.search")} hint={t("proxy.sv.searchPh")} />}
           {lv.filteredCount === 0 && lv.searching ? <ListEmpty lv={lv} compact /> : (
             <ul className="px-server-list">
               {lv.view.rows.map((x) => {
-                const chosen = data.pick === x.key;
-                const now = data.running && data.now === x.key;
+                const now = !!data?.running && data.now === x.key;
+                const next = !now && x.key === data?.pick;
                 return (
                   <li key={x.key} className="px-server">
                     <div className="px-server-id">
                       <strong>{x.name}</strong>
                       <span className="small muted">{typeLabel(x.type)}, <span className="mono">{x.host}</span></span>
-                      {x.insecure && <span className="small">{t(`proxy.sv.cert.${x.insecure}`)}</span>}
-                      {x.plain && <span className="small">{t("proxy.sv.plain")}</span>}
+                      {warnings(x)}
                     </div>
                     <div className="row px-server-act">
                       {speed(x)}
-                      {now && <Chip tone="ok">{t("proxy.sv.now")}</Chip>}
-                      {chosen && !now && <Chip tone="mute">{t("egress.state.chosen")}</Chip>}
-                      {!chosen && <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name: x.name })} disabled={!!busy || x.blocked} onClick={() => void choose(x.key, x.name)}>{t("proxy.pick")}</button>}
+                      {now || next ? <Chip tone={now ? "ok" : "mute"}>{t(now ? "proxy.sv.now" : "proxy.sv.next")}</Chip> : (
+                        <button type="button" className="btn btn-sm" aria-label={t("proxy.sv.useAria", { name: x.name })} disabled={!!busy || x.blocked} onClick={() => void choose(x.key, x.name)}>{t("proxy.sv.use")}</button>
+                      )}
+                      <button type="button" className="btn btn-sm btn-icon" aria-label={t("proxy.sv.editAria", { name: x.name })} title={t("proxy.sv.edit")} disabled={!!busy} onClick={() => setEditing(x)}><Pencil size={16} aria-hidden="true" /></button>
                     </div>
                   </li>
                 );
@@ -114,6 +134,37 @@ export default function ServerPicker({ s, busy, run }: Props) {
           <Pager lv={lv} />
         </>
       )}
+      {data && (
+        <div className="row">
+          {!one && (
+            <button type="button" className="btn btn-sm" disabled={!!busy || !s.running || s.installed === false} onClick={() => void delay()}>
+              <Gauge size={16} aria-hidden="true" />
+              {busy === `delay-${s.id}` ? t("proxy.sv.testing") : t("proxy.sv.test")}
+            </button>
+          )}
+          {one && (
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setEditing(one)}>
+              <Pencil size={16} aria-hidden="true" />
+              {t("proxy.sv.rename")}
+            </button>
+          )}
+          {links && (
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => setAdding(true)}>
+              <Plus size={16} aria-hidden="true" />
+              {t("proxy.sv.add")}
+            </button>
+          )}
+          {s.mode === "sub" && (
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void run("refresh", () => post(`/api/egress/${s.id}/refresh`, {}), t("proxy.sv.refreshed"))}>
+              <RefreshCw size={16} aria-hidden="true" />
+              {busy === `refresh-${s.id}` ? t("proxy.sv.refreshing") : t("proxy.sv.refresh")}
+            </button>
+          )}
+        </div>
+      )}
+      {!one && !s.running && s.installed !== false && <p className="small muted">{t("proxy.sv.needRun")}</p>}
+      {adding && <AddServer id={s.id} onClose={() => setAdding(false)} onSaved={saved} />}
+      {editing && <EditServer id={s.id} server={editing} removable={links && rows.length > 1} onClose={() => setEditing(null)} onSaved={saved} />}
     </section>
   );
 }

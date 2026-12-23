@@ -66,3 +66,16 @@ func TestOutageInTheFutureIsIgnored(t *testing.T) {
 		t.Fatal("waktu mati di masa depan harus diabaikan")
 	}
 }
+
+// Mode ketat yang sedang menahan lalu lintas juga peringatan di semua halaman, dengan kalimat yang berbeda dari "dimatikan penjaga".
+func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	writeWarpState(t, o.Home, fmt.Sprintf(`{"services":{},"strict":true,"held":{"at":%d}}`, o.App.Now().Add(-time.Hour).Unix()))
+	if _, out := o.GetJSON("/api/alerts"); !strings.Contains(out, `"code":"warp.held"`) || strings.Contains(out, `"warp.autooff"`) {
+		t.Fatal(out)
+	}
+	writeWarpState(t, o.Home, `{"services":{},"strict":true}`)
+	if warp.OutageNow(o.App) != nil {
+		t.Fatal("mode ketat tanpa penahanan bukan gangguan")
+	}
+}

@@ -1222,13 +1222,13 @@ The Containers tab shows name, image, status, uptime, CPU/RAM, and ports; the St
 
 # Proxy and Cloudflare WARP
 
-The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, your own VPS, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP instead of your home IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
+The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP instead of your home IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
 
 ## Cards in the panel
 
 - **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **macOS system proxy** switch, and **Check IP**.
 - **Connections**: every connection you have. One is chosen. Each connection's buttons, test results and settings are under **Details**.
-- **Protection**: encrypted DNS.
+- **Protection**: strict mode, WebRTC in the browser, and encrypted DNS.
 
 ### macOS system proxy
 
@@ -1242,16 +1242,15 @@ Compares the IP that outside sites see without the proxy and through the chosen 
 
 ### Who follows the system proxy
 
-The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (including Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show your real IP.
+The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (for example Firefox when its proxy is set inside Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show your real IP; see "WebRTC in the browser" below.
 
-## Connections: account or subscription, your own VPS, Tor, WARP, custom proxy
+## Connections: account or subscription, Tor, WARP, custom proxy
 
 Each connection provides just one local port on `127.0.0.1`. Add one with **Add connection**.
 
 | Connection | Cost | Notes |
 |---|---|---|
 | Account or subscription | From your provider | Trojan, VLESS (including Reality), VMess, Shadowsocks, Hysteria2. Paste links, a subscription URL or Clash YAML. Uses `mihomo` from Homebrew. |
-| Your own VPS | Whatever you have | The Mac connects to the VPS over SSH (`ssh -D`); traffic exits with the VPS IP. No third party. |
 | Tor | Free | Installed through Homebrew. Slow, the IP changes, many sites block Tor exits, and security scans through Tor can be detected as attacks. It is "ready" only after bootstrap reaches 100%. |
 | Cloudflare WARP | Free | Cloudflare's app, installed on the Mac. Listed only when it is installed. |
 | Custom proxy | From you | HTTP, HTTPS, or SOCKS5, optionally with a login. |
@@ -1259,10 +1258,22 @@ Each connection provides just one local port on `127.0.0.1`. Add one with **Add 
 Free public proxies are deliberately not provided: their operators can see your traffic, and many are set up to snoop on or inject content.
 
 - **Choosing:** press **Choose** on a connection that is already connected. A system proxy that is on is redirected to the new connection right away.
-- **Chosen and In use:** **Chosen** means the connection will be used once the system proxy is turned on. **In use** means the system proxy is on and going through it.
+- **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means the system proxy is on and going through it. **Home IP visible** means its exit IP is the same as your home IP, so the connection does not hide it; Status says so too. The comparison uses full addresses on the Mac; only part of them is shown.
 - **Test:** exits through that connection and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that connection does not change the visible IP.
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - All the panel can prove is the connection's exit IP; it cannot inspect the content of app traffic.
+
+### Names and changes
+
+When you add a connection, **Name** is filled from the account you pasted. If it is empty, the panel uses the subscription's name, or the type and masked address. The name is only for display: the id, port and chosen connection do not change when you rename it.
+
+**Edit** under **Details** changes the name or the settings:
+
+- **Account or subscription:** paste a new link, subscription URL or YAML. The field is always empty because what is stored is never sent to the browser; leave it empty to keep it.
+- **Custom proxy:** scheme, address, port and login. If you change the address, the login must be entered again or removed, so the old login is never sent to a new address.
+- **Tor:** name only. WARP cannot be renamed.
+
+New settings are **tested first** while the old ones keep running. If they do not answer, nothing changes. The system proxy is not turned off during this, so apps do not go out with your home IP.
 
 ### Removing a connection
 
@@ -1270,8 +1281,7 @@ Every connection can be removed from its **Details**, including the chosen one.
 
 - While the system proxy is going through that connection, removal is **refused**, because apps would suddenly go out with your home IP. The dialog offers to turn the system proxy off first.
 - After the chosen connection is removed, **no** connection is chosen. The panel does not pick another one for you.
-- A VPS added with the guide: the key the panel created is deleted from the Mac, and the dialog shows the command that removes the account on the VPS.
-- A VPS filled in manually: the key file and its line in `authorized_keys` on the VPS are **not** removed. Delete them yourself if you no longer need them.
+- A **VPS over SSH** from an older version is shown as "No longer supported". It is never started and can only be removed; its old LaunchAgent is removed with it. Keys in `~/.ssh` and the account on the VPS are not touched.
 - Account or subscription: its accounts, passwords and subscription URL are deleted from the Mac as well and cannot be restored.
 - WARP: removing it uninstalls the Cloudflare app from the Mac; see "Installing and removing WARP" below.
 
@@ -1285,7 +1295,12 @@ Choose **Add connection**, type **Account or subscription**, then paste one of t
 
 The panel saves it, starts it and tests the servers. One paste becomes **one connection**, however many servers it has. If the `mihomo` package is missing, the connection is still saved and **Details** offers to install it.
 
-**Choosing a server.** **Details** lists the servers with their type, masked address and delay. **Automatic** uses the fastest one and moves on by itself if it dies; **Choose** locks one server. **Test all delays** measures again. Changing the server only drops connections going through this connection.
+**Servers inside a connection.** One connection can hold several servers, and only one is used at a time. A connection with one server just shows its name, type, masked address and delay. With several, **Details** shows "Servers in this connection":
+
+- **Automatic** uses the fastest one and moves on by itself if that server dies.
+- **Use this server** locks one server (**Manual**). The panel does not move on by itself; **Back to automatic** undoes it. Changing the server only drops connections going through this connection.
+- **Test delay of all servers** measures again. Search and type filters appear when there are more than 10 servers.
+- Servers can be renamed. In a pasted account, servers can also be added (saved only if they answer) or removed. The provider manages the server list of a subscription, so only names can be changed there.
 
 **Subscriptions.** **Update subscription** downloads the latest list; the panel does not update it by itself. The old list stays in use if the download fails or comes back empty. Traffic and expiry are shown when the provider sends them.
 
@@ -1298,24 +1313,6 @@ The panel saves it, starts it and tests the servers. One paste becomes **one con
 **If it cannot connect**, the reason is shown on the connection. Some protocols do not say that the password is wrong: the server just drops the connection, and the panel reports exactly that.
 
 The account provider can see which sites you visit. Only web traffic (TCP) goes through; UDP does not.
-
-## Adding your own VPS
-
-Choose **Add connection**, type **My own VPS**, **Guided**:
-
-1. **Address.** Enter a name, the host and the SSH port. The panel creates a dedicated key in `~/.ssh/macpanel_proxy_<name>`; an existing file is never overwritten.
-2. **Command.** Copy the single command shown and paste it into the VPS terminal (bash or zsh). It downloads nothing and is safe to run again.
-3. **Result.** Paste the line starting with `MACPANEL-PROXY` into the panel. The panel scans the VPS host key itself; if the fingerprint differs, nothing is saved. If it matches, the connection is saved, started and tested.
-
-An unfinished setup stays on the Connections card with **Continue** and **Cancel setup** buttons. If you already ran the command on the VPS, copy the undo command from the cancel dialog before you confirm; the panel no longer keeps it afterwards.
-
-**Fill in manually** is still there for an account and key you prepared yourself. The private key must be in `~/.ssh` with permission 600 and no passphrase; only `ssh` and `ssh-keygen` read it.
-
-The VPS host key is **pinned**: the panel rejects a VPS whose fingerprint differs, and `ssh` runs with `StrictHostKeyChecking=yes` and a dedicated `known_hosts` file.
-
-**Protection on the VPS.** The command creates the account `macpanel-proxy` (no sudo, password or shell) and a separate nftables table that only applies to that account: loopback, the addresses of the VPS itself, private networks, the tailnet and cloud metadata are refused; DNS to the VPS resolvers is allowed. Other firewall rules and `sshd_config` are not changed; if `AllowUsers` or another sshd setting is in the way, you are only told. Without nftables, systemd or an ED25519 host key, the command stops before changing anything. The undo command is in the guide and in the remove dialog. Not limited: the public IP of a VPS behind NAT when the host you entered is not that public IP, and Unix sockets on the VPS for someone who holds the key file.
-
-**Status.** Exit IP, country, latency and "VPS internal access" are only measured after connecting or when you press **Test**. A disconnect reads "before ..." if nothing was watching at the time. When a connection fails, the reason is shown on it.
 
 ## Cloudflare WARP
 
@@ -1337,13 +1334,45 @@ If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. T
 
 ## Automatic guard
 
-A system proxy pointing at a dead connection cuts the internet in the apps that follow it. For that reason, while the system proxy is on, a small LaunchAgent checks the chosen connection every few seconds, whatever its type. Hiccups of a few seconds are ignored; the guard only acts when the connection has not served for **45 seconds in a row**: the system proxy is turned off and the previous settings are restored, so apps go out directly with your home IP.
+A system proxy pointing at a dead connection cuts the internet in the apps that follow it. For that reason, while the system proxy is on, a small LaunchAgent checks the chosen connection every few seconds, whatever its type. Hiccups of a few seconds are ignored; the guard only acts when the connection has not served for **45 seconds in a row**: the system proxy is turned off and the previous settings are restored, so apps go out directly with your home IP. If you do not want that, turn on **Strict mode**.
 
 For an account or subscription, "serving" means the server in use answers a small test through that connection, not just that its local port is open. In Automatic mode other servers are tried first.
 
 The guard keeps running, and once the connection has served steadily for **30 seconds** the system proxy is turned back on automatically (for up to 12 hours; after that, turn it on yourself from the Status card). The automatic restore is cancelled if you turn the system proxy off yourself, disconnect WARP while WARP is the chosen connection, or remove the chosen connection.
 
 While the guard has the proxy off, a warning shows in the alert bell on every page. After it comes back, the Status card shows how long it was off for 6 hours. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
+
+## Strict mode
+
+Off by default. While it is on, the guard does **not** turn off the system proxy when the connection dies. The system proxy keeps pointing at that connection, so apps that follow it lose internet instead of going out with your home IP.
+
+While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn off the system proxy** (apps then go out with your home IP). The alert bell shows it too. Local addresses, the home network, the tailnet and `.lab` stay direct.
+
+| Event | What happens |
+|---|---|
+| The connection answers again | Internet comes back by itself |
+| The Mac or the guard restarts | The system proxy stays on; traffic is held until the connection is ready |
+| Choosing another connection | The system proxy moves to the new one. If that fails, it stays on the old one |
+| Removing the connection in use | Refused until the system proxy is turned off |
+| Turning off the system proxy | Always possible. Strict mode stays saved for next time |
+| Turning off strict mode while holding | The guard soon turns off the system proxy; the panel asks first |
+
+**Not covered:** apps that do not follow the system proxy (terminal tools, UDP, apps with their own proxy settings), and networks that appear after the system proxy was turned on, such as an adapter you just plugged in. Covering every app needs TUN mode, which the panel does not have yet.
+
+## WebRTC in the browser
+
+Video calls in a browser (WebRTC) can use UDP directly, outside the system proxy, so a site can read your home IP. The **WebRTC** part of the Protection card only lists installed browsers. Closing this path can make video calls fail or run slower.
+
+| Browser | What you can do |
+|---|---|
+| Firefox | A switch in the panel. Turns WebRTC off completely through a Firefox policy in your account, without administrator rights. The previous value is saved and restored when you turn it off. Applies after Firefox is reopened. |
+| Chrome, Edge | Set it yourself: install Google's **WebRTC Network Limiter** extension, then choose **Use my proxy server (if present)** in every profile. |
+| Brave | Set it yourself: `brave://settings/privacy`, **WebRTC IP handling policy**, **Disable non-proxied UDP**. |
+| Safari | No official setting was found. Use another browser for sites that must not learn your home IP. |
+
+The panel has no switch for Chrome, Edge and Brave. The rule those browsers must obey can only be set through a device profile with administrator rights, which the panel does not hold.
+
+This closes only one path. Sites can still recognise you by signed-in accounts, cookies, time zone and browser traits.
 
 ## Encrypted DNS
 
@@ -1373,19 +1402,23 @@ Docker containers do not follow the system proxy. The Proxy tab no longer has a 
 
 ```
 lab warp sysproxy on | off | status     # system proxy through the chosen connection
+lab warp strict on | off | status       # strict mode
+lab webrtc status                       # installed browsers and what can be set
+lab webrtc on | off firefox
 lab warp ip                             # direct IP vs through the chosen connection (masked)
 lab egress status                       # all connections; active: null = none chosen
-lab egress add tor | ssh | custom ...   # register a connection (not started yet)
-lab egress add proxy --id <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
+lab egress add tor | custom ...         # register a connection (not started yet)
+lab egress add proxy --name <name> < account.yaml              # accounts, subscription URL or Clash YAML from stdin
     [--tls ask|verify|insecure] [--allow-http]               # default ask: stop if an account wants its certificate unchecked
 lab egress start | stop | remove | use | test <connection>
 lab egress servers | delay | refresh <connection>            # list servers, test all delays, update the subscription
+lab egress edit <connection> --name=<name>                   # change the display name
+lab egress edit <connection> --config-stdin < account.yaml   # replace settings: tested first, old ones stay on failure
+lab egress server add <connection> < account.txt             # add a server to a pasted account
+lab egress server rename <connection> <server> <name>
+lab egress server remove <connection> <server>
 lab egress pick <connection> <key|server name|auto>
 lab egress install-tool tor | custom | proxy   # install tor, gost or mihomo through Homebrew
-lab egress vps prepare <name> --host <host> [--ssh-port N]   # create the dedicated key
-lab egress vps script <name> [--undo] [--lang id|en]         # command for the VPS
-lab egress vps finish <name> '<result line>'                 # verify, save, start, test
-lab egress vps cancel <name>                                 # cancel the setup
 lab warp status                         # combined status (JSON)
 lab warp connect | disconnect
 lab warp mode proxy                     # proxy | doh | dot; full tunnel modes are refused

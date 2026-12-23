@@ -1,6 +1,6 @@
 """Cloudflare WARP di Mac mini (status, hidup/mati, mode aman) dan proxy sistem macOS beserta penjaga dan uji IP keluarnya.
 
-Proxy sistem, penjaga, dan uji IP berlaku untuk KONEKSI AKTIF (WARP, Tor, VPS, proxy kustom; lihat proxysrc), bukan hanya WARP.
+Proxy sistem, penjaga, dan uji IP berlaku untuk KONEKSI AKTIF (WARP, Tor, akun, proxy kustom; lihat proxysrc), bukan hanya WARP.
 
 Aturan inti (terbukti 2026-12-04): mode `warp` (terowongan penuh) memutus Tailscale (UDP mati, node offline) sehingga akses jarak jauh
 hilang. Mode `proxy` (SOCKS5 127.0.0.1:40000) hanya dipakai aplikasi yang diarahkan ke proxy dan tidak menyentuh rute atau DNS sistem.
@@ -181,7 +181,7 @@ def source_name():
         return "(tidak ada yang dipilih)"
     if sid == "warp":
         return "Cloudflare WARP"
-    return "Tor" if reg["sources"][sid]["kind"] == "tor" else sid
+    return proxysrc.display(sid, reg["sources"][sid])
 
 
 def not_serving(info):
@@ -323,7 +323,8 @@ def warp_disconnect(run=None, state_path=None):
     # Selalu, bukan hanya saat proxy sistem menyala: bila penjaga sudah mematikannya duluan (WARP berhenti melayani), rencana
     # "nyalakan lagi saat WARP pulih" dan catatan last_off tetap harus dibatalkan. Kalau tidak, peringatan tertinggal dan proxy
     # sistem menyala sendiri begitu WARP disambung lagi. sysproxy_off idempoten (tidak ada yang dipulihkan bila sudah mati).
-    restored = sysproxy_off(run, state_path) if _carries_sysproxy(run) else []  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
+    # Mode ketat: proxy sistem sengaja tetap menunjuk ke WARP yang putus, jadi lalu lintas ditahan dan IP rumah tidak terbuka.
+    restored = sysproxy_off(run, state_path) if _carries_sysproxy(run) and not _holding(run, state_path) else []  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
     r = _warp(["disconnect"], run=run)
     if r.returncode:
         raise WarpError("warp-cli disconnect gagal: " + (r.stderr or r.stdout).strip()[-200:])
@@ -337,7 +338,7 @@ def warp_set_mode(mode, run=None):
     before = warp_info(run)
     if not before["cli"]:
         raise WarpError("WARP belum terpasang")
-    if before["mode"] == "proxy" and mode != "proxy" and sysproxy_info(run)["enabled"] and _carries_sysproxy(run):
+    if before["mode"] == "proxy" and mode != "proxy" and sysproxy_info(run)["enabled"] and _carries_sysproxy(run) and not is_strict():
         sysproxy_off(run)  # proxy sistem tidak boleh menunjuk ke proxy yang akan hilang
     r = _warp(["mode", mode], run=run)
     if r.returncode:
@@ -411,7 +412,17 @@ def ip_check(run=None):
     # Salah satu jalur gagal: tidak bisa dibandingkan. Ini bukan bukti IP bocor, jadi jangan dilaporkan "tidak tersembunyi".
     out["unknown"] = not (direct.get("ip") and via.get("ip"))
     out["at"] = int(time.time())
+    if sid and not out["unknown"]:
+        _remember_check(sid, via, direct, out["at"])
     return out
+
+
+def _remember_check(sid, via, direct, at):
+    """Hasil Cek IP juga dipakai baris koneksinya, supaya keduanya tidak pernah berbeda pendapat."""
+    from labcli import proxysrc, proxystat
+
+    old = proxystat.read("check", sid)
+    proxystat.write("check", sid, {**old, "via": mask_ip(via["ip"]), "at": at, "different": proxysrc.differs(via["ip"], direct["ip"])})
 
 
 # ----------------------------------------------------------------- proxy sistem macOS
@@ -455,6 +466,24 @@ def save_state(d, path=None):
     os.replace(tmp, p)
 
 
+def is_strict(state_path=None):
+    return load_state(state_path).get("strict") is True
+
+
+def _holding(run, state_path=None):
+    return is_strict(state_path) and sysproxy_info(run)["enabled"]
+
+
+def set_strict(on, state_path=None):
+    """Mode ketat: koneksi yang mati tidak membuat proxy sistem dimatikan. Hanya pengaturan; proxy sistem sendiri tidak disentuh di sini.
+    Dimatikan saat lalu lintas sedang ditahan: penjaga kembali ke perilaku biasa pada pemeriksaan berikutnya."""
+    st = load_state(state_path)
+    st["strict"] = bool(on)
+    if not on:
+        st.pop("held", None)
+    save_state(st, state_path)
+
+
 def sysproxy_info(run=None):
     svcs = enabled_services(run)
     rows = []
@@ -463,11 +492,13 @@ def sysproxy_info(run=None):
         rows.append({"service": s, "enabled": is_ours(sk), "server": sk["server"], "port": sk["port"], "foreign": sk["enabled"] and not is_ours(sk)})
     st = load_state()
     auto = (st.get("guard") or {}).get("auto_off")
-    lo = st.get("last_off")
+    lo, held = st.get("last_off"), st.get("held")
     num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
     return {
         "last_off": {"off_at": lo["off_at"], "on_at": lo["on_at"] if num(lo.get("on_at")) else None} if isinstance(lo, dict) and num(lo.get("off_at")) else None,
         "enabled": any(r["enabled"] for r in rows),
+        "strict": st.get("strict") is True,
+        "held": {"at": held["at"]} if isinstance(held, dict) and num(held.get("at")) and any(r["enabled"] for r in rows) else None,
         "services": rows,
         "guard": PLIST.exists(),
         "bypass": list(BYPASS),
@@ -504,7 +535,7 @@ def sysproxy_on(run=None, state_path=None, wait=True):
     elif not _port_serving(sid, port):
         raise WarpError(f"sumber proxy '{sid}' belum menjawab di {PROXY_HOST}:{port}")
     state = load_state(state_path)
-    done = []
+    done, moved = [], []
     try:
         for svc in enabled_services(run):
             cur = service_socks(svc, run)
@@ -513,6 +544,8 @@ def sysproxy_on(run=None, state_path=None, wait=True):
             if svc not in state["services"]:
                 state["services"][svc] = {"prev_enabled": cur["enabled"], "prev_server": cur["server"], "prev_port": cur["port"], "prev_bypass": service_bypass(svc, run)}
                 save_state(state, state_path)
+            if is_ours(cur):
+                moved.append((svc, cur["port"]))
             r = _ns(["-setsocksfirewallproxy", svc, PROXY_HOST, str(port)], run)
             if r.returncode:
                 raise WarpError(f"gagal mengatur proxy untuk {svc}: {(r.stderr or r.stdout).strip()[-120:]}")
@@ -522,10 +555,16 @@ def sysproxy_on(run=None, state_path=None, wait=True):
                 raise WarpError(f"proxy untuk {svc} tidak tercatat setelah diatur")
             done.append(svc)
     except WarpError:
-        sysproxy_off(run, state_path, only=done, keep_guard=True)
+        # Yang tadinya sudah lewat koneksi lama dikembalikan ke koneksi lama itu, bukan dimatikan: gagal pindah tidak boleh membuka IP rumah.
+        for svc, old_port in moved:
+            _ns(["-setsocksfirewallproxy", svc, PROXY_HOST, str(old_port)], run)
+            _ns(["-setsocksfirewallproxystate", svc, "on"], run)
+        back = {svc for svc, _ in moved}
+        sysproxy_off(run, state_path, only=[svc for svc in done if svc not in back], keep_guard=True)
         raise
     state = load_state(state_path)
-    if state.pop("guard", None) is not None:  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu nyala ulang
+    stale = [state.pop(k, None) for k in ("guard", "held")]
+    if any(x is not None for x in stale):  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu atau ditahan
         save_state(state, state_path)
     install_guard()
     return done
@@ -554,6 +593,7 @@ def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
     if not keep_guard:
         state.pop("guard", None)  # dimatikan sengaja (Anda, putus WARP, copot): batalkan nyala ulang otomatis
         state.pop("last_off", None)
+        state.pop("held", None)
     save_state(state, state_path)
     if not state["services"] and not keep_guard:
         remove_guard()
@@ -605,7 +645,8 @@ def guard_once(run=None, state_path=None, now=None):
     """Dipanggil tiap GUARD_INTERVAL dtk oleh LaunchAgent. Proxy sistem menyala tetapi koneksi aktif tidak melayani: tunggu GUARD_GRACE dtk (proxy lokal
     WARP sering menolak sebentar lalu pulih sendiri); bila masih gagal, matikan proxy sistem supaya internet tidak ikut mati dan CATAT di log. Penjaga tetap
     hidup: begitu sumber melayani stabil GUARD_RESTORE_STABLE dtk, proxy sistem dinyalakan lagi (maksimal GUARD_AUTO_MAX dtk). Dimatikan sengaja
-    (panel, lab, putus WARP yang sedang dipakai) membatalkan nyala ulang itu. Hasil: ok | waiting | disabled | restored | idle | gave-up."""
+    (panel, lab, putus WARP yang sedang dipakai) membatalkan nyala ulang itu. Mode ketat: proxy sistem tidak pernah dimatikan di sini, hanya dicatat
+    bahwa lalu lintas ditahan. Hasil: ok | waiting | disabled | held | restored | idle | gave-up."""
     run = run or _run
     now = time.time() if now is None else now
 
@@ -678,7 +719,12 @@ def guard_once(run=None, state_path=None, now=None):
     elif g.pop("auto_off", None) is not None:
         keep()
     if serving():
-        if g.pop("fail_since", None) is not None:
+        held = state.pop("held", None)
+        if held is not None:
+            g.pop("fail_since", None)
+            keep()
+            _glog("koneksi %s menjawab lagi: lalu lintas tidak ditahan lagi" % source_name())
+        elif g.pop("fail_since", None) is not None:
             keep()
             _glog("koneksi %s menjawab lagi sebelum batas %d dtk: tidak ada tindakan" % (source_name(), GUARD_GRACE))
         return "ok"
@@ -686,10 +732,16 @@ def guard_once(run=None, state_path=None, now=None):
     if not isinstance(since, (int, float)):
         g["fail_since"] = now
         keep()
-        _glog("koneksi %s tidak menjawab; menunggu %d dtk sebelum proxy sistem dimatikan" % (source_name(), GUARD_GRACE))
+        _glog("koneksi %s tidak menjawab; menunggu %d dtk sebelum %s" % (source_name(), GUARD_GRACE, "dicatat ditahan (mode ketat)" if state.get("strict") is True else "proxy sistem dimatikan"))
         return "waiting"
     if now - since < GUARD_GRACE:
         return "waiting"
+    if state.get("strict") is True:
+        if not isinstance(state.get("held"), dict):
+            state["held"] = {"at": since}
+            keep()
+            _glog("koneksi %s tidak melayani selama %d dtk: mode ketat menahan lalu lintas, proxy sistem tetap menyala" % (source_name(), int(now - since)))
+        return "held"
     _glog("koneksi %s tidak melayani selama %d dtk: proxy sistem dimatikan sementara, menyala lagi otomatis saat koneksi itu pulih" % (source_name(), int(now - since)))
     g.pop("fail_since", None)
     g["auto_off"] = {"at": now}
@@ -806,16 +858,6 @@ def status(run=None):
     return info
 
 
-def _watch_tunnels():
-    """Menumpang jadwal penjaga: catat putus/sambung tunnel VPS. Hanya pelengkap, jadi galat apa pun di sini tidak boleh mengganggu penjaga."""
-    from labcli import proxysrc
-
-    try:
-        proxysrc.watch_tunnels()
-    except Exception:  # noqa: BLE001
-        pass
-
-
 def warp_cmd(a):
     try:
         if a.act == "status":
@@ -826,6 +868,8 @@ def warp_cmd(a):
         elif a.act == "disconnect":
             off = warp_disconnect()
             print("OK: WARP diputus")
+            if _holding(None):
+                print("PERINGATAN: mode ketat menahan lalu lintas; aplikasi yang memakai proxy sistem kehilangan internet")
             if off:
                 print("OK: proxy sistem ikut dimatikan")
         elif a.act == "mode":
@@ -841,9 +885,14 @@ def warp_cmd(a):
                 print("OK: proxy sistem dikembalikan ke semula" + (": " + ", ".join(r) if r else " (tidak ada yang perlu dikembalikan)"))
             else:
                 print(json.dumps(sysproxy_info(), ensure_ascii=False))
+        elif a.act == "strict":
+            if a.value != "status":
+                set_strict(a.value == "on")
+                print("OK: mode ketat menyala" if a.value == "on" else "OK: mode ketat mati")
+            else:
+                print(json.dumps({"strict": is_strict()}))
         elif a.act == "guard":
             r = guard_once()
-            _watch_tunnels()
             if sys.stdout.isatty():  # LaunchAgent: log hanya berisi kejadian (guard_once menulisnya sendiri), bukan "ok" tiap 15 dtk
                 print(r)
         elif a.act == "app":

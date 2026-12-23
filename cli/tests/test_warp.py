@@ -508,9 +508,9 @@ def test_ip_check_goes_through_the_chosen_connection_not_always_warp():
             seen.append(argv[argv.index("--socks5-hostname") + 1])
         return subprocess.CompletedProcess(argv, 0, "ip=203.0.113.9\nwarp=off\n" if "--socks5-hostname" in argv else "ip=198.51.100.7\nwarp=off\n", "")
 
-    P.save({"active": "vps", "sources": {"vps": {"kind": "ssh", "port": 40100}}})
+    P.save({"active": "vps", "sources": {"vps": {"kind": "custom", "port": 40200}}})
     r = W.ip_check(run)
-    assert seen == ["127.0.0.1:40100"] and r["source"] == "vps" and r["hidden"] is True, "bukan WARP: IP yang berbeda sudah cukup"
+    assert seen == ["127.0.0.1:40200"] and r["source"] == "vps" and r["hidden"] is True, "bukan WARP: IP yang berbeda sudah cukup"
     P.save({"active": None, "sources": {}})
     r = W.ip_check(run)
     assert len(seen) == 1 and r["source"] is None and r["direct"]["ip"] == "198.51.*.*" and r["proxy"]["ip"] == "" and r["hidden"] is False
@@ -663,11 +663,11 @@ def test_uninstall_is_refused_while_the_system_proxy_runs_through_warp(inst, err
 def test_uninstall_order_and_what_stays_chosen(inst, tmp_path, chosen):
     from labcli import proxysrc as P
 
-    P.save({"active": chosen, "sources": {"vps": {"kind": "ssh", "port": 40100}}})
+    P.save({"active": chosen, "sources": {"vps": {"kind": "custom", "port": 40200}}})
     world, run, _, mp = inst
     world["installed"], world["registered"] = True, True
     seq = []
-    mp.setattr(W, "sysproxy_info", lambda r=None: {"enabled": chosen == "vps", "services": [{"enabled": chosen == "vps", "port": 40100}]})
+    mp.setattr(W, "sysproxy_info", lambda r=None: {"enabled": chosen == "vps", "services": [{"enabled": chosen == "vps", "port": 40200}]})
     mp.setattr(W, "sysproxy_off", lambda r=None, *a, **k: seq.append("batalkan rencana penjaga"))
     mp.setattr(W, "UPDATER", str(tmp_path / "warp-updater"))
     (tmp_path / "warp-updater").write_text("x")
@@ -735,7 +735,7 @@ def test_install_rejects_an_existing_but_tiny_package(inst):
     assert runner.sudo_calls == []
 
 
-# ----------------------------------------------------------------- sumber proxy aktif bukan WARP (Tor/VPS/kustom)
+# ----------------------------------------------------------------- sumber proxy aktif bukan WARP (Tor/kustom)
 
 
 @pytest.fixture()
@@ -976,3 +976,119 @@ def test_disconnect_after_guard_auto_off_cancels_the_restore_plan_and_the_alert(
     f.state = "Connected"
     assert W.guard_once(run=f, state_path=st, now=T0 + 10_000) == "idle", "tidak boleh menyalakan lagi proxy sistem setelah diputus sengaja"
     assert all(not v["on"] for v in f.svc.values())
+
+
+# ----------------------------------------------------------------- mode ketat
+
+
+def test_strict_mode_holds_traffic_instead_of_opening_the_home_ip(tor_active, capsys):
+    f, st, g, live = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    before = {k: dict(v) for k, v in f.svc.items()}
+    live[40010] = False
+    assert [W.guard_once(f, st, now=t) for t in (1000, 1015, 1050, 99999)] == ["waiting", "waiting", "held", "held"]
+    assert f.svc == before, "proxy sistem dan daftar bypass tidak disentuh"
+    assert set(W.BYPASS) <= set(f.svc["Wi-Fi"]["bypass"])
+    s = W.load_state(st)
+    assert s["held"] == {"at": 1000} and "last_off" not in s and "auto_off" not in s["guard"] and g["removed"] == 0
+    assert capsys.readouterr().out.count("mode ketat menahan") == 1, "dicatat sekali, bukan tiap 15 detik"
+    live[40010] = True
+    assert W.guard_once(f, st, now=100000) == "ok" and "held" not in W.load_state(st) and "tidak ditahan lagi" in capsys.readouterr().out
+
+
+def test_strict_mode_survives_reboot_and_guard_restart(tor_active):
+    """Proxy macOS, berkas keadaan, dan LaunchAgent bertahan; koneksinya belum siap saat login."""
+    f, st, _, live = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    live[40010] = False
+    assert W.guard_once(f, st, now=1) == "waiting" and W.guard_once(f, st, now=5000) == "held"
+    assert W.guard_plist()["RunAtLoad"] is True and all(s["on"] for s in f.svc.values()) and W.is_strict(st)
+
+
+def test_strict_off_while_held_returns_to_the_normal_guard(tor_active):
+    f, st, _, live = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    live[40010] = False
+    W.guard_once(f, st, now=1000)
+    assert W.guard_once(f, st, now=1050) == "held"
+    W.set_strict(False, st)
+    assert "held" not in W.load_state(st) and W.guard_once(f, st, now=1065) == "disabled" and not any(s["on"] for s in f.svc.values())
+
+
+def test_turning_the_proxy_off_always_works_and_keeps_the_strict_setting(tor_active):
+    f, st, g, live = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    live[40010] = False
+    W.guard_once(f, st, now=1000)
+    W.guard_once(f, st, now=1050)
+    W.sysproxy_off(f, st)
+    assert not any(s["on"] for s in f.svc.values()) and g["removed"] == 1
+    assert W.load_state(st) == {"services": {}, "strict": True} and W.guard_once(f, st, now=2000) == "idle"
+
+
+def test_strict_without_a_chosen_connection_still_holds(tor_active):
+    from labcli import proxysrc as P
+
+    f, st, _, _ = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    P.save({**P.load(), "active": None})
+    W.guard_once(f, st, now=1000)
+    assert W.guard_once(f, st, now=1050) == "held" and all(s["on"] for s in f.svc.values())
+
+
+def test_strict_disconnecting_or_changing_warp_holds_too(env):
+    f, st, _ = env
+    W.set_strict(True)
+    W.sysproxy_on(run=f, state_path=st)
+    assert W.warp_disconnect(f, st) == [] and all(s["on"] for s in f.svc.values()) and f.state == "Disconnected"
+    f.state = "Connected"
+    W.warp_set_mode("doh", f)
+    assert all(s["on"] for s in f.svc.values())
+
+
+def test_strict_switching_to_a_live_connection_frees_the_traffic(tor_active):
+    from labcli import proxysrc as P
+
+    f, st, _, live = tor_active
+    W.set_strict(True, st)
+    W.sysproxy_on(run=f, state_path=st)
+    live[40010] = False
+    W.guard_once(f, st, now=1000)
+    W.guard_once(f, st, now=1050)
+    reg = P.load()
+    reg["sources"]["kantor"] = {"kind": "custom", "port": 40200}
+    P.save({**reg, "active": "kantor"})
+    live[40200] = True
+    W.sysproxy_on(run=f, state_path=st)
+    assert {s["port"] for s in f.svc.values()} == {40200} and "held" not in W.load_state(st) and W.guard_once(f, st, now=1065) == "ok"
+
+
+def test_failed_switch_keeps_the_old_connection_and_never_goes_direct(tor_active, monkeypatch):
+    from labcli import proxysrc as P
+
+    f, st, _, live = tor_active
+    W.sysproxy_on(run=f)
+    P.save({**P.load(), "sources": {**P.load()["sources"], "kantor": {"kind": "custom", "port": 40200}}})
+    live[40200] = True
+    monkeypatch.setattr(W, "_run", f)
+    monkeypatch.setattr(P, "alive", lambda port, timeout=2.0: True)
+    f.fail_set_on = "Ethernet"
+    with pytest.raises(W.WarpError):
+        P.switch_to("kantor")
+    f.fail_set_on = None
+    assert P.active_id() == "tor" and all(s["on"] and s["port"] == 40010 for s in f.svc.values())
+    assert P.switch_to("kantor") is True and {s["port"] for s in f.svc.values()} == {40200}
+
+
+def test_check_ip_result_is_shared_with_the_connection_row(tor_active, monkeypatch):
+    from labcli import proxystat
+
+    monkeypatch.setattr(W, "_trace", lambda port, run=None: ({"ip": "203.0.113.5"}, ""))
+    assert W.ip_check()["hidden"] is False
+    c = proxystat.read("check", "tor")
+    assert c["different"] is False and c["via"] == "203.0.*.*"

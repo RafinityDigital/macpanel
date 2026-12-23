@@ -1316,7 +1316,7 @@ html { text-size-adjust: 100%; }
 .px-add { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 @media (max-width: 480px) { .px-switch { flex: 1 1 100%; justify-content: space-between; } .px-conn-act { flex: 1 1 100%; } .px-conn-act .btn { flex: 1 1 0; } }
 @media (prefers-reduced-motion: reduce) { .px-toggle svg { transition: none; } }
-/* Koneksi: fakta tunnel dan panduan VPS. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
+/* Koneksi: fakta terakhir. Kolom sempit yang rapat supaya angka bisa dibandingkan antar sumber tanpa jadi kartu. */
 .px-facts { flex: 1 1 100%; display: grid; gap: var(--s2); padding-top: var(--s2); }
 .px-facts dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); }
 .px-facts dt { font-size: var(--t-s); color: var(--muted); }
@@ -1326,15 +1326,22 @@ html { text-size-adjust: 100%; }
 .px-servers { border-top: 1px solid var(--line-soft); padding-top: var(--s3); min-width: 0; }
 .px-server-list { list-style: none; margin: 0; padding: 0; }
 .px-server { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line-soft); min-height: 60px; }
-.px-server-list .px-server:first-child, .px-auto { border-top: 0; }
+.px-server-list .px-server:first-child { border-top: 0; }
 .px-server-id { display: grid; gap: 2px; min-width: 0; flex: 1 1 0; overflow-wrap: anywhere; }
 .px-server-act { flex: none; justify-content: flex-end; }
 .px-ms { font-size: var(--t-s); font-variant-numeric: tabular-nums; }
-.vps-why { color: var(--bad); }
-.vps-mode { align-self: flex-start; }
-.vps-wizard h3:focus { outline: none; }
-.vps-cmd { display: grid; gap: var(--s2); min-width: 0; }
-.vps-cmd .logbox { max-height: 260px; }
-.vps-result { min-height: 72px; }
-.vps-undo summary { cursor: pointer; padding: 11px 0; line-height: 22px; font-weight: 600; }
-@media (max-width: 480px) { .px-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } .vps-mode { align-self: stretch; } .vps-mode button { flex: 1 1 0; } }
+.px-why { color: var(--bad); }
+.px-lock { flex: 1 1 100%; text-align: right; }
+.px-conn-act { justify-content: flex-end; margin-left: auto; }
+.px-browsers strong { font-size: var(--t-s); }
+.px-mode { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
+.px-mode p { flex: 1 1 260px; }
+.px-danger { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+/* Perlindungan: tiap pengaman satu bagian, dipisah garis. */
+.px-protect > * + * { border-top: 1px solid var(--line-soft); margin-top: var(--s4); padding-top: var(--s4); }
+.px-protect-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 44px; }
+.px-browsers { list-style: none; margin: 0; padding: 0; }
+.px-browsers > li { padding: var(--s2) 0; border-top: 1px solid var(--line-soft); }
+.px-browsers > li:first-child { border-top: 0; }
+.px-steps { padding-left: 1.3em; display: grid; gap: var(--s1); }
+@media (max-width: 480px) { .px-lock { text-align: left; } .px-server { flex-wrap: wrap; } .px-server-id, .px-server-act { flex: 1 1 100%; } .px-server-act .btn:last-child { margin-left: auto; } .px-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

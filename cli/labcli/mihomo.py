@@ -22,7 +22,7 @@ import socket
 import sys
 import threading
 import time
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from labcli import launchd, proxyacct, proxystat, subfetch
 from labcli import proxysrc as P
@@ -91,16 +91,6 @@ def _private_dir(d):
     os.chmod(d, 0o700)
 
 
-def _write_private(path, text):
-    """Berkas dibuat dengan izin 0600 sejak awal, bukan dilonggarkan lalu dikencangkan."""
-    tmp = path.with_name(path.name + ".new")
-    tmp.unlink(missing_ok=True)
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
-
-
 def load_doc(sid):
     try:
         d = json.loads(secret_path(sid).read_text(encoding="utf-8"))
@@ -114,7 +104,7 @@ def load_doc(sid):
 def save_doc(sid, doc):
     _private_dir(P.DIR)
     _private_dir(P.SECRETS)
-    _write_private(secret_path(sid), json.dumps(doc, ensure_ascii=False))
+    P.write_private(secret_path(sid), json.dumps(doc, ensure_ascii=False))
 
 
 @contextlib.contextmanager
@@ -130,6 +120,7 @@ def lock(tries=240):
                 time.sleep(0.25)
         else:
             raise SourceError("perubahan lain pada koneksi masih berjalan; coba lagi sebentar lagi")
+        secret_path(P.TRIAL).unlink(missing_ok=True)  # sisa uji yang terputus di tengah
         yield
 
 
@@ -138,7 +129,7 @@ def lock(tries=240):
 
 def _node(sid, srv, tls):
     p = json.loads(json.dumps(srv["proxy"]))
-    if srv.get("insecure") and tls == "insecure":  # hanya dengan persetujuan yang tercatat di registry
+    if srv.get("insecure") and not srv.get("deny") and tls == "insecure":  # hanya dengan persetujuan yang tercatat di registry
         (p["plugin-opts"] if p["type"] == "ss" else p)["skip-cert-verify"] = True
     return {"name": f"{sid}|{srv['key']}", **p}
 
@@ -193,7 +184,7 @@ def _test(cfg):
     _private_dir(base())
     f = base() / "check.json"
     try:
-        _write_private(f, _dump(cfg))
+        P.write_private(f, _dump(cfg))
         r = P._run([BIN, "-t", "-d", str(base()), "-f", str(f)], timeout=30)
     finally:
         f.unlink(missing_ok=True)
@@ -356,7 +347,7 @@ def apply(reg, sid=None, undo=True):
         raise SourceError(REFUSED)
     _private_dir(P.DIR)
     _private_dir(base())
-    _write_private(cfg, new)
+    P.write_private(cfg, new)
     try:
         _load(new)
         port = reg["sources"][sid]["port"] if sid else 0
@@ -376,7 +367,7 @@ def _rollback(old):
         agent_stop()
         cfg_path().unlink(missing_ok=True)
         return
-    _write_private(cfg_path(), old)
+    P.write_private(cfg_path(), old)
     with contextlib.suppress(SourceError):
         _load(old)
 
@@ -551,6 +542,8 @@ def need(reg, sid):
     s = reg["sources"].get(sid)
     if not s:
         raise SourceError(f"sumber '{sid}' tidak ada")
+    if P.unsupported(s):
+        raise SourceError(P.UNSUPPORTED)
     if s["kind"] != "proxy":
         raise SourceError("koneksi ini tidak punya daftar server")
     return s
@@ -591,7 +584,7 @@ def _skip_lines(skipped):
     return [f"PERINGATAN: {n} server dilewati: {proxyacct.SKIP_TEXT[c]}" for c, n in sorted(skipped.items())]
 
 
-def _free_port(reg):
+def free_port(reg):
     used = {s["port"] for s in reg["sources"].values()}
     while True:
         p = P.alloc_port("proxy", used)
@@ -604,27 +597,236 @@ def _free_port(reg):
                 used.add(p)
 
 
-def add(sid, body, tls="ask", allow_http=False):
-    """Daftarkan akun atau langganan dari teks (belum dijalankan). Mengembalikan baris hasil tanpa rahasia."""
-    sid = P.check_new_id(sid or "proxy", "proxy", P.load())
+def _intake(body, tls, allow_http, salt, links_only=False):
+    """Tempelan -> {"url", "http", "usage", "servers", "skipped", "tls", "name"}. Berhenti bila ada akun yang minta sertifikat tidak diperiksa dan belum dijawab."""
     if tls not in TLS_POLICY:
         raise SourceError("pilihan sertifikat harus ask, verify, atau insecure")
-    url, usage, salt = proxyacct.subscription_url(body), {}, rnd.token_hex(16)
+    url, usage = proxyacct.subscription_url(body), {}
+    if url and links_only:
+        raise SourceError("tempel akun servernya, bukan URL langganan")
     if url:
         body, usage = _download(url, allow_http)
+    title = proxyacct.clean_label(str(usage.pop("title", ""))[: proxyacct.LABEL_MAX])
     servers, skipped = _accounts(body, not url, salt)
     ask = sum(1 for s in servers if s["insecure"])
     if ask and tls == "ask":
         raise SourceError(f"{ask} dari {len(servers)} server meminta sertifikat TLS tidak diperiksa; pilih dulu: tetap diperiksa, atau izinkan tanpa pemeriksaan")
+    if not title or proxyacct.leaks(title, servers) or (url and title.lower() in unquote(re.sub(r"^https?://[^/?#]*", "", url, flags=re.I)).lower()):
+        title = proxyacct.server_name(servers[0]) + (f" +{len(servers) - 1}" if len(servers) > 1 else "")
+        if url:
+            title = proxyacct.mask_host(re.sub(r"^https?://(?:[^/@]*@)?|[:/?#].*$", "", url, flags=re.I).lower())
+    return {
+        "url": url,
+        "http": url.lower().startswith("http://"),
+        "usage": usage,
+        "servers": servers,
+        "skipped": skipped,
+        "tls": "insecure" if ask and tls == "insecure" else "verify",
+        "name": title[: proxyacct.LABEL_MAX],
+    }
+
+
+def _record(got):
+    """Bagian catatan registry yang berasal dari isi tempelan."""
+    return {"mode": "sub" if got["url"] else "links", "tls": got["tls"], "http": got["http"], "usage": got["usage"], **_facts(got["servers"], got["skipped"])}
+
+
+def _free_label(name, reg):
+    out, n = name, 1
+    while True:
+        try:
+            return P.check_label(out, reg)
+        except SourceError:
+            n += 1
+            if n > 99:
+                return ""
+            out = f"{name[: proxyacct.LABEL_MAX - 5]} ({n})"
+
+
+def check_not_secret(sid, name):
+    if proxyacct.leaks(name, load_doc(sid)["servers"]):
+        raise SourceError("nama tidak boleh memuat password, kunci, atau alamat server")
+
+
+def add(sid, body, tls="ask", allow_http=False, name=None):
+    """Daftarkan akun atau langganan dari teks (belum dijalankan). Mengembalikan baris hasil tanpa rahasia. Nama kosong (atau tanpa id): diambil dari akun atau
+    langganannya; hanya id yang diberikan: id itu yang tampil."""
+    reg = P.load()
+    if sid:
+        P.check_new_id(sid, "proxy", reg)
+    if name:
+        P.check_label(name, reg)
+    salt = rnd.token_hex(16)
+    got = _intake(body, tls, allow_http, salt)
+    if name and proxyacct.leaks(name, got["servers"]):
+        raise SourceError("nama tidak boleh memuat password, kunci, atau alamat server")
     with lock():
         reg = P.load()
-        P.check_new_id(sid, "proxy", reg)
-        rec = {"kind": "proxy", "port": _free_port(reg), "mode": "sub" if url else "links", "enabled": False, "pick": "auto", "tls": "insecure" if ask and tls == "insecure" else "verify"}
-        rec |= {"http": url.lower().startswith("http://"), "usage": usage, **_facts(servers, skipped)}
-        save_doc(sid, {"salt": salt, "url": url, "servers": servers})
+        label = P.check_label(name, reg) if name else "" if sid and name is None else _free_label(got["name"], reg)
+        sid = P.check_new_id(sid or proxyacct.slug(label or got["name"], {*reg["sources"], *P.KINDS}), "proxy", reg)
+        rec = {"kind": "proxy", "port": free_port(reg), "enabled": False, "pick": "auto", **_record(got)}
+        if label:
+            rec["label"] = label
+        save_doc(sid, {"salt": salt, "url": got["url"], "servers": got["servers"]})
         reg["sources"][sid] = rec
         P.save(reg)
-    return [f"OK: sumber '{sid}' terdaftar (belum dijalankan)", f"OK: {len(servers)} server siap dipakai", *_skip_lines(skipped)]
+    return [f"OK: sumber '{sid}' terdaftar (belum dijalankan)", f"OK: {len(got['servers'])} server siap dipakai", *_skip_lines(got["skipped"])]
+
+
+# ------------------------------------------------------------------ mengubah koneksi yang sudah ada
+
+
+def _trial(reg, rec, servers):
+    """Uji server baru di koneksi sementara dengan port sendiri, di proses yang sama. Koneksi lama tetap melayani; tidak ada yang disimpan."""
+    P.need_bin(BIN, "mihomo")
+    tmp = {**rec, "port": free_port(reg), "enabled": True, "pick": "auto", "count": len(servers)}
+    why = ""
+    try:
+        save_doc(P.TRIAL, {"servers": servers})
+        apply({**reg, "sources": {**reg["sources"], P.TRIAL: tmp}}, P.TRIAL)
+        if not sweep(P.TRIAL):
+            why = explain(P.TRIAL, tmp)
+    finally:
+        drop_connections(P.TRIAL)
+        secret_path(P.TRIAL).unlink(missing_ok=True)
+        try:
+            apply(reg)
+        except SourceError:
+            apply(reg, undo=False)
+        proxystat.forget(P.TRIAL)
+    if why:
+        raise P.kept(why)
+
+
+def _commit(reg, sid, rec, doc, old_doc):
+    """Tukar isi koneksi. Port, id, dan pilihan koneksi tidak berubah, jadi proxy sistem tidak pernah dimatikan. Gagal = isi lama dipasang lagi."""
+    keys = {x["key"] for x in doc["servers"]}
+    doc["labels"] = {k: v for k, v in (old_doc.get("labels") or {}).items() if k in keys}
+    before = P.load()
+    try:
+        save_doc(sid, doc)
+        reg["sources"][sid] = rec
+        if rec.get("enabled"):
+            apply(reg, sid)
+        P.save(reg)
+    except Exception:
+        save_doc(sid, old_doc)
+        if rec.get("enabled"):
+            with contextlib.suppress(SourceError):
+                apply(before)
+        raise
+
+
+def _after_change(sid):
+    """Sambungan lewat server lama ditutup, lalu jeda dan IP keluar diukur ulang."""
+    proxystat.forget(sid)
+    if not P.load()["sources"][sid].get("enabled"):
+        return []
+    drop_connections(sid)
+    try:
+        return bring_up(sid)
+    except SourceError as e:
+        return [f"PERINGATAN: {e}"]
+
+
+def _keep_pick(s, old, new):
+    """Pilihan server dipertahankan lewat kuncinya, atau lewat nama dan jenis yang sama. False = kembali ke otomatis."""
+    chosen = next((x for x in old if x["key"] == s.get("pick")), None)
+    if not chosen or any(x["key"] == chosen["key"] for x in new):
+        return True
+    same = next((x for x in new if (x["name"], x["proxy"]["type"]) == (chosen["name"], chosen["proxy"]["type"])), None)
+    s["pick"] = same["key"] if same else "auto"
+    return bool(same)
+
+
+def replace(sid, body, tls="ask", allow_http=False):
+    """Ganti isi koneksi dengan tempelan baru. Diuji dulu; bila tidak ada yang menjawab, yang lama tetap dipakai."""
+    need(P.load(), sid)
+    old = load_doc(sid)
+    got = _intake(body, tls, allow_http, old["salt"])
+    with lock():
+        reg = P.load()
+        s, old = dict(need(reg, sid)), load_doc(sid)
+        _trial(reg, {**s, **_record(got)}, got["servers"])
+        _keep_pick(s, old["servers"], got["servers"])
+        s |= _record(got)
+        _commit(reg, sid, s, {"salt": old["salt"], "url": got["url"], "servers": got["servers"]}, old)
+    return ["OK: pengaturan koneksi diganti", f"OK: {len(got['servers'])} server siap dipakai", *_skip_lines(got["skipped"]), *_after_change(sid)]
+
+
+def _links_doc(reg, sid):
+    s = dict(need(reg, sid))
+    if s["mode"] != "links":
+        raise SourceError("daftar server langganan diatur penyedianya; yang bisa diubah hanya namanya")
+    return s, load_doc(sid)
+
+
+def server_add(sid, body, tls="ask"):
+    """Tambah server ke koneksi tempelan. Hanya server baru yang diuji; yang lama tidak diubah."""
+    _, doc = _links_doc(P.load(), sid)
+    got = _intake(body, tls, False, doc["salt"], links_only=True)
+    with lock():
+        reg = P.load()
+        s, old = _links_doc(reg, sid)
+        have = {x["key"]: x for x in old["servers"]}
+        fresh = [x for x in got["servers"] if have.get(x["key"], {}).get("proxy") != x["proxy"]]
+        if not fresh:
+            raise SourceError("server itu sudah ada di koneksi ini")
+        _trial(reg, {**s, "tls": got["tls"], "mode": "links"}, fresh)
+        # Jawaban soal sertifikat hanya berlaku untuk server yang ditanyakan, bukan untuk yang sudah ada.
+        kept = [{**x, "deny": True} if x["insecure"] and s.get("tls") != "insecure" else x for x in old["servers"] if x["key"] not in {y["key"] for y in fresh}]
+        fresh = [{**x, "deny": True} if x["insecure"] and got["tls"] != "insecure" else x for x in fresh]
+        servers = kept + fresh
+        if len(servers) > proxyacct.MAX_SERVERS:
+            raise SourceError(f"tidak ada akun yang bisa dipakai: {proxyacct.SKIP_TEXT['limit']}")
+        s |= {**_facts(servers, got["skipped"]), "tls": "insecure" if "insecure" in (s.get("tls"), got["tls"]) else "verify"}
+        _commit(reg, sid, s, {**old, "servers": servers}, old)
+    return [f"OK: {len(fresh)} server ditambahkan", *_skip_lines(got["skipped"]), *_after_change(sid)]
+
+
+def _find(doc, want):
+    hit = [x for x in doc["servers"] if want in (x["key"], proxyacct.server_name(x, doc.get("labels")))]
+    if not hit:
+        raise SourceError("server itu tidak ada di koneksi ini; muat ulang daftarnya")
+    return hit[0]
+
+
+def server_remove(sid, want):
+    """Buang satu server. Bila yang dibuang sedang dipakai, sisanya harus terbukti menjawab dulu."""
+    with lock():
+        reg = P.load()
+        s, old = _links_doc(reg, sid)
+        gone = _find(old, want)["key"]
+        left = [x for x in old["servers"] if x["key"] != gone]
+        if not left:
+            raise SourceError("ini satu-satunya server; hapus koneksinya bila tidak dipakai lagi")
+        used = bool(s.get("enabled")) and gone in (current(snapshot(), sid), s.get("pick"))
+        if used:
+            _trial(reg, s, left)
+        if s.get("pick") == gone:
+            s["pick"] = "auto"
+        s |= {**_facts(left, s.get("skipped", {}))}
+        _commit(reg, sid, s, {**old, "servers": left}, old)
+    return ["OK: server dihapus", *(_after_change(sid) if used else [])]
+
+
+def server_rename(sid, want, name):
+    """Nama tampil server; bertahan saat langganan diperbarui. Kosong = nama dari akunnya."""
+    with lock():
+        need(P.load(), sid)
+        doc = load_doc(sid)
+        key = _find(doc, want)["key"]
+        labels = {k: v for k, v in (doc.get("labels") or {}).items() if k != key}
+        if name.strip():
+            label = proxyacct.clean_label(name)
+            if label is None:
+                raise SourceError("nama harus 1-40 karakter, satu baris, dan bukan tautan atau password")
+            if proxyacct.leaks(label, doc["servers"]):
+                raise SourceError("nama tidak boleh memuat password, kunci, atau alamat server")
+            if label.casefold() in {proxyacct.server_name(x, labels).casefold() for x in doc["servers"] if x["key"] != key}:
+                raise SourceError(f"nama '{label}' sudah dipakai server lain di koneksi ini")
+            labels[key] = label
+        save_doc(sid, {**doc, "labels": labels})
 
 
 def _recheck(sid, s, doc):
@@ -692,19 +894,19 @@ def servers(sid, snap=None):
     doc = load_doc(sid)
     snap = snap or (snapshot() if s.get("enabled") else {"pid": None, "ports": set(), "proxies": {}})
     blocked = set(doc.get("blocked", ()))
-    rows = []
+    rows, labels = [], doc.get("labels")
     for x in doc["servers"]:
         ms, _ = last_delay(snap, f"{sid}|{x['key']}")
         p = x["proxy"]
         rows.append(
             {
                 "key": x["key"],
-                "name": x["name"],
+                "name": proxyacct.server_name(x, labels),
                 "type": p["type"],
                 "host": proxyacct.mask_host(p["server"]),
                 "ms": ms or None,
                 "ok": None if ms is None else ms > 0,
-                "insecure": ("allowed" if s.get("tls") == "insecure" else "refused") if x.get("insecure") else "",
+                "insecure": ("allowed" if s.get("tls") == "insecure" and not x.get("deny") else "refused") if x.get("insecure") else "",
                 "plain": proxyacct.is_plain(p),
                 "blocked": x["key"] in blocked,
             }
@@ -732,16 +934,15 @@ def pick(sid, want):
         s = need(reg, sid)
         name = "auto"
         if want != "auto":
-            hit = [x for x in usable(load_doc(sid)) if want in (x["key"], x["name"])]
-            if not hit:
-                raise SourceError("server itu tidak ada di koneksi ini; muat ulang daftarnya")
-            want, name = hit[0]["key"], hit[0]["name"]
+            doc = load_doc(sid)
+            hit = _find({**doc, "servers": usable(doc)}, want)
+            want, name = hit["key"], proxyacct.server_name(hit, doc.get("labels"))
         s["pick"] = want
         if s.get("enabled"):
             conf = render([(i, x, usable(load_doc(i))) for i, x in enabled(reg)])
             if _test(conf) is not None:
                 raise SourceError(REFUSED)
-            _write_private(cfg_path(), _dump(conf))
+            P.write_private(cfg_path(), _dump(conf))
             if ctl("PUT", f"/proxies/g-{sid}", {"name": f"a-{sid}" if want == "auto" else f"{sid}|{want}"})[0] != 204:
                 _load(_dump(conf))
             drop_connections(sid)
@@ -761,21 +962,19 @@ def refresh(sid):
         raise SourceError("koneksi ini bukan langganan, jadi tidak ada yang bisa diperbarui")
     doc = load_doc(sid)
     body, usage = _download(doc["url"], s.get("http", False))
+    usage.pop("title", None)
     new, skipped = _accounts(body, False, doc["salt"])
     lines = []
     with lock():
         reg = P.load()
         s = need(reg, sid)
         old = load_doc(sid)
-        chosen = next((x for x in old["servers"] if x["key"] == s.get("pick")), None)
-        if chosen and all(x["key"] != chosen["key"] for x in new):
-            same = next((x for x in new if (x["name"], x["proxy"]["type"]) == (chosen["name"], chosen["proxy"]["type"])), None)
-            s["pick"] = same["key"] if same else "auto"
-            if not same:
-                lines.append("PERINGATAN: server yang dipilih sudah tidak ada di langganan; pilihan kembali ke otomatis")
+        if not _keep_pick(s, old["servers"], new):
+            lines.append("PERINGATAN: server yang dipilih sudah tidak ada di langganan; pilihan kembali ke otomatis")
         s |= {"usage": usage, **_facts(new, skipped)}
         changed = new != old["servers"] or old.get("blocked")
-        save_doc(sid, {"salt": old["salt"], "url": old["url"], "servers": new})
+        keys = {x["key"] for x in new}
+        save_doc(sid, {"salt": old["salt"], "url": old["url"], "servers": new, "labels": {k: v for k, v in (old.get("labels") or {}).items() if k in keys}})
         try:
             if changed and s.get("enabled"):
                 apply(reg)
@@ -797,13 +996,18 @@ def describe(sid, s, snap):
     d |= {k: s.get(k) for k in ("mode", "count", "types", "skipped", "updated", "usage", "pick", "tls", "http")}
     key = st["key"] or (s.get("pick") if s.get("pick") != "auto" else "")
     with contextlib.suppress(SourceError):
-        hit = next((x for x in load_doc(sid)["servers"] if x["key"] == key), None)
-        d["server"] = {"name": hit["name"], "type": hit["proxy"]["type"], "ms": st["ms"], "at": st["tested"] or None} if hit else None
+        doc = load_doc(sid)
+        hit = next((x for x in doc["servers"] if x["key"] == key), doc["servers"][0] if len(doc["servers"]) == 1 else None)
+        d["server"] = (
+            {"name": proxyacct.server_name(hit, doc.get("labels")), "type": hit["proxy"]["type"], "host": proxyacct.mask_host(hit["proxy"]["server"]), "ms": st["ms"], "at": st["tested"] or None}
+            if hit
+            else None
+        )
     return d
 
 
 def action(a):
-    """Perintah `lab egress servers|pick|delay|refresh`."""
+    """Perintah `lab egress servers|pick|delay|refresh|server`."""
     if a.pact == "servers":
         print(json.dumps(servers(a.id), ensure_ascii=False))
     elif a.pact == "delay":
@@ -813,6 +1017,13 @@ def action(a):
         print("OK: server dipilih otomatis (tercepat)" if name == "auto" else "OK: server dipilih")
     elif a.pact == "refresh":
         print("\n".join(refresh(a.id)))
+    elif a.sact == "add":
+        print("\n".join(server_add(a.id, read_stdin(), a.tls)))
+    elif a.sact == "remove":
+        print("\n".join(server_remove(a.id, a.server)))
+    else:
+        server_rename(a.id, a.server, a.name)
+        print("OK: nama server disimpan")
 
 
 def read_stdin():
