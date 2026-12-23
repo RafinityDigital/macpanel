@@ -159,7 +159,15 @@ Angka di tab **Semua** adalah jumlah seluruh pembaruan, termasuk pustaka. Di tab
 
 **Pin** berarti paket ditahan di versinya dan tidak ikut naik sampai pin dilepas (dipakai untuk database). Bila sebuah pustaka dipakai paket yang di-pin, Homebrew tidak membangun ulang paket itu, sehingga paket bisa gagal jalan setelah pustakanya naik. Karena itu panel memeriksa lebih dulu: bila Homebrew sudah punya versi paket ter-pin yang dibangun ulang untuk pustaka baru, keduanya diperbarui bersama (pin dilepas sebentar lalu dipasang lagi, selalu, juga saat gagal); bila belum ada, pustaka itu dilewati.
 
-Sebelum Anda mengonfirmasi, dialog menampilkan **rencana** dari `brew upgrade --dry-run`: paket yang diminta, paket lain yang ikut diperbarui Homebrew, pin yang dilepas sementara, layanan yang akan direstart, dan yang dilewati. Setelah pembaruan:
+Ada satu pengecualian: pembaruan kecil yang menurut catatan Homebrew masih kompatibel. Panel mengunduh paket barunya tanpa memasangnya, lalu membandingkan pustakanya dengan yang dipakai sekarang: nama berkas sama, versi kompatibilitas tidak turun, dan semua fungsi lama masih ada. Bila terbukti, pustaka boleh naik; bila tidak, tetap ditahan. Perubahan perilaku di dalam fungsi tidak bisa dilihat dengan cara ini.
+
+Paket lain bisa ikut tertahan. Contohnya PHP yang membutuhkan versi baru pustaka yang ditahan. Barisnya menyebutkan apa yang menahannya dan tidak punya tombol Upgrade; tunggu sampai Homebrew membangun ulang paket yang di-pin itu.
+
+Sebelum Anda mengonfirmasi, dialog menampilkan **rencana**: paket yang diminta, semua paket lain yang ikut berubah, pin yang dilepas sementara, layanan yang akan direstart, dan yang dilewati. Tepat sebelum berjalan, rencana itu dicocokkan dengan `brew upgrade --dry-run`; bila berbeda, tidak ada yang diubah.
+
+Backup dibuat lebih dulu. Bila disk backup tidak terpasang, dialog mengatakannya dan Anda harus mencentang persetujuan untuk melanjutkan tanpa backup. Pembaruan yang menyentuh database ditolak tanpa backup.
+
+Setelah pembaruan:
 
 - linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang di-pin hanya dilaporkan);
 - keg lama baru dibersihkan setelah semua sehat, jadi program yang masih memakai versi lama tidak rusak di tengah jalan;
@@ -168,6 +176,20 @@ Sebelum Anda mengonfirmasi, dialog menampilkan **rencana** dari `brew upgrade --
 
 Config yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan config Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai config sendiri di luar folder Homebrew.
 
-Dari terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>`.
+Dari terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
-Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password.
+Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password. Bila gagal, alasannya tampil satu baris di **Proses**; klik barisnya untuk log lengkap.
+
+### Pembaruan otomatis
+Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.
+
+Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik patch atau minor, dan rencananya tidak menyentuh layanan, runtime, database, alat jaringan atau container, komponen keamanan, atau pustaka yang dipakai salah satunya. Yang tidak dikenali dianggap tidak aman. Yang selalu menunggu Anda: database, PHP, Node, Go, Python dan pengelolanya, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, paket yang di-pin, versi mayor, pustaka tersendiri, aplikasi Mac, aplikasi npm, macOS, dan MacPanel. Selama fitur ini menyala, tiap baris di daftar menyebutkan apakah ia akan dipasang otomatis dan alasannya bila tidak.
+
+- **Backup.** Tanpa backup baru yang berhasil (36 jam untuk backup harian, lebih lama mengikuti jadwal backup Anda), tidak ada yang dipasang; Anda hanya diberi tahu.
+- **Kegagalan.** Bila satu alat gagal, sisanya tidak dilanjutkan dan pemasangan berhenti sampai Anda menekan **Sudah saya periksa, lanjutkan**. Homebrew tidak punya tombol kembali ke versi lama, jadi panel tidak menjanjikannya.
+- **Satu pekerjaan pada satu waktu.** Bila ada backup, job panel, atau Homebrew yang sedang bekerja, atau ada layanan yang bermasalah, jadwalnya ditunda.
+- **Mac sedang mati.** Jadwal yang terlewat dikejar sekali, sekitar lima menit setelah Anda login, berapa pun jadwal yang terlewat. Dengan FileVault, tidak ada yang berjalan sebelum Anda login: setelah listrik padam, Mac menunggu di layar masuk dan pengejaran baru terjadi sesudahnya. Saat tidur, jadwal dikejar setelah Mac bangun.
+- **Tanpa internet.** Dicoba lagi tiap 15 menit selama sekitar 12 jam Mac menyala, lalu menunggu jadwal berikutnya.
+- **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
+
+Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.

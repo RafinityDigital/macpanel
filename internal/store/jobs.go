@@ -109,6 +109,8 @@ type JobRow struct {
 	Started int64  `json:"started"`
 	Ended   int64  `json:"ended"`
 	Size    int    `json:"size"`
+	// Reason: baris yang menjelaskan kegagalan (hanya di daftar, hanya untuk job yang gagal). Keluaran penuh lewat GetJob.
+	Reason string `json:"reason,omitempty"`
 }
 
 // ListJobs mengembalikan n job terbaru (tanpa keluaran).
@@ -136,11 +138,49 @@ func (s *Store) ActiveJobs() []JobRow {
 // JobsPage: halaman riwayat job, terbaru dulu. Q mencari di user, aksi, dan status (bukan di keluaran).
 // Keluaran sengaja tidak dikirim di daftar (bisa ratusan KB per baris); ambil lewat GetJob.
 func (s *Store) JobsPage(p PageReq) (Page[JobRow], error) {
-	return paged(s, "jobs", strings.Replace(jobCols, "output", "''", 1), []string{"usr", "action", "status"}, p,
+	// Untuk job yang gagal, ujung keluarannya dibaca untuk mengambil alasannya; yang dikirim hanya satu baris.
+	tail := "CASE WHEN status IN ('gagal','timeout','terputus','" + JobPartial + "') THEN substr(output,-6000) ELSE '' END"
+	return paged(s, "jobs", strings.Replace(jobCols, "output", tail, 1), []string{"usr", "action", "status"}, p,
 		func(r interface{ Scan(...any) error }) (JobRow, int64, error) {
 			j, err := scanJob(r)
+			j.Reason, j.Output = FailReason(j.Output), ""
 			return j, j.ID, err
 		})
+}
+
+var (
+	reasonLab  = regexp.MustCompile(`^(lab: |GAGAL)`)
+	reasonNext = regexp.MustCompile(`^(PERINGATAN KERAS:|MASALAH:|Error:|error:|fatal:|mise ERROR)`)
+	ansiRE     = regexp.MustCompile("\x1b\\[[0-9;]*m")
+)
+
+// FailReason memilih satu baris yang menjelaskan kegagalan dari ujung keluaran job: penolakan lab atau GAGAL (yang terakhir), lalu
+// butir pertama setelah "SEBAGIAN BERHASIL", lalu baris galat alat, dan terakhir baris berisi yang paling akhir.
+func FailReason(out string) string {
+	var lab, next, last, part string
+	inPart := false
+	for _, l := range strings.Split(ansiRE.ReplaceAllString(out, ""), "\n") {
+		l = strings.TrimSpace(l)
+		switch {
+		case l == "":
+			continue
+		case reasonLab.MatchString(l):
+			lab = l
+		case strings.HasPrefix(l, "SEBAGIAN BERHASIL"):
+			inPart, part = true, ""
+		case inPart && part == "" && strings.HasPrefix(l, "- "):
+			part = l[2:]
+		case reasonNext.MatchString(l):
+			next = l
+		}
+		last = l
+	}
+	for _, r := range []string{lab, part, next, last} {
+		if r != "" {
+			return Clean(r, 300)
+		}
+	}
+	return ""
 }
 
 // PruneJobs membuang job selesai yang lebih tua dari before, menyisakan keepMin terbaru. Job antre/berjalan tidak disentuh.

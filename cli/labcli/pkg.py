@@ -20,6 +20,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from labcli import pkglock
 from labcli import updatecheck as uc
 from labcli.core import BREW, ENV, OPS, die, du_kb, sh, stream
 
@@ -512,7 +513,8 @@ def remove(a):
     if not res["eligible"]:
         die(f"{name} tidak dihapus: {why(res)}")
     print_plan(res)
-    rc = stream(uninstall_argv(name, cask), env=dict(ENV, HOMEBREW_NO_AUTOREMOVE="1"))
+    with pkglock.hold(f"pkg remove {name}"):
+        rc = stream(uninstall_argv(name, cask), env=dict(ENV, HOMEBREW_NO_AUTOREMOVE="1"))
     if installed(name, cask):
         die(f"brew uninstall gagal (kode {rc}); {name} masih terpasang, Brewfile tidak diubah")
     print(f"OK: {name} dihapus (~{human_kb(res['size_kb'])} kembali)")
@@ -572,7 +574,8 @@ def autoremove(a):
     if res["blocked"]:
         die("autoremove ditolak: akan menghapus paket yang dipakai MacPanel: " + ", ".join(res["blocked"]))
     print(f"Menghapus {len(res['items'])} pustaka tak terpakai (~{human_kb(res['total_kb'])}): " + ", ".join(i["name"] for i in res["items"]))
-    rc = stream([BREW, "autoremove"])
+    with pkglock.hold("pkg autoremove"):
+        rc = stream([BREW, "autoremove"])
     left = [i["name"] for i in res["items"] if installed(short(i["name"]), False)]
     if res["affected"]:
         names = [n for n in res["affected"] if NAME_RE.match(n)]

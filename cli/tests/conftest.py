@@ -149,3 +149,19 @@ def _no_launchd_wait(monkeypatch):
     from labcli import launchd
 
     monkeypatch.setattr(launchd, "_sleep", lambda s: None)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_auto_update(tmp_path, monkeypatch):
+    """Tes tidak boleh memegang kunci paket, membaca setelan, atau memasang LaunchAgent pembaruan otomatis milik mesin ini."""
+    from labcli import autoupdate, pkglock
+
+    d = tmp_path / "au"
+    monkeypatch.setattr(pkglock, "PATH", d / "update.lock")
+    monkeypatch.setattr(autoupdate, "CONF", d / "auto-update.json")
+    monkeypatch.setattr(autoupdate, "STATE", d / "auto-update-state.json")
+    monkeypatch.setattr(autoupdate, "AGENTS", d / "agents")
+    monkeypatch.setattr(autoupdate, "LOG", d / "auto-update.log")
+    monkeypatch.setattr(autoupdate, "PANEL_DB", d / "panel.db")
+    monkeypatch.setattr(autoupdate, "SU_PLIST", d / "su.plist")
+    monkeypatch.setattr(autoupdate, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))

@@ -9,6 +9,7 @@ import json
 import sys
 
 from labcli.apache import apache
+from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
 from labcli.clean import clean_cmd, mem_cmd
 from labcli.composer import composer
@@ -279,7 +280,19 @@ def reg_sys(top):
     q.add_argument(
         "--allow-major", action="store_true", help="aplikasi npm, alat CLI Homebrew, dan pustaka yang dilewati karena mayor: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)"
     )
+    q.add_argument("--no-backup", action="store_true", help="setuju berjalan tanpa backup bila disk backup tidak terpasang (ditolak bila menyentuh database)")
     q.add_argument("--dry-run", action="store_true")
+    q = u.add_parser("auto", help="pembaruan otomatis terjadwal: hanya alat baris perintah yang aman; bawaan mati")
+    q.add_argument(
+        "auto",
+        choices=["status", "on", "off", "set", "ack", "preview", "tick"],
+        help="preview = nilai pembaruan sekarang (hanya baca); ack = lanjutkan setelah kegagalan; tick = dipanggil LaunchAgent",
+    )
+    q.add_argument("--mode", choices=["install", "notify"], help="install = pasang yang aman; notify = beri tahu saja")
+    q.add_argument("--every", choices=["daily", "weekly"])
+    q.add_argument("--day", choices=["sun", "mon", "tue", "wed", "thu", "fri", "sat"], help="untuk weekly")
+    q.add_argument("--time", help="JJ:MM waktu lokal, bawaan 04:00")
+    q.add_argument("--json", action="store_true")
 
 
 def reg_pkg(top):
@@ -697,7 +710,7 @@ HANDLERS = {
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
-    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory}.get(a.act, apply)(a),
+    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd}.get(a.act, apply)(a),
     "ext": lambda a: ext_list(a.php) if a.act == "list" else ext_act(a),
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,

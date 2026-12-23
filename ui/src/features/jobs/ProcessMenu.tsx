@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { fmtTime, get } from "../../api";
-import { elapsedSec, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
+import { elapsedSec, failReason, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
@@ -151,6 +151,12 @@ export default function ProcessMenu() {
                     <span className="small muted proc-meta">
                       {fmtTime(j.at)} · {isActive(j.status) ? fmtDur(live ? elapsedSec(live) : 0) : durationOf(j)}
                     </span>
+                    {j.reason && (
+                      <span className="small proc-why">
+                        <span className="proc-reason">{failReason(j.reason)}</span>
+                        <span className="link">{t("proc.why")}</span>
+                      </span>
+                    )}
                     {line && <span className="mono small muted proc-live">{line}</span>}
                   </span>
                   <StatusChip s={j.status} />

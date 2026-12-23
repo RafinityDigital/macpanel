@@ -159,7 +159,15 @@ The number on the **All** tab is the total number of updates, libraries included
 
 **Pin** means a package is held at its version and is not upgraded until the pin is removed (used for databases). When a library is used by a pinned package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of the pinned package rebuilt for the new library, both are upgraded together (the pin is removed briefly and always put back, also on failure); if not, that library is skipped.
 
-Before you confirm, the dialog shows the **plan** from `brew upgrade --dry-run`: the requested packages, other packages Homebrew upgrades along with them, pins removed temporarily, services that will restart, and what is skipped. After the update:
+There is one exception: a small update that Homebrew's own records still call compatible. The panel downloads the new package without installing it and compares its library with the one in use: same file name, compatibility version not lower, every old function still there. If that is proven the library may move on; if not, it stays on hold. A change in how a function behaves cannot be seen this way.
+
+Other packages can be held too, for example PHP when it needs a newer version of a held library. Its row says what holds it and has no Upgrade button; wait until Homebrew rebuilds the pinned package.
+
+Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, pins removed temporarily, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
+
+A backup is made first. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without one.
+
+After the update:
 
 - linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (pinned ones are only reported);
 - old kegs are cleaned up only once everything is healthy, so programs still using the old version do not break halfway;
@@ -168,6 +176,20 @@ Before you confirm, the dialog shows the **plan** from `brew upgrade --dry-run`:
 
 Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
 
-From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>`.
+From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
-Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password.
+Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Processes** shows the reason in one line; click the row for the full log.
+
+### Automatic updates
+The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.
+
+Safe means a command-line tool from Homebrew's official catalog, a patch or minor step, and a plan that does not touch a service, runtime, database, network or container tool, security component, or a library one of those uses. Anything not recognised counts as not safe. These always wait for you: databases, PHP, Node, Go, Python and their managers, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, pinned packages, major versions, libraries on their own, Mac apps, npm apps, macOS and MacPanel. While the feature is on, every row in the list says whether it will be installed automatically and, if not, why.
+
+- **Backup.** Without a recent successful backup (36 hours for daily backups, longer to match your backup schedule) nothing is installed; you are only told.
+- **Failure.** If one tool fails, the rest is not continued and installs stop until you press **I checked it, continue**. Homebrew has no way back to the old version, so the panel does not promise one.
+- **One job at a time.** While a backup, a panel job or Homebrew is working, or a service has a problem, the run is postponed.
+- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. With FileVault nothing runs before you log in: after a power cut the Mac waits at the login screen and catches up only after that. After sleep, it catches up once the Mac wakes.
+- **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
+- **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
+
+The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From the terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.

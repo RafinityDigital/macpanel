@@ -21,6 +21,7 @@ const shell: Record<string, string> = {
   "proc.empty.timeout": "Tidak ada proses yang kehabisan waktu di daftar terbaru.",
   "proc.error": "Daftar proses tidak bisa dimuat.",
   "proc.foot": "Menampilkan {n} terbaru. Buka Semua aktivitas untuk riwayat lengkap dan pencarian.",
+  "proc.why": "Log lengkap",
   "tray.queued": "Antre",
   "tray.queuedNote": "Menunggu aksi sebelumnya selesai. Aksi panjang dijalankan satu per satu.",
   "tray.all": "Semua aktivitas",

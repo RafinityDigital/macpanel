@@ -285,7 +285,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
 }
 
 /** Konfirmasi aksi merusak: pengguna mengetik ulang kata kunci. Kata sandi ulang diminta otomatis oleh api(). */
-export function ConfirmDialog({ title, body, word, verb, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; onConfirm: () => Promise<void>; onClose: () => void }) {
+/** `blocked` = syarat di `body` belum terpenuhi (mis. rencana belum tampil), tombol konfirmasi tetap mati walau katanya sudah diketik. */
+export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onClose }: { title: string; body: ReactNode; word: string; verb: string; blocked?: boolean; onConfirm: () => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -317,7 +318,7 @@ export function ConfirmDialog({ title, body, word, verb, onConfirm, onClose }: {
           <button className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-danger" disabled={typed !== word || busy} onClick={submit}>
+          <button className="btn btn-danger" disabled={typed !== word || busy || !!blocked} onClick={submit}>
             {busy ? t("common.processing") : verb}
           </button>
         </div>

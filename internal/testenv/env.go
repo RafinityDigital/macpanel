@@ -266,7 +266,8 @@ case "$1 $2" in
 "update inventory") printf '{"checked":1,"items":[{"name":"protobuf","version":"37.0","kind":"lib","service":false,"cask":false,"pinned":false,"on_request":false,"used_by":["mysql@8.4","netdata","bad name"],"used_by_count":2,"outdated":false,"latest":"","desc":"Protocol buffers","homepage":"https://protobuf.dev/"},{"name":"mailpit","version":"1.35.0","kind":"app","service":true,"cask":false,"pinned":false,"on_request":true,"used_by":[],"used_by_count":0,"outdated":true,"latest":"1.35.1","desc":"SMTP","homepage":"javascript:alert(1)"},{"name":"x;y","version":"1","kind":"tool"},{"name":"ok","version":"1","kind":"hacker"},{"name":"bat","version":"0.27","kind":"tool","on_request":true,"used_by":[],"removable":true,"block":""},{"name":"bruno","version":"4","kind":"app","cask":true,"removable":true},{"name":"git","version":"2","kind":"tool","removable":true,"protected_reason":"deploy"},{"name":"jq","version":"1","kind":"tool","removable":true,"block":"weird"},{"name":"nginx","version":"1","kind":"app","service":true,"removable":true,"block":"protected","protected_reason":"catalog","app_id":"nginx"},{"name":"gost","version":"3","kind":"app","service":true,"removable":true,"app_id":"../x"}],"autoremove":["oniguruma","a;b","someone/tap/libx"]}\n';;
 "pkg remove") case "$*" in *--dry-run*) [ "$3" = "zz-refused" ] && { echo "lab: boom" >&2; exit 1; }; printf '{"name":"evil","cask":true,"kind":"tool","version":"0.27.0","eligible":true,"block":"","protected_reason":"","used_by":["a b","fd"],"size_kb":6472,"orphans":[{"name":"oniguruma","size_kb":10},{"name":"x;rm","size_kb":1},{"name":"someone/tap/libx","size_kb":-5}],"brewfile":["brew \\"bat\\"","brew \\"bat\\"; rm -rf /","\\u001b[31mcask \\"x\\""],"keeps_data":false,"command":"brew uninstall --force --zap bat; id","other_kind":false}\n';; *) echo "ok pkg remove";; esac;;
 "pkg autoremove") case "$*" in *--dry-run*) printf '{"items":[{"name":"oniguruma","size_kb":10},{"name":"libyaml","size_kb":5,"protected_reason":"ext"},{"name":"a;b","size_kb":1},{"name":"zz","size_kb":1,"protected_reason":"hacker"}],"total_kb":999999,"blocked":[],"affected":["bat","$(id)"],"expect":"abcdef012345","ok":true}\n';; *) echo "ok autoremove";; esac;;
-"update apply") [ "$3" = "zz-partial" ] && { echo "SEBAGIAN BERHASIL"; exit 3; }; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; echo "ok $1 $2";;
+"update auto") [ -f "$D/fail" ] && { echo "lab: pembaruan otomatis sedang berjalan; ubah setelah selesai" >&2; exit 1; }; printf '%s\n' '{"enabled":true,"mode":"install","every":"weekly","day":"sun","time":"04:00","now":1,"state":"on","next":9,"waiting":[],"backup_ok":true,"log":"~/x.log"}';;
+"update apply") [ "$3" = "zz-partial" ] && { echo "SEBAGIAN BERHASIL"; exit 3; }; [ "$3" = "zz-slow" ] && sleep 2; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; echo "ok $1 $2";;
 *) [ -f "$D/slow" ] && sleep 30; [ -f "$D/fail" ] && { echo "boom"; exit 2; }; [ -f "$D/exit3" ] && { echo "tiga"; exit 3; }; echo "ok $1 $2";;
 esac`
 
@@ -276,6 +277,9 @@ func NewP3Env(t *testing.T) *opsEnv {
 	o.App.LongTimeout = 20 * time.Second
 	return o
 }
+
+// AppOf membuka aplikasi dari lingkungan yang diteruskan sebagai interface (tipe opsEnv tidak diekspor).
+func AppOf(v any) *core.App { return v.(*opsEnv).App }
 
 func (o *opsEnv) WaitJob(id int64) store.JobRow {
 	o.t.Helper()

@@ -20,6 +20,7 @@ LOGS=(
   "$HOME/Library/Logs/portal-build.log"
   "$HOME/Library/Logs/panel.log"
   "$HOME/Library/Logs/macminiops-backup.log"
+  "$HOME/Library/Logs/macminiops-auto-update.log"
   "$HOME/Library/Logs/9router.log"
   "$HOME/Library/Logs/mariadb.log"
   "$HOME/Library/Logs/colima.log"

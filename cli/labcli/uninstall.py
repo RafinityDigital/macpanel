@@ -38,6 +38,7 @@ PANEL_AGENTS = [
     "com.macminiops.backup",
     "com.macminiops.backup-mount",
     "com.macminiops.logrotate",
+    "com.macminiops.auto-update",
     "com.macminiops.warp-guard",
     "com.macminiops.doh-guard",
     "com.macminiops.doh",
@@ -120,7 +121,7 @@ FORMULAS = [
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx"]
 LOG_FILES = {
-    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-logrotate.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
+    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-logrotate.log", "macminiops-auto-update.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
     2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log"],
     3: ["lab"],
 }
