@@ -116,14 +116,21 @@ def parse_devices(text):
     return [x for x in out if x][:200]
 
 
-def devices(run=None):
-    """`lab tailscale devices`: daftar perangkat tailnet untuk panel (nama perangkat pada IP sesi dan daftar izin panel)."""
+def find_cli():
     import shutil
-    import subprocess
 
     from labcli.netcheck import ENV, TS_FALLBACK
 
-    exe = shutil.which("tailscale", path=ENV.get("PATH")) or (TS_FALLBACK if os.access(TS_FALLBACK, os.X_OK) else None)
+    return shutil.which("tailscale", path=ENV.get("PATH")) or (TS_FALLBACK if os.access(TS_FALLBACK, os.X_OK) else None)
+
+
+def devices(run=None):
+    """`lab tailscale devices`: daftar perangkat tailnet untuk panel (nama perangkat pada IP sesi dan daftar izin panel)."""
+    import subprocess
+
+    from labcli.netcheck import ENV
+
+    exe = find_cli()
     if not exe:
         return {"devices": [], "error": "tailscale tidak ditemukan"}
     try:

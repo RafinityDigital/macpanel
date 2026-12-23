@@ -650,6 +650,7 @@ def lab(monkeypatch):
     monkeypatch.setattr(tun, "ROOT_UID", os.getuid())
     monkeypatch.setattr(tun, "loaded", lambda: True)
     monkeypatch.setattr(tun, "_names_are_fake", lambda: False)
+    monkeypatch.setattr(tun, "tailscale_hosts", lambda run=None: [])
     monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": False, "installed": False, "mode": "unknown", "proxy_port": 40000, "proxy_alive": False})
     monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: True)
     P.save({"active": "a", "sources": {"a": {"kind": "custom", "port": 40200, "scheme": "http", "host": "vpn.example", "up_port": 1, "user": ""}, "tor": {"kind": "tor", "port": 40010}}})
@@ -736,6 +737,29 @@ def test_a_failed_trial_says_why(lab, err_code):
     with pytest.raises(P.SourceError) as e:
         tun.trial()
     assert err_code(str(e.value))[0] == "err.tun.tailscale_moved"
+
+
+def test_addresses_used_by_tailscale_go_out_directly(lab, monkeypatch):
+    from labcli import tailscale
+
+    st = {"Self": {"Relay": "sin"}, "Peer": {"a": {"CurAddr": "129.0.0.5:41641"}, "b": {"CurAddr": ""}, "c": {"CurAddr": "192.168.1.9:41641"}, "d": {"CurAddr": "[2606:4700::9]:1"}}}
+    derp = {"Regions": {"3": {"RegionCode": "sin", "Nodes": [{"IPv4": "172.237.66.30", "IPv6": "none"}]}, "9": {"RegionCode": "dfw", "Nodes": [{"IPv4": "8.8.8.8"}]}}}
+    monkeypatch.undo()
+    monkeypatch.setattr(tailscale, "find_cli", lambda: "/x/tailscale")
+    monkeypatch.setattr(tun.subprocess, "run", lambda argv, **kw: SimpleNamespace(stdout=json.dumps(st if argv[1] == "status" else derp)))
+    assert tun.endpoints("warp", {"sources": {}}) == ["129.0.0.5", "2606:4700:0000:0000:0000:0000:0000:0009", "172.237.66.30"]
+    monkeypatch.setattr(tun.subprocess, "run", lambda argv, **kw: SimpleNamespace(stdout="rusak"))
+    assert tun.endpoints("warp", {"sources": {}}) == []
+
+
+@pytest.mark.macos
+def test_the_warp_servers_are_reached_directly_in_both_modes(root):
+    root.put()
+    for strict in (False, True):
+        root.trial(port=tun.warp.PROXY_PORT, strict=strict)
+        assert "-inet -net 162.159.192.0/21 192.168.0.1" in root.routes()
+        root.wait("off", "timeout").ended()
+        assert root.clean()
 
 
 def test_choosing_another_connection_or_strict_mode_follows_only_a_confirmed_mode(lab, monkeypatch):

@@ -206,6 +206,30 @@ def status():
 # ------------------------------------------------------------------ permintaan
 
 
+def tailscale_hosts(run=None):
+    """Alamat perangkat dan relay yang sedang dipakai Tailscale. Koneksi terpilih bisa lewat Tailscale, jadi sambungannya tidak boleh pindah rute."""
+    from labcli.netcheck import ENV
+    from labcli.tailscale import find_cli
+
+    exe = find_cli()
+    if not exe:
+        return []
+
+    def ask(*argv):
+        try:
+            return json.loads((run or subprocess.run)([exe, *argv], env=ENV, capture_output=True, text=True, timeout=8).stdout)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return {}
+
+    st = ask("status", "--json")
+    out = [(p.get("CurAddr") or "").rpartition(":")[0].strip("[]") for p in (st.get("Peer") or {}).values()]
+    home = (st.get("Self") or {}).get("Relay")
+    for r in (ask("debug", "derp-map").get("Regions") or {}).values() if home else ():
+        if r.get("RegionCode") == home:
+            out += [n.get(k, "") for n in r.get("Nodes") or [] for k in ("IPv4", "IPv6")]
+    return [x for x in out if x]
+
+
 def endpoints(sid, reg):
     """Alamat IP publik server VPN koneksi ini; yang sedang dipakai lebih dulu. Hanya untuk jalan langsung di luar TUN (cegah lingkaran)."""
     s = reg["sources"].get(sid) or {}
@@ -222,6 +246,14 @@ def endpoints(sid, reg):
             text = a.exploded
             if a.is_global and not a.is_multicast and (a.version == 4 or text[0] in "23") and text not in out:
                 out.append(text)
+    out = out[: MAX_EP // 2]
+    for h in tailscale_hosts():
+        try:
+            a = ipaddress.ip_address(h)
+        except ValueError:
+            continue
+        if a.is_global and not a.is_multicast and (a.version == 4 or a.exploded[0] in "23") and a.exploded not in out:
+            out.append(a.exploded)
     return out[:MAX_EP]
 
 
