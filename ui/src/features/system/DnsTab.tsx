@@ -4,23 +4,27 @@ import { get } from "../../api";
 import { useT } from "../../i18n";
 import { Card, Chip, State, useLoad } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
+import EncryptedDnsCard from "../warp/EncryptedDns";
 import { badSites, chip, headline, macVia, type DnsReport, type MacSide, type NetSide } from "./dns";
 
 // Ikon: Network = nama ke alamat di jaringan, ExternalLink = konsol Tailscale dibuka di tab baru.
 
 const TS_DNS = "https://login.tailscale.com/admin/dns";
 
-/** Tab DNS: apakah situs lokal terbuka di Mac ini dan di perangkat lain; bila tidak, sebabnya dan langkahnya. Hanya membaca. */
+/** Tab DNS: apakah situs lokal terbuka di Mac ini dan di perangkat lain; bila tidak, sebabnya dan langkahnya (hanya membaca). Lalu DNS terenkripsi. */
 export default function DnsTab() {
   const t = useT();
   const q = useLoad(() => get<DnsReport>("/api/sys/dns"));
   const d = q.data;
   return (
-    <Card title={t("system.dns.title", d ? { tld: d.tld } : undefined)} icon={Network}>
-      <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
-        {d && <Report d={d} />}
-      </State>
-    </Card>
+    <>
+      <Card title={t("system.dns.title", d ? { tld: d.tld } : undefined)} icon={Network}>
+        <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
+          {d && <Report d={d} />}
+        </State>
+      </Card>
+      <EncryptedDnsCard />
+    </>
   );
 }
 
@@ -75,7 +79,6 @@ function Report({ d }: { d: DnsReport }) {
 
       <div className="row">
         <a className="btn" href="#/pengaturan">{t("system.dns.toSuffix")}</a>
-        <a className="btn" href="#/sistem/proxy/dns">{t("system.dns.toDoh")}</a>
       </div>
 
       <details className="px-more">

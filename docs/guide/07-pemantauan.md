@@ -97,23 +97,25 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Ruang disk | Sisa ruang, pemakaian per folder, dan pembersihan |
 | Memori | Cukup atau tidak, pemakai terbesar, layanan yang bisa dihentikan, dan swap |
 | Paket | Semua paket Homebrew (formula dan aplikasi Mac): versi, pembaruan, dipakai oleh; hapus alat yang tidak dipakai lagi |
-| DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat Tailscale, beserta langkah perbaikannya (hanya baca) |
+| DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat Tailscale, beserta langkah perbaikannya (hanya baca), lalu DNS terenkripsi untuk situs internet |
 | Tailscale | Bisa dijangkau dari luar rumah atau tidak, perangkat yang tersambung, dan perintah Terminal bila bermasalah |
 | Proxy | Jalur keluar internet lewat proxy (lihat bab Proxy) |
 
 Docker ada di halamannya sendiri, dan cara menghapus MacPanel ada di bagian bawah Pengaturan. Alamat lama ke dua tab itu diarahkan otomatis.
 
-Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
+Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS untuk `.lab` dan sharing tetap membutuhkan `sudo` dan tidak diubah panel; panel hanya menampilkan perintahnya.
 
 Alamat halaman mengikuti tab yang dibuka (misalnya `#/sistem/dns`), jadi muat ulang, tombol Kembali, dan tautan ke satu tab bekerja.
 
 ### Tab DNS
-Tab ini memeriksa dua jalur secara terpisah, karena keduanya bisa rusak sendiri-sendiri:
+Kartu pertama, **Alamat .lab**, memeriksa dua jalur secara terpisah, karena keduanya bisa rusak sendiri-sendiri:
 
 - **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
 - **Di perangkat Tailscale**: HP dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
 
-Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, panel tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di HP Anda. Dari terminal: `lab sys dns`.
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, kartu ini tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di HP Anda. Dari terminal: `lab sys dns`.
+
+Kartu kedua, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
 
 ### Tab Proses
 Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.

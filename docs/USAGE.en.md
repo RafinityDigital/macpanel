@@ -39,7 +39,7 @@ At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
 - **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
 - **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as recounting disk usage or scans keep their own buttons.
-- **Processes**: all background processes (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Processes keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter.
+- **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
 - **Theme**: light, dark, or follow the system.
 - **Profile**: name, avatar, language, and sign out.
 
@@ -501,23 +501,25 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Disk space | Free space, usage per folder, and cleanup |
 | Memory | Whether there is enough, the biggest users, services you can stop, and swap |
 | Packages | Every Homebrew package (formulas and Mac apps): version, updates, used by; remove tools you no longer need |
-| DNS | Whether `.lab` sites resolve on this Mac and on Tailscale devices, with the steps to fix it (read-only) |
+| DNS | Whether `.lab` sites resolve on this Mac and on Tailscale devices, with the steps to fix it (read-only), then encrypted DNS for internet sites |
 | Tailscale | Whether the Mac can be reached from outside your home, connected devices, and Terminal commands if there is a problem |
 | Proxy | Internet access through a proxy (see the Proxy chapter) |
 
 Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings. Old addresses of those two tabs redirect automatically.
 
-Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
+Firewall changes are made through the helper installed once (see above). DNS for `.lab` and sharing still require `sudo` and are not changed by the panel; the panel only shows the commands.
 
 The page address follows the open tab (for example `#/sistem/dns`), so reload, the Back button and links to a tab work.
 
 ### The DNS tab
-The tab checks two paths separately, because either one can break on its own:
+The first card, **.lab addresses**, checks two paths separately, because either one can break on its own:
 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, the panel does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From the terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, this card does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From the terminal: `lab sys dns`.
+
+The second card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.
@@ -675,25 +677,25 @@ Adding an account shows the TOTP key and recovery codes only once. Change your o
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.
 
 ### History storage
-The panel's history **does not pile up without limit**: the panel trims it by itself about every two hours. The **History storage** card at the bottom of the Activity page shows the size of the panel database, plus the number of records, the oldest date, and the retention of each kind (audit trail, process history, system metrics, network metrics, connection quality, hardware readings).
+The panel's history **does not pile up without limit**: the panel trims it by itself about every two hours. The **History storage** card at the bottom of the Activity page shows the size of the panel database, plus the number of records, the oldest date, and the retention of each kind (audit trail, job history, system metrics, network metrics, connection quality, hardware readings).
 
-- The **audit trail** is kept for 365 days and the **process history** for 90 days by default; both always keep the newest records (at least 1000 and 200 rows) so they never go empty. Network and hardware metrics stay at 7 days and cannot be changed.
-- An admin can change the audit retention (**90 to 3650 days**; the lower limit protects the security trail) and the process history retention (**7 to 3650 days**). A corrupt or out-of-range value falls back to the default, never to a value that deletes more.
+- The **audit trail** is kept for 365 days and the **job history** for 90 days by default; both always keep the newest records (at least 1000 and 200 rows) so they never go empty. Network and hardware metrics stay at 7 days and cannot be changed.
+- An admin can change the audit retention (**90 to 3650 days**; the lower limit protects the security trail) and the job history retention (**7 to 3650 days**). A corrupt or out-of-range value falls back to the default, never to a value that deletes more.
 - A shorter retention only takes effect at the next trim. The **Delete now** option trims immediately and asks for typed confirmation because the deletion is permanent. Jobs that are running or queued are never deleted. A change needs re-verification and is recorded in Activity (`retention_set`).
 - **Manual deletion** (admins only, with re-verification; every deletion is recorded in Activity):
-  - **Processes and history**: the trash icon on each row deletes one entry with its output. **Delete failed** (failed, timed out, interrupted) and **Delete all finished** delete in bulk after you type `delete`. Queued or running processes cannot be deleted.
+  - **Jobs and history**: the trash icon on each row deletes one entry with its output. **Delete failed** (failed, timed out, interrupted) and **Delete all finished** delete in bulk after you type `delete`. Queued or running jobs cannot be deleted.
   - **Audit**: entries cannot be deleted one by one, because each entry is locked to the previous one with a hash. **Trim old audit log** under the Audit table drops every entry before a chosen date, always from the oldest end, so the hash chain can still be verified. The newest entry is always kept, and the trim itself is recorded as a new entry (`audit_prune`).
 - Application log files (nginx, databases, and so on) are managed separately by the daily `logrotate` outside the panel, not by this card.
 
-### Background processes and history
+### Background jobs and history
 Long actions (installing or removing a Docker app, installing PHP or a runtime, backups, updates, changing the database version, deploys) run in the background, not in a browser tab. Closing or reloading the page **does not cancel them**.
 
-- **The Processes button in the header** (list icon, next to the theme button) shows a badge with the number of queued or running processes (the icon spins while any exist). Clicking it opens the **Processes and history** popover with the tabs **All, Running, Queued, Done, Failed, Timeout** and their counts (the Interrupted status is included in the Failed tab). The first tab opened is Running or Queued if there are any. Each row shows the name, time, duration, status, and the latest output line if it is still running; clicking a row opens full details. The list contains the 50 most recent processes plus all that are still active, refreshed every 3 seconds while open; **All activity** opens the full history with search. It can be operated with the keyboard: left/right arrows switch tabs, Esc closes.
-- **The process tray** (bottom right corner) shows each queued or running process: the name in plain language, how long it has been running, and the latest output line (e.g. image layer download). After the page is reloaded or opened from another device, the tray reloads the processes that are still running. Successful ones disappear on their own; failed ones stay visible until you close them.
-- **Queued**: long actions run one at a time. The second action has the status **Queued** (with an explanation) until the first finishes, then changes to **Running**.
-- **Activity > Processes and history** is a table of all processes: time, name, user, status, and duration. The **Details** button opens the full output, the time spent waiting in the queue, the exit code, and a copy button; for processes that are still running, the output updates live. Shortcuts: Failed, Queued, Running, Timeout.
-- **Interrupted**: if the panel is restarted while a process is running (e.g. when the panel is updated), that process is cut off and marked Interrupted. Run the action again; installs are safe to repeat.
-- Process output is redacted of passwords and tokens, and image download logs are condensed (one line per layer) so the history does not bloat.
+- **The Jobs button in the header** (list icon, next to the theme button) shows a badge with the number of queued or running jobs (the icon spins while any exist). Clicking it opens the **Jobs and history** popover with the tabs **All, Running, Queued, Done, Failed, Timeout** and their counts (the Interrupted status is included in the Failed tab). The first tab opened is Running or Queued if there are any. Each row shows the name, time, duration, status, and the latest output line if it is still running; clicking a row opens full details. The list contains the 50 most recent jobs plus all that are still active, refreshed every 3 seconds while open; **All activity** opens the full history with search. It can be operated with the keyboard: left/right arrows switch tabs, Esc closes.
+- **The job tray** (bottom right corner) shows each queued or running job: the name in plain language, how long it has been running, and the latest output line (e.g. image layer download). After the page is reloaded or opened from another device, the tray reloads the jobs that are still running. Successful ones disappear on their own; failed ones stay visible until you close them.
+- **Queued**: long jobs run one at a time. The second one has the status **Queued** (with an explanation) until the first finishes, then changes to **Running**.
+- **Activity > Jobs and history** is a table of all jobs: time, name, user, status, and duration. The **Details** button opens the full output, the time spent waiting in the queue, the exit code, and a copy button; for jobs that are still running, the output updates live. Shortcuts: Failed, Queued, Running, Timeout.
+- **Interrupted**: if the panel is restarted while a job is running (e.g. when the panel is updated), that job is cut off and marked Interrupted. Run the action again; installs are safe to repeat.
+- Job output is redacted of passwords and tokens, and image download logs are condensed (one line per layer) so the history does not bloat.
 
 ## Security model in brief
 - The panel only listens on loopback and is only exposed through nginx to the private network.
@@ -730,8 +732,8 @@ lab uninstall --level 1 --apply              # execute
 
 - The plan prints exactly what is removed, followed by a list of what stays after that level. Uninstalling is refused while a firewall change is waiting to be kept. Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
 - If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
-- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. **Port blocks, including RustDesk, stay in effect.** Databases, apps, workers, and cron jobs keep running. Sites are still served until nginx or the Mac restarts; after that nginx uses Homebrew's default configuration and the sites are gone.
-- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma. Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`. Port blocks are removed, so the RustDesk ports and other blocked ports are open to the home network again. Packages and data remain.
+- **Level 1**: the panel LaunchAgent, the `panel.lab` site in nginx, npm proxy, daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs. macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. **Port blocks, including RustDesk, stay in effect.** Databases, apps, workers, cron jobs, and logrotate keep running. **Your other sites are still served, also after nginx or the Mac restarts**: the nginx configuration, certificates, and `.lab` DNS are not removed. If nginx rejects its configuration once the panel site is gone, that site is put back and the uninstall stops before the panel agents are removed. A copy of the panel site is kept at `~/MacPanel/server/nginx/panel.conf.bak-<time>`. To install the panel again, run `./install.sh` from `~/MacPanel/server/panel`; the nginx configuration and the list of devices allowed to open the panel are used again. Accounts with 2FA need `panel user 2fa off <name>` and then `panel user 2fa on <name>`, because level 1 also deletes their encryption key.
+- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate. The `nginx.conf` link to `~/MacPanel` is removed and the Homebrew default restored. Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`. Port blocks are removed, so the RustDesk ports and other blocked ports are open to the home network again. Packages and data remain.
 - **Level 3**: adds a final backup to a folder **outside** `~/MacPanel`, verified (hash and archive readability) before anything is deleted; then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted. You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation. It is aborted if free space is insufficient or the backup fails verification.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed at level 3 unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), the RustDesk app, Hermes, Homebrew itself, and toolchains (mise, go, node, composer).
@@ -1164,7 +1166,7 @@ The **Docker data location** card shows which disk holds images, containers, and
 
 ## Stopping Docker
 
-On the Docker page, **Stop Docker** sits in the status row (right of the version and container chips). Its dialog lists the running containers that will stop. Start and stop run as background jobs (booting the VM can take 1 to 5 minutes), so they are not cut off by the request time limit; progress shows in the Processes menu.
+On the Docker page, **Stop Docker** sits in the status row (right of the version and container chips). Its dialog lists the running containers that will stop. Start and stop run as background jobs (booting the VM can take 1 to 5 minutes), so they are not cut off by the request time limit; progress shows under **Jobs** in the top bar.
 
 When you press **Stop** or **Restart** on Docker in the Apps page, the dialog lists what stops with it: how many containers are running, which Compose projects or standalone containers they belong to, and the nginx sites that depend on them. The list is paged (5 rows) so the dialog does not grow tall. It is read-only, so if it cannot be read you can still continue with the stop.
 
@@ -1198,7 +1200,7 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 
 ### Install and remove
 
-- **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the process tray (bottom right corner) and in the **Activity** menu (see the Background processes section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
+- **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the job tray (bottom right corner) and in the **Activity** menu (see the Background jobs section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
 - **Remove**: the container and site are deleted, but the **data, `.env`, and volumes are kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel and not through chat. After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
@@ -1236,7 +1238,7 @@ The **System, Proxy** tab sets how apps on the Mac reach the internet: directly,
 
 - **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **Proxy** switch, a choice of which apps are covered, and **Check IP**.
 - **Connections**: every connection you have. One is chosen. Each connection's buttons, test results and settings are under **Details**.
-- **Protection**: strict mode, WebRTC in the browser, and encrypted DNS.
+- **Protection**: strict mode and WebRTC in the browser, plus one line with the state of encrypted DNS and a link to the DNS tab.
 
 ### Two coverages: some apps or all apps
 
@@ -1425,7 +1427,7 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 ### Other limits
 
 - **UDP and IPv6** to the internet are closed, not leaked. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
-- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS**. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
+- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS** in the DNS tab. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
 - **WARP** must be in Proxy mode.
 - **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.
 - **Check IP** cannot measure the IP without a proxy while this mode is on.
@@ -1455,7 +1457,7 @@ This closes only one path. Sites can still recognise you by signed-in accounts, 
 
 Hiding the IP is not enough if DNS still leaks. Ordinary DNS (port 53) is unencrypted, and some network operators **intercept it and redirect it to their own resolver**, even when the computer asks `1.1.1.1`. As a result, checker sites may show the ISP's resolver even though your web IP has changed. WARP's `proxy` mode, for example, resolves site names through the system resolver, so those names get intercepted too.
 
-The **Encrypted DNS** part of the Protection card sets up a local chain: the macOS resolver, then dnsmasq, then `dnscrypt-proxy`, which speaks DNS-over-HTTPS to the provider of your choice (Cloudflare, Quad9, or Google). DoH cannot be redirected the way ordinary DNS can.
+The **Encrypted DNS** card under **System > DNS** sets up a local chain: the macOS resolver, then dnsmasq, then `dnscrypt-proxy`, which speaks DNS-over-HTTPS to the provider of your choice (Cloudflare, Quad9, or Google). DoH cannot be redirected the way ordinary DNS can.
 
 - **Turning on:** press **Turn on encrypted DNS**, choose a provider, then type your Mac login password. The password is used once for a single `sudo` step (restarting dnsmasq) and is not stored. The panel installs `dnscrypt-proxy` through Homebrew if it is not there yet.
 - **Safe against misconfiguration:** system DNS is only changed after the chain is proven to answer and `*.lab` names still resolve. If any stage fails, everything is rolled back and system DNS is not touched.

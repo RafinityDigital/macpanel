@@ -19,6 +19,7 @@ const MOVED: Record<string, string> = {
   "#/sistem/docker": "#/docker",
   "#/sistem/uninstall": "#/pengaturan/uninstall",
   "#/sistem/disk/swap": "#/sistem/memori/swap",
+  "#/sistem/proxy/dns": "#/sistem/dns/terenkripsi",
 };
 
 /** Ganti alamat lama dengan yang baru tanpa menambah riwayat, jadi tombol Kembali tidak berputar di sini. */

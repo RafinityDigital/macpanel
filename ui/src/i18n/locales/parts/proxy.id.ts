@@ -56,7 +56,7 @@ const proxy: Record<string, string> = {
   "proxy.all.more.how": "Secara teknis ini antarmuka TUN. Sambungan TCP diteruskan ke koneksi yang dipilih; akun dan kata sandinya tidak pernah diberikan ke bagian yang memakai hak administrator.",
   "proxy.all.more.layers": "Ini lapisan di Mac. VPN di router, bila ada, adalah lapisan lain yang tidak bisa diperiksa panel. Tailscale dan jaringan rumah tidak lewat lapisan di Mac.",
   "proxy.all.more.udp": "UDP dan IPv6 ke internet ditutup, bukan dibocorkan. Panggilan video dan game bisa gagal atau lebih lambat, dan ping tidak menunjukkan jeda sebenarnya.",
-  "proxy.all.more.dns": "Pertanyaan nama situs dari macOS tetap lewat DNS Mac, di luar koneksi ini. Nyalakan DNS terenkripsi supaya operator jaringan tidak bisa membacanya.",
+  "proxy.all.more.dns": "Pertanyaan nama situs dari macOS tetap lewat DNS Mac, di luar koneksi ini. Nyalakan DNS terenkripsi di tab DNS supaya operator jaringan tidak bisa membacanya.",
   "proxy.all.more.gap": "Tanpa mode ketat, aplikasi keluar tanpa proxy bila koneksinya mati. Aplikasi yang mengikat diri ke Wi-Fi atau kabel tidak ikut, dan beberapa detik pertama saat boot belum terjaga.",
   "proxy.all.more.emergency": "Hentikan darurat, juga saat panel atau jaringan mati",
   "proxy.all.more.remove": "Hapus dari Mac ini",

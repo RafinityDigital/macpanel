@@ -48,7 +48,7 @@ WHY_TEXT = {
     "unloaded": "bagian root-nya tidak berjalan sesudah dihentikan darurat; jalankan lagi penyiapannya atau mulai ulang Mac",
     "no_answer": "bagian root-nya tidak menjawab; tidak ada yang berubah",
     "warp_mode": "Cloudflare WARP tidak dalam mode Proxy, jadi keduanya akan berebut rute; ganti dulu mode WARP ke Proxy",
-    "fake_ip": "DNS di jaringan ini menjawab dengan alamat pengganti (198.18.x.x) yang hanya dikenal router; nyalakan DNS terenkripsi dulu",
+    "fake_ip": "DNS di jaringan ini menjawab dengan alamat pengganti (198.18.x.x) yang hanya dikenal router; nyalakan DNS terenkripsi dulu (tab DNS, atau `lab doh on`)",
     "health": "koneksi yang dipilih tidak bisa keluar ke internet",
     "no_network": "tidak ada rute internet di Mac ini",
     "other_vpn": "VPN lain sedang memegang rute internet Mac ini; matikan dulu",

@@ -1,10 +1,12 @@
 """lab uninstall: lepas MacPanel dan (bila diminta) seluruh aplikasi bundelnya. Dijalankan USER di terminal, bukan dari panel.
 
 Tiga tingkat, masing-masing mencakup tingkat sebelumnya:
-  1  panel dan integrasinya (LaunchAgent panel, proxy, DNS terenkripsi, backup, logrotate; helper root firewall; kunci Keychain; tautan nginx.conf).
+  1  panel dan integrasinya (LaunchAgent panel, proxy, DNS terenkripsi, backup; helper root firewall; kunci Keychain; situs panel di nginx).
+       Situs lain TETAP dilayani, juga setelah nginx atau Mac dimulai ulang: tautan nginx.conf, snippet, sertifikat, resolver, dnsmasq, PHP-FPM,
+       worker, cron, dan logrotate tidak dilepas.
        Proxy dan DNS sistem dikembalikan DULU. Port yang diblokir, termasuk RustDesk, TETAP diblokir: daemon pf-block dan berkasnya tidak disentuh.
   2  + aplikasi bundel dihentikan dan dilepas dari login (nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma),
-       worker dan cron dihentikan dengan definisi disimpan, dan blokir port dilepas. Paket dan DATA tetap ada.
+       nginx.conf kembali ke bawaan Homebrew, logrotate dilepas, worker dan cron dihentikan dengan definisi disimpan, dan blokir port dilepas. Paket dan DATA tetap ada.
   3  + backup akhir ke luar ~/MacPanel yang DIVERIFIKASI (dibuat selagi database masih berjalan), lalu paket brew bundel dihapus, data database
        dan situs dihapus, CA mkcert dilepas, ~/MacPanel dan ~/.config/macminiops dihapus.
 
@@ -37,14 +39,14 @@ PANEL_AGENTS = [
     "com.macminiops.regproxy",
     "com.macminiops.backup",
     "com.macminiops.backup-mount",
-    "com.macminiops.logrotate",
     "com.macminiops.warp-guard",
     "com.macminiops.doh-guard",
     "com.macminiops.doh",
     "com.macminiops.mihomo",
 ]
 PROXY_PREFIX = "com.macminiops.proxy."  # satu agen per koneksi proxy (Tor, proxy kustom, sisa versi lama)
-# Dipakai situs dan database yang tetap berjalan di tingkat 1 (dns-local menjawab *.lab untuk Mac ini).
+# Dipakai situs dan database yang tetap berjalan di tingkat 1: dns-local menjawab *.lab untuk Mac ini; logrotate menjaga log nginx, PHP-FPM,
+# database, dan worker tidak memenuhi disk (skripnya di server/scripts, tidak butuh panel).
 APP_AGENTS = [
     "com.macminiops.9router",
     "com.macminiops.uptime-kuma",
@@ -53,6 +55,7 @@ APP_AGENTS = [
     "com.macminiops.mysql",
     "com.macminiops.dns-local",
     "com.macminiops.colima",
+    "com.macminiops.logrotate",
 ]
 KEEP_AGENTS = ["com.macminiops.hermes-dashboard"]
 # Agen yang menjadi jalur internet Mac ini saat proxy atau DNS terenkripsi menyala: tidak boleh dilepas sebelum pengaturannya dikembalikan.
@@ -120,8 +123,8 @@ FORMULAS = [
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx"]
 LOG_FILES = {
-    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-logrotate.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
-    2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log"],
+    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
+    2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log", "macminiops-logrotate.log"],
     3: ["lab"],
 }
 UNTOUCHED = [
@@ -185,6 +188,7 @@ class Env:
         leftovers=(),
         colima_data=False,
         tun=False,
+        panel_site=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -194,6 +198,7 @@ class Env:
         self.root_base = Path(root_base)
         self.fw_helper, self.fw_ports, self.pf_backups = fw_helper, list(fw_ports), list(pf_backups)
         self.tun = tun  # mode semua aplikasi masih terpasang
+        self.panel_site = panel_site  # situs panel.<akhiran> ada di nginx
         self.net = net  # proxy atau DNS sistem mungkin masih diatur panel
         self.doh_snippet, self.webrtc, self.colima_data = doh_snippet, webrtc, colima_data
         self.tunnels, self.workers, self.resolvers = list(tunnels), list(workers), list(resolvers)
@@ -230,6 +235,10 @@ def our_resolvers(tlds, folder="/etc/resolver"):
     return out
 
 
+def panel_conf(mp):
+    return Path(mp) / "server/nginx/sites/panel.conf"
+
+
 def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
     """Komponen di luar daftar paket: helper firewall, blokir pf, jalur internet, tunnel, worker, resolver. Hanya membaca."""
     from labcli.core import active_tlds
@@ -251,6 +260,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
         "leftovers": sorted(p.name for p in la.glob("com.macminiops.*") if p.suffix != ".plist"),
         "colima_data": (home / ".colima").exists(),
         "tun": os.path.lexists(tun),
+        "panel_site": panel_conf(mp).exists(),
     }
 
 
@@ -362,6 +372,10 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         lab(1, "L1 persiapan", "kembalikan pengaturan WebRTC Firefox", "webrtc", "off", "firefox", tolerate=True)
     for n in env.tunnels:
         lab(1, "L1 persiapan", f"tutup alamat publik sementara situs {n}", "public", "off", n, tolerate=True)
+    # Hanya situs panel: tanpa panel ia menjawab 502. Sebelum agen dilepas, jadi nginx yang menolak konfigurasinya menghentikan semuanya selagi panel masih ada.
+    if env.panel_site:
+        conf, main = str(panel_conf(env.mp)), str(env.mp / "server/nginx/nginx.conf")
+        P.append(step(1, "L1 persiapan", "panel_site", "hapus situs panel dari nginx; situs lain tetap dilayani", path=conf, conf=main, strict=level == 1))
     agent_steps([*PANEL_AGENTS, *sorted(a for a in env.agents if a.startswith(PROXY_PREFIX))], 1, "L1 panel")
     if env.doh_snippet:
         P.append(step(1, "L1 panel", "rm", "hapus terusan DNS terenkripsi dari dnsmasq", path=str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf"), missing_ok=True))
@@ -383,11 +397,6 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
                 tolerate=True,
             )
         )
-    if env.nginx_link:
-        P.append(step(1, "L1 panel", "rm", "lepas tautan nginx.conf ke ~/MacPanel", path=str(env.brew / "etc/nginx/nginx.conf")))
-        P.append(
-            step(1, "L1 panel", "restore_nginx", "pulihkan nginx.conf bawaan Homebrew (bila ada)", default=str(env.brew / "etc/nginx/nginx.conf.default"), dest=str(env.brew / "etc/nginx/nginx.conf"))
-        )
     P.append(step(1, "L1 panel", "rm", "hapus cache proxy npm", path=str(env.home / ".cache/macpanel"), missing_ok=True))
     for n in LOG_FILES[1]:
         P.append(step(1, "L1 panel", "rm", f"hapus log {n}", path=str(env.home / "Library/Logs" / n), missing_ok=True))
@@ -405,6 +414,10 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         if s in env.services:
             web = s == "nginx" or s.startswith("php")
             P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
+    if env.nginx_link:  # setelah nginx berhenti. Di tingkat 1 tautan ini tetap: tanpa itu situs hilang begitu nginx atau Mac dimulai ulang
+        ngx = str(env.brew / "etc/nginx/nginx.conf")
+        P.append(step(2, "L2 situs", "rm", "lepas tautan nginx.conf ke ~/MacPanel", path=ngx))
+        P.append(step(2, "L2 situs", "restore_nginx", "pulihkan nginx.conf bawaan Homebrew (bila ada)", default=f"{ngx}.default", dest=ngx))
     for s in ROOT_SERVICES:
         if s in env.services:
             P.append(step(2, "L2 aplikasi", "sudo", f"hentikan dan lepas layanan root {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
@@ -524,6 +537,9 @@ def kept(env, level, plan, with_docker=False):
         out.append(f"{env.mp}: situs, backup, catatan, dan kode panel; perintah `lab` tetap bisa dipakai")
         out.append(f"{env.home / '.config/macminiops'}: pengaturan dan kredensial")
         out.append(f"data database di {env.brew / 'var'}")
+    if level == 1 and env.nginx_link:
+        ngx = env.brew / "etc/nginx"
+        out.append(f"situs, tetap dilayani juga setelah nginx atau Mac dimulai ulang: tautan {ngx / 'nginx.conf'}, {env.mp / 'server/nginx'}, {ngx / 'certs'}")
     if level == 1:
         out += [f"layanan yang sedang berjalan: {', '.join(sorted(env.services))}"] if env.services else []
         out += [f"/etc/resolver/{z}" for z in env.resolvers]
@@ -688,6 +704,30 @@ def save_agent(env, src, dest):
     return dest
 
 
+def remove_panel_site(env, runner, path, main, strict, now=time.time):
+    """Lepas panel.conf dari nginx. Isinya disimpan di server/nginx/ (di luar sites/, jadi tidak dimuat).
+
+    strict (tingkat 1): bila nginx menolak konfigurasi sisanya, panel.conf dikembalikan dan pelepasan berhenti, karena situs lain tidak akan naik
+    lagi setelah nginx dimulai ulang. Di tingkat 2 dan 3 nginx dihentikan sesudah ini."""
+    conf = guard_path(env, path)
+    if not conf.exists():
+        return None
+    base = conf.parent.parent / f"panel.conf.bak-{time.strftime('%Y%m%d-%H%M%S', time.localtime(now()))}"
+    saved, n = base, 1
+    while saved.exists():
+        n += 1
+        saved = base.with_name(f"{base.name}-{n}")
+    conf.rename(saved)
+    nginx = str(env.brew / "bin/nginx")
+    if runner.run([nginx, "-t", "-q", "-c", main]) and strict:
+        saved.rename(conf)
+        raise UninstallError(
+            "nginx menolak konfigurasinya (pesan di atas), jadi situs tidak akan jalan lagi setelah nginx dimulai ulang. Situs panel dikembalikan; perbaiki berkas yang disebut, lalu ulangi"
+        )
+    runner.run([nginx, "-s", "reload"])  # gagal bila nginx sedang mati: konfigurasi baru dibaca saat ia naik
+    return saved
+
+
 class Runner:
     def run(self, argv, sudo=False):
         full = (["/usr/bin/sudo"] + argv) if sudo else argv
@@ -745,6 +785,9 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
             elif op == "save_agent":
                 saved = save_agent(env, s["path"], s["dest"])
                 print("      " + (str(saved) if saved else T("(sudah tidak ada)")), file=out)
+            elif op == "panel_site":
+                copy = remove_panel_site(env, runner, s["path"], s["conf"], s["strict"])
+                print("      " + (T(f"salinannya: {copy}") if copy else T("(sudah tidak ada)")), file=out)
             elif op == "restore_nginx":
                 d, t = Path(s["default"]), Path(s["dest"])
                 if d.exists() and not os.path.lexists(t):
@@ -767,7 +810,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
 def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
     names = {
         4: "HANYA Tailscale dihapus (akses jarak jauh lewat tailnet berakhir)",
-        1: "panel dan integrasinya",
+        1: "panel dan integrasinya (situs tetap dilayani)",
         2: "panel + aplikasi bundel dihentikan (paket dan data tetap)",
         3: "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi",
     }
@@ -777,12 +820,20 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
         if s["phase"] != phase:
             phase = s["phase"]
             print(f"\n{T(phase)}", file=out)
-        tag = {"sudo": "[sudo] ", "rm": "[hapus] ", "backup": "[backup] ", "save_agent": "[simpan] ", "check_tun": "[Anda jalankan] ", "check_fw": "[periksa] ", "check_net": "[periksa] "}.get(
-            s["op"], ""
-        )
-        where = f": {s['path']}" if s["op"] == "rm" else ""
+        gone = s["op"] in ("rm", "panel_site")
+        tag = {
+            "sudo": "[sudo] ",
+            "rm": "[hapus] ",
+            "panel_site": "[hapus] ",
+            "backup": "[backup] ",
+            "save_agent": "[simpan] ",
+            "check_tun": "[Anda jalankan] ",
+            "check_fw": "[periksa] ",
+            "check_net": "[periksa] ",
+        }.get(s["op"], "")
+        where = f": {s['path']}" if gone else ""
         desc = T(s["desc"])
-        if s["op"] == "rm":  # kata kerjanya sudah ada di tanda [hapus]
+        if gone:  # kata kerjanya sudah ada di tanda [hapus]
             desc = desc.removeprefix("hapus ").removeprefix("delete ")
         print(f"  {i:>2}. {T(tag) if tag else ''}{desc}{where}", file=out)
     if env is not None and env.net and level != 4:

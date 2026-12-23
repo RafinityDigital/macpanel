@@ -53,7 +53,7 @@ describe("teks server di UI dua bahasa", () => {
     expect(errFromBody({ error: "pengaturan tidak didukung: x", code: "err.common.unsupported_setting", args: { key: "x" } }, "")).toBe("unsupported setting: x");
     expect(errMsg("ditolak kebijakan: baris 3: direktif 'lua' tidak diizinkan")).toBe("refused by policy: line 3: directive 'lua' is not allowed");
     expect(errMsg("baris 4: listen: hanya 80, [::]:80, 443 ssl, [::]:443 ssl")).toBe("line 4: listen: only 80, [::]:80, 443 ssl, [::]:443 ssl");
-    expect(errMsg("job masih berjalan; tunggu sampai selesai")).toBe("the job is still running; wait until it finishes");
+    expect(errMsg("pekerjaan masih berjalan; tunggu sampai selesai")).toBe("the job is still running; wait until it finishes");
     expect(errFromBody({ error: "teks baru tanpa kode" }, "HTTP 500")).toBe("teks baru tanpa kode");
     expect(errFromBody({ code: "err.tidak.ada" }, "HTTP 500")).toBe("HTTP 500");
     setLang("id");

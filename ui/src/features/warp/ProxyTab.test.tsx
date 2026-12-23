@@ -389,12 +389,12 @@ describe("aplikasi Docker dari kartu lama", () => {
 });
 
 describe("Perlindungan dan bahasa", () => {
-  it("DNS terenkripsi: password baru diminta setelah tombolnya ditekan; tidak ada janji anonim", async () => {
+  it("DNS terenkripsi: tinggal satu baris keadaan dan tautan ke tab DNS; tidak ada janji anonim", async () => {
     await show();
-    const btn = await screen.findByRole("button", { name: "Nyalakan DNS terenkripsi" });
-    expect(document.querySelector("input[type=password]")).toBeNull();
-    fireEvent.click(btn);
-    expect(document.querySelector("input[type=password]")).toBeTruthy();
+    const row = (await screen.findByRole("heading", { name: "DNS terenkripsi" })).closest("section")!;
+    expect(await within(row).findByText("Mati")).toBeTruthy();
+    expect(within(row).getByRole("link", { name: "Buka tab DNS" }).getAttribute("href")).toBe("#/sistem/dns/terenkripsi");
+    expect(within(row).queryAllByRole("button")).toEqual([]);
     expect(card(/Perlindungan/).textContent).not.toMatch(/anonim|100%/i);
   });
 
@@ -416,7 +416,7 @@ describe("Perlindungan dan bahasa", () => {
     eg.sources.push({ id: "old1", kind: "old", port: 0, alive: false, running: false });
     render(<ProxyTab />);
     expect(await screen.findByText(/Going out through: vps/)).toBeTruthy();
-    await screen.findByRole("button", { name: "Turn on encrypted DNS" });
+    await screen.findByRole("link", { name: "Open the DNS tab" });
     expect(document.body.textContent).not.toMatch(/\b(yang|tidak|dengan|koneksi|lewat|Hapus|Rincian|Pilih|sumber)\b/);
   });
 });
@@ -601,15 +601,5 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rincian Cloudflare WARP" }));
     expect(await screen.findByRole("button", { name: "Salin" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\b(fw|cmd)\.[a-z]+/);
-  });
-
-  it("tautan dari tab DNS mendarat di bagian DNS terenkripsi", async () => {
-    location.hash = "#/sistem/proxy/dns";
-    try {
-      await show();
-      await waitFor(() => expect(document.activeElement?.id).toBe("px-doh"));
-    } finally {
-      location.hash = "";
-    }
   });
 });

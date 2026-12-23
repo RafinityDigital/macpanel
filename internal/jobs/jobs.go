@@ -15,7 +15,7 @@ func Jobs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session)
 	}
 	pg, err := a.Store.JobsPage(p)
 	if err != nil {
-		core.WriteError(w, 500, "gagal membaca riwayat job")
+		core.WriteError(w, 500, "gagal membaca riwayat pekerjaan")
 		return
 	}
 	// "jobs" dipertahankan untuk klien lama; "rows", "next", "total" adalah kontrak pagination baru
@@ -30,7 +30,7 @@ func Job(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) 
 	}
 	j := a.Store.GetJob(id)
 	if j == nil {
-		core.WriteError(w, 404, "job tidak ada")
+		core.WriteError(w, 404, "pekerjaan tidak ada")
 		return
 	}
 	core.WriteJSON(w, 200, j)
@@ -58,11 +58,11 @@ func Delete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	}
 	j := a.Store.GetJob(id)
 	if j == nil {
-		core.WriteError(w, 404, "job tidak ada")
+		core.WriteError(w, 404, "pekerjaan tidak ada")
 		return
 	}
 	if j.Status == store.JobRunning || j.Status == store.JobQueued {
-		core.WriteError(w, 409, "job masih "+j.Status+"; tunggu sampai selesai")
+		core.WriteError(w, 409, "pekerjaan masih "+j.Status+"; tunggu sampai selesai")
 		return
 	}
 	if !a.RequireStepUp(w, ss) {
@@ -70,11 +70,11 @@ func Delete(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	}
 	ok, err := a.Store.DeleteJob(id)
 	if err != nil {
-		core.WriteError(w, 500, "gagal menghapus job")
+		core.WriteError(w, 500, "gagal menghapus pekerjaan")
 		return
 	}
 	if !ok {
-		core.WriteError(w, 409, "job sedang berjalan atau sudah dihapus")
+		core.WriteError(w, 409, "pekerjaan sedang berjalan atau sudah dihapus")
 		return
 	}
 	a.Store.Audit(ss.User, "job_delete", "#"+strconv.FormatInt(id, 10)+" "+j.Action+" ("+j.Status+")", a.ClientIP(r), a.Now())
@@ -98,7 +98,7 @@ func DeleteMany(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	}
 	n, err := a.Store.DeleteJobs(in.Scope)
 	if err != nil {
-		core.WriteError(w, 500, "gagal menghapus riwayat job")
+		core.WriteError(w, 500, "gagal menghapus riwayat pekerjaan")
 		return
 	}
 	a.Store.Audit(ss.User, "job_delete_many", in.Scope+": "+strconv.FormatInt(n, 10)+" job", a.ClientIP(r), a.Now())

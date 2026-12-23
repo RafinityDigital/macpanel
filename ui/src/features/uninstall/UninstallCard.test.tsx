@@ -29,6 +29,18 @@ describe("mencopot MacPanel", () => {
     expect(LEVELS[0].what.join(" ")).not.toMatch(/RustDesk/);
     expect(LEVELS[1].what.join(" ")).toMatch(/RustDesk/);
   });
+  it("tingkat 1 menyebut situs tetap dilayani; konfigurasi nginx baru dilepas di tingkat 2", () => {
+    for (const lang of ["id", "en"] as const) {
+      setLang(lang);
+      const [one, two] = LEVELS;
+      expect(one.keeps.join(" ")).toMatch(/(situs|sites).*nginx/);
+      expect([one.hint, ...one.what].join(" ")).not.toMatch(/nginx/);
+      expect(one.what[0]).toContain("panel.lab");
+      expect(two.what.join(" ")).toMatch(/nginx.*Homebrew/);
+      for (const l of LEVELS) for (const s of [...l.what, ...l.keeps]) expect(s).not.toMatch(/^system\.un/);
+    }
+    setLang("id");
+  });
   it("dalam bahasa Inggris perintahnya meminta keluaran Inggris juga", () => {
     setLang("en");
     expect(planCommand(1)).toBe("lab uninstall --level 1 --lang en");

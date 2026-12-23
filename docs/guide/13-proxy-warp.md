@@ -6,7 +6,7 @@ Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: la
 
 - **Status**: "Keluar lewat: ..." atau "Langsung, tanpa proxy", IP keluar yang terakhir diukur (disamarkan), satu sakelar **Proxy**, pilihan aplikasi mana yang ikut, dan **Cek IP**.
 - **Koneksi**: semua koneksi yang Anda punya. Satu yang dipilih. Tombol, hasil uji, dan pengaturan tiap koneksi ada di **Rincian**.
-- **Perlindungan**: mode ketat, WebRTC di browser, dan DNS terenkripsi.
+- **Perlindungan**: mode ketat dan WebRTC di browser, serta satu baris keadaan DNS terenkripsi dengan tautan ke tab DNS.
 
 ### Dua cakupan: sebagian atau semua aplikasi
 
@@ -195,7 +195,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 ### Batas lain
 
 - **UDP dan IPv6** ke internet ditutup, bukan dibocorkan. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
-- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi**. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
+- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
 - **WARP** harus dalam mode Proxy.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
@@ -225,7 +225,7 @@ Ini hanya menutup satu jalur. Situs masih bisa mengenali Anda dari akun yang mas
 
 Menyembunyikan IP belum cukup bila DNS masih bocor. DNS biasa (port 53) tidak terenkripsi, dan sebagian operator jaringan **mencegatnya lalu mengalihkannya ke resolver mereka sendiri**, bahkan saat komputer bertanya ke `1.1.1.1`. Akibatnya situs pemeriksa bisa menampilkan resolver ISP, walau IP web sudah berubah. Mode `proxy` WARP, misalnya, menyelesaikan nama situs lewat resolver sistem, jadi nama itu ikut dicegat.
 
-Bagian **DNS terenkripsi** di kartu Perlindungan memasang rantai lokal: resolver macOS, lalu dnsmasq, lalu `dnscrypt-proxy` yang berbicara DNS-over-HTTPS ke penyedia pilihan (Cloudflare, Quad9, atau Google). DoH tidak bisa dibelokkan seperti DNS biasa.
+Kartu **DNS terenkripsi** di **Sistem > DNS** memasang rantai lokal: resolver macOS, lalu dnsmasq, lalu `dnscrypt-proxy` yang berbicara DNS-over-HTTPS ke penyedia pilihan (Cloudflare, Quad9, atau Google). DoH tidak bisa dibelokkan seperti DNS biasa.
 
 - **Menyalakan:** tekan **Nyalakan DNS terenkripsi**, pilih penyedia, lalu ketik password login Mac. Password dipakai sekali untuk satu langkah `sudo` (memulai ulang dnsmasq) dan tidak disimpan. Panel memasang `dnscrypt-proxy` lewat Homebrew bila belum ada.
 - **Aman dari salah pasang:** DNS sistem baru diganti setelah rantai terbukti menjawab dan nama `*.lab` tetap terjawab. Bila ada tahap yang gagal, semua diurungkan dan DNS sistem tidak disentuh.

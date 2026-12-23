@@ -6,7 +6,7 @@ The **System, Proxy** tab sets how apps on the Mac reach the internet: directly,
 
 - **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **Proxy** switch, a choice of which apps are covered, and **Check IP**.
 - **Connections**: every connection you have. One is chosen. Each connection's buttons, test results and settings are under **Details**.
-- **Protection**: strict mode, WebRTC in the browser, and encrypted DNS.
+- **Protection**: strict mode and WebRTC in the browser, plus one line with the state of encrypted DNS and a link to the DNS tab.
 
 ### Two coverages: some apps or all apps
 
@@ -195,7 +195,7 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 ### Other limits
 
 - **UDP and IPv6** to the internet are closed, not leaked. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
-- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS**. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
+- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS** in the DNS tab. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
 - **WARP** must be in Proxy mode.
 - **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.
 - **Check IP** cannot measure the IP without a proxy while this mode is on.
@@ -225,7 +225,7 @@ This closes only one path. Sites can still recognise you by signed-in accounts, 
 
 Hiding the IP is not enough if DNS still leaks. Ordinary DNS (port 53) is unencrypted, and some network operators **intercept it and redirect it to their own resolver**, even when the computer asks `1.1.1.1`. As a result, checker sites may show the ISP's resolver even though your web IP has changed. WARP's `proxy` mode, for example, resolves site names through the system resolver, so those names get intercepted too.
 
-The **Encrypted DNS** part of the Protection card sets up a local chain: the macOS resolver, then dnsmasq, then `dnscrypt-proxy`, which speaks DNS-over-HTTPS to the provider of your choice (Cloudflare, Quad9, or Google). DoH cannot be redirected the way ordinary DNS can.
+The **Encrypted DNS** card under **System > DNS** sets up a local chain: the macOS resolver, then dnsmasq, then `dnscrypt-proxy`, which speaks DNS-over-HTTPS to the provider of your choice (Cloudflare, Quad9, or Google). DoH cannot be redirected the way ordinary DNS can.
 
 - **Turning on:** press **Turn on encrypted DNS**, choose a provider, then type your Mac login password. The password is used once for a single `sudo` step (restarting dnsmasq) and is not stored. The panel installs `dnscrypt-proxy` through Homebrew if it is not there yet.
 - **Safe against misconfiguration:** system DNS is only changed after the chain is proven to answer and `*.lab` names still resolve. If any stage fails, everything is rolled back and system DNS is not touched.

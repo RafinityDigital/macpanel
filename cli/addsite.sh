@@ -67,6 +67,10 @@ else
   LOC=$(printf 'root %s;\n    index index.html;\n    location / { try_files $uri $uri/ =404; }' "$DIR")
 fi
 
+# Panel dipasang ulang: daftar perangkat yang boleh membukanya masih ada, jadi dipakai lagi. Tanpa ini semua perangkat tailnet bisa membukanya.
+ALLOW=tailnet_only.conf
+if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_devices.conf" ]; then ALLOW=panel_devices.conf; fi
+
 rollback() { rm -f "$F" "$C/$HOST.pem" "$C/$HOST-key.pem"; [ "$AP" = 1 ] && "$W/scripts/lab" apache site-remove "$NAME" >/dev/null 2>&1; true; }
 ( cd "$C" && mkcert -cert-file "$HOST.pem" -key-file "$HOST-key.pem" "${MKNAMES[@]}" >/dev/null 2>&1 ) || { echo "mkcert gagal"; rollback; exit 1; }
 chmod 600 "$C/$HOST-key.pem"
@@ -75,14 +79,14 @@ cat > "$F" <<EOF
 server {
     listen 80; listen [::]:80;
     server_name $SN;
-    include $N/snippets/tailnet_only.conf;
+    include $N/snippets/$ALLOW;
     return 301 https://\$host\$request_uri;
 }
 server {
     listen 443 ssl; listen [::]:443 ssl;
     http2 on;
     server_name $SN;
-    include $N/snippets/tailnet_only.conf;
+    include $N/snippets/$ALLOW;
     ssl_certificate     $C/$HOST.pem;
     ssl_certificate_key $C/$HOST-key.pem;
     $LOC

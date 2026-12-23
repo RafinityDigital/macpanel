@@ -122,7 +122,7 @@ func SetRetention(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if *in.JobsDays < MinJobsDays || *in.JobsDays > MaxKeepDays {
-		core.WriteError(w, 400, "masa simpan job harus "+strconv.Itoa(MinJobsDays)+" sampai "+strconv.Itoa(MaxKeepDays)+" hari")
+		core.WriteError(w, 400, "masa simpan pekerjaan harus "+strconv.Itoa(MinJobsDays)+" sampai "+strconv.Itoa(MaxKeepDays)+" hari")
 		return
 	}
 	if !a.RequireStepUp(w, ss) {

@@ -97,23 +97,25 @@ The panel flags almost-full disks, high memory, stopped services, sites answerin
 | Disk space | Free space, usage per folder, and cleanup |
 | Memory | Whether there is enough, the biggest users, services you can stop, and swap |
 | Packages | Every Homebrew package (formulas and Mac apps): version, updates, used by; remove tools you no longer need |
-| DNS | Whether `.lab` sites resolve on this Mac and on Tailscale devices, with the steps to fix it (read-only) |
+| DNS | Whether `.lab` sites resolve on this Mac and on Tailscale devices, with the steps to fix it (read-only), then encrypted DNS for internet sites |
 | Tailscale | Whether the Mac can be reached from outside your home, connected devices, and Terminal commands if there is a problem |
 | Proxy | Internet access through a proxy (see the Proxy chapter) |
 
 Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings. Old addresses of those two tabs redirect automatically.
 
-Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
+Firewall changes are made through the helper installed once (see above). DNS for `.lab` and sharing still require `sudo` and are not changed by the panel; the panel only shows the commands.
 
 The page address follows the open tab (for example `#/sistem/dns`), so reload, the Back button and links to a tab work.
 
 ### The DNS tab
-The tab checks two paths separately, because either one can break on its own:
+The first card, **.lab addresses**, checks two paths separately, because either one can break on its own:
 
 - **On this Mac**: the local resolver (port 5354) answers `.lab` names with `127.0.0.1`, so they work without internet or Tailscale. Without the local resolver, the tab checks the server macOS actually uses.
 - **On Tailscale devices**: phones and laptops get this Mac's Tailscale address from dnsmasq. The tab checks the dnsmasq answer and the Tailscale split DNS setting. Without Tailscale the row says "Not installed"; that is not a fault.
 
-Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, the panel does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From the terminal: `lab sys dns`.
+Sites are summed up in one line and only listed when one has the wrong address. When a path is broken, the cause is named and the steps to fix it appear in order with a **Copy** button; you run them in Terminal, this card does not change DNS. The resolver and dnsmasq files are under **How it works and its limits**. The panel checks from this Mac, so it can't confirm that Tailscale DNS is on in your phone. From the terminal: `lab sys dns`.
+
+The second card, **Encrypted DNS**, is about site names on the internet, not `.lab`: turn it on or off, choose the provider, see its state, and test whether your DNS is intercepted. How it works is in the Encrypted DNS section of the Proxy chapter.
 
 ### The Processes tab
 The list can be sorted by **CPU** or **Memory**, searched (name, PID, folder, port) and filtered to **Can be stopped**. Development processes show their project folder name and the ports they opened, so several `node` or `python` rows can be told apart. Only the folder name is shown, never the full path or the command arguments.

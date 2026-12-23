@@ -31,7 +31,7 @@ const m: Record<string, string> = {
   "empty.dbusers.d": "Tambahkan pengguna bila aplikasi lain perlu akses terpisah ke database ini.",
   "empty.audit.t": "Belum ada catatan",
   "empty.audit.d": "Setiap login dan perubahan lewat panel dicatat di sini.",
-  "empty.jobs.t": "Belum ada proses",
+  "empty.jobs.t": "Belum ada pekerjaan",
   "empty.jobs.d": "Pekerjaan panjang seperti backup dan pembaruan muncul di sini beserta keluarannya.",
   "empty.apps.t": "Belum ada layanan",
   "empty.apps.d": "Daftar layanan dibaca dari mesin; muat ulang halaman bila baru saja memasang sesuatu.",

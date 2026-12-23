@@ -11,8 +11,8 @@ import { JobDetail, StatusChip, durationOf } from "./JobDetail";
 const WINDOW = 50;
 
 /**
- * Tombol Proses di header: badge jumlah yang antre/berjalan, popover bertab (Semua, Berjalan, Antre, Selesai, Gagal, Timeout)
- * berisi proses terbaru. Klik satu baris membuka detailnya. Daftar dimuat saat dibuka dan diperbarui selama terbuka.
+ * Tombol Pekerjaan di header: badge jumlah yang antre/berjalan, popover bertab (Semua, Berjalan, Antre, Selesai, Gagal, Timeout)
+ * berisi pekerjaan panel terbaru ("Proses" hanya untuk proses macOS di Sistem). Klik satu baris membuka detailnya. Daftar dimuat saat dibuka dan diperbarui selama terbuka.
  */
 export default function ProcessMenu() {
   const t = useT();

@@ -56,7 +56,7 @@ const proxy: Record<string, string> = {
   "proxy.all.more.how": "Technically this is a TUN interface. TCP connections are passed to the chosen connection; its accounts and passwords are never given to the part that uses administrator rights.",
   "proxy.all.more.layers": "This is the layer on the Mac. A VPN on the router, if there is one, is a separate layer the panel cannot check. Tailscale and the home network do not pass through the Mac layer.",
   "proxy.all.more.udp": "UDP and IPv6 to the internet are closed, not leaked. Video calls and games can fail or run slower, and ping does not show the real delay.",
-  "proxy.all.more.dns": "Site name lookups by macOS still use the Mac's DNS, outside this connection. Turn on encrypted DNS so the network operator cannot read them.",
+  "proxy.all.more.dns": "Site name lookups by macOS still use the Mac's DNS, outside this connection. Turn on encrypted DNS in the DNS tab so the network operator cannot read them.",
   "proxy.all.more.gap": "Without strict mode, apps go out without a proxy when the connection dies. Apps that bind themselves to Wi-Fi or Ethernet are not covered, and neither are the first seconds of startup.",
   "proxy.all.more.emergency": "Emergency stop, also when the panel or the network is down",
   "proxy.all.more.remove": "Remove from this Mac",

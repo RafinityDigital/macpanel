@@ -8,7 +8,7 @@ const ME = "100.64.0.9";
 const MAC: MacSide = { state: "ok", ip: "127.0.0.1", server: "127.0.0.1", port: 5354, cause: null, steps: [] };
 const NET: NetSide = { state: "ok", ip: ME, server: ME, port: 53, cause: null, steps: [], route: "set" };
 let report: DnsReport;
-vi.mock("../../api", () => ({ get: async () => report, errText: String }));
+vi.mock("../../api", () => ({ get: async (p: string) => (p === "/api/doh" ? new Promise(() => {}) : report), post: async () => ({}), errText: String }));
 
 import DnsTab from "./DnsTab";
 

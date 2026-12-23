@@ -758,7 +758,7 @@ textarea.mono { width: 100%; }
   .lv-table td .btn { min-height: 44px; }
 }
 
-/* Tombol dan popover Proses di header */
+/* Tombol dan popover Pekerjaan di header */
 .proc { position: relative; display: flex; }
 .proc-btn { position: relative; }
 .proc-btn.busy svg { animation: proc-spin 2.4s linear infinite; }
@@ -1362,6 +1362,7 @@ html { text-size-adjust: 100%; }
 .px-danger { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 /* Perlindungan: tiap pengaman satu bagian, dipisah garis. */
 .px-protect > * + * { border-top: 1px solid var(--line-soft); margin-top: var(--s4); padding-top: var(--s4); }
+.px-doh-line .btn { margin-left: auto; }
 .px-protect-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); min-height: 44px; }
 .px-browsers { list-style: none; margin: 0; padding: 0; }
 .px-browsers > li { padding: var(--s2) 0; border-top: 1px solid var(--line-soft); }

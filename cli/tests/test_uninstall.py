@@ -4,7 +4,10 @@ import io
 import json
 import os
 import re
+import socket
+import subprocess
 import tarfile
+import time
 import types
 from pathlib import Path
 
@@ -266,6 +269,7 @@ def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
         daemons=["com.macminiops.other"],
         leftovers=["a.bak"],
         colima_data=True,
+        panel_site=True,
     )
     for level in (1, 2, 3, 4):
         plan = U.build_plan(env, level, str(tmp_path / "o"))
@@ -438,8 +442,208 @@ def test_execute_level1_leaves_data(tmp_path):
     la = env.home / "Library/LaunchAgents"
     assert not (la / "com.macminiops.panel.plist").exists() and (la / "com.macminiops.9router.plist").exists()
     assert (env.mp / "wwwroot/site1/public/index.php").exists() and (env.home / ".config/macminiops/db.env").exists()
-    assert not (env.brew / "etc/nginx/nginx.conf").is_symlink() and (env.brew / "etc/nginx/nginx.conf").read_text() == "default"
+    assert os.readlink(env.brew / "etc/nginx/nginx.conf") == str(env.mp / "server/nginx.conf"), "tautan nginx.conf tetap"
     assert not (env.home / "Library/Logs/panel.log").exists() and (env.home / "Library/Logs/9router.log").exists()
+
+
+# ---------------------------------------------------------------- situs setelah tingkat 1
+
+REPO = Path(__file__).resolve().parents[2]
+NGINX = "/opt/homebrew/bin/nginx"
+
+
+def test_level1_touches_nothing_that_sites_need(tmp_path):
+    env = make_env(tmp_path, panel_site=True, doh_snippet=True, workers=["com.lab.job.x"], resolvers=["lab"])
+    env.services |= {"php@8.4", "mysql@8.4"}
+    one, two = U.build_plan(env, 1), U.build_plan(env, 2)
+    la = str(env.home / "Library/LaunchAgents")
+    needed = [f"{la}/com.macminiops.dns-local.plist", f"{la}/com.macminiops.logrotate.plist", str(env.brew / "etc/nginx/nginx.conf"), str(env.home / "Library/Logs/macminiops-logrotate.log")]
+    assert not set(needed) & paths_removed(one) and set(needed) <= paths_removed(two)
+    text = json.dumps(one)
+    for w in ("services", "restore_nginx", "/etc/resolver", "etc/nginx", "saved-agents", "com.lab.", "mkcert", "bin/lab"):
+        assert w not in text, w
+    # satu-satunya yang diubah di server/ adalah panel.conf, dan satu-satunya di dnsmasq adalah terusan DNS terenkripsi
+    assert [p for p in [*paths_removed(one), *(s["path"] for s in one if s["op"] == "panel_site")] if str(env.mp) in p] == [str(U.panel_conf(env.mp))]
+    assert [p for p in paths_removed(one) if "dnsmasq" in p] == [str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf")]
+    stay = show(env, 1, one).split("Tetap ada")[1]
+    for w in ("situs, tetap dilayani", str(env.brew / "etc/nginx/nginx.conf"), str(env.mp / "server/nginx"), "com.macminiops.logrotate", "/etc/resolver/lab", "com.lab.job.x"):
+        assert w in stay, w
+    desc = [s["desc"] for s in two]
+    assert desc.index("hentikan dan lepas layanan brew nginx") < desc.index("lepas tautan nginx.conf ke ~/MacPanel") < desc.index("pulihkan nginx.conf bawaan Homebrew (bila ada)")
+
+
+def test_level2_after_level1_returns_nginx_to_homebrew(tmp_path):
+    env = make_env(tmp_path)
+    for level in (1, 2):
+        assert U.execute(env, U.build_plan(env, level), Rec(), io.StringIO()) == 0
+    ngx = env.brew / "etc/nginx/nginx.conf"
+    assert not ngx.is_symlink() and ngx.read_text() == "default"
+
+
+def panel_site(env):
+    f = U.panel_conf(env.mp)
+    f.parent.mkdir(parents=True)
+    f.write_text("server { panel }")
+    env.panel_site = True
+    return f
+
+
+def test_panel_site_goes_before_the_agents_and_keeps_a_copy(tmp_path):
+    env = make_env(tmp_path)
+    assert U.detect_extra(env.home, env.mp, env.brew, set(), tmp_path / "e", tmp_path / "d", tmp_path / "l")["panel_site"] is False
+    conf = panel_site(env)
+    assert U.detect_extra(env.home, env.mp, env.brew, set(), tmp_path / "e", tmp_path / "d", tmp_path / "l")["panel_site"] is True
+    (conf.parent / "toko.conf").write_text("toko")
+    rec, out = Rec(), io.StringIO()
+    assert U.execute(env, U.build_plan(env, 1), rec, out) == 0
+    assert sorted(p.name for p in conf.parent.iterdir()) == ["toko.conf"]
+    copy = next(conf.parent.parent.glob("panel.conf.bak-*"))
+    assert copy.read_text() == "server { panel }" and str(copy) in out.getvalue()
+    nginx = str(env.brew / "bin/nginx")
+    argv = [a for _, a in rec.calls]
+    test, reload = argv.index([nginx, "-t", "-q", "-c", str(env.mp / "server/nginx/nginx.conf")]), argv.index([nginx, "-s", "reload"])
+    assert test < reload < next(i for i, a in enumerate(argv) if "bootout" in a)
+    assert U.execute(env, U.build_plan(env, 1), Rec(), out) == 0, "aman diulang"
+
+
+def test_broken_nginx_config_stops_level1_but_not_level2(tmp_path):
+    env = make_env(tmp_path)
+    conf, out, rec = panel_site(env), io.StringIO(), Rec(fail_on="nginx -t")
+    assert U.execute(env, U.build_plan(env, 1), rec, out) == 1
+    assert conf.read_text() == "server { panel }" and "Situs panel dikembalikan" in out.getvalue()
+    assert not [a for _, a in rec.calls if "bootout" in a or "reload" in a], "belum ada yang dilepas"
+    assert U.execute(env, U.build_plan(env, 2), Rec(fail_on="nginx -t"), out) == 0 and not conf.exists()
+
+
+def sandbox_addsite(env, tmp_path, local=str):
+    """addsite.sh dari repo ini dengan prefix Homebrew palsu; mkcert diganti openssl, nginx mengikuti brew/bin/nginx."""
+    (env.brew / "etc/nginx/certs").mkdir(parents=True, exist_ok=True)
+    (env.mp / "server/tld").write_text("lab\n")
+    for d in ("sites", "snippets", "public"):
+        (env.mp / "server/nginx" / d).mkdir(parents=True, exist_ok=True)
+    for f in ("proxy.conf", "tailnet_only.conf"):
+        (env.mp / "server/nginx/snippets" / f).write_text((REPO / "nginx/snippets" / f).read_text())
+    mk = env.brew / "bin/mkcert"
+    mk.write_text('#!/bin/bash\nexec openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=tes -out "$2" -keyout "$4" 2>/dev/null\n')
+    mk.chmod(0o755)
+    sh = tmp_path / "addsite.sh"
+    sh.write_text(local((REPO / "cli/addsite.sh").read_text().replace("/opt/homebrew", str(env.brew))))
+
+    def run(*a):
+        r = subprocess.run(["/bin/bash", str(sh), *map(str, a)], capture_output=True, text=True, env={**os.environ, "MACPANEL_HOME": str(env.mp), "HOME": str(env.home)})
+        assert r.returncode == 0, r.stdout + r.stderr
+
+    return run
+
+
+def test_reinstall_after_level1_keeps_the_device_list(tmp_path):
+    env = make_env(tmp_path)
+    ng = env.brew / "bin/nginx"
+    ng.write_text("#!/bin/bash\nexit 0\n")
+    ng.chmod(0o755)
+    add = sandbox_addsite(env, tmp_path)
+    conf, devices = U.panel_conf(env.mp), env.mp / "server/nginx/snippets/panel_devices.conf"
+    add("panel", "9100")
+    assert conf.read_text().count("snippets/tailnet_only.conf;") == 2, "pemasangan pertama: belum ada daftar perangkat"
+    devices.write_text("allow 100.64.0.2;\ndeny all;\n")
+    env.panel_site = True
+    assert U.execute(env, U.build_plan(env, 1), Rec(), io.StringIO()) == 0
+    assert devices.exists() and not conf.exists()
+    add("panel", "9100")
+    assert conf.read_text().count("snippets/panel_devices.conf;") == 2 and "tailnet_only" not in conf.read_text()
+    add("toko", "3000")
+    assert (conf.parent / "toko.conf").read_text().count("snippets/tailnet_only.conf;") == 2
+
+
+@pytest.mark.skipif(not os.access(NGINX, os.X_OK), reason="nginx Homebrew tidak terpasang")
+def test_sites_are_served_after_level1_and_an_nginx_restart(tmp_path):
+    """nginx sungguhan di port acak dengan folder sendiri. Pembungkusnya selalu memberi -c, jadi nginx mesin ini tidak pernah tersentuh."""
+    env = make_env(tmp_path)
+    link, main = env.brew / "etc/nginx/nginx.conf", env.mp / "server/nginx/nginx.conf"
+    ng = env.brew / "bin/nginx"
+    ng.write_text(f'#!/bin/bash\ncase " $* " in *" -c "*) ;; *) set -- -c {link} "$@";; esac\nexec {NGINX} -e {tmp_path}/error.log "$@"\n')
+    ng.chmod(0o755)
+    ports = []
+    socks = [socket.socket() for _ in range(2)]
+    for s in socks:
+        s.bind(("127.0.0.1", 0))
+        ports.append(s.getsockname()[1])
+    for s in socks:
+        s.close()
+
+    def local(text):
+        text = re.sub(r"listen \[::\]:\d+[^;]*;", "", text)
+        return re.sub(r"listen 80\b", f"listen 127.0.0.1:{ports[0]}", re.sub(r"listen 443\b", f"listen 127.0.0.1:{ports[1]}", text))
+
+    add = sandbox_addsite(env, tmp_path, local)  # port acak sejak dari skripnya: 80 dan 443 tidak pernah diminta
+    temp = "".join(f"{k}_temp_path {tmp_path}/t_{k};" for k in ("client_body", "proxy", "fastcgi", "uwsgi", "scgi"))
+    conf = (REPO / "nginx/nginx.conf").read_text().replace("__HOME__/MacPanel", str(env.mp)).replace("__ROOT__", str(env.mp))
+    main.write_text(f"pid {tmp_path}/nginx.pid;\n" + local(conf).replace("http {", f"http {{ access_log off; {temp}", 1))
+    link.unlink()
+    link.symlink_to(main)
+    (env.mp / "wwwroot/site1/public/index.html").write_text("halo dari toko")
+    env.panel_site = True
+
+    def get(host):
+        url = f"https://{host}.lab:{ports[1]}/"
+        r = subprocess.run(
+            [
+                "/usr/bin/curl",
+                "-sk",
+                "--noproxy",
+                "*",
+                "--retry",
+                "5",
+                "--retry-connrefused",
+                "--retry-delay",
+                "1",
+                "-m",
+                "5",
+                "--resolve",
+                f"{host}.lab:{ports[1]}:127.0.0.1",
+                "-w",
+                "%{http_code}",
+                url,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        return r.stdout[-3:], r.stdout[:-3]
+
+    class Real(Rec):
+        def run(self, argv, sudo=False):
+            super().run(argv, sudo)
+            return subprocess.run(argv).returncode if argv[0] == str(ng) else 0
+
+    def nginx(*a):
+        assert subprocess.run([str(ng), *a]).returncode == 0
+
+    nginx()
+    try:
+        add("toko", env.mp / "wwwroot/site1/public")
+        add("panel", "9")
+        for _ in range(50):  # reload selesai di latar
+            if get("panel")[0] == "502":
+                break
+            time.sleep(0.1)
+        assert get("toko") == ("200", "halo dari toko") and get("panel")[0] == "502"
+        assert U.execute(env, U.build_plan(env, 1), Real(), io.StringIO()) == 0
+        for again in (False, True):
+            if again:  # seperti nginx atau Mac dimulai ulang: berhenti total, lalu naik dari nginx.conf Homebrew
+                nginx("-s", "stop")
+                for _ in range(50):
+                    if not (tmp_path / "nginx.pid").exists():
+                        break
+                    time.sleep(0.1)
+                nginx()
+            assert get("toko") == ("200", "halo dari toko")
+            for _ in range(50):  # reload selesai di latar
+                if get("panel")[0] == "000":
+                    break
+                time.sleep(0.1)
+            assert get("panel")[0] == "000", "situs panel hilang, bukan 502"
+    finally:
+        subprocess.run([str(ng), "-s", "stop"])
 
 
 def test_execute_level3_full_with_verified_backup(tmp_path):

@@ -554,7 +554,7 @@ const err: Record<string, string> = {
   "err.tun.unloaded": "its root part is not running after an emergency stop; run the setup again or restart the Mac",
   "err.tun.no_answer": "its root part is not answering; nothing changed",
   "err.tun.warp_mode": "Cloudflare WARP is not in Proxy mode, so the two would fight over the routes; change WARP to Proxy mode first",
-  "err.tun.fake_ip": "DNS on this network answers with substitute addresses (198.18.x.x) that only the router knows; turn on encrypted DNS first",
+  "err.tun.fake_ip": "DNS on this network answers with substitute addresses (198.18.x.x) that only the router knows; turn on encrypted DNS first (DNS tab, or `lab doh on`)",
   "err.tun.health": "the chosen connection cannot reach the internet",
   "err.tun.no_network": "this Mac has no internet route",
   "err.tun.other_vpn": "another VPN holds this Mac's internet route; turn it off first",

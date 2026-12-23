@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { LOCALES } from "../../i18n";
 
 const rows = (o: Record<number, string>) =>
   Object.entries(o).map(([id, status]) => ({ id: Number(id), at: 1000 + Number(id), started: 1000 + Number(id), ended: status === "berjalan" || status === "antre" ? 0 : 1010 + Number(id), action: `deploy s${id}`, status, user: "u", code: 0, size: 0 }));
@@ -24,7 +25,7 @@ describe("ProcessMenu", () => {
   afterEach(cleanup);
 
   const openMenu = async () => {
-    fireEvent.click(screen.getByRole("button", { name: /Proses|Processes/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^(Pekerjaan|Jobs)/ }));
     await waitFor(() => expect(screen.getByRole("tablist")).toBeTruthy());
   };
   const names = () => screen.queryAllByRole("button").filter((b) => b.className.includes("proc-row")).map((b) => b.querySelector(".proc-name")?.textContent);
@@ -87,7 +88,16 @@ describe("ProcessMenu", () => {
     expect(first.getAttribute("tabindex")).toBe("-1");
   });
 
-  it("pembungkus .proc adalah flex, jika tidak tombol Proses lebih pendek dari tetangganya di header", () => {
+  it("pekerjaan panel tidak pernah disebut proses; proses hanya untuk proses macOS", () => {
+    for (const l of Object.values(LOCALES)) {
+      const about = Object.entries(l.messages).filter(([k]) => /^(proc\.|tray\.|ops\.(act|job|del|hist)\.|empty\.jobs\.|err\.jobs\.|audit\.act\.job_|dev\.docker\.powerFail)/.test(k));
+      expect(about.length).toBeGreaterThan(60);
+      for (const [k, v] of about) expect(v, k).not.toMatch(/\b(proses(nya)?|process(es)?)\b/i);
+      expect(l.messages["system.tab.proc"]).toMatch(/^(Proses|Processes)$/);
+    }
+  });
+
+  it("pembungkus .proc adalah flex, jika tidak tombol Pekerjaan lebih pendek dari tetangganya di header", () => {
     const css = readFileSync("src/styles.css", "utf8");
     const rule = /^\.proc\s*\{([^}]*)\}/m.exec(css);
     expect(rule, ".proc harus punya aturan CSS").toBeTruthy();

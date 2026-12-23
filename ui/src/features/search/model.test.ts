@@ -21,6 +21,12 @@ describe("pencarian global", () => {
     expect(labels("uninstall")).toContain("Lepas MacPanel (uninstall)");
     expect(labels("favicon")).toContain("Pengaturan");
   });
+  it("DNS terenkripsi menuju tab DNS, pekerjaan panel ke Aktivitas, proses ke tab macOS", () => {
+    for (const q of ["doh", "dns terenkripsi", "encrypted dns"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/sistem/dns/terenkripsi");
+    expect(labels("doh")).not.toContain("Proxy");
+    for (const q of ["pekerjaan", "jobs"]) expect(rank(PAGES, q).map((h) => h.item.hash), q).toContain("#/aktivitas");
+    expect(rank(PAGES, "proses")[0].item.hash).toBe("#/sistem/proses");
+  });
   it("awal label mengalahkan isi label dan kata kunci", () => {
     const hits = rank(PAGES, "sistem");
     expect(hits[0].item.label).toBe("Sistem");

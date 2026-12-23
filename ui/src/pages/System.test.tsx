@@ -47,6 +47,7 @@ describe("tab Sistem dan alamat halaman", () => {
     expect(go("#/sistem/docker")).toBe("#/docker");
     expect(go("#/sistem/uninstall")).toBe("#/pengaturan/uninstall");
     expect(go("#/sistem/disk/swap")).toBe("#/sistem/memori/swap");
+    expect(go("#/sistem/proxy/dns")).toBe("#/sistem/dns/terenkripsi");
     expect(go("#/sistem/disk")).toBe("#/sistem/disk");
     expect(history.length).toBe(n);
   });

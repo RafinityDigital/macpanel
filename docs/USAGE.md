@@ -39,7 +39,7 @@ Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Cari** (`Ctrl K` atau `Cmd K`): lompat ke halaman, situs, layanan, database, tugas, atau dokumen.
 - **Peringatan** (lonceng): badge jumlah peringatan aktif, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. Tanpa peringatan, daftar menampilkan "Semua normal".
 - **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa me-refresh browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
-- **Proses**: semua proses latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Proses terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan.
+- **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
 - **Tema**: terang, gelap, atau mengikuti sistem.
 - **Profil**: nama, avatar, bahasa, dan keluar.
 
@@ -501,23 +501,25 @@ Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjaw
 | Ruang disk | Sisa ruang, pemakaian per folder, dan pembersihan |
 | Memori | Cukup atau tidak, pemakai terbesar, layanan yang bisa dihentikan, dan swap |
 | Paket | Semua paket Homebrew (formula dan aplikasi Mac): versi, pembaruan, dipakai oleh; hapus alat yang tidak dipakai lagi |
-| DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat Tailscale, beserta langkah perbaikannya (hanya baca) |
+| DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat Tailscale, beserta langkah perbaikannya (hanya baca), lalu DNS terenkripsi untuk situs internet |
 | Tailscale | Bisa dijangkau dari luar rumah atau tidak, perangkat yang tersambung, dan perintah Terminal bila bermasalah |
 | Proxy | Jalur keluar internet lewat proxy (lihat bab Proxy) |
 
 Docker ada di halamannya sendiri, dan cara menghapus MacPanel ada di bagian bawah Pengaturan. Alamat lama ke dua tab itu diarahkan otomatis.
 
-Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
+Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS untuk `.lab` dan sharing tetap membutuhkan `sudo` dan tidak diubah panel; panel hanya menampilkan perintahnya.
 
 Alamat halaman mengikuti tab yang dibuka (misalnya `#/sistem/dns`), jadi muat ulang, tombol Kembali, dan tautan ke satu tab bekerja.
 
 ### Tab DNS
-Tab ini memeriksa dua jalur secara terpisah, karena keduanya bisa rusak sendiri-sendiri:
+Kartu pertama, **Alamat .lab**, memeriksa dua jalur secara terpisah, karena keduanya bisa rusak sendiri-sendiri:
 
 - **Di Mac ini**: nama `.lab` dijawab resolver lokal (port 5354) dengan `127.0.0.1`, jadi tetap jalan tanpa internet atau Tailscale. Tanpa resolver lokal, yang diperiksa adalah server yang memang dipakai macOS.
 - **Di perangkat Tailscale**: HP dan laptop mendapat alamat Tailscale Mac ini dari dnsmasq. Yang diperiksa adalah jawaban dnsmasq dan pengaturan split DNS Tailscale. Tanpa Tailscale barisnya bertuliskan "Tidak terpasang"; itu bukan kerusakan.
 
-Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, panel tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di HP Anda. Dari terminal: `lab sys dns`.
+Situs diringkas menjadi satu baris dan baru didaftar bila ada yang salah alamat. Bila satu jalur rusak, sebabnya disebut dan langkah perbaikannya tampil berurutan dengan tombol **Salin**; Anda menjalankannya di Terminal, kartu ini tidak mengubah DNS. Isi berkas resolver dan dnsmasq ada di **Cara kerja dan batasnya**. Panel memeriksa dari Mac ini, jadi tidak bisa memastikan DNS Tailscale menyala di HP Anda. Dari terminal: `lab sys dns`.
+
+Kartu kedua, **DNS terenkripsi**, menyangkut nama situs di internet, bukan `.lab`: menyalakan atau mematikannya, memilih penyedia, melihat keadaannya, dan menguji apakah DNS Anda dicegat. Cara kerjanya ada di bagian DNS terenkripsi di bab Proxy.
 
 ### Tab Proses
 Daftar bisa diurutkan menurut **CPU** atau **Memori**, dicari (nama, PID, folder, port), dan disaring ke **Bisa dihentikan**. Proses pengembangan menampilkan nama folder proyek dan port yang dibukanya, supaya beberapa `node` atau `python` bisa dibedakan. Hanya nama foldernya yang tampil, tanpa jalur lengkap dan tanpa argumen perintah.
@@ -675,25 +677,25 @@ Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.
 
 ### Penyimpanan riwayat
-Riwayat panel **tidak menumpuk tanpa batas**: panel memangkasnya sendiri kira-kira tiap dua jam. Kartu **Penyimpanan riwayat** di bagian bawah halaman Aktivitas menunjukkan ukuran database panel, serta jumlah catatan, tanggal tertua, dan masa simpan tiap jenis (jejak audit, riwayat proses, metrik sistem, metrik jaringan, kualitas koneksi, pembacaan perangkat keras).
+Riwayat panel **tidak menumpuk tanpa batas**: panel memangkasnya sendiri kira-kira tiap dua jam. Kartu **Penyimpanan riwayat** di bagian bawah halaman Aktivitas menunjukkan ukuran database panel, serta jumlah catatan, tanggal tertua, dan masa simpan tiap jenis (jejak audit, riwayat pekerjaan, metrik sistem, metrik jaringan, kualitas koneksi, pembacaan perangkat keras).
 
-- **Jejak audit** disimpan 365 hari dan **riwayat proses** 90 hari secara bawaan; keduanya selalu menyisakan catatan terbaru (minimal 1000 dan 200 baris) supaya tidak kosong. Metrik jaringan dan perangkat keras tetap 7 hari dan tidak bisa diubah.
-- Admin bisa mengubah masa simpan audit (**90 sampai 3650 hari**; batas bawah menjaga jejak keamanan) dan riwayat proses (**7 sampai 3650 hari**). Nilai yang rusak atau di luar batas kembali ke bawaan, tidak pernah ke nilai yang menghapus lebih banyak.
-- Memperpendek masa simpan baru berlaku pada pemangkasan berikutnya. Opsi **Hapus sekarang** memangkas seketika dan meminta konfirmasi ketik ulang karena penghapusannya permanen. Job yang masih berjalan atau antre tidak pernah dihapus. Perubahan butuh verifikasi ulang dan tercatat di Aktivitas (`retention_set`).
+- **Jejak audit** disimpan 365 hari dan **riwayat pekerjaan** 90 hari secara bawaan; keduanya selalu menyisakan catatan terbaru (minimal 1000 dan 200 baris) supaya tidak kosong. Metrik jaringan dan perangkat keras tetap 7 hari dan tidak bisa diubah.
+- Admin bisa mengubah masa simpan audit (**90 sampai 3650 hari**; batas bawah menjaga jejak keamanan) dan riwayat pekerjaan (**7 sampai 3650 hari**). Nilai yang rusak atau di luar batas kembali ke bawaan, tidak pernah ke nilai yang menghapus lebih banyak.
+- Memperpendek masa simpan baru berlaku pada pemangkasan berikutnya. Opsi **Hapus sekarang** memangkas seketika dan meminta konfirmasi ketik ulang karena penghapusannya permanen. Pekerjaan yang masih berjalan atau antre tidak pernah dihapus. Perubahan butuh verifikasi ulang dan tercatat di Aktivitas (`retention_set`).
 - **Hapus manual** (admin saja, dengan verifikasi ulang; tiap penghapusan tercatat di Aktivitas):
-  - **Proses dan riwayat**: ikon tempat sampah di tiap baris menghapus satu riwayat beserta keluarannya. Tombol **Hapus yang gagal** (gagal, timeout, terputus) dan **Hapus semua yang selesai** menghapus sekaligus dengan konfirmasi ketik `hapus`. Proses yang antre atau berjalan tidak bisa dihapus.
+  - **Pekerjaan dan riwayat**: ikon tempat sampah di tiap baris menghapus satu riwayat beserta keluarannya. Tombol **Hapus yang gagal** (gagal, timeout, terputus) dan **Hapus semua yang selesai** menghapus sekaligus dengan konfirmasi ketik `hapus`. Pekerjaan yang antre atau berjalan tidak bisa dihapus.
   - **Audit**: tidak bisa dihapus per baris, karena setiap catatan terkunci ke catatan sebelumnya dengan hash. Bagian **Pangkas log audit lama** di bawah tabel Audit membuang semua catatan sebelum tanggal yang dipilih, selalu dari ujung terlama, sehingga rantai hash tetap bisa diverifikasi. Catatan terbaru selalu dipertahankan, dan pemangkasan itu sendiri tercatat sebagai catatan baru (`audit_prune`).
 - Berkas log aplikasi (nginx, database, dsb.) dikelola terpisah oleh `logrotate` harian di luar panel, bukan oleh kartu ini.
 
-### Proses di latar belakang dan riwayat
+### Pekerjaan di latar belakang dan riwayat
 Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, backup, pembaruan, ganti versi database, deploy) berjalan di latar belakang, bukan di tab browser. Menutup atau memuat ulang halaman **tidak membatalkannya**.
 
-- **Tombol Proses di header** (ikon daftar, di sebelah tombol tema) menampilkan badge jumlah proses yang antre atau berjalan (ikonnya berputar selama ada). Klik membuka popover **Proses dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** beserta jumlahnya (status Terputus ikut tab Gagal). Tab pertama yang terbuka adalah Berjalan atau Antre bila ada. Tiap baris menampilkan nama, waktu, durasi, status, dan baris keluaran terbaru bila masih berjalan; klik baris membuka detail lengkap. Daftar memuat 50 proses terbaru ditambah semua yang masih aktif, diperbarui tiap 3 detik selama terbuka; **Semua aktivitas** membuka riwayat lengkap dengan pencarian. Bisa dioperasikan dengan keyboard: panah kiri/kanan berpindah tab, Esc menutup.
-- **Baki proses** (pojok kanan bawah) menampilkan tiap proses yang antre atau berjalan: nama dalam kalimat biasa, lama berjalan, dan baris keluaran terbaru (mis. unduhan layer image). Setelah halaman dimuat ulang atau dibuka dari perangkat lain, baki memuat ulang proses yang masih berjalan. Yang sukses hilang sendiri; yang gagal tetap tampil sampai Anda menutupnya.
-- **Antre**: aksi panjang dijalankan satu per satu. Aksi kedua berstatus **Antre** (dengan penjelasan) sampai aksi pertama selesai, lalu berubah menjadi **Berjalan**.
-- **Aktivitas > Proses dan riwayat** adalah tabel semua proses: waktu, nama, pengguna, status, dan durasi. Tombol **Detail** membuka keluaran lengkap, lama menunggu antrean, kode keluar, dan tombol salin; untuk proses yang masih berjalan, keluarannya diperbarui langsung. Pintasan: Gagal, Antre, Berjalan, Timeout.
-- **Terputus**: bila panel dimulai ulang saat sebuah proses berjalan (mis. saat panel diperbarui), proses itu terpotong dan ditandai Terputus. Jalankan aksinya lagi; pemasangan aman diulang.
-- Keluaran proses disamarkan dari kata sandi dan token, serta log unduhan image dipadatkan (satu baris per layer) supaya riwayat tidak membengkak.
+- **Tombol Pekerjaan di header** (ikon daftar, di sebelah tombol tema) menampilkan badge jumlah pekerjaan yang antre atau berjalan (ikonnya berputar selama ada). Klik membuka popover **Pekerjaan dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** beserta jumlahnya (status Terputus ikut tab Gagal). Tab pertama yang terbuka adalah Berjalan atau Antre bila ada. Tiap baris menampilkan nama, waktu, durasi, status, dan baris keluaran terbaru bila masih berjalan; klik baris membuka detail lengkap. Daftar memuat 50 pekerjaan terbaru ditambah semua yang masih aktif, diperbarui tiap 3 detik selama terbuka; **Semua aktivitas** membuka riwayat lengkap dengan pencarian. Bisa dioperasikan dengan keyboard: panah kiri/kanan berpindah tab, Esc menutup.
+- **Baki pekerjaan** (pojok kanan bawah) menampilkan tiap pekerjaan yang antre atau berjalan: nama dalam kalimat biasa, lama berjalan, dan baris keluaran terbaru (mis. unduhan layer image). Setelah halaman dimuat ulang atau dibuka dari perangkat lain, baki memuat ulang pekerjaan yang masih berjalan. Yang sukses hilang sendiri; yang gagal tetap tampil sampai Anda menutupnya.
+- **Antre**: pekerjaan panjang dijalankan satu per satu. Yang kedua berstatus **Antre** (dengan penjelasan) sampai yang pertama selesai, lalu berubah menjadi **Berjalan**.
+- **Aktivitas > Pekerjaan dan riwayat** adalah tabel semua pekerjaan: waktu, nama, pengguna, status, dan durasi. Tombol **Detail** membuka keluaran lengkap, lama menunggu antrean, kode keluar, dan tombol salin; untuk pekerjaan yang masih berjalan, keluarannya diperbarui langsung. Pintasan: Gagal, Antre, Berjalan, Timeout.
+- **Terputus**: bila panel dimulai ulang saat sebuah pekerjaan berjalan (mis. saat panel diperbarui), pekerjaan itu terpotong dan ditandai Terputus. Jalankan aksinya lagi; pemasangan aman diulang.
+- Keluaran pekerjaan disamarkan dari kata sandi dan token, serta log unduhan image dipadatkan (satu baris per layer) supaya riwayat tidak membengkak.
 
 ## Model keamanan singkat
 - Panel hanya mendengarkan loopback dan hanya terbuka lewat nginx untuk jaringan privat.
@@ -730,8 +732,8 @@ lab uninstall --level 1 --apply              # jalankan
 
 - Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan. Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
 - Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
-- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port, termasuk RustDesk, tetap berlaku.** Database, aplikasi, worker, dan cron tetap berjalan. Situs masih dilayani sampai nginx atau Mac dimulai ulang; setelah itu nginx memakai konfigurasi bawaan Homebrew dan situs tidak tampil lagi.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port RustDesk dan port lain yang diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
+- **Tingkat 1**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port, termasuk RustDesk, tetap berlaku.** Database, aplikasi, worker, cron, dan logrotate tetap berjalan. **Situs lain tetap dilayani, juga setelah nginx atau Mac dimulai ulang**: konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti sebelum agen panel dilepas. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`. Untuk memasang panel lagi, jalankan `./install.sh` dari `~/MacPanel/server/panel`; konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Akun yang memakai 2FA perlu `panel user 2fa off <nama>` lalu `panel user 2fa on <nama>`, karena kunci enkripsinya ikut dihapus di tingkat 1.
+- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate. Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port RustDesk dan port lain yang diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
 - **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), aplikasi RustDesk, Hermes, Homebrew sendiri, dan toolchain (mise, go, node, composer).
@@ -1164,7 +1166,7 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 
 ## Menghentikan Docker
 
-Di halaman Docker, tombol **Matikan Docker** ada di baris status (kanan chip versi dan jumlah container). Dialognya menyebut container yang sedang berjalan dan ikut berhenti. Nyalakan dan matikan berjalan sebagai job di latar (boot VM bisa 1 sampai 5 menit), jadi tidak terputus oleh batas waktu permintaan; progresnya ada di menu Proses.
+Di halaman Docker, tombol **Matikan Docker** ada di baris status (kanan chip versi dan jumlah container). Dialognya menyebut container yang sedang berjalan dan ikut berhenti. Nyalakan dan matikan berjalan sebagai pekerjaan di latar (boot VM bisa 1 sampai 5 menit), jadi tidak terputus oleh batas waktu permintaan; progresnya ada di **Pekerjaan** di bilah atas.
 
 Saat Anda menekan **Stop** atau **Restart** pada Docker di halaman Aplikasi, dialog menampilkan apa yang ikut berhenti: berapa container yang berjalan, proyek Compose atau container lepas apa saja, dan situs nginx yang bergantung padanya. Daftar dibagi per halaman (5 baris) supaya dialog tidak memanjang. Daftar hanya membaca, jadi bila gagal terbaca penghentian tetap bisa dilanjutkan.
 
@@ -1198,7 +1200,7 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 
 ### Pasang dan hapus
 
-- **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki proses (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Proses di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
+- **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki pekerjaan (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Pekerjaan di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
 - **Hapus**: container dan situs dihapus, tetapi **data, `.env`, dan volume disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
 - Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel dan tidak lewat chat. Setelah diisi, jalankan ulang dari tab Proyek Compose.
 - Hanya pasang aplikasi keamanan seperti ScopeWeaver untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.
@@ -1236,7 +1238,7 @@ Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: la
 
 - **Status**: "Keluar lewat: ..." atau "Langsung, tanpa proxy", IP keluar yang terakhir diukur (disamarkan), satu sakelar **Proxy**, pilihan aplikasi mana yang ikut, dan **Cek IP**.
 - **Koneksi**: semua koneksi yang Anda punya. Satu yang dipilih. Tombol, hasil uji, dan pengaturan tiap koneksi ada di **Rincian**.
-- **Perlindungan**: mode ketat, WebRTC di browser, dan DNS terenkripsi.
+- **Perlindungan**: mode ketat dan WebRTC di browser, serta satu baris keadaan DNS terenkripsi dengan tautan ke tab DNS.
 
 ### Dua cakupan: sebagian atau semua aplikasi
 
@@ -1425,7 +1427,7 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 ### Batas lain
 
 - **UDP dan IPv6** ke internet ditutup, bukan dibocorkan. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
-- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi**. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
+- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
 - **WARP** harus dalam mode Proxy.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
@@ -1455,7 +1457,7 @@ Ini hanya menutup satu jalur. Situs masih bisa mengenali Anda dari akun yang mas
 
 Menyembunyikan IP belum cukup bila DNS masih bocor. DNS biasa (port 53) tidak terenkripsi, dan sebagian operator jaringan **mencegatnya lalu mengalihkannya ke resolver mereka sendiri**, bahkan saat komputer bertanya ke `1.1.1.1`. Akibatnya situs pemeriksa bisa menampilkan resolver ISP, walau IP web sudah berubah. Mode `proxy` WARP, misalnya, menyelesaikan nama situs lewat resolver sistem, jadi nama itu ikut dicegat.
 
-Bagian **DNS terenkripsi** di kartu Perlindungan memasang rantai lokal: resolver macOS, lalu dnsmasq, lalu `dnscrypt-proxy` yang berbicara DNS-over-HTTPS ke penyedia pilihan (Cloudflare, Quad9, atau Google). DoH tidak bisa dibelokkan seperti DNS biasa.
+Kartu **DNS terenkripsi** di **Sistem > DNS** memasang rantai lokal: resolver macOS, lalu dnsmasq, lalu `dnscrypt-proxy` yang berbicara DNS-over-HTTPS ke penyedia pilihan (Cloudflare, Quad9, atau Google). DoH tidak bisa dibelokkan seperti DNS biasa.
 
 - **Menyalakan:** tekan **Nyalakan DNS terenkripsi**, pilih penyedia, lalu ketik password login Mac. Password dipakai sekali untuk satu langkah `sudo` (memulai ulang dnsmasq) dan tidak disimpan. Panel memasang `dnscrypt-proxy` lewat Homebrew bila belum ada.
 - **Aman dari salah pasang:** DNS sistem baru diganti setelah rantai terbukti menjawab dan nama `*.lab` tetap terjawab. Bila ada tahap yang gagal, semua diurungkan dan DNS sistem tidak disentuh.

@@ -31,7 +31,7 @@ const m: Record<string, string> = {
   "empty.dbusers.d": "Add a user when another app needs separate access to this database.",
   "empty.audit.t": "No records yet",
   "empty.audit.d": "Every sign-in and change made through the panel is recorded here.",
-  "empty.jobs.t": "No processes yet",
+  "empty.jobs.t": "No jobs yet",
   "empty.jobs.d": "Long tasks such as backups and updates appear here with their output.",
   "empty.apps.t": "No services yet",
   "empty.apps.d": "The list is read from this Mac; reload the page if you just installed something.",
