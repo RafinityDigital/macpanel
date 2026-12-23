@@ -33,11 +33,13 @@ Jalankan sebelum dan sesudah mengubah CSS, lalu bandingkan hasilnya.
 
    Jalankan per dua atau tiga lebar per panggilan: koneksi CDP kadang putus, dan hasil yang sudah ada di JSON dilewati saat diulang.
 
+Login otomatis memakai gaya `kertas`. Untuk memeriksa gaya lain, ganti nilai `panel-skin` di `ensure_login`.
+
 ## Temuan yang wajar
 
-- `TERLIPAT th` di Aplikasi, Docker, Worker dan cron, Sistem > Terpasang, dan judul kartu tabel bertumpuk di HP: sel nama berisi nama dan keterangan dalam beberapa baris.
+- `TERLIPAT th` di Aplikasi, Docker, Worker dan cron, Sistem > Paket, dan judul kartu tabel bertumpuk di HP: sel nama berisi nama dan keterangan dalam beberapa baris.
 - `LUBER span.row`/`button.switch` di Proxy: area sentuh `::before` saklar sengaja lebih besar.
 - `LUBER div.stack` yang memuat `.tbl-wrap`: tabel sengaja melebar ke tepi kartu.
 - Jalur atau teks panjang di HP yang terlipat beberapa baris.
 
-Variabel lingkungan: `LAYOUT_AUDIT_BASE`, `LAYOUT_AUDIT_TEST_DIR`, `LAYOUT_AUDIT_DIR`.
+Variabel lingkungan: `LAYOUT_AUDIT_BASE` (bawaan `http://127.0.0.1:9102/`), `LAYOUT_AUDIT_TEST_DIR` (bawaan `/tmp/p-test`), `LAYOUT_AUDIT_DIR` (folder skrip ini; isi bila repo tidak di `~/MacPanel/server/panel`).

@@ -9,6 +9,8 @@ All database servers listen only on `127.0.0.1`; none are exposed to the network
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Loopback only; password optional (see the Redis section) |
 
+An engine that is not installed yet can be installed with `lab setup db mariadb` (also `mysql`, `pgsql`); existing data is not overwritten.
+
 Clients that connect via `localhost` use the `/tmp/mysql.sock` socket, which points to MariaDB. For MySQL, use `127.0.0.1` with port 3307.
 
 ## Changing the database engine version
@@ -33,7 +35,7 @@ If MacPanel or the Mac stops in the middle of a version change, run `lab db reco
 The terminal commands are in the lab commands chapter (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
 
 ## Creating a database
-Go to the **Databases** menu, then **Create database**. The panel creates a database and a user with the same name, along with a random password. The password is stored in the project's credentials file and is never shown on screen; optionally it is written to the `DB_*` keys in the project's `.env`.
+Go to the **Databases** menu, then **Create database**. The panel creates a database and a user with the same name, along with a random password. The password is stored in the project's credentials file and can only be viewed with the **Access** button after re-verification; optionally it is written to the `DB_*` keys in the project's `.env`.
 
 For Laravel, fill in `.env` as follows (change `DB_PORT` to match the engine):
 ```
@@ -45,8 +47,8 @@ The `mysql` driver is used for both MariaDB and MySQL.
 
 ## Per-database actions
 - **Size** of each database appears next to its name (data plus indexes, read from the engine; if it cannot be read the list still shows, without sizes).
-- **Dump**: saves `<nama>-<mesin>-<waktu>.sql.gz` in `backup/db`.
-- **Restore**: restores from that database's dump or from a file you upload. Dangerous client commands inside the dump are rejected.
+- **Dump**: saves `<name>-<engine>-<time>.sql.gz` in `backup/db`.
+- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Dangerous client commands inside the dump are rejected.
 - **Access**: view credentials (requires re-verification), change the project user's password (random, or one of your choosing), and manage additional database users (see below).
 - **Delete**: deletes the database and its user; a final dump is made first. You must retype the name.
 
@@ -70,7 +72,7 @@ The *Database server root passwords* card changes the administrator account of M
 The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically.
 
 ## Adminer
-`https://db.lab` provides a web interface for MariaDB, MySQL, and PostgreSQL. Choose the matching system and fill in the server and port:
+If Adminer is installed, `https://db.lab` provides a web interface for MariaDB, MySQL, and PostgreSQL. The MacPanel installer does not install it; pgAdmin and phpMyAdmin in the Docker app catalog are alternatives. Choose the matching system and fill in the server and port:
 | System | Server |
 |---|---|
 | MySQL / MariaDB | `127.0.0.1:3306` (MariaDB) or `127.0.0.1:3307` (MySQL) |

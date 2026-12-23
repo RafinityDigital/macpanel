@@ -174,13 +174,13 @@ Setelah pembaruan:
 - linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang di-pin hanya dilaporkan);
 - keg lama baru dibersihkan setelah semua sehat, jadi program yang masih memakai versi lama tidak rusak di tengah jalan;
 - layanan yang sedang berjalan dan ikut berubah direstart lewat jalur yang sama dengan halaman Aplikasi (config dengan alamat loopback, misalnya Mailpit dan Apache, tetap dipakai), lalu alamat dengarnya dibandingkan dengan sebelum upgrade. Bila melebar (misalnya dari 127.0.0.1 ke semua antarmuka), panel memulihkannya; bila tetap terbuka, layanan dihentikan;
-- status proses menjadi **ok**, **sebagian** (ada yang naik tetapi ada yang tertinggal, rusak, atau perlu dicek), atau **gagal** (tidak ada yang naik). Penilaian berdasarkan versi terpasang, bukan hanya kode keluar Homebrew.
+- status pekerjaannya **Selesai**, **Sebagian berhasil** (sebagian paket naik, tetapi ada yang tertinggal, rusak, atau perlu dilihat), atau **Gagal** (tidak ada yang naik). Ini dinilai dari versi yang terpasang, bukan hanya dari kode keluar Homebrew.
 
 Config yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan config Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai config sendiri di luar folder Homebrew.
 
 Dari terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
-Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password. Bila gagal, alasannya tampil satu baris di **Proses**; klik barisnya untuk log lengkap.
+Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
 
 ### Pembaruan otomatis
 Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.

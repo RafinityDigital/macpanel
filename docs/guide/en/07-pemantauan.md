@@ -174,13 +174,13 @@ After the update:
 - linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (pinned ones are only reported);
 - old kegs are cleaned up only once everything is healthy, so programs still using the old version do not break halfway;
 - running services that changed are restarted through the same path as the Apps page (loopback-only configs, for example Mailpit and Apache, are kept), and their listen addresses are compared with before the upgrade. If they widened (for example from 127.0.0.1 to all interfaces), the panel restores them; if they stay open, the service is stopped;
-- the job status is **ok**, **sebagian** (partial: some packages moved but something stayed behind, broke, or needs a look), or **gagal** (failed: nothing moved). This is judged from installed versions, not only from Homebrew's exit code.
+- the job status is **Done**, **Partly done** (some packages moved but something stayed behind, broke, or needs a look), or **Failed** (nothing moved). This is judged from installed versions, not only from Homebrew's exit code.
 
 Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
 
 From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
-Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Processes** shows the reason in one line; click the row for the full log.
+Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Jobs** shows the reason in one line; click the row for the full log.
 
 ### Automatic updates
 The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.

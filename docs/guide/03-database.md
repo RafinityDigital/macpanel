@@ -9,6 +9,8 @@ Semua server database mendengarkan hanya di `127.0.0.1`; tidak ada yang terbuka 
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Hanya loopback; kata sandi opsional (lihat bagian Redis) |
 
+Mesin yang belum terpasang bisa dipasang dengan `lab setup db mariadb` (juga `mysql`, `pgsql`); data yang sudah ada tidak ditimpa.
+
 Klien yang terhubung lewat `localhost` memakai socket `/tmp/mysql.sock` yang menunjuk ke MariaDB. Untuk MySQL gunakan `127.0.0.1` dengan port 3307.
 
 ## Ganti versi mesin database
@@ -33,7 +35,7 @@ Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover
 Perintah terminalnya ada di bab Perintah lab (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
 
 ## Membuat database
-Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan tidak pernah ditampilkan di layar; opsional ditulis ke kunci `DB_*` di `.env` proyek.
+Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan hanya bisa dilihat lewat tombol **Akses** setelah verifikasi ulang; opsional ditulis ke kunci `DB_*` di `.env` proyek.
 
 Pada Laravel isi `.env` seperti berikut (ganti `DB_PORT` sesuai mesin):
 ```
@@ -46,7 +48,7 @@ Driver `mysql` dipakai untuk MariaDB maupun MySQL.
 ## Aksi per database
 - **Ukuran** tiap database tampil di sebelah namanya (data + indeks, dibaca langsung dari mesin; bila gagal dibaca, daftar tetap tampil tanpa ukuran).
 - **Dump**: menyimpan `<nama>-<mesin>-<waktu>.sql.gz` di `backup/db`.
-- **Pulihkan**: memulihkan dari dump database itu atau dari berkas yang Anda unggah. Perintah klien berbahaya di dalam dump ditolak.
+- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Perintah klien berbahaya di dalam dump ditolak.
 - **Akses**: melihat kredensial (membutuhkan verifikasi ulang), mengganti kata sandi user proyek (acak, atau pilihan sendiri), dan mengelola user database tambahan (lihat di bawah).
 - **Hapus**: menghapus database dan penggunanya; dump terakhir dibuat dulu. Anda harus mengetik ulang nama.
 
@@ -70,7 +72,7 @@ Kartu *Kata sandi root server database* mengganti akun administrator MariaDB, My
 Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis.
 
 ## Adminer
-`https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Pilih sistem yang sesuai dan isi server serta port:
+Bila Adminer terpasang, `https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Installer MacPanel tidak memasangnya; penggantinya, pgAdmin dan phpMyAdmin, ada di katalog aplikasi Docker. Pilih sistem yang sesuai dan isi server serta port:
 | Sistem | Server |
 |---|---|
 | MySQL / MariaDB | `127.0.0.1:3306` (MariaDB) atau `127.0.0.1:3307` (MySQL) |

@@ -5,7 +5,7 @@ Docker is optional and uses no resources until it is installed and started. The 
 ## Installing and starting
 1. Open the **Apps** menu, find **Docker (Colima)**, then **Install**. The panel installs Colima, the Docker CLI, and the Compose plugin through Homebrew (requires internet).
 2. Click **Start**. The first start downloads the VM image and can take a few minutes.
-3. The **Docker** menu shows containers, Compose projects, and images.
+3. The **Docker** menu opens with the tabs Apps (catalog), Containers, Compose projects, and Images.
 
 The virtual machine is limited to 2 CPUs, 4 GB RAM, and 40 GB disk. From your computer, **only the wwwroot folder** is shared with the VM, not your whole home folder. Uninstalling Docker deletes the VM together with all containers, images, and volumes inside it.
 
@@ -13,7 +13,7 @@ The virtual machine is limited to 2 CPUs, 4 GB RAM, and 40 GB disk. From your co
 The **Containers** tab shows status, image, ports, and CPU and RAM usage. You can start, stop, restart, view logs, and delete containers (re-verification and retyping the name are required). Data in volumes is not deleted when a container is deleted.
 
 ## Compose projects
-Put `compose.yaml` (or `docker-compose.yml`) in a site folder, for example `wwwroot/<nama>`. The **Compose projects** tab lists it; **Start** runs `docker compose up -d`, **Stop** runs `down`.
+Put `compose.yaml` (or `docker-compose.yml`) in a site folder, for example `wwwroot/<name>`. The **Compose projects** tab lists it; **Start** runs `docker compose up -d`, **Stop** runs `down`.
 
 To stay safe, the file is checked before it is run and **rejected** if it contains:
 - `privileged`, `network_mode: host`, `pid: host`, `ipc: host`, `cap_add`, or `devices`;
@@ -48,7 +48,6 @@ Once Docker is stopped, sites running inside it answer with an error (502) until
 - Running `docker run` with free-form arguments, and a shell inside containers. Access to Docker is equivalent to administrator access in the VM, so the panel only offers the restricted actions above.
 - Installing, creating, or deleting volumes and networks from the panel.
 
-## Troubleshooting
 ## Apps (catalog)
 
 The **Apps** tab is a catalog of ready-to-install Docker apps, similar to an app store in a hosting panel. The list is a table with a search box, a single-row category tab strip (monitoring, database, developer, productivity, network, storage, and the **Installed** tab; the tabs can be scrolled sideways), and pages (8 apps per page). Search also matches categories. Each row shows an estimated RAM figure from the manifest (an estimate, not a measured size) so you know before installing; on a Mac with limited RAM, not every app should run at the same time.
@@ -66,7 +65,9 @@ The **Apps** tab is a catalog of ready-to-install Docker apps, similar to an app
 | Productivity | Vaultwarden, n8n |
 | Network | AdGuard Home |
 
-All use ready-made images, ports only on `127.0.0.1`, and an `https://<nama>.lab` site that is reachable only through the tailnet. Passwords and keys are generated randomly at install time and written to the app's `.env` (mode 600). App-specific notes (first login, extra ports) appear in the Install dialog and on the card once it is running.
+ScopeWeaver is in the catalog too. It is built from source, not from a ready-made image.
+
+The apps in the table use ready-made images. All apps have ports only on `127.0.0.1` and an `https://<name>.lab` site that is reachable only through the tailnet. Passwords and keys are generated randomly at install time and written to the app's `.env` (mode 600). App-specific notes (first login, extra ports) appear in the Install dialog and on the card once it is running.
 
 Deliberately **not** included: apps that need Docker socket access (e.g. Portainer, Dozzle) because that is equivalent to root access; the panel's security policy rejects mounting `docker.sock`. The container list and logs are already in the Containers tab. MinIO is also absent because its official image has been discontinued by its maker; RustFS is used as the replacement.
 

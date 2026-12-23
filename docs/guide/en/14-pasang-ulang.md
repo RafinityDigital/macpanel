@@ -84,5 +84,5 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 - Proxy connections are in the encrypted archive. Docker volumes are not in the backup.
 - Backups made by an older MacPanel have no workers, cron jobs or package list. The restore page says what is missing; the rest can still be restored.
 
-## What is not proven yet
-An installation from scratch passed on a clean GitHub Mac (the `install` job) on 23 December 2026 with the minimal profile. The recommended profile has not been tried there. Restoring is tested automatically in a separate folder with the real `backup.sh`, `age`, MariaDB, nginx and PHP: a different home folder and domain suffix, a PHP site, a Node application, a database, a worker and a cron job. Loading one database into an engine that already holds others is tested for MariaDB, MySQL and PostgreSQL. Never tried: moving to another physical Mac, and sites served by Apache. Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it.
+## Test your backup before you need it
+Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring sites served by Apache has never been tested; check such sites carefully after a restore.

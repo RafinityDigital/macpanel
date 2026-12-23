@@ -4,34 +4,47 @@
 The **Settings** menu (System group) contains:
 - **Panel name**: shown on the login page, the side menu, and the tab title. Only an admin can change it.
 - **Theme**: Follow system, Light, or Dark for the device in use (saved in the browser). An admin can also set a default theme for devices that have not chosen one.
-- **Style**: seven ready-made looks in Settings > Appearance: Studio (warm grey tool, one signal orange), Terakota (brown sidebar, clay accent), Laut Malam (navy and brass, monospaced numbers), Technical Paper (default, editorial), Workshop (bold, thick lines), Engine Room (instrument-like), and Frosted Glass (modern, soft). Each style has a light and a dark version. A style only changes colors, fonts, and shapes; the menu layout and functions do not change.
+- **Style** (Appearance card): seven ready-made looks, each with a light and a dark version. A style only changes colors, fonts, and shapes; the menu layout and functions do not change. A device that has already chosen a style keeps its choice.
+  - **Studio** (default): warm grey like a tool, one orange signal.
+  - **Terakota**: brown sidebar, clay accent.
+  - **Laut Malam**: navy and brass, monospaced numbers.
+  - **Kertas Teknis**: editorial, serif type, thin lines.
+  - **Bengkel**: bold, thick lines.
+  - **Ruang Mesin**: like an instrument.
+  - **Kaca Dingin**: modern, soft.
 - **Accent color**: choose from eight colors or your own. The color is adjusted automatically (darker or lighter) so text stays readable in the chosen style and mode, so any color is safe to use. The style, accent, and mode choices are saved in that device's browser only.
 - **Panel logo and favicon**: choose one of 17 icons (which follow the accent color) or upload your own image (PNG, JPG, or WebP, maximum 2 MB). The image is cropped square and scaled down to 128 px; SVG is not accepted. The logo appears in the side menu and on the login page, and the browser tab icon (favicon) changes with it. Saved in that device's browser only.
-- **Password**, **2FA**, and **API tokens** (see below). Active sessions, sign-in history, and trusted devices are on the **Security** page.
+- **Local domain**: the suffix of site addresses (see the Websites chapter).
+- **Phone notifications** and **alert thresholds** for temperature and memory (see the Monitoring chapter).
+- **API tokens** (see the API and AI agents chapter) and how to uninstall MacPanel (at the bottom).
 
-All of this can also be controlled from Terminal on this machine:
+Display name, avatar, password, and 2FA are in **My profile** (the profile menu in the top right corner). Active sessions, sign-in history, and trusted devices are on the **Security** page.
+
+The name and the default theme can also be set from Terminal on this Mac. The `panel` program is not on the PATH, so create an alias first (this applies to every `panel` command in this guide):
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel settings get
-panel settings set name "Nama Panel"
+panel settings set name "My Panel"
 panel settings set theme system|light|dark
 ```
 
 ## Login
-- Passwords are stored with argon2id. Repeated wrong attempts temporarily lock the account and the IP address.
-- A TOTP code (Google Authenticator or similar) is requested at login. Each code can only be used once.
+- Passwords are stored with argon2id. Within 15 minutes, 5 wrong attempts for one account or 10 from one IP address lock it temporarily.
+- A session ends on its own after 30 minutes unused, or 12 hours after sign-in.
+- With 2FA on, a TOTP code (Google Authenticator or similar) is requested at login. Each code can only be used once.
 - During initial setup, the TOTP key and 10 recovery codes are shown **once**. Keep them somewhere safe (a password manager). Each recovery code is valid only once.
 
 ## Turning 2FA on and off
-In **Settings**, the *Two-step verification (2FA)* card:
+In **My profile**, the *Two-step verification (2FA)* card:
 - **Turning off** requires your password and a current 6-digit code (or one recovery code). All other sessions are signed out and all trusted devices are revoked. After that, the account signs in with only a username and password.
 - **Turning on** asks for your password again, creates a new TOTP key, then asks for one code to confirm the authenticator app is set up correctly. Once active, 10 new recovery codes are shown **once**; the old codes no longer work.
 - Turning off 2FA lowers security. It is only recommended if access to the panel is already restricted to a private network and you accept the risk.
 
 From Terminal on this machine:
 ```
-panel user 2fa off <nama>
-panel user 2fa on <nama>       # shows the TOTP key and recovery codes once
-panel user passwd <nama>       # change the password; all sessions are revoked
+panel user 2fa off <name>
+panel user 2fa on <name>       # shows the TOTP key and recovery codes once
+panel user passwd <name>       # change the password; all sessions are revoked
 ```
 
 ## Trusted devices
@@ -50,7 +63,7 @@ The **Security** menu (System group) has four cards. Profile only links here.
 
 **Trusted devices.** As above: revoke one or all.
 
-**Devices allowed to open the panel** (admin only). Limits the panel to the checked tailnet devices; other devices on the tailnet get 403 from nginx. This Mac mini and local access (127.0.0.1, ::1) are always allowed. Safeguards:
+**Devices allowed to open the panel** (admin only). Limits the panel to the checked tailnet devices; other devices on the tailnet get 403 from nginx. This Mac and local access (127.0.0.1, ::1) are always allowed. Safeguards:
 - The device you are using cannot be removed from the list (so you cannot lock yourself out), and the list cannot be empty.
 - Saving asks for your password again. The old file is kept as a dated backup in the nginx folder (latest 10), the new list is written atomically, then `nginx -t` and a reload run. If either fails, the old file is restored automatically.
 - Changes are recorded in Activity (`panel_access_set`, or `panel_access_enable` the first time it is turned on).
@@ -72,9 +85,9 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Managing users
 The **Users** menu (admin only):
-- **Add user**: choose a name and a role. The panel creates a **temporary password** (shown once). Hand it over through a secure channel.
+- **Add user**: choose a name and a role. The panel creates a **temporary password** (shown once), or you enter one yourself (at least 12 characters). Hand it over through a secure channel.
 - Each account shows its **last sign-in** and the number of **active sessions** (not expired and not idle for more than 30 minutes).
-- On first sign-in, a new account can only **change the password** (and set up 2FA); all other menus are locked until the password is changed. A new account does not use 2FA yet; its owner turns it on themselves in Settings.
+- On first sign-in, a new account can only **change the password** (and set up 2FA); all other menus are locked until the password is changed. A new account does not use 2FA yet; its owner turns it on in My profile.
 - **Manage** an account: change the role, disable or enable it, reset the password (temporary, must be changed), turn off 2FA (e.g. lost phone), and delete (retype the name).
 - Changing the role, resetting, or disabling signs out all sessions and revokes that account's tokens and trusted devices.
 - Safeguards: none of these can be done on your own account, and at least one active admin must always remain.
@@ -82,16 +95,16 @@ The **Users** menu (admin only):
 
 ## Managing accounts (from Terminal on this machine)
 ```
-panel user add [--role admin|viewer] <nama>
+panel user add [--role admin|viewer] <name>
 panel user list
-panel user role <nama> admin|viewer
-panel user rename <lama> <baru>
-panel user disable|enable <nama>
-panel user reset <nama>        # temporary password, shown once
-panel user remove <nama>
+panel user role <name> admin|viewer
+panel user rename <old> <new>
+panel user disable|enable <name>
+panel user reset <name>        # temporary password, shown once
+panel user remove <name>
 panel audit verify
 ```
-Adding an account shows the TOTP key and recovery codes only once. Change your own password from the account menu in the panel.
+Adding an account shows the TOTP key and recovery codes only once. Change your own password in **My profile**.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.
@@ -119,7 +132,9 @@ Long actions (installing or removing a Docker app, installing PHP or a runtime, 
 
 ## Security model in brief
 - The panel only listens on loopback and is only exposed through nginx to the private network.
-- The panel does not use a shell and does not run `sudo`; it only calls `lab` commands with validated arguments.
+- The panel does not run as root and does not use a shell for its commands; it only calls fixed `lab` commands with validated arguments. Shell tasks in Workers and cron are the exception: they contain your own script.
+- Features that need `sudo` ask for the Mac login password, use it once through stdin, and do not store it. After 5 wrong passwords within 10 minutes, attempts are refused for a while.
+- Only small parts that you install yourself run as root: the port-blocking helper and the service that proxies all apps.
 - There is no web terminal or file manager.
 - Database passwords are never sent to the screen unless you request them through a verified action.
 
@@ -129,8 +144,8 @@ The **Search** box in the top bar opens a search for pages and tabs (e.g. "tails
 
 ## Language
 
-The panel is available in Bahasa Indonesia and English. Choose the language from the profile menu (top right corner), the Profile page, or the login screen. The choice is saved to your account so it follows you to other devices; on the login screen it is only remembered in this browser.
+The panel is available in Bahasa Indonesia and English. Choose the language from the profile menu (top right corner), the My profile page, or the login screen. The choice is saved to your account so it follows you to other devices; on the login screen it is only remembered in this browser.
 
-The order of resolution: the account's choice, then the browser language, then Indonesian. The interface, this guide, dates and times, hardware/network/service-exposure alerts, and the disk cleanup catalog follow the chosen language. What is still in Indonesian: error messages and output generated by the server (including the contents of install logs and the results of `lab` commands) and phone notification messages. Text that has no translation yet is shown in Indonesian.
+The order of resolution: the account's choice, then the browser language, then Indonesian. The interface, this guide, dates and times, hardware/network/service-exposure alerts, the disk cleanup catalog, job titles, and error messages follow the chosen language. What is still in Indonesian: the contents of job logs (raw output of `lab` commands) and phone notification messages. Text that has no translation yet is shown in Indonesian.
 
-Adding a language (for contributors): copy `ui/src/i18n/locales/id.ts` to `locales/<kode>.ts`, translate the values (do not change keys or `{placeholder}`), then register one line in `LOCALES` in `ui/src/i18n/index.ts`. Keys ending in `.one` are used for the singular form when a language distinguishes it. The `i18n.test.ts` test ensures every language has the same keys and placeholders as the base language.
+How to add a language is described in `CONTRIBUTING.md` in the MacPanel repository.

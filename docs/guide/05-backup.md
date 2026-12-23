@@ -6,7 +6,7 @@ Setiap backup berisi: berkas semua situs (`wwwroot`), dump seluruh database (Mar
 ## Rahasia terenkripsi (opsional, sangat disarankan)
 Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
 
-1. Di perangkat yang Anda percaya (bukan Mac mini): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
+1. Di perangkat yang Anda percaya (bukan Mac): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
 2. Ambil baris `Public key: age1...` (kunci publik aman dibagikan), lalu: `lab backup dest set --age-recipient age1...`.
 3. Memulihkan: `age -d -i kunci-age.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 4. Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
@@ -16,7 +16,7 @@ Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada ra
 ## Lokasi backup (satu lokasi, bisa dipilih)
 Backup ditulis ke **satu lokasi** dalam satu waktu. Di kartu **Lokasi backup** (halaman Backup) Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
 
-- **Disk internal bukan backup sungguhan**: bila Mac mini rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
+- **Disk internal bukan backup sungguhan**: bila Mac rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
 - Disk eksternal menyimpan backup di folder `macmini-backup/<tanggal-jam>/`. Panel menyusun backup di disk internal, menyalinnya ke disk, **memverifikasi checksum**, baru menganggapnya selesai.
 - **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `lab backup run` manual gagal dengan pesan jelas.
@@ -41,7 +41,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 ## Halaman Backup
 - Lihat daftar arsip dan ukurannya.
 - **Jelajahi** isi arsip dan ekstrak berkas atau folder ke `backup/restore/`; berkas aslinya tidak ditimpa. Bagian atas jendela menyebut **di disk mana** arsip berada, **jalur lengkapnya** (dengan tombol salin), ukuran, dan jumlah berkas. Tiap baris menampilkan ukuran dan tanggal ubah (ukuran folder = jumlah semua isinya), remah jalur di atas daftar bisa diklik untuk naik tingkat, dan daftar panjang dibagi per halaman dengan kotak cari. Pembacaan pertama sebuah arsip besar butuh beberapa detik (isinya diindeks); sesudahnya setiap folder terbuka seketika.
-  - Hasil ekstrak ada di **Mac mini**, bukan di komputer yang Anda pakai untuk membuka panel. Jalurnya ditampilkan setelah selesai.
+  - Hasil ekstrak ada di **Mac**, bukan di komputer yang Anda pakai untuk membuka panel. Jalurnya ditampilkan setelah selesai.
   - Nama berisi tanda kurung, kurung siku, atau `%` (mis. folder `(main)` atau `[id]`) bisa dibuka dan diekstrak. Nama yang memuat titik koma, tanda dolar, backtick, pipa, kurung sudut, garis miring terbalik, tanda kutip ganda, bintang, atau tanda tanya ditampilkan tetapi tidak bisa diekstrak, dan baris itu diberi penjelasan.
   - Berkas `._nama` (metadata macOS) disembunyikan dari daftar; tetap ikut saat folder induknya diekstrak.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Hanya berkas berpola dump atau ekstrak yang dihapus.

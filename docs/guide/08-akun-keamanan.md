@@ -4,25 +4,38 @@
 Menu **Pengaturan** (grup Sistem) memuat:
 - **Nama panel**: tampil di halaman masuk, menu samping, dan judul tab. Hanya admin yang dapat mengganti.
 - **Tema**: Ikuti sistem, Terang, atau Gelap untuk perangkat yang dipakai (disimpan di browser). Admin juga dapat menetapkan tema bawaan untuk perangkat yang belum memilih.
-- **Gaya**: tujuh tampilan siap pakai di Pengaturan > Tampilan: Studio (abu hangat ala perkakas, satu sinyal jingga), Terakota (sidebar cokelat, aksen tanah liat), Laut Malam (biru tua dan kuningan, angka mono), Kertas Teknis (bawaan, editorial), Bengkel (berani, garis tebal), Ruang Mesin (bernuansa instrumen), dan Kaca Dingin (modern, lembut). Setiap gaya punya versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah.
+- **Gaya** (kartu Tampilan): tujuh tampilan siap pakai, masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
+  - **Studio** (bawaan): abu hangat ala perkakas, satu sinyal jingga.
+  - **Terakota**: sidebar cokelat, aksen tanah liat.
+  - **Laut Malam**: biru tua dan kuningan, angka mono.
+  - **Kertas Teknis**: editorial, huruf serif, garis tipis.
+  - **Bengkel**: berani, garis tebal.
+  - **Ruang Mesin**: bernuansa instrumen.
+  - **Kaca Dingin**: modern, lembut.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
 - **Logo dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
-- **Kata sandi**, **2FA**, dan **Token API** (lihat di bawah). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
+- **Domain lokal**: akhiran alamat situs (lihat bab Website).
+- **Notifikasi ke ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
+- **Token API** (lihat bab API dan agen AI) dan cara melepas MacPanel (paling bawah).
 
-Semuanya juga dapat dikendalikan dari Terminal mesin ini:
+Nama tampilan, avatar, kata sandi, dan 2FA ada di **Profil saya** (menu profil di pojok kanan atas). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
+
+Nama dan tema bawaan juga dapat diatur dari Terminal Mac ini. Program `panel` tidak ada di PATH, jadi buat dulu aliasnya (berlaku untuk semua perintah `panel` di panduan ini):
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel settings get
 panel settings set name "Nama Panel"
 panel settings set theme system|light|dark
 ```
 
 ## Login
-- Kata sandi disimpan dengan argon2id. Percobaan salah berulang mengunci akun dan alamat IP sementara.
-- Kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
+- Kata sandi disimpan dengan argon2id. Dalam 15 menit, 5 percobaan salah untuk satu akun atau 10 dari satu alamat IP menguncinya sementara.
+- Sesi berakhir sendiri setelah 30 menit tidak dipakai, atau 12 jam sejak masuk.
+- Bila 2FA menyala, kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
 - Saat pengaturan awal, kunci TOTP dan 10 recovery code ditampilkan **sekali**. Simpan di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
 
 ## Menyalakan dan mematikan 2FA
-Di **Pengaturan**, kartu *Verifikasi dua langkah*:
+Di **Profil saya**, kartu *Verifikasi dua langkah (2FA)*:
 - **Mematikan** membutuhkan kata sandi dan kode 6 digit (atau satu recovery code) saat ini. Semua sesi lain dikeluarkan dan semua perangkat tepercaya dicabut. Setelah itu akun masuk hanya dengan nama pengguna dan kata sandi.
 - **Menyalakan** meminta kata sandi ulang, membuat kunci TOTP baru, lalu meminta satu kode untuk memastikan aplikasi autentikator sudah benar. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
 - Mematikan 2FA menurunkan keamanan. Disarankan hanya bila akses panel sudah dibatasi jaringan privat dan Anda menerima risikonya.
@@ -50,7 +63,7 @@ Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke si
 
 **Perangkat tepercaya.** Sama seperti di atas: cabut satu atau semua.
 
-**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac mini ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
+**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
 - Perangkat yang sedang Anda pakai tidak bisa dicabut dari daftar (supaya tidak terkunci), dan daftar tidak boleh kosong.
 - Menyimpan meminta kata sandi ulang. Berkas lama disimpan sebagai cadangan bertanggal di folder nginx (10 terbaru), daftar baru ditulis atomik, lalu `nginx -t` dan reload dijalankan. Bila salah satunya gagal, berkas lama dipulihkan otomatis.
 - Perubahan tercatat di Aktivitas (`panel_access_set`, atau `panel_access_enable` saat pertama diaktifkan).
@@ -72,9 +85,9 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
-- **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali). Berikan lewat jalur aman.
+- **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali), atau Anda mengisinya sendiri (minimal 12 karakter). Berikan lewat jalur aman.
 - Tiap akun menampilkan **login terakhir** dan jumlah **sesi aktif** (sesi yang belum kedaluwarsa dan belum menganggur lebih dari 30 menit).
-- Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Pengaturan.
+- Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Profil saya.
 - **Kelola** akun: ubah peran, nonaktifkan atau aktifkan, reset kata sandi (sementara, wajib diganti), matikan 2FA (mis. ponsel hilang), dan hapus (ketik ulang nama).
 - Mengubah peran, mereset, atau menonaktifkan mengeluarkan semua sesi dan mencabut token dan perangkat tepercaya akun itu.
 - Penjagaan: tidak dapat dilakukan pada akun sendiri, dan harus selalu tersisa minimal satu admin aktif.
@@ -91,7 +104,7 @@ panel user reset <nama>        # kata sandi sementara, tampil sekali
 panel user remove <nama>
 panel audit verify
 ```
-Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi sendiri dari menu akun di panel.
+Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.
@@ -119,7 +132,9 @@ Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, back
 
 ## Model keamanan singkat
 - Panel hanya mendengarkan loopback dan hanya terbuka lewat nginx untuk jaringan privat.
-- Panel tidak memakai shell dan tidak menjalankan `sudo`; ia hanya memanggil perintah `lab` dengan argumen yang divalidasi.
+- Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `lab` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
+- Fitur yang butuh `sudo` meminta kata sandi login Mac, memakainya sekali lewat stdin, dan tidak menyimpannya. Setelah 5 kata sandi salah dalam 10 menit, percobaan ditolak sementara.
+- Yang berjalan sebagai root hanya bagian kecil yang Anda pasang sendiri: pengelola blokir port dan layanan proxy untuk semua aplikasi.
 - Tidak ada terminal web maupun pengelola berkas.
 - Kata sandi database tidak pernah dikirim ke layar kecuali Anda meminta lewat aksi yang diverifikasi.
 
@@ -129,8 +144,8 @@ Kotak **Cari** di bilah atas membuka pencarian untuk halaman dan tab (mis. "tail
 
 ## Bahasa
 
-Panel tersedia dalam Bahasa Indonesia dan English. Pilih bahasa dari menu profil (pojok kanan atas), halaman Profil, atau layar login. Pilihan disimpan di akun Anda sehingga ikut ke perangkat lain; di layar login hanya diingat di browser ini.
+Panel tersedia dalam Bahasa Indonesia dan English. Pilih bahasa dari menu profil (pojok kanan atas), halaman Profil saya, atau layar login. Pilihan disimpan di akun Anda sehingga ikut ke perangkat lain; di layar login hanya diingat di browser ini.
 
-Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, dan katalog pembersihan disk mengikuti bahasa pilihan. Yang masih berbahasa Indonesia: pesan galat dan keluaran yang dibuat server (termasuk isi log pemasangan dan hasil perintah `lab`) serta pesan notifikasi ke ponsel. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
+Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, katalog pembersihan disk, judul pekerjaan, dan pesan galat mengikuti bahasa pilihan. Yang masih berbahasa Indonesia: isi log pekerjaan (keluaran mentah perintah `lab`) dan pesan notifikasi ke ponsel. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
 
-Menambah bahasa (untuk kontributor): salin `ui/src/i18n/locales/id.ts` menjadi `locales/<kode>.ts`, terjemahkan nilainya (jangan ubah kunci atau `{placeholder}`), lalu daftarkan satu baris di `LOCALES` pada `ui/src/i18n/index.ts`. Kunci berakhiran `.one` dipakai untuk bentuk tunggal bila bahasa membedakannya. Tes `i18n.test.ts` memastikan setiap bahasa memiliki kunci dan placeholder yang sama dengan bahasa dasar.
+Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.

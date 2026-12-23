@@ -21,22 +21,24 @@ lab proxy purge      # delete the cache
 ## Core services
 nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (DNS for `.lab` domains). Start, stop, restart, and view-log buttons are available. The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; control it with `sudo` in Terminal.
 
-## Bundled apps
-Installed during machine setup and managed with the start/stop buttons; all of them listen only on `127.0.0.1` and are served through nginx on the private network:
+## Apps you install yourself
+The panel supports these three apps, but the MacPanel installer does not install them. Once present, Uptime Kuma and Netdata can be started and stopped from this page.
 | App | Address | Purpose |
 |---|---|---|
 | Adminer | `db.lab` | Web interface for databases |
-| Uptime Kuma | `kuma.lab` | Uptime monitor |
-| Netdata | - | System metrics collector; the Homebrew package no longer includes the dashboard, use the Monitor page |
+| Uptime Kuma | `kuma.lab` | Uptime monitor; also available in the Docker app catalog |
+| Netdata | - | Fallback source for temperatures. Its Homebrew package has no dashboard; charts are on the Monitor page |
 
 ## Optional apps
-The **Install** button installs the app and creates the `<name>.lab` address:
+The **Install** button installs the app. Those with a web page are opened through nginx at `<name>.lab`:
 | App | Purpose |
 |---|---|
-| Mailpit | Catches test emails (local SMTP) |
+| Mailpit | Catches test emails (SMTP `127.0.0.1:1025`) |
 | Memcached | In-memory cache |
 | 9Router | AI model router and proxy |
 | Apache | Web server for sites that need `.htaccess` (see below) |
+| Cloudflare Tunnel | Temporary public access per site (see below) |
+| Docker (Colima) | Containers and the app catalog (see the Docker chapter) |
 
 ### Apache for sites that need .htaccess
 Install **Apache** from the Web server tab, then start it. Apache listens only on `127.0.0.1:8080` and cannot be reached from the network; nginx still handles HTTPS and the private-network restriction. Once it is running, check **Serve with Apache** when adding a PHP or static site (Websites > Add site). That site appears with the Apache type and its own filter tab.
@@ -52,4 +54,4 @@ Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory l
 Removal requires re-verification and typing the app name. The app's user data is not deleted.
 
 ## The `.lab` domain
-dnsmasq answers every `*.lab` name with this machine's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this machine as DNS for `.lab` domains (in Tailscale: Split DNS).
+dnsmasq answers every `*.lab` name with this machine's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this machine as DNS for `.lab` domains (in Tailscale: Split DNS). The steps for iPhone and iPad are in the Websites chapter; the DNS check is under **System > DNS**.

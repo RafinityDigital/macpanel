@@ -6,9 +6,9 @@ Every backup contains: the files of all sites (`wwwroot`), a dump of every datab
 ## Encrypted secrets (optional, strongly recommended)
 Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open:
 
-1. On a device you trust (not the Mac mini): `age-keygen -o kunci-age.txt`. Keep that file somewhere safe outside this Mac. Do not send its contents to anyone, including in chat.
+1. On a device you trust (not the Mac): `age-keygen -o age-key.txt`. Keep that file somewhere safe outside this Mac. Do not send its contents to anyone, including in chat.
 2. Take the `Public key: age1...` line (the public key is safe to share), then: `lab backup dest set --age-recipient age1...`.
-3. To restore: `age -d -i kunci-age.txt secrets.tar.gz.age | tar -xzf - -C ~`.
+3. To restore: `age -d -i age-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 4. Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
 
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
@@ -16,7 +16,7 @@ Without a public key, this step is skipped with a clear message in the log; no s
 ## Backup location (one location, selectable)
 Backups are written to **one location** at a time. In the **Backup location** card (Backup page) you choose between the internal disk and any external disk that is plugged in. The list is read from the system (not a fixed list) with each disk's format and free space, so a new disk shows up by itself.
 
-- **The internal disk is not a real backup**: if the Mac mini fails or is lost, the backups go with it. The panel warns you when you pick it. Choose an external disk when you have one.
+- **The internal disk is not a real backup**: if the Mac fails or is lost, the backups go with it. The panel warns you when you pick it. Choose an external disk when you have one.
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
 - An external disk keeps backups in `macmini-backup/<date-time>/`. The panel assembles a backup on the internal disk, copies it to the disk, **verifies the checksum**, and only then counts it as done.
 - **Disk unplugged**: its rows stay in the list labelled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `lab backup run` fails with a clear message.
@@ -28,8 +28,8 @@ Backups are written to **one location** at a time. In the **Backup location** ca
 ## Old offsite copy (external disk)
 This section applies if you have not chosen a location in the **Backup location** card. Choosing a location turns this offsite copy off. A copy on the same disk is not a real backup. Set a destination on an external disk:
 
-- `lab backup dest set --dir "/Volumes/<nama disk>/<folder>"` (the folder must already exist and be writable).
-- Each backup is then copied to `macmini-backup/<tanggal-jam>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `lab backup dest status` shows the latest result.
+- `lab backup dest set --dir "/Volumes/<disk name>/<folder>"` (the folder must already exist and be writable).
+- Each backup is then copied to `macmini-backup/<date-time>/` on that disk, **verified with a checksum**, and the number of copies follows the local retention. `lab backup dest status` shows the latest result.
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel rather than failing silently.
 
 ## Schedule and retention

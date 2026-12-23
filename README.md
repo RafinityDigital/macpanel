@@ -4,13 +4,13 @@
 
 Manage websites (nginx), multiple PHP versions and extensions, MariaDB/MySQL/PostgreSQL databases, Node/Go/Python runtimes, workers and cron (launchd), deploys, backups and monitoring from one browser UI, protected by password + TOTP and meant to be reachable only over a private network (e.g. Tailscale).
 
-> Status: 0.1, used daily on one Mac mini (macOS, Apple Silicon). macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
+> Status: 0.1, used daily on one Mac mini (Apple Silicon). macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
 
 Keywords: macOS server panel, Mac mini home server, nginx panel for Mac, aaPanel alternative for macOS, cPanel alternative macOS, Homebrew PHP-FPM manager, launchd GUI, self-hosted dev server panel.
 
 ## Screenshots
 
-Captured from a throwaway demo instance (fake sites; hostname, IP and account name replaced; no real data). Four different styles and both themes are shown.
+Captured from a throwaway demo instance (fake sites; hostname, IP and account name replaced; no real data).
 
 | | |
 |---|---|
@@ -20,31 +20,55 @@ Captured from a throwaway demo instance (fake sites; hostname, IP and account na
 | ![Settings and styles](docs/screenshots/settings.png) | ![Global search](docs/screenshots/search.png) |
 
 ## Features
-- **Websites:** add/remove/pause sites (PHP, static, reverse proxy), per-site PHP version, rewrite/redirect rules, nginx config editor with version history and automatic rollback on `nginx -t` failure, local HTTPS (mkcert), logs, HTTP health + certificate expiry.
-- **PHP:** install 8.2-8.5 side by side, PECL extensions with on/off switches (redis, apcu, xdebug, imagick, igbinary, msgpack, pcov, yaml, memcached, mongodb), FPM pool settings, restart + logs, Composer.
-- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL create / dump / restore / upload dump (restore refuses dangerous client commands and runs as the project user).
-- **Runtimes:** Node, Go, Python, pnpm via mise.
-- **Temporary public access (optional):** per-site Public tab opens one site to the internet through a Cloudflare Quick Tunnel (no account or domain), with a confirmation, a time limit and automatic shutdown. See SECURITY.md for the model.
-- **Apache (optional):** per-site `.htaccess` support. Apache listens on `127.0.0.1:8080` only, behind nginx, so TLS and the private-network restriction stay in one place.
-- **Workers and cron:** supervisor/crontab equivalent on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to a full 5-field cron and `@reboot`.
-- **Deploy:** per-site git pull, composer, npm/pnpm, artisan, FPM restart.
-- **Monitoring:** CPU, memory, disk, load, per-interface bandwidth with 7-day history; alerts for disk, memory, services, site errors, SSL expiry, stale backups.
-- **Security:** loopback bind, TOTP at login, password step-up for destructive actions, hash-chained audit log, admin/viewer roles, no web shell.
-- **App projects and Docker:** one-click Go, Python, and Next.js projects (launchd worker on loopback + nginx proxy site), optional Docker via Colima with container/image/Compose management and a Compose security policy (no privileged, host network, extra capabilities, devices, or mounts outside wwwroot).
-- **Accounts and databases:** panel user management (temporary password, forced change on first login), extra database users per database (read-only / read-write / full, localhost only), root password rotation with verification and rollback.
-- **Settings and automation:** panel name and theme, password change, 2FA on/off per account, trusted devices, and scoped API tokens (read / operate / full) with a `panelctl` CLI so scripts and AI agents can drive the panel. Credentials, `.env` contents and login/2FA never go through a token.
-- **Housekeeping:** disk and memory cleanup with a three-level catalog (`lab clean`, `lab mem`), staged uninstall (`lab uninstall`), read-only Tailscale status, exposure checker.
-- **Interface:** React + Vite. Four visual styles with light/dark and accent colour, global search (Ctrl K), profile menu (avatar or photo, password, 2FA, language), Indonesian and English, skeleton loading, responsive to 320 px, accessible (keyboard, 44px targets, reduced motion). Backend: one Go binary with SQLite.
+
+**Sites and code**
+- **Websites:** add, pause, clone and remove sites (PHP, static, reverse proxy), PHP version per site, rewrite rules, extra domains, basic auth and IP limits, `.env` editor, local HTTPS (mkcert), logs and traffic. The nginx editor keeps versions and rolls back when `nginx -t` fails.
+- **Quick install:** Laravel, WordPress, Go, Python and Next.js projects with their site, database or worker.
+- **Deploy:** git pull, composer, npm/pnpm, artisan and restart per site, plus a GitHub webhook receiver.
+- **Local domain:** `.lab` by default; the suffix can be changed for all sites, with rollback.
+- **Public access (optional):** open one site to the internet for a limited time through a Cloudflare Quick Tunnel. See [SECURITY.md](SECURITY.md).
+- **Apache (optional):** `.htaccess` support behind nginx, on loopback only.
+
+**Runtimes and data**
+- **PHP:** 8.2 and newer side by side, PECL extensions with on/off switches, FPM pool settings, a default version for the terminal, Composer.
+- **Other runtimes:** Node, Go, Python and pnpm via mise.
+- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): create, dump, restore, extra users with limited privileges, root passwords, server settings. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser.
+- **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron.
+- **Docker (optional):** Colima with an app catalog, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
+
+**The Mac itself**
+- **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy.
+- **Network:** which services are open to the home network, port blocking, SSH login check, `.lab` DNS check, encrypted DNS, Tailscale status.
+- **Proxy:** send traffic through a Trojan/VLESS/VMess/Shadowsocks/Hysteria2 account or subscription, Tor, Cloudflare WARP or your own proxy, for apps that follow the macOS proxy or for all apps. Strict mode holds traffic when the connection dies.
+- **Backups:** schedule, retention, an internal or external disk, `age`-encrypted secrets, and restore of sites, databases, workers and cron jobs, also on a new Mac.
+- **Updates:** Homebrew packages, runtimes and npm apps with a plan before anything changes. Automatic updates for safe command-line tools exist and are off by default.
+- **Housekeeping:** disk cleanup, memory and swap, external disks, Homebrew package removal, staged uninstall.
+
+**Access and automation**
+- **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log, admin and read-only roles.
+- **Automation:** scoped API tokens (read / operate / full) and the `panelctl` CLI for scripts and AI agents.
+- **Interface:** Indonesian and English. Seven styles (Studio is the default), each light and dark, with your own accent colour. Global search (Ctrl K), works down to 320 px, usable by keyboard.
 
 ## How it is built
 ```
 browser -> nginx (TLS, private-network only) -> panel (Go, 127.0.0.1:9100)
                                                    |
                                                    v   fixed subcommands, validated args, no shell
-                                                  lab  (cli/: Python wrappers around brew, nginx, launchd, mise, mysql, psql)
+                                                  lab  (cli/: Python wrappers around brew, nginx, launchd, mise, databases, docker)
 ```
-- `cmd/panel`, `internal/` the Go panel (one package per domain, see `docs/architecture/`). `ui/` the React UI. `cli/` the `lab` command. `nginx/` reference config. `docs/` design, usage, architecture decisions.
-- Docs: [docs/DESIGN.md](docs/DESIGN.md) (threat model), [docs/USAGE.md](docs/USAGE.md) (user guide, Indonesian; source in `docs/guide/`, also shown inside the panel), [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
+
+| Path | Contents |
+|---|---|
+| `cmd/`, `internal/` | The Go panel, one package per domain, and the root firewall helper (`cmd/fwhelper`) |
+| `ui/` | The React UI (Vite) |
+| `cli/` | The `lab` and `panelctl` commands and the scripts launchd runs |
+| `nginx/` | Reference nginx config and snippets |
+| `docs/` | User guide, design, architecture, decisions, OpenAPI spec |
+
+Documents:
+- User guide: [English](docs/USAGE.en.md), [Indonesian](docs/USAGE.md). The source is in `docs/guide/`; the panel shows it under Documentation.
+- [Design and threat model](docs/DESIGN.md), [architecture](docs/architecture/README.md) and [decisions](docs/adr/0001-struktur-repo.md), in Indonesian.
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
 
 ## Install
 Requirements: macOS (Apple Silicon), [Homebrew](https://brew.sh), and a private network such as [Tailscale](https://tailscale.com).
@@ -61,17 +85,17 @@ The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, 
 
 Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
 
-Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (Backup → Restore from backup in the panel, or `lab restore`).
+Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (Backups → Restore from backup in the panel, or `lab restore`).
 
-Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install`) runs it for real on a clean macOS runner.
+Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install -f profile=recommended`) runs it on a clean macOS runner. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them.
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
-- Translation: the whole interface is Indonesian and English. Still Indonesian only: the in-panel user guide, hardware/network/disk-forecast alert texts, the disk-cleanup catalog descriptions, and error messages returned by the server.
-- Backups are local; no offsite upload. Local HTTPS uses mkcert; no ACME. Alerts: in panel and optional ntfy push; no email, Telegram or webhook.
-- macOS Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
-- No file manager and no web terminal, by design. Anything needing `sudo` is shown as a command for you to run.
-- The installer passed on a freshly provisioned Mac (the `install` workflow, minimal profile, 2026-12-23); the recommended profile has not run there yet. Restoring sites onto another physical Mac has not been tried.
+- Job logs (raw output of `lab` commands) and phone notifications are in Indonesian only. So are the design and architecture documents.
+- Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email, Telegram or webhook.
+- Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
+- No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.
+- Restoring onto another physical Mac and restoring sites served by Apache have not been tried.
 - Not restored: Docker volumes, Tailscale, the 2FA key, DNS and certificate trust. Adminer, Uptime Kuma and the local resolver on port 5354 have no installer.
 
 ## Contributing
