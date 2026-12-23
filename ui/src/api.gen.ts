@@ -102,6 +102,7 @@ export type GetPath =
   | "/api/tailscale"
   | `/api/tasks/${string}`
   | `/api/tasks/${string}/${string}/logs`
+  | "/api/tun"
   | "/api/updates"
   | "/api/updates/inventory"
   | "/api/updates/plan"
@@ -253,6 +254,7 @@ export type PostPath =
   | `/api/tasks/${string}`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`
+  | `/api/tun/${string}`
   | "/api/updates/apply"
   | "/api/updates/pin"
   | "/api/warp/apps"

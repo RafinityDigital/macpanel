@@ -16,7 +16,7 @@ const LIMITER = "https://chromewebstore.google.com/detail/webrtc-network-limiter
 const STEPS: Record<Browser["id"], number> = { chrome: 3, edge: 3, brave: 2, firefox: 2, safari: 0 };
 
 /** WebRTC per browser: sakelar hanya bila bisa ditegakkan tanpa root, selain itu langkah yang harus dilakukan sendiri. */
-export default function WebrtcGuard() {
+export default function WebrtcGuard({ covered }: { covered: boolean }) {
   const t = useT();
   const q = usePoll(() => get<{ browsers: Browser[] }>("/api/webrtc"), 60000);
   const { busy, note, act } = useAct(q.reload);
@@ -24,7 +24,7 @@ export default function WebrtcGuard() {
   return (
     <section className="stack" aria-labelledby="px-rtc">
       <h3 className="h3" id="px-rtc">WebRTC</h3>
-      <p className="small">{t("proxy.rtc.short")}</p>
+      <p className="small">{t(covered ? "proxy.rtc.covered" : "proxy.rtc.short")}</p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={() => void q.reload()}>
         {q.data && (

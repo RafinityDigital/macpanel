@@ -1,0 +1,344 @@
+"""Cakupan "Semua aplikasi" (TUN): sisi TANPA root. Menyusun skrip pasang yang dijalankan pemilik dengan sudo, membaca keadaan, dan menulis permintaan.
+
+Modul ini dan panel tidak pernah menjadi root. Yang berjalan sebagai root hanya tunroot/tun.sh dan salinan mihomo yang sidik jarinya dipatok di PINS,
+keduanya di folder milik root. Satu-satunya jalan ke sana adalah berkas box/request: satu baris perintah tetap plus alamat IP server VPN
+(lihat parse_request di tun.sh). Akun, password, dan nama server tidak pernah dikirim: TUN hanya meneruskan ke port SOCKS koneksi di 127.0.0.1.
+
+Batas waktu percobaan, pengembalian rute, dan penahanan mode ketat ditegakkan di sisi root, bukan di sini: semuanya tetap jalan walau panel mati.
+"""
+
+import hashlib
+import ipaddress
+import json
+import os
+import plistlib
+import secrets
+import socket
+import stat
+import sys
+import time
+from pathlib import Path
+
+from labcli import mihomo, proxyacct, warp
+from labcli import proxysrc as P
+
+SRC = Path(__file__).with_name("tunroot")
+DIR = Path("/Library/MacPanelTun")
+LABEL = "com.macminiops.tun"
+PLIST = f"/Library/LaunchDaemons/{LABEL}.plist"
+ROOT_UID = 0
+TRIAL_S = 180
+MAX_EP = 32
+STALE_S = 20
+VERSION = "1.19.35"
+# macOS -> (SHA-256 paket Homebrew, SHA-256 bin/mihomo di dalamnya). Diperbarui bersama rilis MacPanel, sesudah aturannya diuji dengan versi itu.
+PINS = {
+    "27": ("69ea635a71b952d7d91787d234346012c02fc343993bc20109c64b799e3ac6d9", "e98f360d6862318c198f439a6680653cadb55feb30378e79064123cc791c1b65"),
+    "26": ("fc7b4b6fad9e6687ffbefb46be97c2cd194fa8bacd0d5f8fdbc838291555be98", "3a1a23641d66e62cbbe07ed03ab81ecb5e2b5ab7d5e3ad34c24c8fbad20c4dad"),
+    "15": ("277d03bcf9dec4dc30b38758b52dd9d1a0025935695066de14340043bd8a712a", "39c660a7563c32e232634e3293b01fb7337370a35ede4a83191af9fa14c3810f"),
+}
+FAKE_NET = ipaddress.ip_network("198.18.0.0/15")
+
+ACTIVE = ("starting", "trial", "on", "held")
+STATES = (*ACTIVE, "off", "waiting", "failed")
+# Alasan dari tun.sh dan dari preflight(). Panel menerjemahkannya lewat katalog galat (err.tun.<kode>).
+WHY_TEXT = {
+    "absent": "cakupan Semua aplikasi belum disiapkan di Mac ini",
+    "outdated": "bagian root-nya dari versi lama; jalankan lagi penyiapannya",
+    "unloaded": "bagian root-nya tidak berjalan sesudah dihentikan darurat; jalankan lagi penyiapannya atau mulai ulang Mac",
+    "no_answer": "bagian root-nya tidak menjawab; tidak ada yang berubah",
+    "warp_mode": "Cloudflare WARP tidak dalam mode Proxy, jadi keduanya akan berebut rute; ganti dulu mode WARP ke Proxy",
+    "fake_ip": "DNS di jaringan ini menjawab dengan alamat pengganti (198.18.x.x) yang hanya dikenal router; nyalakan DNS terenkripsi dulu",
+    "health": "koneksi yang dipilih tidak bisa keluar ke internet",
+    "no_network": "tidak ada rute internet di Mac ini",
+    "other_vpn": "VPN lain sedang memegang rute internet Mac ini; matikan dulu",
+    "process_unseen": "macOS tidak memberi tahu aplikasi pemilik sambungan, jadi Tailscale dan VPN Anda tidak bisa dikecualikan dengan aman",
+    "fence": "rute penahan mode ketat tidak bisa dipasang",
+    "tun_failed": "antarmuka TUN tidak bisa dibuat",
+    "tailscale_moved": "rute Tailscale ikut berubah",
+    "no_internet": "internet tidak jalan lewat koneksi ini",
+    "crash": "program TUN berhenti sendiri",
+    "dead": "koneksi yang dipilih tidak menjawab",
+    "untrusted": "berkas bagian root berubah atau bukan milik root; jalankan lagi penyiapannya",
+    "interrupted": "terhenti karena Mac atau layanannya dimulai ulang",
+    "emergency": "dihentikan darurat dari Terminal",
+    "carries": "semua aplikasi masih keluar lewat koneksi ini; matikan proxy dulu, baru hapus koneksinya",
+}
+
+
+def fail(code):
+    return P.SourceError(WHY_TEXT[code])
+
+
+# ------------------------------------------------------------------ skrip root
+
+
+def _part(name, over):
+    fields = {
+        "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
+        "DIR": str(DIR),
+        "PLIST": PLIST,
+        "LABEL": LABEL,
+        "TRIAL": str(TRIAL_S),
+        "GRACE": str(warp.GUARD_GRACE),
+        "PROBE": "15",
+        "FUSE": "15",
+        "SETTLE": "10",
+        "VERSION": VERSION,
+        "LOCAL": mihomo.BIN,
+        **over,
+    }
+    text = (SRC / name).read_text(encoding="utf-8").rstrip("\n")
+    for k, v in fields.items():
+        text = text.replace(f"@{k}@", v)
+    return text
+
+
+def daemon_plist(folder=None):
+    """Mulai saat boot, tetapi tun.sh langsung selesai bila belum pernah dikonfirmasi. Permintaan baru membangunkannya lewat WatchPaths."""
+    d = str(folder or DIR)
+    return {
+        "Label": LABEL,
+        "ProgramArguments": ["/bin/bash", f"{d}/tun.sh", "run"],
+        "RunAtLoad": True,
+        "KeepAlive": {"SuccessfulExit": False},
+        "WatchPaths": [f"{d}/box/request"],
+        "ThrottleInterval": 5,
+        "ExitTimeOut": 30,
+        "StandardOutPath": "/dev/null",
+        "StandardErrorPath": "/dev/null",
+    }
+
+
+def script(kind, **over):
+    """Teks skrip untuk pemilik: "install" (memuat ketiga skrip root di dalamnya) atau "remove"."""
+    if kind == "remove":
+        return _part("remove.sh", over) + "\n"
+    body = _install(over)
+    return body.replace("@REV@", _digest(body))
+
+
+def _install(over):
+    inner = {f"{n.upper()}_SH": _part(f"{n}.sh", over) for n in ("tun", "stop", "remove")}
+    pins = "\n".join(f"  {v}) BOTTLE={b} BIN={x} ;;" for v, (b, x) in PINS.items())
+    xml = plistlib.dumps(daemon_plist(over.get("DIR"))).decode().rstrip("\n")
+    return _part("install.sh", {**over, "PINS": pins, "PLIST_XML": xml, **inner}) + "\n"
+
+
+def _digest(body):
+    return hashlib.sha256(body.encode()).hexdigest()[:12]
+
+
+def revision():
+    """Penanda isi skrip pasang; berbeda dari yang terpasang berarti bagian root-nya perlu disiapkan ulang."""
+    return _digest(_install({}))
+
+
+# ------------------------------------------------------------------ keadaan
+
+
+def _read(name):
+    try:
+        with open(DIR / name, encoding="utf-8") as f:
+            return f.read(4096)
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def raw_status():
+    """status.json dari sisi root, atau None bila tidak terpasang. Isi yang tidak dikenal tidak diteruskan."""
+    try:
+        d = json.loads(_read("box/status.json"))
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or d.get("state") not in STATES:
+        return None
+    num = lambda k: d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) else 0  # noqa: E731
+    out = {k: num(k) for k in ("port", "left", "since", "beat")}
+    out |= {"state": d["state"], "reason": str(d.get("reason", "")), "strict": d.get("strict") is True, "answers": d.get("answers") is not False}
+    return out | {"nonce": str(d.get("nonce", "")), "changed": str(d.get("changed", ""))}
+
+
+def loaded():
+    return P._run(["/bin/launchctl", "print", f"system/{LABEL}"]).returncode == 0
+
+
+def active(st=None):
+    """Lalu lintas semua aplikasi sedang lewat TUN (atau ditahan olehnya)."""
+    st = st or raw_status()
+    return bool(st) and st["state"] in ACTIVE
+
+
+def need_free(port):
+    """Koneksi di port ini tidak sedang dipakai cakupan Semua aplikasi, juga bukan yang sedang ditunggu pulih."""
+    st = raw_status()
+    if st and st["state"] in (*ACTIVE, "waiting") and st["port"] == port:
+        raise fail("carries")
+
+
+def source_of(port, reg=None):
+    if port == warp.PROXY_PORT:
+        return "warp"
+    return next((i for i, s in (reg or P.load())["sources"].items() if s["port"] == port), None) if port else None
+
+
+def status():
+    st = raw_status()
+    if st is None:
+        return {"installed": False, "state": "absent", "trial": TRIAL_S}
+    st.pop("nonce")
+    beat = st.pop("beat")
+    st["state"] = "unknown" if st["state"] in (*ACTIVE, "waiting") and abs(time.time() - beat) > STALE_S else st["state"]
+    return {"installed": True, **st, "source": source_of(st["port"]), "outdated": _read("version").strip() != revision(), "loaded": loaded(), "trial": TRIAL_S, "folder": str(DIR)}
+
+
+# ------------------------------------------------------------------ permintaan
+
+
+def endpoints(sid, reg):
+    """Alamat IP publik server VPN koneksi ini; yang sedang dipakai lebih dulu. Hanya untuk jalan langsung di luar TUN (cegah lingkaran)."""
+    s = reg["sources"].get(sid) or {}
+    hosts = []
+    if s.get("kind") == "custom":
+        hosts = [s["host"]]
+    elif s.get("kind") == "proxy":
+        doc, now = mihomo.load_doc(sid), mihomo.current(mihomo.snapshot(), sid)
+        hosts = [x["proxy"]["server"] for x in sorted(mihomo.usable(doc), key=lambda x: x["key"] not in (now, s.get("pick")))]
+    found = proxyacct.resolve(hosts[: MAX_EP * 2])
+    out = []
+    for h in dict.fromkeys(hosts[: MAX_EP * 2]):
+        for a in map(ipaddress.ip_address, found.get(h, [])):
+            text = a.exploded
+            if a.is_global and not a.is_multicast and (a.version == 4 or text[0] in "23") and text not in out:
+                out.append(text)
+    return out[:MAX_EP]
+
+
+def request_text(act, port=0, strict=False, eps=(), nonce=None, now=None):
+    head = f"v1 {nonce or secrets.token_hex(8)} {int(now or time.time())} {act} {int(port)} {int(bool(strict))}"
+    return "\n".join([head, *(f"ep {e}" for e in eps), "end"]) + "\n"
+
+
+def _write(text):
+    """Isi berkas yang sudah disediakan root. Tidak pernah membuat berkas atau mengikuti symlink; foldernya harus milik root."""
+    box = DIR / "box"
+    try:
+        if box.is_symlink() or box.stat().st_uid != ROOT_UID:
+            raise fail("untrusted")
+        fd = os.open(box / "request", os.O_WRONLY | os.O_NOFOLLOW)
+        with os.fdopen(fd, "wb") as f:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+                raise fail("untrusted")
+            f.truncate(0)
+            f.write(text.encode())
+    except OSError:
+        raise fail("no_answer") from None
+
+
+def send(act, port=0, strict=False, eps=(), wait=50, sleep=time.sleep):
+    """Kirim satu permintaan dan tunggu keadaan sesudahnya. Tidak ada jawaban sama sekali dalam 15 detik = no_answer."""
+    nonce = secrets.token_hex(8)
+    _write(request_text(act, port, strict, eps, nonce))
+    for i in range(wait * 2):
+        st = raw_status()
+        if st and st["nonce"] == nonce and st["state"] != "starting":
+            return st
+        if i == 30 and not (st and st["nonce"] == nonce):
+            break
+        sleep(0.5)
+    raise fail("no_answer")
+
+
+def need_ready():
+    st = status()
+    if not st["installed"]:
+        raise fail("absent")
+    if st["outdated"]:
+        raise fail("outdated")
+    if not st["loaded"]:
+        raise fail("unloaded")
+    return st
+
+
+def _names_are_fake():
+    try:
+        got = {a[4][0] for a in socket.getaddrinfo("www.gstatic.com", 443, socket.AF_INET, socket.SOCK_STREAM)}
+    except OSError:
+        return False
+    return any(ipaddress.ip_address(x) in FAKE_NET for x in got)
+
+
+def trial(run=None):
+    """Mulai percobaan. Pemeriksaan di sini hanya supaya alasannya jelas; sisi root memeriksa ulang yang menentukan."""
+    st = need_ready()
+    if st["state"] in ACTIVE:
+        return st
+    info = warp.warp_info(run)
+    if info["cli"] and info["mode"] != "proxy":
+        raise fail("warp_mode")
+    sid, port = warp.active_source(run)
+    if sid is None:
+        raise warp.WarpError(warp.NONE_CHOSEN)
+    if not warp.egress_info(run)["proxy_alive"]:
+        raise fail("dead")
+    if _names_are_fake():
+        raise fail("fake_ip")
+    st = send("trial", port, warp.is_strict(), endpoints(sid, P.load()))
+    if st["state"] != "trial":
+        raise fail(st["reason"] if st["reason"] in WHY_TEXT else "no_answer")
+    return st
+
+
+def keep():
+    st = send("confirm")
+    if st["state"] not in ("on", "held"):
+        raise fail("no_answer")
+    sync()  # koneksi atau mode ketat bisa saja diganti selama percobaan
+    return st
+
+
+def off():
+    """Aman dipanggil kapan saja, juga bila tidak terpasang atau sudah mati."""
+    st = raw_status()
+    if st is None or (st["state"] in ("off", "failed")):
+        return st
+    st = send("off")
+    if st["state"] != "off":
+        raise fail("no_answer")
+    return st
+
+
+def sync(run=None):
+    """Koneksi terpilih atau mode ketat berubah: sesuaikan yang sudah dikonfirmasi. Selama percobaan atau saat mati tidak ada yang dikirim."""
+    st = raw_status()
+    if not st or st["state"] not in ("on", "held", "waiting"):
+        return False
+    sid, port = warp.active_source(run)
+    strict = warp.is_strict()
+    if sid is None or (port == st["port"] and strict == st["strict"]):
+        return False
+    send("set", port, strict, endpoints(sid, P.load()))
+    return True
+
+
+def tun_cmd(a):
+    try:
+        if a.act == "status":
+            print(json.dumps(status(), ensure_ascii=False))
+        elif a.act == "script":
+            print(script(a.kind), end="")
+        elif a.act == "trial":
+            print(f"OK: percobaan berjalan; mati sendiri dalam {trial()['left'] or TRIAL_S} detik bila tidak dipertahankan (lab tun keep)")
+        elif a.act == "keep":
+            keep()
+            print("OK: semua aplikasi keluar lewat koneksi yang dipilih, juga sesudah Mac dimulai ulang")
+        else:
+            st = off()
+            print("OK: cakupan Semua aplikasi mati")
+            if st and st["changed"]:
+                print("PERINGATAN: rute atau DNS Mac berbeda dari sebelum dinyalakan; periksa jaringan Anda")
+        return 0
+    except warp.WarpError as e:
+        print("lab:", e, file=sys.stderr)
+        return 1

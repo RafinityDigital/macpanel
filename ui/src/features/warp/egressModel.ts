@@ -44,7 +44,7 @@ export interface EgressCheck {
   country?: string;
   ms?: number | null;
   at: number;
-  /** false = sama dengan IP rumah (dibandingkan utuh di server); null = tidak diketahui. */
+  /** false = sama dengan IP tanpa proxy (dibandingkan utuh di server); null = tidak diketahui. */
   different?: boolean | null;
 }
 
@@ -89,8 +89,8 @@ export function countryName(code: string | undefined, locale: string): string {
   }
 }
 
-/** Sudah terbukti keluar dengan IP yang sama dengan IP rumah. */
-export const showsHomeIp = (s: EgressSource) => s.check?.different === false;
+/** Sudah diukur: IP keluarnya sama dengan IP tanpa proxy. Sebabnya tidak diketahui (bisa juga VPN di router). */
+export const sameIp = (s: EgressSource) => s.check?.different === false;
 
 // ---------------------------------------------------------------- formulir tambah dan ubah (cermin validasi di server; server tetap memeriksa)
 

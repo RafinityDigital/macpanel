@@ -103,6 +103,14 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_tun(tmp_path, monkeypatch):
+    """Tes tidak boleh membaca keadaan atau menulis permintaan ke bagian root cakupan "Semua aplikasi" yang mungkin terpasang di mesin ini."""
+    from labcli import tun
+
+    monkeypatch.setattr(tun, "DIR", tmp_path / "Library" / "MacPanelTun")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_catalog(tmp_path, monkeypatch):
     """Tes tidak boleh membaca atau menulis sumber katalog Docker milik mesin ini."""
     from labcli import catalogsrc

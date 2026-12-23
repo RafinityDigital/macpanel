@@ -5,17 +5,25 @@ import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip } from "../../ui";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
-import { showsHomeIp, type EgressStatus } from "./egressModel";
-import { knownIp, proxyView, sourceName } from "./proxyModel";
+import Coverage, { AllAppsMore, warpBlocks } from "./Coverage";
+import { sameIp, type EgressStatus } from "./egressModel";
+import { knownIp, proxyView, sourceName, type Cover } from "./proxyModel";
+import { lastWord, needsSetup, problem, type TunStatus } from "./tunModel";
+import { turnOff } from "./turnOff";
 import { useAct } from "./useAct";
 
 // Ikon: Laptop = lalu lintas Mac ini.
 
-export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressStatus; reload: () => Promise<unknown> }) {
+export default function StatusCard({ w, e, tun, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
-  const { busy, note, act } = useAct(reload);
+  const { busy, note, setNote, act } = useAct(reload);
   const [ip, setIp] = useState<IpCheck | null>(null);
-  const v = proxyView(w, e);
+  const [want, setWant] = useState<Cover | null>(null);
+  const v = proxyView(w, e, tun);
+  const all = v.cover === "all";
+  /** Pilihan di layar: yang baru ditekan, selain itu yang sedang berlaku. */
+  const sel: Cover = want ?? v.cover ?? (lastWord(tun) ? "all" : "system");
+  const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w));
   const sp = w.sysproxy;
   const name = v.chosen ? sourceName(v.chosen) : t("proxy.noConnection");
   const now = Date.now() / 1000;
@@ -24,55 +32,52 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
   const known = knownIp(v, ip);
   // Hasil cek untuk koneksi yang sudah diganti tidak lagi berlaku.
   const result = ip && ip.source === (v.chosen?.id ?? null) ? ip : null;
-  const verdict = result && v.chosen ? ipVerdict(result) : null;
+  const verdict = result && v.chosen && !all ? ipVerdict(result) : null;
 
-  const toggle = () => act("sys", () => post("/api/warp/sysproxy", { enabled: !v.on }), t(v.on ? "warp.sys.turnedOff" : "warp.sys.turnedOn"));
+  /** Pesan lama dan pilihan yang sudah diterapkan tidak dibawa ke keadaan berikutnya. */
+  const run: typeof act = async (key, call, ok) => {
+    const done = await act(key, call, ok);
+    if (done) setWant(null);
+    else await reload().catch(() => undefined);
+    return done;
+  };
+  const toggle = () =>
+    v.on ? run("sys", () => turnOff(w, tun), t("warp.sys.turnedOff"))
+    : sel === "all" ? run("trial", () => post("/api/tun/trial", {}))
+    : run("sys", () => post("/api/warp/sysproxy", { enabled: true }), t("warp.sys.turnedOn"));
   const reconnect = () => act("again", () => post(v.chosen?.kind === "warp" ? "/api/warp/connect" : `/api/egress/${v.chosen?.id}/start`, {}), t("proxy.held.sent"));
   const toConnections = () => {
     const h = document.getElementById("px-connections");
     h?.scrollIntoView({ block: "start" });
     h?.focus({ preventScroll: true });
   };
+  // Kegagalan yang sama sudah tertulis di bawah pilihannya; satu kejadian, satu pesan.
+  const told = note?.tone === "bad" && sel === "all" && tun?.state === "failed" && note.text.toLowerCase().includes(t(`err.tun.${tun.reason}`).toLowerCase());
+  const why = all && tun ? problem(tun) : "";
+  const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : `proxy.exit.${v.exit}`;
+  const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
   const check = () => act("ip", async () => setIp(await post<IpCheck>("/api/warp/ip", {})));
 
   return (
     <Card title={<span className="with-icon"><Laptop size={18} aria-hidden="true" /> {t("proxy.status")}</span>}>
       <div className="stack">
-        {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {note && !told && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="px-now">
           <div className="px-exit">
             <p className="px-line">
-              {t(v.exit === "down" ? "proxy.exit.via" : `proxy.exit.${v.exit}`, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
+              {t(exitKey, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
             </p>
-            {!result && v.exit !== "foreign" && v.exit !== "down" && v.exit !== "held" && (
+            {!result && (v.exit === "via" || v.exit === "direct") && (
               <p className="small muted">{known ? <>{t("proxy.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
             )}
           </div>
           <div className="px-switch">
-            <span id="px-sw">{t("warp.sys.title")}</span>
-            <button type="button" role="switch" aria-checked={v.on} aria-labelledby="px-sw" aria-describedby={v.on ? undefined : "px-sw-hint"} disabled={!!busy || (!v.on && !v.ready)} className={`switch ${v.on ? "on" : ""}`} onClick={() => void toggle()}>
+            <span id="px-sw">{t("proxy.switch")}</span>
+            <button type="button" role="switch" aria-checked={v.on} aria-labelledby="px-sw" aria-describedby={v.on ? undefined : "px-sw-hint"} disabled={!!busy || v.exit === "starting" || (!v.on && (!v.ready || blocked))} className={`switch ${v.on ? "on" : ""}`} onClick={() => void toggle()}>
               <span className="switch-knob" />
             </button>
           </div>
         </div>
-
-        {!v.on && <p id="px-sw-hint" className="small">{!v.chosen ? t("proxy.hint.pick") : t(v.ready ? "proxy.hint.ready" : "proxy.hint.notReady", { name })}</p>}
-        {v.exit === "down" && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}
-        {v.exit === "held" && (
-          <div className="alert alert-warn stack" role="alert">
-            <p>{v.chosen ? t("proxy.held", { name }) : t("proxy.heldNoChoice")}{sp.held && ` ${t("proxy.heldSince", { time: fmtTime(sp.held.at) })}`}</p>
-            <div className="row">
-              {v.chosen && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void reconnect()}>{busy === "again" ? t("common.processing") : t("proxy.held.again")}</button>}
-              <button type="button" className="btn btn-sm" onClick={toConnections}>{t("proxy.held.other")}</button>
-              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void toggle()}>{t("proxy.held.off")}</button>
-            </div>
-            <p className="small">{t("proxy.held.offHint")}</p>
-          </div>
-        )}
-        {v.chosen && v.ready && showsHomeIp(v.chosen) && verdict !== "hidden" && <Alert tone="warn">{t("proxy.exposed.status", { name })}</Alert>}
-        {!v.on && sp.auto_off && <Alert tone="warn">{t("warp.sys.autoOff", { time: fmtTime(sp.auto_off.at), name })}</Alert>}
-        {back && <Alert tone="warn">{t("warp.sys.backOn", { from: fmtTime(back.from), to: fmtTime(back.to) })}</Alert>}
-        {foreign.length > 0 && <Alert tone="warn">{t("warp.sys.foreignNote", { names: foreign.join(", ") })}</Alert>}
 
         <div className="row">
           <button type="button" className="btn" disabled={!!busy} onClick={() => void check()}>{busy === "ip" ? t("warp.ip.checking") : t("warp.ip.check")}</button>
@@ -80,7 +85,7 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
         {result && (
           <div className="stack" role="status">
             <ul className="list">
-              {(v.chosen ? (["direct", "proxy"] as const) : (["direct"] as const)).map((k) => (
+              {(all ? (["proxy"] as const) : v.chosen ? (["direct", "proxy"] as const) : (["direct"] as const)).map((k) => (
                 <li key={k} className="list-row">
                   <span>{k === "direct" ? t("warp.ip.direct") : t("warp.ip.proxy", { name })}</span>
                   {result[k].ip ? <span className="mono">{result[k].ip}{result[k].colo && ` · ${result[k].colo}`}</span> : <span className="small">{result[k].error || t("warp.ip.failed")}</span>}
@@ -93,12 +98,31 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
                 {verdict === "unknown" ? t(v.ready ? "warp.ip.unknownHint" : "proxy.ip.notRunning", { name }) : verdict === "hidden" && !v.on ? t("proxy.ip.stillDirect") : ""}
               </p>
             )}
+            {all && <p className="small">{t("proxy.all.ip")}</p>}
             <p className="small muted">{t("proxy.ip.checked", { ago: fmtAgo(now - result.at) })}</p>
           </div>
         )}
 
-        <p className="small muted">{t("proxy.limits")}</p>
-        <details className="px-more">
+        {!v.on && busy !== "trial" && hint && <p id="px-sw-hint" className="small">{t(hint, { name })}</p>}
+        <Coverage w={w} tun={tun} v={v} name={name} sel={sel} onSel={(c) => { setNote(null); setWant(c); }} busy={busy} act={run} />
+        {v.exit === "down" && !all && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}
+        {v.exit === "held" && (
+          <div className="alert alert-warn stack" role="alert">
+            <p>{all ? (why && why !== "dead" ? t("proxy.all.heldOther", { reason: t(`err.tun.${why}`) }) : t("proxy.all.held", { name })) : v.chosen ? t("proxy.held", { name }) : t("proxy.heldNoChoice")}{!all && sp.held && ` ${t("proxy.heldSince", { time: fmtTime(sp.held.at) })}`}</p>
+            <div className="row">
+              {v.chosen && (!why || why === "dead") && <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void reconnect()}>{busy === "again" ? t("common.processing") : t("proxy.held.again")}</button>}
+              <button type="button" className="btn btn-sm" onClick={toConnections}>{t("proxy.held.other")}</button>
+              <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void toggle()}>{t("proxy.held.off")}</button>
+            </div>
+            <p className="small">{t("proxy.held.offHint")}</p>
+          </div>
+        )}
+        {v.chosen && v.ready && sameIp(v.chosen) && verdict !== "hidden" && <Alert tone="warn">{t("proxy.exposed.status", { name })}</Alert>}
+        {!v.on && sp.auto_off && <Alert tone="warn">{t("warp.sys.autoOff", { time: fmtTime(sp.auto_off.at), name })}</Alert>}
+        {back && !all && <Alert tone="warn">{t("warp.sys.backOn", { from: fmtTime(back.from), to: fmtTime(back.to) })}</Alert>}
+        {foreign.length > 0 && <Alert tone="warn">{t("warp.sys.foreignNote", { names: foreign.join(", ") })}</Alert>}
+
+        {sel === "all" ? <AllAppsMore tun={tun} /> : <details className="px-more">
           <summary>{t("proxy.more")}</summary>
           <div className="stack">
             <p className="small">{t(sp.strict ? "proxy.guardStrict" : "warp.sys.guard")}</p>
@@ -114,7 +138,7 @@ export default function StatusCard({ w, e, reload }: { w: WarpStatus; e: EgressS
               ))}
             </ul>
           </div>
-        </details>
+        </details>}
       </div>
     </Card>
   );

@@ -1,18 +1,23 @@
 // Model murni (tanpa React) untuk susunan tab Proxy: apa yang sedang dipakai, apa yang boleh dilakukan. Diuji di proxyModel.test.ts.
 import { canSysproxy, foreignServices, type AppProxy, type IpCheck, type WarpStatus } from "./model";
-import { liveState, showsHomeIp, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
+import { liveState, sameIp, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
+import { tunEngaged, type TunStatus } from "./tunModel";
 
 /** Nama yang dibaca pengguna: pilihannya sendiri, lalu nama baku atau id. */
 export const sourceName = (s: Pick<EgressSource, "id" | "kind" | "label">) => s.label || (s.kind === "warp" ? "Cloudflare WARP" : s.kind === "tor" ? "Tor" : s.id);
 
-/** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; held = sama, tetapi mode ketat menahannya; foreign = macOS memakai proxy lain; direct = tanpa proxy. */
-export type Exit = "via" | "down" | "held" | "foreign" | "direct";
+/** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; held = sama, tetapi mode ketat menahannya; foreign = macOS memakai proxy lain; direct = tanpa proxy;
+ *  starting, paused, unknown = hanya cakupan Semua aplikasi. */
+export type Exit = "via" | "down" | "held" | "foreign" | "direct" | "starting" | "paused" | "unknown";
+/** Aplikasi mana yang lewat proxy. "all" selalu menang: selama menyala, proxy sistem di bawahnya tidak mengubah apa pun. */
+export type Cover = "system" | "all";
 
 export interface ProxyView {
   chosen: EgressSource | null;
   on: boolean;
   ready: boolean;
   exit: Exit;
+  cover: Cover | null;
 }
 
 /** WARP yang tersambung dalam mode DNS tidak menyediakan proxy, jadi kesiapannya dibaca dari status WARP, bukan dari portnya saja. */
@@ -20,26 +25,33 @@ export function isReady(s: EgressSource, w: WarpStatus): boolean {
   return s.kind === "warp" ? canSysproxy(w) : sourceReady(s);
 }
 
-export function proxyView(w: WarpStatus, e: EgressStatus): ProxyView {
+const TUN_EXIT: Partial<Record<TunStatus["state"], Exit>> = { starting: "starting", held: "held", waiting: "paused", unknown: "unknown" };
+
+export function proxyView(w: WarpStatus, e: EgressStatus, tun?: TunStatus | null): ProxyView {
+  if (tun && tunEngaged(tun)) {
+    const used = e.sources.find((s) => s.id === (tun.source ?? e.active)) ?? null;
+    return { chosen: used, on: true, ready: !!used && isReady(used, w), exit: TUN_EXIT[tun.state] ?? (tun.answers === false ? (tun.strict ? "held" : "down") : "via"), cover: "all" };
+  }
   const chosen = e.sources.find((s) => s.id === e.active) ?? null;
   const on = w.sysproxy.enabled;
   const ready = !!chosen && isReady(chosen, w);
-  return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : "direct" };
+  return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : "direct", cover: on ? "system" : null };
 }
 
-/** Satu keadaan per baris. Urutan: yang rusak, yang tidak menyembunyikan IP, lalu tanda pilihan. */
+/** Satu keadaan per baris. Urutan: yang rusak, yang tidak mengubah IP, lalu tanda pilihan. */
 export type RowState = "old" | "live" | "exposed" | "used" | "chosen" | "ready";
 
 export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState {
   if (s.kind === "old") return "old";
   if (!isReady(s, w)) return "live";
-  if (showsHomeIp(s)) return "exposed";
+  if (sameIp(s)) return "exposed";
   if (s.id !== v.chosen?.id) return "ready";
   return v.on ? "used" : "chosen";
 }
 
-/** Proxy sistem masih lewat koneksi ini, jadi menghapusnya harus didahului mematikan proxy sistem. Sama dengan penolakan di lab. */
-export function carriesProxy(s: EgressSource, w: WarpStatus, e: EgressStatus): boolean {
+/** Proxy masih lewat koneksi ini, jadi menghapusnya harus didahului mematikan proxy. Sama dengan penolakan di lab. */
+export function carriesProxy(s: EgressSource, w: WarpStatus, e: EgressStatus, tun?: TunStatus | null): boolean {
+  if (tunEngaged(tun) && s.id === (tun?.source ?? e.active)) return true;
   return w.sysproxy.enabled && (s.id === e.active || w.sysproxy.services.some((x) => x.enabled && x.port === s.port));
 }
 

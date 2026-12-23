@@ -39,6 +39,7 @@ export interface IpSide {
 export interface IpCheck {
   /** Id koneksi yang diuji; null bila tidak ada yang dipilih (hanya jalur langsung yang diperiksa). */
   source: string | null;
+  /** Tanpa proxy. Bukan berarti IP rumah: router bisa saja memakai VPN sendiri. */
   direct: IpSide;
   proxy: IpSide;
   hidden: boolean;
@@ -56,7 +57,7 @@ export function ipVerdict(ip: IpCheck): IpVerdict {
   return "notHidden";
 }
 
-export const IP_VERDICT_TONE = { hidden: "ok", notHidden: "bad", unknown: "warn" } as const;
+export const IP_VERDICT_TONE = { hidden: "ok", notHidden: "warn", unknown: "warn" } as const;
 
 export type Phase = "notinstalled" | "unregistered" | "unsafe" | "off" | "connecting" | "dns" | "ready";
 

@@ -41,6 +41,7 @@ var jobExpand = map[string][]string{
 	"egress_":            {"start", "stop", "remove", "use", "test", "refresh"},
 	"egress_server_":     {"add", "rename", "remove"},
 	"warp_":              {"install", "uninstall"},
+	"tun_":               {"trial", "keep", "off"},
 }
 
 func dictKeys(t *testing.T, lang string) map[string]bool {

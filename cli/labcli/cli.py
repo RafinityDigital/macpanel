@@ -65,6 +65,7 @@ from labcli.services import app, service
 from labcli.site import site
 from labcli.sysinfo import sysx
 from labcli.tailscale import tailscale_cmd
+from labcli.tun import tun_cmd
 from labcli.uninstall import uninstall_cmd
 from labcli.update import apply, apply_pin, check, inventory, plan
 from labcli.warp import warp_cmd
@@ -436,6 +437,12 @@ def reg_dev(top):
     wr.add_parser("status", help="browser terpasang dan mana yang bisa diatur dari sini")
     wr.add_parser("on", help="matikan WebRTC di Firefox").add_argument("browser", choices=["firefox"])
     wr.add_parser("off", help="kembalikan pengaturan Firefox seperti semula").add_argument("browser", choices=["firefox"])
+    tn = top.add_parser("tun", help='cakupan "Semua aplikasi" lewat koneksi yang dipilih (TUN); bagian root-nya dipasang sendiri lewat satu skrip').add_subparsers(dest="act", required=True)
+    tn.add_parser("status", help="terpasang, mati, percobaan, menyala, ditahan, atau gagal")
+    tn.add_parser("script", help="cetak skrip yang dijalankan dengan sudo; tidak menjalankan apa pun").add_argument("kind", choices=["install", "remove"])
+    tn.add_parser("trial", help="nyalakan 3 menit; kembali seperti semula sendiri bila tidak dipertahankan")
+    tn.add_parser("keep", help="pertahankan percobaan yang sedang berjalan, juga sesudah Mac dimulai ulang")
+    tn.add_parser("off", help="matikan dan kembalikan jaringan seperti semula")
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
     ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
     ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")
@@ -703,6 +710,7 @@ HANDLERS = {
     "clean": clean_cmd,
     "tailscale": tailscale_cmd,
     "warp": warp_cmd,
+    "tun": tun_cmd,
     "webrtc": webrtc_cmd,
     "doh": doh_cmd,
     "proxy": proxy_cmd,

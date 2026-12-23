@@ -129,6 +129,10 @@ const jobsum: Record<string, string> = {
   "jobsum.strict_holding": "strict mode is holding traffic; apps that use the system proxy have no internet",
   "jobsum.webrtc_on": "WebRTC turned off in Firefox; reopen Firefox",
   "jobsum.webrtc_off": "Firefox WebRTC setting restored; reopen Firefox",
+  "jobsum.tun_trial": "trial running; turns itself off in {n} seconds unless you keep it (lab tun keep)",
+  "jobsum.tun_keep": "all apps go out through the chosen connection, also after the Mac restarts",
+  "jobsum.tun_off": "All apps coverage is off",
+  "jobsum.tun_changed": "the Mac's route or DNS differs from before it was turned on; check your network",
   "jobsum.px_not_up": "connection not up: {reason}",
   "jobsum.px_ip": "exit IP {ip}",
 };

@@ -323,7 +323,7 @@ def warp_disconnect(run=None, state_path=None):
     # Selalu, bukan hanya saat proxy sistem menyala: bila penjaga sudah mematikannya duluan (WARP berhenti melayani), rencana
     # "nyalakan lagi saat WARP pulih" dan catatan last_off tetap harus dibatalkan. Kalau tidak, peringatan tertinggal dan proxy
     # sistem menyala sendiri begitu WARP disambung lagi. sysproxy_off idempoten (tidak ada yang dipulihkan bila sudah mati).
-    # Mode ketat: proxy sistem sengaja tetap menunjuk ke WARP yang putus, jadi lalu lintas ditahan dan IP rumah tidak terbuka.
+    # Mode ketat: proxy sistem sengaja tetap menunjuk ke WARP yang putus, jadi lalu lintas ditahan dan tidak keluar tanpa proxy.
     restored = sysproxy_off(run, state_path) if _carries_sysproxy(run) and not _holding(run, state_path) else []  # lebih dulu: proxy sistem yang menunjuk ke WARP mati memutus internet
     r = _warp(["disconnect"], run=run)
     if r.returncode:
@@ -380,6 +380,7 @@ def _trace_once(port, run):
 
 
 RETRY_PAUSE_S = 2
+NO_DIRECT = "tidak bisa diukur selama Semua aplikasi menyala"
 
 
 def _trace(port, run=None, sleep=time.sleep):
@@ -398,9 +399,12 @@ def ip_check(run=None):
     Kedua jalur diperiksa bersamaan supaya coba ulang tetap muat dalam batas waktu panel (45 dtk)."""
     from concurrent.futures import ThreadPoolExecutor
 
+    from labcli import tun
+
     sid, port = active_source(run)
+    covered = tun.active()  # semua aplikasi lewat koneksi, juga curl ini: IP tanpa proxy tidak bisa diukur
     with ThreadPoolExecutor(2) as ex:
-        fd, fv = ex.submit(_trace, None, run), ex.submit(_trace, port, run) if port else ex.submit(lambda: ({}, NONE_CHOSEN))
+        fd, fv = ex.submit(lambda: ({}, NO_DIRECT)) if covered else ex.submit(_trace, None, run), ex.submit(_trace, port, run) if port else ex.submit(lambda: ({}, NONE_CHOSEN))
         (direct, derr), (via, verr) = fd.result(), fv.result()
     out = {
         "source": sid,
@@ -555,7 +559,7 @@ def sysproxy_on(run=None, state_path=None, wait=True):
                 raise WarpError(f"proxy untuk {svc} tidak tercatat setelah diatur")
             done.append(svc)
     except WarpError:
-        # Yang tadinya sudah lewat koneksi lama dikembalikan ke koneksi lama itu, bukan dimatikan: gagal pindah tidak boleh membuka IP rumah.
+        # Yang tadinya sudah lewat koneksi lama dikembalikan ke koneksi lama itu, bukan dimatikan: gagal pindah tidak boleh membuat aplikasi keluar tanpa proxy.
         for svc, old_port in moved:
             _ns(["-setsocksfirewallproxy", svc, PROXY_HOST, str(old_port)], run)
             _ns(["-setsocksfirewallproxystate", svc, "on"], run)
@@ -814,13 +818,14 @@ def warp_install(runner, run=None, sleep=time.sleep, tries=30):
 def warp_uninstall(runner, run=None):
     """Hapus WARP lewat jalur resmi Cloudflare. Sama dengan menghapus koneksi lain: ditolak selama proxy sistem menyala lewat WARP,
     dan bila WARP yang dipilih, sesudahnya tidak ada koneksi yang dipilih."""
-    from labcli import proxysrc
+    from labcli import proxysrc, tun
 
     run = run or _run
     if not is_installed():
         raise WarpError("WARP tidak terpasang")
     if _carries_sysproxy(run) and sysproxy_info(run)["enabled"]:
         raise WarpError(proxysrc.CARRIES)
+    tun.need_free(PROXY_PORT)
     if runner.dry:
         runner.say("Rencana: putuskan WARP, hapus registrasi, lalu jalankan penghapus resmi Cloudflare.")
         runner.sudo("copot WARP (penghapus resmi Cloudflare)", [UPDATER, "--uninstall-teardown"])
@@ -859,6 +864,8 @@ def status(run=None):
 
 
 def warp_cmd(a):
+    from labcli import tun
+
     try:
         if a.act == "status":
             print(json.dumps(status(), ensure_ascii=False))
@@ -888,6 +895,7 @@ def warp_cmd(a):
         elif a.act == "strict":
             if a.value != "status":
                 set_strict(a.value == "on")
+                tun.sync()
                 print("OK: mode ketat menyala" if a.value == "on" else "OK: mode ketat mati")
             else:
                 print(json.dumps({"strict": is_strict()}))

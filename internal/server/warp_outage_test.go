@@ -79,3 +79,29 @@ func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
 		t.Fatal("mode ketat tanpa penahanan bukan gangguan")
 	}
 }
+
+// Keadaan cakupan Semua aplikasi yang perlu diketahui muncul di semua halaman; keadaan biasa dan berkas rusak tidak.
+func TestAlertsForAllAppsCoverage(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	old := warp.TunStatusFile
+	t.Cleanup(func() { warp.TunStatusFile = old })
+	warp.TunStatusFile = filepath.Join(t.TempDir(), "status.json")
+	now := o.App.Now()
+	for state, code := range map[string]string{"held": "tun.held", "waiting": "tun.waiting", "failed": "tun.failed", "on": "", "trial": "", "off": "", "<b>": ""} {
+		if err := os.WriteFile(warp.TunStatusFile, []byte(fmt.Sprintf(`{"state":%q,"since":%d}`, state, now.Unix()-60)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got := warp.TunFindings(now)
+		if (code == "") != (len(got) == 0) || (code != "" && got[0].Code != code) {
+			t.Errorf("%s: %+v", state, got)
+		}
+	}
+	for _, bad := range []string{"", "bukan json", `{"state":"held"}`, fmt.Sprintf(`{"state":"held","since":%d}`, now.Unix()+3600)} {
+		if err := os.WriteFile(warp.TunStatusFile, []byte(bad), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := warp.TunFindings(now); got != nil {
+			t.Errorf("%q: %+v", bad, got)
+		}
+	}
+}

@@ -8,7 +8,7 @@ import (
 	"github.com/roqianjas/macpanel/internal/store"
 )
 
-// SetStrict menyalakan/mematikan mode ketat: koneksi yang mati menahan lalu lintas proxy sistem, bukan membuka IP rumah.
+// SetStrict menyalakan/mematikan mode ketat: koneksi yang mati menahan lalu lintas yang tercakup, bukan membiarkannya keluar tanpa proxy.
 func SetStrict(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	setOnOff(a, w, r, ss, "warp_strict", []string{"warp", "strict"}, nil)
 }

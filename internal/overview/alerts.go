@@ -218,6 +218,9 @@ func computeAlerts(a *core.App) []Alert {
 	for _, f := range warp.Findings(warp.OutageNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/proxy"}, f.Code, f.Args))
 	}
+	for _, f := range warp.TunFindings(a.Now()) {
+		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/proxy"}, f.Code, f.Args))
+	}
 	for _, f := range exposure.Findings(exposure.InputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
 	}

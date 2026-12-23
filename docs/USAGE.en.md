@@ -1222,27 +1222,40 @@ The Containers tab shows name, image, status, uptime, CPU/RAM, and ports; the St
 
 # Proxy and Cloudflare WARP
 
-The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP instead of your home IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
+The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
 
 ## Cards in the panel
 
-- **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **macOS system proxy** switch, and **Check IP**.
+- **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **Proxy** switch, a choice of which apps are covered, and **Check IP**.
 - **Connections**: every connection you have. One is chosen. Each connection's buttons, test results and settings are under **Details**.
 - **Protection**: strict mode, WebRTC in the browser, and encrypted DNS.
 
+### Two coverages: some apps or all apps
+
+Below the switch there is one choice, **Apps that go through the proxy**. Choosing alone changes nothing yet.
+
+| | Apps that follow the macOS proxy | All apps |
+|---|---|---|
+| Covered | Usually Chrome, Safari and Mac apps | Also terminal tools, Go/Node, and apps with their own settings |
+| Not covered | Terminal tools, UDP, video calls | Tailscale, the home network, `.lab` sites (direct on purpose) |
+| UDP to the internet | Stays direct | Closed |
+| Setup | None | One script with `sudo` |
+
+Only one coverage applies. When **All apps** is on, it decides. Turning the **Proxy** switch off turns both off. See "All apps" below.
+
 ### macOS system proxy
 
-This switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, the tailnet, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
+With the first coverage, the switch points apps that follow the macOS proxy settings (generally Chrome, Safari, and other Chromium browsers) at the chosen connection. **Off by default.** Local addresses, the home network, the tailnet, and `.lab` domains are excluded (bypassed) so the panel and local sites stay reachable. Your previous proxy settings (including an office proxy) are saved and restored exactly when you turn it off.
 
 The switch is locked while no connection is chosen, or while the chosen connection is not connected.
 
 ### Check IP
 
-Compares the IP that outside sites see without the proxy and through the chosen connection. Addresses are partially masked. For WARP the result is "hidden" only if the IPs differ and WARP is actually active. You can run it before turning the system proxy on; while the switch is off, apps still go out directly.
+Compares the IP that outside sites see without the proxy and through the chosen connection. Addresses are partially masked. For WARP the result is "changes your IP" only if the IPs differ and WARP is actually active. **The IP without a proxy is not necessarily your home IP**: if the router uses its own VPN, that is what gets measured. You can run it before turning the system proxy on; while the switch is off, apps still go out directly.
 
 ### Who follows the system proxy
 
-The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (for example Firefox when its proxy is set inside Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show your real IP; see "WebRTC in the browser" below.
+The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (for example Firefox when its proxy is set inside Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show the IP you have without a proxy; see "WebRTC in the browser" below.
 
 ## Connections: account or subscription, Tor, WARP, custom proxy
 
@@ -1258,7 +1271,7 @@ Each connection provides just one local port on `127.0.0.1`. Add one with **Add 
 Free public proxies are deliberately not provided: their operators can see your traffic, and many are set up to snoop on or inject content.
 
 - **Choosing:** press **Choose** on a connection that is already connected. A system proxy that is on is redirected to the new connection right away.
-- **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means the system proxy is on and going through it. **Home IP visible** means its exit IP is the same as your home IP, so the connection does not hide it; Status says so too. The comparison uses full addresses on the Mac; only part of them is shown.
+- **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means the system proxy is on and going through it. **IP unchanged** means its exit IP is the same as without a proxy, so the connection does not change your IP; Status says so too. One cause can be a VPN on the router that exits through the same server. The panel only knows that the two IPs are equal, not why. The comparison uses full addresses on the Mac; only part of them is shown.
 - **Test:** exits through that connection and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that connection does not change the visible IP.
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - All the panel can prove is the connection's exit IP; it cannot inspect the content of app traffic.
@@ -1273,13 +1286,13 @@ When you add a connection, **Name** is filled from the account you pasted. If it
 - **Custom proxy:** scheme, address, port and login. If you change the address, the login must be entered again or removed, so the old login is never sent to a new address.
 - **Tor:** name only. WARP cannot be renamed.
 
-New settings are **tested first** while the old ones keep running. If they do not answer, nothing changes. The system proxy is not turned off during this, so apps do not go out with your home IP.
+New settings are **tested first** while the old ones keep running. If they do not answer, nothing changes. The system proxy is not turned off during this, so apps do not go out without a proxy.
 
 ### Removing a connection
 
 Every connection can be removed from its **Details**, including the chosen one.
 
-- While the system proxy is going through that connection, removal is **refused**, because apps would suddenly go out with your home IP. The dialog offers to turn the system proxy off first.
+- While the proxy is going through that connection, removal is **refused**, because apps would suddenly go out without a proxy. The dialog offers to turn the proxy off first.
 - After the chosen connection is removed, **no** connection is chosen. The panel does not pick another one for you.
 - A **VPS over SSH** from an older version is shown as "No longer supported". It is never started and can only be removed; its old LaunchAgent is removed with it. Keys in `~/.ssh` and the account on the VPS are not touched.
 - Account or subscription: its accounts, passwords and subscription URL are deleted from the Mac as well and cannot be restored.
@@ -1334,7 +1347,7 @@ If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. T
 
 ## Automatic guard
 
-A system proxy pointing at a dead connection cuts the internet in the apps that follow it. For that reason, while the system proxy is on, a small LaunchAgent checks the chosen connection every few seconds, whatever its type. Hiccups of a few seconds are ignored; the guard only acts when the connection has not served for **45 seconds in a row**: the system proxy is turned off and the previous settings are restored, so apps go out directly with your home IP. If you do not want that, turn on **Strict mode**.
+A system proxy pointing at a dead connection cuts the internet in the apps that follow it. For that reason, while the system proxy is on, a small LaunchAgent checks the chosen connection every few seconds, whatever its type. Hiccups of a few seconds are ignored; the guard only acts when the connection has not served for **45 seconds in a row**: the system proxy is turned off and the previous settings are restored, so apps go out without a proxy. If you do not want that, turn on **Strict mode**.
 
 For an account or subscription, "serving" means the server in use answers a small test through that connection, not just that its local port is open. In Automatic mode other servers are tried first.
 
@@ -1344,9 +1357,9 @@ While the guard has the proxy off, a warning shows in the alert bell on every pa
 
 ## Strict mode
 
-Off by default. While it is on, the guard does **not** turn off the system proxy when the connection dies. The system proxy keeps pointing at that connection, so apps that follow it lose internet instead of going out with your home IP.
+Off by default. While it is on, the guard does **not** turn off the system proxy when the connection dies. The system proxy keeps pointing at that connection, so apps that follow it lose internet instead of going out without a proxy.
 
-While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn off the system proxy** (apps then go out with your home IP). The alert bell shows it too. Local addresses, the home network, the tailnet and `.lab` stay direct.
+While it is holding traffic, Status says "Internet on hold" with three choices: **Reconnect**, **Choose another connection**, or **Turn the proxy off** (apps then go out without a proxy). The alert bell shows it too. Local addresses, the home network, the tailnet and `.lab` stay direct.
 
 | Event | What happens |
 |---|---|
@@ -1357,18 +1370,74 @@ While it is holding traffic, Status says "Internet on hold" with three choices: 
 | Turning off the system proxy | Always possible. Strict mode stays saved for next time |
 | Turning off strict mode while holding | The guard soon turns off the system proxy; the panel asks first |
 
-**Not covered:** apps that do not follow the system proxy (terminal tools, UDP, apps with their own proxy settings), and networks that appear after the system proxy was turned on, such as an adapter you just plugged in. Covering every app needs TUN mode, which the panel does not have yet.
+**Not covered** when only the system proxy is used: apps that do not follow the system proxy (terminal tools, UDP, apps with their own proxy settings), and networks that appear after the system proxy was turned on, such as an adapter you just plugged in. To cover the other apps too, use the **All apps** coverage; the same strict mode applies there.
+
+## All apps
+
+Passes the TCP connections of every app on the Mac to the chosen connection. Technically this is a TUN interface run by `mihomo`.
+
+### Setting up and trying
+
+1. In the Status card choose **All apps**, then run the three commands shown in Terminal on the Mac: create the script, read it, run it with `sudo`. Setting up does not turn anything on.
+2. Turn the **Proxy** switch on. A **3-minute** trial starts and shows the time left.
+3. Open a website, a `.lab` site, and the panel from another device.
+4. If everything works, press **It all works, keep it**. If you do nothing, everything goes back to how it was.
+
+Only after you keep it does this mode turn on again when the Mac restarts. The time limit is enforced by a service on the Mac, so it holds even if the panel, Tailscale or the internet is down.
+
+**Emergency stop**, in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Remove:** `sudo /bin/bash /Library/MacPanelTun/remove.sh`. After an emergency stop the service is loaded again only when the Mac restarts or you set it up again, and it stays off until you start a new trial.
+
+### Layered with a VPN on the router
+
+A VPN on the router (for example OpenClash) and All apps are two layers that can be used together:
+
+- **The router layer** covers devices on the home network, following that router's rules. It does not come along when the Mac uses another network.
+- **The Mac layer** covers the apps on this Mac, on any network. Sites see the IP of the chosen connection.
+- Tailscale and the home network do **not** pass through the Mac layer. Your VPN server is also contacted directly from the Mac, so that goes through the router as usual.
+- The panel **cannot check** the router layer. The "IP without a proxy" it measures may already be the router VPN's IP.
+
+### When the connection dies
+
+| Event | Strict mode on | Strict mode off |
+|---|---|---|
+| The connection does not answer | All apps are held until it recovers | After 45 seconds apps go out without a proxy; it turns back on after recovery |
+| The TUN program stops by itself | Blocking routes that are already in place refuse the traffic; it tries again by itself | Apps go out without a proxy right away; it tries again and gives up after three failures |
+| The trial runs out | The network goes back to normal | The network goes back to normal |
+| Emergency stop, or turning the proxy off | The network goes back to normal | The network goes back to normal |
+
+While traffic is held, Tailscale, the home network and `.lab` are designed to keep working.
+
+**When traffic can still go out without a proxy, also in strict mode:**
+
+- the first seconds of startup, before the service runs;
+- connections that were already open before this mode was turned on, until they close;
+- apps that bind themselves to Wi-Fi or Ethernet;
+- while the root part is being set up again.
+
+### Other limits
+
+- **UDP and IPv6** to the internet are closed, not leaked. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
+- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS**. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
+- **WARP** must be in Proxy mode.
+- **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.
+- **Check IP** cannot measure the IP without a proxy while this mode is on.
+
+### What runs as root
+
+The panel and `lab` never hold root. Only the scripts in `/Library/MacPanelTun` and the copy of `mihomo` in the same folder run as root, all owned by root and not writable by your account. The copy is accepted only if its SHA-256 fingerprint matches the one written in the script. `brew upgrade` does not change it; when a MacPanel release brings a new version, the panel asks you to set up again.
+
+Your account can only send short requests (try, keep, change, turn off) with a port number and the IP addresses of the VPN server. Accounts, passwords and server names are not sent. Other programs running in your account can send those requests too, so this mode protects against traffic taking the wrong path, not against malware on the Mac.
 
 ## WebRTC in the browser
 
-Video calls in a browser (WebRTC) can use UDP directly, outside the system proxy, so a site can read your home IP. The **WebRTC** part of the Protection card only lists installed browsers. Closing this path can make video calls fail or run slower.
+Video calls in a browser (WebRTC) can use UDP directly, outside the system proxy, so a site can read the IP you have without a proxy. The **All apps** coverage closes this path for every browser. The **WebRTC** part of the Protection card only lists installed browsers. Closing this path can make video calls fail or run slower.
 
 | Browser | What you can do |
 |---|---|
 | Firefox | A switch in the panel. Turns WebRTC off completely through a Firefox policy in your account, without administrator rights. The previous value is saved and restored when you turn it off. Applies after Firefox is reopened. |
 | Chrome, Edge | Set it yourself: install Google's **WebRTC Network Limiter** extension, then choose **Use my proxy server (if present)** in every profile. |
 | Brave | Set it yourself: `brave://settings/privacy`, **WebRTC IP handling policy**, **Disable non-proxied UDP**. |
-| Safari | No official setting was found. Use another browser for sites that must not learn your home IP. |
+| Safari | No official setting was found. Use another browser for sites that must not learn the IP you have without a proxy. |
 
 The panel has no switch for Chrome, Edge and Brave. The rule those browsers must obey can only be set through a device profile with administrator rights, which the panel does not hold.
 
@@ -1403,6 +1472,9 @@ Docker containers do not follow the system proxy. The Proxy tab no longer has a 
 ```
 lab warp sysproxy on | off | status     # system proxy through the chosen connection
 lab warp strict on | off | status       # strict mode
+lab tun status                          # All apps coverage
+lab tun script install | remove         # print the script to run with sudo
+lab tun trial | keep | off              # 3-minute trial, keep, turn off
 lab webrtc status                       # installed browsers and what can be set
 lab webrtc on | off firefox
 lab warp ip                             # direct IP vs through the chosen connection (masked)

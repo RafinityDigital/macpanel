@@ -3970,6 +3970,40 @@
         "x-token": true
       }
     },
+    "/api/tun": {
+      "get": {
+        "operationId": "get_api_tun",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/tun/{action}": {
+      "post": {
+        "operationId": "post_api_tun_action",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/updates": {
       "get": {
         "operationId": "get_api_updates",

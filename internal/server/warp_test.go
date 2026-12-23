@@ -603,3 +603,33 @@ func TestStrictAndWebrtcMapToLab(t *testing.T) {
 		t.Errorf("rute VPS lama harus hilang, dapat %d", c)
 	}
 }
+
+// Cakupan Semua aplikasi: menyalakan dan mempertahankan butuh step-up; mematikan selalu bisa. Aksi lain tidak pernah sampai ke lab.
+func TestTunActionsMapToLab(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	if c, b := o.GetJSON("/api/tun"); c != 200 || !strings.Contains(b, `"state":"off"`) {
+		t.Errorf("status: %d %s", c, b)
+	}
+	for _, act := range []string{"trial", "keep"} {
+		if c, _ := o.Post("/api/tun/"+act, `{}`); c != 403 {
+			t.Errorf("%s tanpa step-up: %d", act, c)
+		}
+	}
+	if c, b := o.Post("/api/tun/off", `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[tun][off]") {
+		t.Errorf("off tanpa step-up: %d %s", c, b)
+	}
+	o.Stepup()
+	for _, act := range []string{"trial", "keep"} {
+		if c, b := o.Post("/api/tun/"+act, `{}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[tun]["+act+"]") {
+			t.Errorf("%s: %d %s", act, c, b)
+		}
+	}
+	for _, act := range []string{"script", "status", "on"} {
+		if c, _ := o.Post("/api/tun/"+act, `{}`); c != 400 {
+			t.Errorf("%s harus 400: %d", act, c)
+		}
+	}
+	if strings.Contains(o.Calls(), "[script]") {
+		t.Error("aksi tak dikenal sampai ke lab")
+	}
+}

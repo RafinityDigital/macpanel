@@ -84,7 +84,7 @@ const server: Record<string, string> = {
   "alert.net.dns.t": "Nama lokal tidak bisa di-resolve",
   "alert.net.dns.d": "domain .{tld} tidak terjawab; akses lewat nama gagal, lewat IP masih bisa",
   "alert.warp.autooff.t": "Proxy sistem dimatikan penjaga",
-  "alert.warp.autooff.d": "sejak {time}; koneksi yang dipilih tidak menjawab, jadi aplikasi keluar langsung dan IP asli terlihat. Menyala lagi sendiri saat koneksi itu pulih (maksimal 12 jam), atau nyalakan dari tab Proxy.",
+  "alert.warp.autooff.d": "sejak {time}; koneksi yang dipilih tidak menjawab, jadi aplikasi keluar tanpa proxy. Menyala lagi sendiri saat koneksi itu pulih (maksimal 12 jam), atau nyalakan dari tab Proxy.",
   "alert.exposure.stale.t": "Pemeriksaan paparan layanan berhenti",
   "alert.exposure.stale.d": "sampel terakhir {n} menit lalu",
   "alert.exposure.open.t": "{name} terbuka ke jaringan rumah (port {port})",
@@ -314,5 +314,14 @@ const server: Record<string, string> = {
   "audit.act.warp_strict": "Mode ketat diubah",
   "alert.warp.held.t": "Mode ketat menahan lalu lintas",
   "alert.warp.held.d": "sejak {time}; koneksi yang dipilih tidak menjawab, jadi aplikasi yang memakai proxy sistem kehilangan internet. Sambungkan lagi, pilih koneksi lain, atau matikan proxy sistem dari tab Proxy.",
+  "alert.tun.held.t": "Mode ketat menahan semua aplikasi",
+  "alert.tun.held.d": "sejak {time}; aplikasi di Mac ini kehilangan internet sampai koneksinya pulih. Tailscale dan jaringan rumah tetap jalan. Atur dari tab Proxy.",
+  "alert.tun.waiting.t": "Semua aplikasi keluar tanpa proxy",
+  "alert.tun.waiting.d": "sejak {time}; koneksinya sedang bermasalah. Menyala lagi sendiri setelah pulih.",
+  "alert.tun.failed.t": "Cakupan Semua aplikasi berhenti",
+  "alert.tun.failed.d": "sejak {time}. Alasannya ada di tab Proxy.",
+  "audit.act.tun_trial": "Percobaan Semua aplikasi dimulai",
+  "audit.act.tun_keep": "Semua aplikasi dipertahankan",
+  "audit.act.tun_off": "Semua aplikasi dimatikan",
 };
 export default server;
