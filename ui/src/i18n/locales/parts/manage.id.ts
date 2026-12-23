@@ -1,6 +1,6 @@
 // Teks halaman kelompok Kelola dan Gambaran (Ringkasan, Website, Database, Runtime, Aplikasi, Docker, Worker dan cron, menu atas).
 const manage: Record<string, string> = {
-  "manage.viewer": "Akun hanya-baca: Anda bisa melihat semuanya, tetapi tombol yang mengubah server akan ditolak. Minta admin bila perlu perubahan.",
+  "manage.viewer": "Akun hanya-baca: Anda bisa melihat keadaan server, tetapi rahasia (kata sandi, .env, isi Redis) dan tombol yang mengubah server akan ditolak. Minta admin bila perlu perubahan.",
   "manage.ov.unknown": "Status layanan belum terbaca",
   "manage.ov.unknownBody": "Panel tidak bisa membaca daftar layanan, jadi belum bisa memastikan semuanya berjalan: {err}",
   "manage.alerts.unknown": "Peringatan: belum terbaca",

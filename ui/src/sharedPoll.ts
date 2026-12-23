@@ -12,6 +12,8 @@ interface Entry<T> {
   loading: boolean;
   at: number;
   inflight: Promise<void> | null;
+  /** Permintaan susulan yang sudah dijanjikan (lihat reloadAfter). */
+  again: Promise<void> | null;
   subs: Set<() => void>;
   timer: ReturnType<typeof setInterval> | null;
   every: number;
@@ -25,7 +27,7 @@ const store = new Map<string, Entry<unknown>>();
 function entry<T>(key: string, fn: () => Promise<T>, every: number): Entry<T> {
   let e = store.get(key) as Entry<T> | undefined;
   if (!e) {
-    e = { data: null, error: "", loading: true, at: 0, inflight: null, subs: new Set(), timer: null, every, fn };
+    e = { data: null, error: "", loading: true, at: 0, inflight: null, again: null, subs: new Set(), timer: null, every, fn };
     store.set(key, e as Entry<unknown>);
   }
   e.fn = fn;
@@ -48,6 +50,17 @@ function load<T>(e: Entry<T>): Promise<void> {
     }
   })();
   return e.inflight;
+}
+
+/** Muat ulang setelah sebuah aksi. Permintaan yang sudah di jalan mungkin dibaca server SEBELUM aksi itu, jadi hasilnya belum cukup:
+ *  satu permintaan lagi menyusul setelahnya. Panggilan bersamaan tetap berbagi satu permintaan susulan. */
+function reloadAfter<T>(e: Entry<T>): Promise<void> {
+  if (!e.inflight) return load(e);
+  e.again ??= e.inflight.then(() => {
+    e.again = null;
+    return load(e);
+  });
+  return e.again;
 }
 
 /** Hapus semua data tersimpan (dipanggil saat keluar/sesi habis supaya data akun lain tidak tampil). */
@@ -80,6 +93,6 @@ export function useSharedPoll<T>(key: string, fn: () => Promise<T>, everyMs: num
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, everyMs]);
-  const reload = useCallback(() => load(entry(key, fn, everyMs)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const reload = useCallback(() => reloadAfter(entry(key, fn, everyMs)), [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return { data: e.data, error: e.error, loading: e.loading, reload };
 }

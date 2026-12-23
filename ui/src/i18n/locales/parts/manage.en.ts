@@ -1,5 +1,5 @@
 const manage: Record<string, string> = {
-  "manage.viewer": "Read-only account: you can see everything, but buttons that change the server will be refused. Ask an admin if something needs changing.",
+  "manage.viewer": "Read-only account: you can see the state of the server, but secrets (passwords, .env, Redis contents) and buttons that change the server will be refused. Ask an admin if something needs changing.",
   "manage.ov.unknown": "Service status not available",
   "manage.ov.unknownBody": "The panel could not read the service list, so it cannot confirm that everything is running: {err}",
   "manage.alerts.unknown": "Alerts: not available",

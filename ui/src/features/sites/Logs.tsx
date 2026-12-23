@@ -3,13 +3,11 @@ import { ScrollText } from "lucide-react";
 import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
-import { useLatest } from "../manage/busy";
 
 export function Logs({ name }: { name: string }) {
   const t = useT();
   const [kind, setKind] = useState("access");
-  const latest = useLatest(kind);
-  const q = useLoad(() => latest(get<{ lines: string[] }>(`/api/sites/${name}/logs?kind=${kind}&n=100`).then((r) => ({ kind, lines: r.lines }))), [name, kind]);
+  const q = useLoad(() => get<{ lines: string[] }>(`/api/sites/${name}/logs?kind=${kind}&n=100`).then((r) => ({ kind, lines: r.lines })), [name, kind]);
   const { error, loading, reload } = q;
   // Selama jenis lain dimuat (atau jawabannya datang terlambat), baris log lama tidak boleh tampil di bawah nama jenis yang baru.
   const data = q.data?.kind === kind ? q.data : null;

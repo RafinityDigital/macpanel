@@ -11,7 +11,7 @@ const err: Record<string, string> = {
   "err.accounts.name_already_taken": "name already taken",
   "err.accounts.name_lowercase_letters_digits": "name: lowercase letters, digits, _ or -, 3-32 characters, starting with a letter",
   "err.accounts.role_admin_viewer": "role: admin or viewer",
-  "err.accounts.not_allowed_your_own": "not allowed on your own account (change your own password in Settings)",
+  "err.accounts.not_allowed_your_own": "not allowed on your own account (change your own password in My profile)",
   "err.accounts.least_one_active_admin": "at least one active admin must remain",
   "err.auth.2fa_already": "2FA is already on",
   "err.auth.2fa_already_account_does": "2FA is already on or the account does not exist",

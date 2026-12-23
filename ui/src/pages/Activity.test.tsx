@@ -62,3 +62,13 @@ it("Muat ulang di bilah atas ikut memuat Aktivitas, dan yang gagal tidak menghap
   expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
   expect(rows()).toBe(3);
 });
+
+it("selama memuat atau saat gagal, jumlahnya belum diketahui: jangan menulis Kosong", async () => {
+  all = [];
+  down = true;
+  render(<Activity />);
+  const said = () => [...document.querySelectorAll(".list-tools [role=status]")].map((e) => e.textContent).join("|");
+  expect(said()).not.toMatch(/Kosong/);
+  await waitFor(() => expect(document.querySelector(".state-bad")).toBeTruthy());
+  expect(said()).not.toMatch(/Kosong/);
+});

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { errText, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { trackJob } from "../jobs";
+import { labOutput } from "../serverText";
 import { Alert, Field, Modal, useLoad } from "../ui";
 import { useT } from "../i18n";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
@@ -43,7 +44,7 @@ function useRun(onDone: (name: string) => void) {
         if (!alive.current) return;
         setBusy(false);
         if (j.status === "ok") onDone(name);
-        else setErr(j.output || t("ops.failed"));
+        else setErr(labOutput(j.output) || t("ops.failed"));
       });
     } catch (x) {
       setBusy(false);

@@ -1,5 +1,6 @@
 import { t } from "../../i18n";
 import { taskStatus } from "../manage/text";
+import { MODE_LABEL } from "../sites/types";
 // Pencarian global: indeks (halaman, tab, situs, layanan, database, tugas, dokumen) dan peringkat. Murni, tanpa DOM.
 
 export type Group = "Halaman" | "Website" | "Layanan" | "Database" | "Tugas" | "Dokumen";
@@ -47,9 +48,10 @@ export const PAGES: Item[] = [
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login pekerjaan job jobs activity"),
-  page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel kata sandi 2fa totp notifikasi settings theme password language bahasa"),
+  page("p-pengaturan", "#/pengaturan", () => t("nav.settings"), () => t("dev.search.h.pengaturan"), "tema gaya aksen warna logo favicon nama panel domain tld notifikasi ntfy token api settings theme notifications"),
+  page("p-profil", "#/profil", () => t("profile.mine"), () => t("dev.search.h.profil"), "akun saya nama avatar kata sandi 2fa totp bahasa keluar account my profile password language two-step verification"),
   page("p-keamanan", "#/keamanan", () => t("nav.security"), () => t("dev.search.h.keamanan"), "sesi login riwayat perangkat tepercaya keluarkan izin allowlist nginx tailnet gagal blokir sessions login history trusted devices revoke access"),
-  page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer token api users accounts roles", true),
+  page("p-pengguna", "#/pengguna", () => t("nav.users"), () => t("dev.search.h.pengguna"), "user akun admin viewer users accounts roles", true),
   page("p-dokumen", "#/dokumen", () => t("nav.docs"), () => t("dev.search.h.dokumen"), "docs bantuan panduan help documentation"),
 ];
 
@@ -109,7 +111,7 @@ interface SvcLike { id: string; label: string; group: string; state: string }
 interface TaskLike { name: string; status: string }
 interface DocLike { name: string; title: string }
 
-export const fromSites = (l: SiteLike[]): Item[] => l.map((s) => ({ id: `s-${s.name}`, group: "Website", label: s.host, hint: `${s.mode}${s.system ? t("dev.search.sys") : ""}${s.enabled ? "" : t("dev.search.paused")}`, hash: `#/website/${encodeURIComponent(s.name)}` }));
+export const fromSites = (l: SiteLike[]): Item[] => l.map((s) => ({ id: `s-${s.name}`, group: "Website", label: s.host, hint: `${MODE_LABEL[s.mode] ?? s.mode}${s.system ? t("dev.search.sys") : ""}${s.enabled ? "" : t("dev.search.paused")}`, hash: `#/website/${encodeURIComponent(s.name)}` }));
 export const fromServices = (l: SvcLike[]): Item[] => l.map((s) => ({ id: `v-${s.id}`, group: "Layanan", label: s.label, hint: `${t(`svc.group.${s.group}`)}, ${s.state === "running" ? t("dev.search.running") : s.state === "not_installed" ? t("dev.search.notInstalled") : t("dev.search.notRunning")}`, hash: `#/aplikasi/${encodeURIComponent(s.id)}`, keywords: s.id }));
 export const fromDatabases = (m: Record<string, string[]>): Item[] => Object.entries(m).flatMap(([engine, names]) => (names ?? []).map((n) => ({ id: `d-${engine}-${n}`, group: "Database" as Group, label: n, hint: engine, hash: "#/database" })));
 export const fromTasks = (kind: "worker" | "job", l: TaskLike[]): Item[] => l.map((x) => ({ id: `t-${kind}-${x.name}`, group: "Tugas", label: x.name, hint: `${t(kind === "job" ? "dev.task.noun.job" : "dev.task.noun.worker")}, ${taskStatus(x.status)}`, hash: `#/tugas/${kind}` }));

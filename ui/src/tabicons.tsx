@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
-import { Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, Film, PackageCheck, Hourglass, CircleCheck, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
+import { Feather, Activity, AppWindow, Archive, ArrowRightLeft, Boxes, Box, Calendar, Circle, CircleStop, Clock, Cog, Container, Cpu, Database, DatabaseBackup, Eraser, FileCode, FileText, Globe, HardDrive, KeyRound, Layers, LayoutGrid, Lock, LogIn, LogOut, MemoryStick, Network, Package, Pause, Play, Power, RefreshCw, ScrollText, ShieldCheck, SlidersHorizontal, Store, Trash2, TriangleAlert, Wrench, Zap, Terminal, Route, Settings, Gauge, Rocket, Waypoints, CalendarClock, Radio, Code, ListChecks, Film, PackageCheck, Hourglass, CircleCheck, type LucideIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 // Ikon dekoratif tab dan filter, dipetakan dari id supaya tab baru otomatis ikut tanpa mengubah tiap daftar.
 // Setiap ikon dipilih karena relevan dengan isinya (aria-hidden: label teks tetap ada). Id tak dikenal: titik netral, bukan ikon asal.
@@ -14,9 +14,9 @@ const MAP: Record<string, LucideIcon> = {
   login: LogIn, fail: TriangleAlert, backup: DatabaseBackup, clean: Eraser, token: KeyRound, gagal: TriangleAlert, berjalan: RefreshCw, timeout: Clock,
   ok: CircleCheck, locked: Lock, logout: LogOut,
   // tab halaman
-  umum: Settings, domain: Globe, akses: Lock, env: ScrollText, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio,
+  umum: Settings, domain: Globe, akses: Lock, env: KeyRound, trafik: Gauge, deploy: Rocket, rewrite: Route, ssl: ShieldCheck, publik: Radio, config: FileCode, log: ScrollText,
   ext: Package, ini: SlidersHorizontal, fpm: Terminal,
-  container: Box, compose: Layers, image: Package,
+  apps: Store, container: Box, compose: Layers, image: Package,
   worker: Cog, job: CalendarClock,
   antre: Hourglass, selesai: CircleCheck, installed: PackageCheck, monitoring: Activity, database: Database, developer: Code, productivity: ListChecks, network: Network, storage: HardDrive, media: Film, other: Package,
   newver: Rocket, runtime: Boxes, app: AppWindow, tool: Wrench, lib: Layers, panel: ShieldCheck, outdated: RefreshCw, pinned: Lock, direct: Package, removable: Trash2, terpasang: PackageCheck,

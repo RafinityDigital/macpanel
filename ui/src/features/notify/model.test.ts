@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setLang } from "../../i18n";
 import { genTopic, lastText, serverError, topicError } from "./model";
 
 describe("topicError", () => {
@@ -54,5 +55,13 @@ describe("lastText", () => {
     expect(lastText({ at: 100, ok: true }, 130)).toBe("Pengiriman terakhir berhasil, 30 detik lalu.");
     expect(lastText({ at: 100, ok: false, error: "HTTP 500" }, 100 + 7300)).toBe("Pengiriman terakhir gagal, 2 jam lalu: HTTP 500");
     expect(lastText({ at: 100, ok: false }, 160)).toContain("alasan tidak diketahui");
+  });
+  it("sebab dari server ikut diterjemahkan", () => {
+    setLang("en");
+    try {
+      expect(lastText({ at: 100, ok: false, error: "server notifikasi menjawab HTTP 503" }, 160)).not.toMatch(/menjawab/);
+    } finally {
+      setLang("id");
+    }
   });
 });

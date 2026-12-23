@@ -3,6 +3,7 @@ import { ScrollRow, TabIcon } from "./tabicons";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { errText } from "./api";
+import { newOrder } from "./order";
 import { useRefreshable } from "./refresh";
 import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
 
@@ -15,20 +16,25 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   const [loading, setLoading] = useState(true);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  const [order] = useState(newOrder);
   const reload = useCallback(async () => {
+    const n = order.next();
     setLoading(true);
     try {
-      setData(await fnRef.current());
+      const d = await fnRef.current();
+      if (!order.take(n)) return;
+      setData(d);
       setError("");
     } catch (e) {
-      setError(errText(e));
+      if (order.take(n)) setError(errText(e));
     } finally {
-      setLoading(false);
+      if (order.last(n)) setLoading(false);
     }
-  }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order]);
   useEffect(() => {
+    order.drop();
     void reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useRefreshable(reload);
   return { data, error, loading, reload };
@@ -156,17 +162,22 @@ export function usePoll<T>(fn: () => Promise<T>, everyMs: number, deps: unknown[
   const [loading, setLoading] = useState(true);
   const fnRef = useRef(fn);
   fnRef.current = fn;
+  const [order] = useState(newOrder);
   const reload = useCallback(async () => {
+    const n = order.next();
     try {
-      setData(await fnRef.current());
+      const d = await fnRef.current();
+      if (!order.take(n)) return;
+      setData(d);
       setError("");
     } catch (e) {
+      if (!order.take(n)) return;
       setError(errText(e));
-    } finally {
-      setLoading(false);
     }
-  }, []);
+    setLoading(false);
+  }, [order]);
   useEffect(() => {
+    order.drop();
     setLoading(true);
     void reload();
     const t = setInterval(() => {

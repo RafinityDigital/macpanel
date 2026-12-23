@@ -114,6 +114,25 @@ describe("useSharedPoll", () => {
     expect(text("a")).toBe('{"done":true}');
   });
 
+  it("reload() setelah aksi: jawaban yang sudah di jalan berasal dari sebelum aksi, jadi satu permintaan menyusul", async () => {
+    const release: ((v: unknown) => void)[] = [];
+    reply = () => new Promise((r) => { release.push(r); });
+    render(<Probe id="a" />);
+    await flush();
+    let done = false;
+    const q = seen.a as { reload: () => Promise<void> };
+    void q.reload().then(() => { done = true; });
+    void q.reload();
+    await act(async () => { release[0]({ n: "sebelum" }); });
+    await flush();
+    expect(done).toBe(false);
+    expect(calls).toBe(2); // dua reload() berbagi satu permintaan susulan
+    await act(async () => { release[1]({ n: "sesudah" }); });
+    await flush();
+    expect(text("a")).toBe('{"n":"sesudah"}');
+    expect(done).toBe(true);
+  });
+
   it("clearSharedPolls (keluar akun) membuang data supaya akun lain tidak melihatnya", async () => {
     const r = render(<Probe id="a" />);
     await flush();

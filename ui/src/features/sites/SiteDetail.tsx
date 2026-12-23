@@ -94,7 +94,7 @@ export function SiteDetail({ name }: { name: string }) {
         <Card title={t("dev.sd.rmSite")} className="danger-zone">
           <p className="muted small">{t("dev.sd.rmNote")}</p>
           <div>
-            <button className="btn btn-danger" onClick={() => setRemoving(true)}>
+            <button className="btn btn-danger btn-wrap wrap-any" onClick={() => setRemoving(true)}>
               <Trash2 size={18} aria-hidden="true" />
               {t("dev.sd.rmHost", { host })}
             </button>

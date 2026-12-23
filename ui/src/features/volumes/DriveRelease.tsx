@@ -40,16 +40,17 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
     };
   }, [vol.id, mode]);
 
+  const word = t("drive.forceWord"); // yang diketik mengikuti bahasa UI; server selalu menerima "paksa"
   const blocked = !!chk && chk.block.length > 0;
   const needForce = !!chk && !blocked && chk.busy.length > 0;
-  const ready = !!chk && !blocked && (!needForce || (force && typed === "paksa"));
+  const ready = !!chk && !blocked && (!needForce || (force && typed === word));
   const verb = mode === "eject" ? t("drive.eject") : t("drive.unmount");
 
   const submit = async () => {
     setBusy(true);
     setErr("");
     try {
-      const r = await post<{ job: number }>("/api/sys/drive", { action: mode, id: vol.id, force: needForce && force, confirm: needForce && force ? typed : "" });
+      const r = await post<{ job: number }>("/api/sys/drive", { action: mode, id: vol.id, force: needForce && force, confirm: needForce && force ? "paksa" : "" });
       const label = t(mode === "eject" ? "drive.job.eject" : "drive.job.unmount", { name: mode === "eject" ? drive.name : vol.name });
       trackJob(r.job, label, (j) => onDone(j.status === "ok", t(j.status === "ok" ? (mode === "eject" ? "drive.done.eject" : "drive.done.unmount") : "drive.fail", { name: vol.name })));
       onClose();
@@ -105,8 +106,8 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
               <span>{t("drive.force")}</span>
             </label>
             {force && (
-              <Field label={t("drive.forceType")} hint={t("drive.forceHint")}>
-                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder="paksa" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+              <Field label={t("drive.forceType", { word })} hint={t("drive.forceHint")}>
+                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
               </Field>
             )}
           </>

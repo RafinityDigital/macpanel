@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
+import { labOutput } from "../serverText";
 import { cfgHint } from "../features/manage/text";
 import { useT } from "../i18n";
 import { Alert, Card, Field, Modal, State, TabPanel, Tabs, useLoad } from "../ui";
@@ -50,7 +51,7 @@ function Form({ engine }: { engine: string }) {
       const r = await post<{ job: number }>(`/api/dbcfg/${engine}`, { values });
       trackJob(r.job, t("db.cfg.job", { engine }), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: j.output || t("db.cfg.fail") });
+        setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: labOutput(j.output) || t("db.cfg.fail") });
         // Gagal: isian tetap ada supaya bisa diperbaiki, tidak diketik ulang.
         if (j.status === "ok") setEdit({});
         q.reload();

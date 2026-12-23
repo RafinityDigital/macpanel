@@ -1411,3 +1411,10 @@ html { text-size-adjust: 100%; }
 .viewer-note { margin-top: var(--s4); margin-bottom: calc(-1 * var(--s4)); }
 .bk-locs .loc-opt.off, .rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
 .bk-locs .loc-opt.off strong, .rst-rows .loc-opt.off strong { color: var(--muted); }
+/* Hasil pencarian global: nama panjang dipotong di barisnya, tidak melebarkan dialog melewati layar HP. */
+.search-list { contain: inline-size; }
+/* Kelola PHP: deretan tabnya menggulir sendiri, jadi tidak ikut menentukan lebar dialog (di HP tombol tutup dulu keluar layar). */
+.php-manage { contain: inline-size; }
+.php-manage .ext-row > .chip { justify-self: start; }
+/* Daftar pengguna di HP: tombol turun ke baris sendiri, supaya nama dan status tidak terjepit jadi kolom sempit. */
+@media (max-width: 480px) { .user-row { flex-wrap: wrap; } .user-row > div { flex: 1 1 160px; } .user-row > .btn { margin-left: auto; } }

@@ -1,5 +1,5 @@
 import type { GetUrl, PostUrl } from "./api.gen";
-import { localeTag } from "./i18n";
+import { localeTag, t } from "./i18n";
 import { errFromBody, jobStatusText, labOutput } from "./serverText";
 
 export class ApiError extends Error {
@@ -29,20 +29,33 @@ export const setStepUpHandler = (h: StepUp) => {
   stepUp = h;
 };
 
-async function send(method: string, path: string, body?: unknown): Promise<{ res: Response; data: any }> {
-  const headers: Record<string, string> = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
-  if (method !== "GET") headers["X-CSRF-Token"] = csrf;
-  const res = await fetch(path, { method, headers, credentials: "same-origin", body: body === undefined ? undefined : JSON.stringify(body) });
-  const text = await res.text();
+/** Satu permintaan. Jaringan putus menjadi pesan dalam bahasa UI (bukan "Failed to fetch"), dan halaman galat HTML dari nginx (502 saat panel dimulai ulang) tidak ditampilkan mentah. */
+async function call(path: string, init: RequestInit): Promise<{ res: Response; data: any }> {
+  let res: Response, text: string;
+  try {
+    res = await fetch(path, { credentials: "same-origin", ...init });
+    text = await res.text();
+  } catch {
+    throw new Error(t("net.offline"));
+  }
   let data: any = null;
   try {
     data = text ? JSON.parse(text) : null;
   } catch {
-    data = { error: text.slice(0, 200) };
+    data = text.trimStart().startsWith("<") ? null : { error: text.slice(0, 200) };
   }
   return { res, data };
 }
+
+function send(method: string, path: string, body?: unknown): Promise<{ res: Response; data: any }> {
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (method !== "GET") headers["X-CSRF-Token"] = csrf;
+  return call(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+}
+
+/** 401 berarti sesi habis, kecuali di dua langkah masuk (di sana artinya kata sandi atau kode salah). Verifikasi ulang (stepup) menjawab 400 untuk kata sandi salah. */
+const sessionOver = (status: number, path: string) => status === 401 && path !== "/api/auth/login" && path !== "/api/auth/totp";
 
 /** Server meminta verifikasi kata sandi ulang: kode stabil, atau teks lama untuk server tanpa kode. */
 const needsStepUp = (status: number, data: any) =>
@@ -54,24 +67,14 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await send(method, path, body));
   }
-  if (res.status === 401 && !path.startsWith("/api/auth/")) window.dispatchEvent(new Event(UNAUTH));
+  if (sessionOver(res.status, path)) window.dispatchEvent(new Event(UNAUTH));
   if (!res.ok) throw new ApiError(res.status, data?.error || `HTTP ${res.status}`, data);
   return data as T;
 }
 
 /** Unggah berkas mentah (dump SQL). Tanpa JSON; ulang sekali bila server minta kata sandi ulang. */
 export async function upload<T = any>(path: string, file: File): Promise<T> {
-  const once = async () => {
-    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-CSRF-Token": csrf }, credentials: "same-origin", body: file });
-    const text = await res.text();
-    let data: any = null;
-    try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      data = { error: text.slice(0, 200) };
-    }
-    return { res, data };
-  };
+  const once = () => call(path, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-CSRF-Token": csrf }, body: file });
   let { res, data } = await once();
   if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await once());

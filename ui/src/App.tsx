@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
-import { UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
-import { Skeleton, Alert, Chip, Field, Modal, statusTone } from "./ui";
+import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
+import { Skeleton, Alert, Chip, Field, Modal, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { setDevicePref, useAccent, usePanelName, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
-import { useT, type Key } from "./i18n";
+import { t, useT, type Key } from "./i18n";
 import GlobalSearch from "./features/search/Search";
 import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
 import ProcessMenu from "./features/jobs/ProcessMenu";
 import AlertMenu from "./features/alerts/AlertMenu";
 import RefreshButton from "./features/refresh/RefreshButton";
-import { setMe } from "./features/profile/avatar";
 import { applyMe, clearMe, type MeResp } from "./session";
 import Profile from "./pages/Profile";
 import Settings, { TwoFactor } from "./pages/Settings";
@@ -45,7 +44,36 @@ function useTheme() {
 
 // ---------- masuk ----------
 
-function Login({ onDone }: { onDone: (user: string) => void }) {
+type LoginNotice = "" | "expired" | "logoutFailed";
+
+/** /api/me tidak terjawab (jaringan putus, server galat): jelaskan dan coba lagi sendiri, jangan tampilkan formulir masuk. */
+function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; onRetry: () => void }) {
+  const t = useT();
+  const panelName = usePanelName();
+  return (
+    <main className="login" id="main">
+      <div className="login-card card">
+        <div className="brand">
+          <span className="brand-ic">
+            <BrandMark size={20} />
+          </span>
+          <span>{panelName}</span>
+        </div>
+        <h1>{t("boot.title")}</h1>
+        <Alert tone="warn">{sentence(error)}</Alert>
+        <p className="small muted">{t("boot.body")}</p>
+        <button className="btn btn-primary" disabled={busy} onClick={onRetry}>
+          {busy ? t("boot.trying") : t("state.retry")}
+        </button>
+      </div>
+    </main>
+  );
+}
+
+/** Server sengaja tidak membedakan nama yang salah dari kata sandi yang salah; pesannya menyebut keduanya. */
+const loginError = (x: unknown) => (x instanceof ApiError && x.status === 429 ? t("login.locked") : x instanceof ApiError && x.data?.code === "err.auth.login_failed" ? t("login.failed") : sentence(errText(x)));
+
+function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) {
   const t = useT();
   const panelName = usePanelName();
   const [step, setStep] = useState<"pwd" | "totp">("pwd");
@@ -65,12 +93,13 @@ function Login({ onDone }: { onDone: (user: string) => void }) {
       setCsrf(r.csrf);
       setPw("");
       if (r.trusted || r.no2fa) {
-        onDone(name.toLowerCase());
+        onDone();
         return;
       }
+      setCode("");
       setStep("totp");
     } catch (x) {
-      setErr(errText(x));
+      setErr(loginError(x));
     } finally {
       setBusy(false);
     }
@@ -82,9 +111,12 @@ function Login({ onDone }: { onDone: (user: string) => void }) {
     try {
       const r = await post<{ csrf: string }>("/api/auth/totp", { code: code.trim(), trust });
       setCsrf(r.csrf);
-      onDone(name.toLowerCase());
+      onDone();
     } catch (x) {
-      setErr(errText(x));
+      // Tahap kata sandi hanya berlaku sebentar. Bila sudah habis, kode apa pun ditolak: kembali ke kata sandi.
+      const over = x instanceof ApiError && x.status === 401 && x.data?.code === "err.common.not_signed";
+      if (over) setStep("pwd");
+      setErr(over ? t("login.stepExpired") : loginError(x));
       setCode("");
       setBusy(false);
     }
@@ -100,6 +132,7 @@ function Login({ onDone }: { onDone: (user: string) => void }) {
           <span>{panelName}</span>
         </div>
         <h1>{step === "pwd" ? t("login.title") : t("login.title2")}</h1>
+        {step === "pwd" && notice && !err && <Alert tone="warn">{t(`login.notice.${notice}`)}</Alert>}
         {step === "pwd" ? (
           <form onSubmit={submitPwd} className="stack">
             <Field label={t("login.user")}>{(id) => <input id={id} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
@@ -191,7 +224,9 @@ function JobTray() {
     return () => clearInterval(h);
   }, []);
   if (!jobs.length) return null;
-  const shown = jobs.slice(0, 4);
+  // Yang sedang berjalan selalu terlihat, lalu hasil yang baru selesai, lalu antrean. Di HP hanya dua kartu, supaya baki tidak menutupi halaman.
+  const rank = (s: string) => (s === "berjalan" ? 0 : isActive(s) ? 2 : 1);
+  const shown = [...jobs].sort((a, b) => rank(a.status) - rank(b.status)).slice(0, matchMedia("(max-width: 760px)").matches ? 2 : 4);
   return (
     <div className="tray" aria-live="polite" aria-label={t("tray.aria")}>
       {shown.map((j) => {
@@ -202,7 +237,7 @@ function JobTray() {
               <Chip tone={statusTone(j.status)} busy={j.status === "berjalan"}>
                 {jobStatusText(j.status)}
               </Chip>
-              <span className="tray-label">{j.label}</span>
+              <span className="tray-label" title={j.label}>{j.label}</span>
               {isActive(j.status) && elapsedSec(j) > 0 && <span className="tray-time mono small muted">{fmtDur(elapsedSec(j))}</span>}
               <button className="btn btn-ghost btn-icon btn-sm" onClick={() => dismissJob(j.id)} aria-label={t("tray.hide", { label: j.label })}>
                 <X size={16} aria-hidden="true" />
@@ -379,21 +414,65 @@ export default function App() {
   const [role, setRoleState] = useState("admin");
   const [stepUp, setStepUp] = useState<null | ((ok: boolean) => void)>(null);
   const [mustChange, setMustChange] = useState(false);
+  const [notice, setNotice] = useState<LoginNotice>("");
+  const [boot, setBoot] = useState<{ error: string; busy: boolean }>({ error: "", busy: false });
+  const [tries, setTries] = useState(0);
+  const signedIn = useRef(false);
+  const pending = useRef<null | ((ok: boolean) => void)>(null);
+  /** Hanya 401 yang berarti "belum masuk". Server galat atau jaringan putus bukan alasan meminta kata sandi: sesinya mungkin masih sah. */
+  const loadMe = useCallback(async (apply: (r: MeResp) => { role: string; mustChange: boolean }) => {
+    setBoot((b) => ({ ...b, busy: true }));
+    try {
+      const r = await get<MeResp>("/api/me");
+      const s = apply(r);
+      setMustChange(s.mustChange);
+      setRoleState(s.role);
+      signedIn.current = true;
+      setNotice("");
+      setUser(r.user);
+      setBoot({ error: "", busy: false });
+    } catch (e) {
+      const out = e instanceof ApiError && e.status === 401;
+      if (out) setUser(null);
+      setBoot({ error: out ? "" : errText(e), busy: false });
+    }
+  }, []);
   useEffect(() => {
-    setStepUpHandler(() => new Promise<boolean>((resolve) => setStepUp(() => (ok: boolean) => { setStepUp(null); resolve(ok); })));
-    const un = () => { clearSharedPolls(); clearMe(); setUser(null); };
+    setStepUpHandler(() => new Promise<boolean>((resolve) => {
+      const done = (ok: boolean) => { pending.current = null; setStepUp(null); resolve(ok); };
+      pending.current = done;
+      setStepUp(() => done);
+    }));
+    const un = () => {
+      pending.current?.(false); // dialog kata sandi tidak boleh tertinggal di atas halaman masuk
+      if (signedIn.current) setNotice("expired");
+      signedIn.current = false;
+      clearSharedPolls();
+      clearMe();
+      setUser(null);
+    };
     addEventListener(UNAUTH, un);
-    get<MeResp>("/api/me")
-      .then((r) => { const s = applyMe(r); setMustChange(s.mustChange); setRoleState(s.role); setUser(r.user); })
-      .catch(() => setUser(null));
     return () => removeEventListener(UNAUTH, un);
   }, []);
+  useEffect(() => { void loadMe((r) => applyMe(r)); }, [tries, loadMe]);
+  // Pulih sendiri: coba lagi tiap 5 detik dan saat jaringan kembali. `boot` objek baru tiap kegagalan, jadi jedanya mulai lagi.
+  useEffect(() => {
+    if (!boot.error || boot.busy) return;
+    const again = () => setTries((n) => n + 1);
+    const h = setTimeout(again, 5000);
+    addEventListener("online", again);
+    return () => { clearTimeout(h); removeEventListener("online", again); };
+  }, [boot]);
   const logout = useCallback(async () => {
-    try { await api("POST", "/api/auth/logout", {}); } catch { /* sesi mungkin sudah habis */ }
+    signedIn.current = false;
+    let failed = false;
+    try { await api("POST", "/api/auth/logout", {}); } catch (e) { failed = !(e instanceof ApiError && e.status === 401); /* 401: sesi memang sudah habis */ }
+    setNotice(failed ? "logoutFailed" : "");
     clearSharedPolls();
     clearMe();
     setUser(null);
   }, []);
+  if (user === undefined && boot.error) return <Unreachable error={boot.error} busy={boot.busy} onRetry={() => setTries((n) => n + 1)} />;
   if (user === undefined)
     return (
       <main className="sk-boot" id="main">
@@ -402,7 +481,7 @@ export default function App() {
     );
   return (
     <ErrorBoundary>
-      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={(u) => { setMe({ user: u }); get<MeResp>("/api/me").then((r) => { const s = applyMe(r); setMustChange(s.mustChange); setRoleState(s.role); }).catch(() => {}); setUser(u); }} />}
+      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={() => { setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} />}
       {stepUp && <StepUpDialog resolve={stepUp} />}
     </ErrorBoundary>
   );

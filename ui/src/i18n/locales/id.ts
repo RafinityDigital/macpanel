@@ -238,7 +238,7 @@ const id: Record<string, string> = {
   "login.checking": "Memeriksa…",
   "login.code.hint": "Masukkan kode 6 digit dari Google Authenticator (atau aplikasi TOTP Anda). Satu kode recovery juga diterima.",
   "login.code": "Kode 6 digit atau kode recovery",
-  "login.code.ph": "6 digit atau kode recovery",
+  "login.code.ph": "123456",
   "login.trust": "Percayai perangkat ini selama 30 hari (berikutnya cukup kata sandi). Jangan dicentang di komputer umum.",
   "login.back": "Kembali",
   "login.tailnet": "Akses hanya dari jaringan tailnet. Percobaan gagal dicatat dan dibatasi.",

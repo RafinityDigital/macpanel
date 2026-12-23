@@ -142,6 +142,21 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(dlg.textContent).not.toMatch(/sedang berjalan|tujuan backup/);
   });
 
+  it("bahasa Inggris: kata yang diketik 'force', yang dikirim tetap 'paksa' (dituntut server)", async () => {
+    setLang("en");
+    check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }], warn: [], force_ok: true };
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Unmount SSD - Ext/ }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.click(await within(dlg).findByRole("checkbox"));
+    expect(dlg.textContent).not.toMatch(/paksa/);
+    fireEvent.change(within(dlg).getByLabelText("Type force to continue"), { target: { value: "force" } });
+    const go = within(dlg).getAllByRole("button").find((x) => x.className.includes("btn-danger")) as HTMLButtonElement;
+    expect(go.disabled).toBe(false);
+    fireEvent.click(go);
+    await waitFor(() => expect(posts[0].body).toMatchObject({ force: true, confirm: "paksa" }));
+  });
+
   it("file terbuka: daftar proses tampil, paksa butuh centang dan ketik paksa", async () => {
     check = { ok: false, block: [], busy: [{ pid: 1, name: "Preview" }, { pid: 2, name: "Terminal" }], warn: [], force_ok: true };
     render(<VolumesCard q={q} onOpen={() => {}} />);
