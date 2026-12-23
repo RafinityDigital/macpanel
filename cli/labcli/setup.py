@@ -2,6 +2,7 @@
 
   lab setup check            periksa tiap bagian yang dibutuhkan panel; keluar 1 bila panel tidak bisa dipakai
   lab setup agents           jadwal backup dan rotasi log (install.sh lama tidak pernah memasangnya)
+  lab setup upgrade          perubahan rilis di luar biner panel: batas tunggu nginx situs panel, pengejar backup terlewat
   lab setup certs            buat ulang sertifikat situs yang berkasnya hilang (mis. situs dari backup)
   lab setup workers          pasang lagi worker dan cron yang disimpan `lab uninstall --level 2`
   lab setup db MESIN         pasang satu database, buat kata sandi root, jalankan di loopback
@@ -21,7 +22,7 @@ import socket
 import time
 from pathlib import Path
 
-from labcli import backup, dbver, launchd
+from labcli import backup, backupcatch, dbver, launchd
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, ROOT, SITES, UID, sh, stream, tld
 from labcli.dbcore import CRED, write_env_file
@@ -116,7 +117,52 @@ def ensure_agent(label, data):
 
 def agents():
     ensure_agent(backup.BK_LABEL, backup.bk_default_plist())
+    ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
     ensure_agent(LOGROTATE_LABEL, script_agent(LOGROTATE_LABEL, "logrotate.sh", "macminiops-logrotate.log", Nice=10, StartCalendarInterval={"Hour": 3, "Minute": 10}))
+
+
+def nginx_reload_or_undo(undo):
+    """`nginx -t` lalu reload. Ditolak: undo() dipanggil dan SetupError. nginx yang sedang mati membaca konfigurasi baru saat ia naik."""
+    ng = str(PREFIX / "bin/nginx")
+    r = sh([ng, "-t"])
+    if r.returncode:
+        undo()
+        raise SetupError(t("nginx menolak perubahan, berkas lama dipulihkan: ", "nginx rejected the change, the old file was restored: ") + (r.stderr or r.stdout).strip()[-200:])
+    sh([ng, "-s", "reload"])
+
+
+def panel_site():
+    """Situs panel memakai panel_proxy.conf (batas tunggu 1 jam) alih-alih proxy.conf (300 detik, tetap untuk situs lain)."""
+    conf, snip = OPS / "nginx/sites/panel.conf", OPS / "nginx/snippets/panel_proxy.conf"
+    if not conf.exists():
+        return
+    if not snip.exists():
+        shutil.copy2(OPS / "panel/nginx/snippets/panel_proxy.conf", snip)
+    text = conf.read_text()
+    old, new = f"include {OPS}/nginx/snippets/proxy.conf;", f"include {snip};"
+    if new in text:
+        print("  " + t("situs panel: sudah memakai batas tunggu panjang", "panel site: already uses the long timeout"))
+        return
+    if old not in text:
+        print("  " + t(f"situs panel: {conf} Anda ubah sendiri; tidak disentuh", f"panel site: you changed {conf}; left alone"))
+        return
+    shutil.copy2(conf, OPS / f"nginx/panel.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")  # di luar sites/: tidak dimuat nginx
+
+    def put(body):
+        tmp = conf.with_name(".panel.conf.tmp")
+        tmp.write_text(body)
+        os.replace(tmp, conf)
+
+    put(text.replace(old, new))
+    nginx_reload_or_undo(lambda: put(text))
+    print("  " + t("situs panel: batas tunggu nginx menjadi 1 jam", "panel site: nginx now waits up to 1 hour"))
+
+
+def upgrade():
+    """Perubahan rilis yang tidak ikut `go build`. Dipanggil scripts/deploy.sh dan install.sh; mengulang tidak mengubah apa pun."""
+    panel_site()
+    if backup.BK_PLIST.exists():  # tanpa jadwal backup tidak ada yang dikejar
+        ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
 
 
 def workers():
@@ -506,7 +552,7 @@ def setup_cmd(a):
             return stack(a)
         if a.act == "db":
             return setup_db(a.engine)
-        {"agents": agents, "certs": certs, "workers": workers}[a.act]()
+        {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
     except (SetupError, sw.SwitchError, OSError) as e:
         import sys
 

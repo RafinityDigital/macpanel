@@ -31,9 +31,9 @@ func setOnOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	if !core.DecodeJSON(w, r, &in) || !a.RequireStepUp(w, ss) {
 		return
 	}
-	v := "off"
+	v, run := "off", turnOff
 	if in.Enabled {
-		v = "on"
+		v, run = "on", mutate
 	}
-	a.Record(w, ss, a.ClientIP(r), audit, v, a.Mutate(append(append(pre, v), post...), ""))
+	a.Record(w, ss, a.ClientIP(r), audit, v, run(a, append(append(pre, v), post...)))
 }

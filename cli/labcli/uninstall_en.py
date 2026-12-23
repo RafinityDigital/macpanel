@@ -126,7 +126,7 @@ EN = {
     "path di luar daftar yang boleh dihapus: {p}": "path is not on the list that may be deleted: {p}",
     "tingkat harus 1, 2, 3, atau 4": "the level must be 1, 2, 3, or 4",
     "tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)": "level 3 requires --backup-dir (a location outside ~/MacPanel)",
-    "--backup-dir tidak boleh berada di dalam ~/MacPanel atau ~/.config/macminiops (ikut terhapus)": "--backup-dir must not be inside ~/MacPanel or ~/.config/macminiops (it would be deleted too)",
+    "--backup-dir tidak boleh berada di dalam folder yang ikut dihapus (~/MacPanel, ~/.config/macminiops, data database)": "--backup-dir must not be inside a folder that gets deleted (~/MacPanel, ~/.config/macminiops, database data)",
     "ruang kosong di {d} kurang: perlu ±{a} GB, ada {b} GB": "not enough free space in {d}: about {a} GB needed, {b} GB available",
     "backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus": "no new backup (database dump) was found after `lab backup`; nothing was deleted",
     "nginx menolak konfigurasinya (pesan di atas), jadi situs tidak akan jalan lagi setelah nginx dimulai ulang. Situs panel dikembalikan; perbaiki berkas yang disebut, lalu ulangi": "nginx rejects its configuration (message above), so sites would not come back after nginx restarts. The panel site was put back; fix the file it names, then try again",

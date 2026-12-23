@@ -171,7 +171,8 @@ def mac(tmp_path):
 def test_first_run_on_an_empty_mac(mac):
     out = mac.ok()
     assert "The panel is running." in out and "FAIL" not in out
-    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.logrotate", "com.macminiops.panel"], "jadwal backup dan rotasi log wajib ikut terpasang"
+    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.backup-catchup", "com.macminiops.logrotate", "com.macminiops.panel"], "jadwal backup dan rotasi log wajib ikut terpasang"
+    assert "snippets/panel_proxy.conf;" in (mac.root / "server/nginx/sites/panel.conf").read_text()
     ngx = mac.prefix / "etc/nginx/nginx.conf"
     assert os.readlink(ngx) == str(mac.root / "server/nginx/nginx.conf")
     assert (mac.root / "server/nginx/sites/panel.conf").exists() and (mac.prefix / "etc/nginx/certs/panel.lab.pem").exists()
@@ -284,7 +285,7 @@ def test_reinstall_after_uninstall_level_1_explains_the_lost_2fa_key(mac):
     mac.ok()
     (mac.stub / "users").write_text("pemilik              admin\n")
     (mac.stub / "key").unlink()
-    for n in ("panel", "backup", "logrotate"):
+    for n in ("panel", "backup", "backup-catchup", "logrotate"):
         mac.agent(n).unlink()
         (mac.stub / "loaded" / f"com.macminiops.{n}").unlink()
     ngx = mac.prefix / "etc/nginx/nginx.conf"
@@ -292,7 +293,7 @@ def test_reinstall_after_uninstall_level_1_explains_the_lost_2fa_key(mac):
     shutil.copy2(f"{ngx}.default", ngx)
     out = mac.ok()
     assert "panel user 2fa on pemilik" in out
-    assert len(mac.loaded()) == 3 and ngx.is_symlink()
+    assert len(mac.loaded()) == 4 and ngx.is_symlink()
 
 
 def test_sites_from_a_backup_get_new_certificates(mac):
@@ -308,7 +309,7 @@ def test_custom_root_reaches_nginx_launchd_and_the_cli(tmp_path):
     mac = Mac(tmp_path, root="srv/panel-root")
     out = mac.ok()
     assert f"include {mac.root}/server/nginx/sites/*.conf;" in (mac.root / "server/nginx/nginx.conf").read_text()
-    for n in ("panel", "backup", "logrotate"):
+    for n in ("panel", "backup", "backup-catchup", "logrotate"):
         assert plistlib.loads(mac.agent(n).read_bytes())["EnvironmentVariables"]["MACPANEL_HOME"] == str(mac.root)
     assert not (mac.home / "MacPanel").exists() and "export MACPANEL_HOME=" in out
 

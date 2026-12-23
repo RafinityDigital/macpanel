@@ -49,10 +49,15 @@ LOCK="$MP/backup/.lock"
 mkdir -p "$MP/backup"
 if ! mkdir "$LOCK" 2>/dev/null; then
   OLDPID=$(cat "$LOCK/pid" 2>/dev/null || echo 0)
-  if kill -0 "$OLDPID" 2>/dev/null; then echo "backup lain sedang berjalan; dilewati"; exit 0; fi
+  if kill -0 "$OLDPID" 2>/dev/null; then
+    echo "backup lain sedang berjalan; dilewati"
+    [ -n "${BACKUP_FORCE:-}" ] && exit 5   # diminta orang atau `lab uninstall`: tidak ada backup baru, jadi bukan sukses
+    exit 0
+  fi
   rm -rf "$LOCK"; mkdir "$LOCK"
 fi
 echo $$ > "$LOCK/pid"
+date +%s > "$HOME/.config/macminiops/backup-attempt" 2>/dev/null || true   # dibaca `lab backup catchup`: slot ini sudah dicoba
 # Tanpa `trap EXIT`: bash mengembalikan status 0 dari trap bila skrip mati karena `.` db.env gagal (kegagalan tampak sukses). Kunci yang tertinggal
 # karena kegagalan dibersihkan oleh jalan berikutnya (PID-nya sudah mati).
 

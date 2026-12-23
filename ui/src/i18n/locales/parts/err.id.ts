@@ -285,6 +285,7 @@ const err: Record<string, string> = {
   "err.overview.invalid_server_address": "alamat server tidak valid",
   "err.overview.destination_address_refused_internal": "alamat tujuan ditolak (internal)",
   "err.overview.could_not_save_topic": "gagal menyimpan topik",
+  "err.overview.could_not_reach_server": "gagal terhubung ke server notifikasi: {reason}",
   "err.overview.fill_topic_first": "isi topik dulu",
   "err.overview.fill_topic_before_turning": "isi topik dulu sebelum menyalakan notifikasi",
   "err.overview.notification_server_answered_http": "server notifikasi menjawab HTTP {code}",

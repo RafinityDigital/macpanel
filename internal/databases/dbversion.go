@@ -118,5 +118,5 @@ func DBUpgrade(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if in.Mode == "rehearse" {
 		args = append(args, "--rehearse-only")
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "db_upgrade", engine+"/"+formula+"/"+in.Mode, args, ""))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "db_upgrade", engine+"/"+formula+"/"+in.Mode, args, "", core.CutoverLimit))
 }

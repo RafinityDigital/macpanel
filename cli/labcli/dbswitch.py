@@ -106,8 +106,8 @@ def init_start(i):
         os.chmod(pw, 0o600)
         sh([i.bin + "initdb", "-D", i.datadir, "-U", "dev", "-E", "UTF8", "--locale=en_US.UTF-8", "--auth-host=scram-sha-256", "--auth-local=trust", f"--pwfile={pw}"])
         pw.unlink()
+        i.started = True  # sebelum menyalakan: pg_ctl yang kehabisan waktu bisa meninggalkan server yang tetap jalan
         sh([i.bin + "pg_ctl", "-D", i.datadir, "-l", i.log, "-w", "-t", "60", "-o", f"-p {i.port} -c listen_addresses=127.0.0.1 -c unix_socket_directories={i.run}", "start"])
-        i.started = True
         return
     if i.eng == "mysql":
         sh([i.bin + "mysqld", "--no-defaults", "--initialize-insecure", f"--datadir={i.datadir}", f"--basedir={i.bin.rsplit('/bin/', 1)[0]}"])

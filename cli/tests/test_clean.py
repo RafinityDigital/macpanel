@@ -671,16 +671,16 @@ def test_child_outside_entry_dir_is_skipped_not_deleted(env, tmp_path, monkeypat
 def test_history_never_stores_raw_invalid_ids_or_paths(tmp_path):
     hp = tmp_path / "hi.jsonl"
     bad = ["/path/to/Downloads/rahasia.dmg", "../../etc/passwd", "bk:../staging", "a b", "x\ny", "", "a" * 200, "a..b"]
-    good = ["go-build", "bk:migrasi-x", "in:0123456789ab", "lc:com.acme.app"]
+    good = ["go-build", "bk:migrasi-x", "in:0123456789ab", "lc:com.acme.app", "pg:0123456789ab", "la:0123456789ab", "ap:0123456789ab", "op:saved-state"]
     res = dict(items=[dict(id=i, bytes=1, error=None) for i in bad + good], skipped=[dict(id=i, reason="r", code="gone") for i in bad])
     assert clean.record_history(res, bad + good, now=1, path=hp)
     txt = hp.read_text()
     for frag in ("rahasia", "/path/to", "passwd", "staging", "a b"):
         assert frag not in txt, frag
     e = clean.load_history(path=hp)["entries"][0]
-    assert e["ids"][-4:] == good and e["ids"][:8] == ["(id tidak sah)"] * 8
-    assert [i["id"] for i in e["items"]][-4:] == good and {s["id"] for s in e["skipped"]} == {"(id tidak sah)"}
-    assert e["bytes"] == 12
+    assert e["ids"][-8:] == good and e["ids"][:8] == ["(id tidak sah)"] * 8
+    assert [i["id"] for i in e["items"]][-8:] == good and {s["id"] for s in e["skipped"]} == {"(id tidak sah)"}
+    assert e["bytes"] == 16
 
 
 def test_missing_homebrew_or_docker_is_an_unmeasured_row_not_a_crash(monkeypatch):

@@ -86,7 +86,11 @@ def app_dir(m):
 
 
 def git(*args, cwd=None, timeout=120):
-    return subprocess.run([GIT, *args], cwd=cwd, text=True, capture_output=True, timeout=timeout, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    cmd = [GIT, *args]
+    try:
+        return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+    except subprocess.TimeoutExpired:  # kegagalan biasa: pemanggil membersihkan klon separuh jadi
+        return subprocess.CompletedProcess(cmd, 124, "", f"git tidak selesai dalam {timeout} detik")
 
 
 def marker(d):
@@ -146,6 +150,8 @@ def status(m):
     else:
         total, up = containers(m)
         state = "running" if up else "stopped"
+        if mk.get("state") == "installing" and not total:  # pemasangan gagal sebelum ada container: boleh dipasang lagi
+            state, has = "not_installed", False
     if state == "removed":
         total, up = (0, 0)
     return dict(
@@ -292,15 +298,19 @@ def install_image(a, m, log=print):
         die(f"{m['name']} berasal dari sumber katalog yang belum diverifikasi; tinjau isinya lalu ulangi dengan --accept-unverified")
     d = app_dir(m)
     st = status(m)["state"]
-    if st in ("running", "stopped"):
+    mk = marker(d)
+    resume = mk.get("id") == m["id"] and mk.get("state") == "installing"
+    if st in ("running", "stopped") and not resume:
         die(f"{m['name']} sudah terpasang; hapus dulu bila ingin memasang versi lain")
-    if d.exists() and st != "removed" and any(d.iterdir()):
+    if d.exists() and st != "removed" and not resume and any(d.iterdir()):
         die(f"folder {d.name} sudah ada tetapi bukan {m['name']}; tidak ditimpa")
     need = m.get("min_free_gb", 3)
     if free_gb(www()) < need:
         die(f"ruang disk kurang dari {need} GB")
     log(f"[1/4] menyiapkan {m['name']} {a.ref}")
     d.mkdir(exist_ok=True)
+    if st != "removed":
+        write_marker(d, id=m["id"], ref=a.ref, state="installing")  # penanda milik kita: pemasangan yang gagal bisa diulang
     (d / "docker-compose.yml").write_text(render_compose(m, a.ref))  # ditimpa: compose bawaan adalah sumber kebenaran (tanpa data di dalamnya)
     log("[2/4] menyiapkan .env" + (" (baru, rahasia acak)" if write_env(d, m) else " (yang ada dipakai, tidak diubah)"))
     log("[3/4] mengunduh image dan menyalakan container")

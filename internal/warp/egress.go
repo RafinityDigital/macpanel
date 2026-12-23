@@ -141,9 +141,9 @@ func EgressAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if in.Kind == "proxy" {
 		stdin = in.Accounts
 	}
-	a.Mu.Lock()
+	unlock := lockNet(a)
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	a.Mu.Unlock()
+	unlock()
 	if in.Password != "" {
 		res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
 	}
@@ -193,9 +193,9 @@ func EgressPick(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	unlock := lockNet(a)
 	res := a.RunLabTimeout([]string{"egress", "pick", id, in.Server}, "", actionTimeout)
-	a.Mu.Unlock()
+	unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_pick", id, res)
 }
 
@@ -279,9 +279,9 @@ func EgressEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	unlock := lockNet(a)
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	a.Mu.Unlock()
+	unlock()
 	res.Out = hideLines(res.Out, stdin)
 	if in.Password != "" {
 		res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
@@ -332,9 +332,9 @@ func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	unlock := lockNet(a)
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	a.Mu.Unlock()
+	unlock()
 	res.Out = hideLines(res.Out, stdin)
 	a.Record(w, ss, a.ClientIP(r), "egress_server_"+in.Op, id, res)
 }
@@ -361,9 +361,9 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	unlock := lockNet(a)
 	res := a.RunLabTimeout([]string{"egress", act, id}, "", actionTimeout)
-	a.Mu.Unlock()
+	unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_"+act, id, res)
 }
 

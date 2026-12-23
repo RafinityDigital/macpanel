@@ -148,6 +148,26 @@ def test_zshrc_block_moves_shim_to_front_even_if_already_in_path(env):
     del inner
 
 
+def test_shim_follows_the_series_the_php_formula_holds(env):
+    """Homebrew memindahkan formula `php` ke seri baru; `8.5` tidak boleh diam-diam menjalankan 8.6, dan 8.6 harus bisa dipilih."""
+    opt = env.tmp / "opt"
+    keg = env.tmp / "Cellar/php/8.6.0_1"
+    (keg / "bin").mkdir(parents=True)
+    (keg / "bin/php").write_text('#!/bin/sh\necho "PHP 8.6 $@"\n')
+    (keg / "bin/php").chmod(0o755)
+    (opt / "php").rename(opt / "php@8.5")
+    (opt / "php").symlink_to(keg)
+    d = env.tmp / "x"
+    d.mkdir()
+    env.default.parent.mkdir(parents=True, exist_ok=True)
+    for v in ("8.6", "8.5", "8.4"):
+        env.default.write_text(v + "\n")
+        assert env.run(d).stdout.strip() == f"PHP {v}"
+    (opt / "php@8.5/bin/php").unlink()
+    env.default.write_text("8.5\n")
+    assert env.run(d, print_mode=True).stdout.split("\t")[:2] == ["8.6", "bawaan Homebrew"], "8.5 sudah tidak ada: jangan mengaku 8.5"
+
+
 def test_install_replaces_old_style_block(env):
     z = env.home / ".zshrc"
     z.write_text("export A=1\n\n" + pd.BEGIN + '\ncase ":$PATH:" in *":x:"*) ;; *) export PATH="x:$PATH" ;; esac\n' + pd.END + "\n")

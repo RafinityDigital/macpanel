@@ -428,6 +428,22 @@ def snapshot(old, new, files, kind="set"):
     return d, manifest
 
 
+def restore_files(bdir, manifest, skip_missing=False):
+    """Kembalikan berkas dari cadangan. skip_missing: situs atau aplikasi yang sudah Anda hapus sejak cadangan dibuat tidak dihidupkan lagi.
+    Berkas tld yang dulu tidak ada (akhiran bawaan) dihapus: tanpa itu akhiran baru tetap berlaku di atas konfigurasi lama."""
+    errs = []
+    for ent in manifest["files"]:
+        if skip_missing and ent["label"] in ("site", "extra", "compose") and not os.path.lexists(ent["src"]):
+            continue
+        try:
+            shutil.copy2(bdir / ent["copy"], ent["src"])
+        except OSError as e:
+            errs.append(f"{ent['src']}: {e.strerror or e}")
+    if not any(ent["label"] == "tld" for ent in manifest["files"]):
+        tld_file().unlink(missing_ok=True)
+    return errs
+
+
 def latest_backup():
     base = ROOT / "backup"
     dirs = sorted(base.glob("domain-*/manifest.json")) if base.is_dir() else []
@@ -535,11 +551,9 @@ def apply_set(new, runner, confirm_warn=False):
 
     def undo():
         runner.say("  ! gagal; memulihkan cadangan")
-        for ent in manifest["files"]:
-            try:
-                shutil.copy2(bdir / ent["copy"], ent["src"])
-            except OSError:
-                pass
+        for err in restore_files(bdir, manifest):
+            runner.say("  ! tidak bisa dipulihkan: " + err)
+        old_file().unlink(missing_ok=True)  # plan_set menjamin belum ada sebelum langkah ini
         for p in made_certs:
             for q in p:
                 try:
@@ -655,6 +669,7 @@ def apply_finish(runner):
     bdir, manifest = snapshot(old, new, files, kind="finish")
     runner.say(f"  - cadangan: {bdir}")
     reissue = []
+    dnsmasq_changed = False
     try:
         for p in site_files() + extra_files():
             t = p.read_text(errors="replace")
@@ -669,22 +684,25 @@ def apply_finish(runner):
         if not ok:
             raise DomainError("nginx -t menolak konfigurasi akhir:\n" + out)
         nginx_reload()
+        set_panel_origins([f"https://panel.{new}"])  # bisa menolak: sebelum dnsmasq dan /etc/resolver, yang butuh sudo untuk dikembalikan
         conf = DNSMASQ_CONF.read_text()
         nc = "\n".join(ln for ln in conf.split("\n") if not re.match(rf"^\s*address=/{re.escape(old)}/", ln))
         if nc != conf:
             atomic_write(DNSMASQ_CONF.resolve() if DNSMASQ_CONF.is_symlink() else DNSMASQ_CONF, nc)
+            dnsmasq_changed = True
             restart_dnsmasq(runner)
         r = resolver_state(old)
         if r["exists"] and not r["managed_by_tailscale"]:
             runner.sudo("hapus resolver lama", ["/bin/rm", "-f", str(RESOLVER_DIR / old)], tolerate=True)
-        set_panel_origins([f"https://panel.{new}"])
         old_file().unlink(missing_ok=True)
     except Exception:
-        for ent in manifest["files"]:
+        for err in restore_files(bdir, manifest):
+            runner.say("  ! tidak bisa dipulihkan: " + err)
+        if dnsmasq_changed:
             try:
-                shutil.copy2(bdir / ent["copy"], ent["src"])
-            except OSError:
-                pass
+                restart_dnsmasq(runner)
+            except Exception:  # noqa: BLE001
+                runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
         nginx_reload()
         raise
     warn = []
@@ -713,16 +731,17 @@ def apply_rollback(runner, name=None):
     if manifest.get("kind") != "set":
         raise DomainError("cadangan ini bukan cadangan awal migrasi")
     runner.say(f"  - memulihkan dari {bdir.name}")
-    for ent in manifest["files"]:
-        shutil.copy2(bdir / ent["copy"], ent["src"])
+    errs = restore_files(bdir, manifest, skip_missing=True)
+    if errs:
+        raise DomainError("sebagian berkas tidak bisa dipulihkan; perbaiki lalu ulangi rollback: " + "; ".join(errs[:3]))
     for q in manifest.get("created_certs", []):
         Path(q).unlink(missing_ok=True)
-    old_file().unlink(missing_ok=True)
     ok, out = nginx_test()
     if not ok:
         raise DomainError("nginx -t gagal setelah memulihkan:\n" + out)
     nginx_reload()
     restart_dnsmasq(runner)
+    old_file().unlink(missing_ok=True)  # setelah nginx dan dnsmasq: penanda inilah yang membuat rollback bisa diulang bila gagal di atas
     if manifest.get("created_resolver"):
         runner.sudo("hapus resolver baru", ["/bin/rm", "-f", str(RESOLVER_DIR / manifest["new"])], tolerate=True)
     refresh_proxy_bypass()

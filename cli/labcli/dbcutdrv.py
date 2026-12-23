@@ -157,8 +157,12 @@ class LiveDriver(dbcut.Driver):
         d = sw.new_temp(self.eng, self.dst_ver, rootpw=self._src.rootpw)  # kata sandi root sama dengan sumber
         d.datadir = self.dst_datadir
         self.dst = d
-        sw.init_start(d)
-        self._after_init(d)
+        try:
+            sw.init_start(d)
+            self._after_init(d)
+        except BaseException:  # dbcut.switch belum memegang tujuan ini, jadi tidak akan membuangnya
+            self.discard_dst()
+            raise
         return d
 
     def _after_init(self, d):

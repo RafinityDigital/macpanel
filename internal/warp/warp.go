@@ -34,7 +34,7 @@ func Connect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "warp_connect", "-", a.Mutate([]string{"warp", "connect"}, ""))
+	a.Record(w, ss, a.ClientIP(r), "warp_connect", "-", mutate(a, []string{"warp", "connect"}))
 }
 
 func Disconnect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -42,7 +42,7 @@ func Disconnect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "warp_disconnect", "-", a.Mutate([]string{"warp", "disconnect"}, ""))
+	a.Record(w, ss, a.ClientIP(r), "warp_disconnect", "-", mutate(a, []string{"warp", "disconnect"}))
 }
 
 func SetMode(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -59,7 +59,7 @@ func SetMode(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "warp_mode", in.Mode, a.Mutate([]string{"warp", "mode", in.Mode}, ""))
+	a.Record(w, ss, a.ClientIP(r), "warp_mode", in.Mode, mutate(a, []string{"warp", "mode", in.Mode}))
 }
 
 // SetSysProxy menyalakan/mematikan proxy sistem macOS (berlaku untuk Chrome, Safari, dan aplikasi yang mengikuti pengaturan sistem).

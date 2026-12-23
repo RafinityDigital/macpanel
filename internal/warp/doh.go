@@ -57,8 +57,7 @@ func DohOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		core.WriteError(w, 400, "penyedia tidak dikenal")
 		return
 	}
-	a.Mu.Lock() // satu aksi mutasi pada satu waktu
-	defer a.Mu.Unlock()
+	defer lockNet(a)()
 	runSudo(a, w, r, ss, "doh_on", []string{"doh", "on", "--provider", in.Provider, "--password-stdin"}, in.Password, 420*time.Second)
 	in.Password = ""
 }
@@ -72,8 +71,5 @@ func DohOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
-	res := a.RunLabTimeout([]string{"doh", "off"}, "", 60*time.Second)
-	a.Mu.Unlock()
-	a.Record(w, ss, a.ClientIP(r), "doh_off", "-", res)
+	a.Record(w, ss, a.ClientIP(r), "doh_off", "-", turnOff(a, []string{"doh", "off"}))
 }

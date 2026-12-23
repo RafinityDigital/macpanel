@@ -22,7 +22,7 @@ SHIM_DIR = OPS / "shims"
 DEFAULT_FILE = HOME / ".config/macminiops/php-default"
 ZSHRC = HOME / ".zshrc"
 BEGIN, END = "# >>> macpanel php shims >>>", "# <<< macpanel php shims <<<"
-VER_RE = re.compile(r"^8\.[2-5]$")
+VER_RE = re.compile(r"^(8\.([2-9]|[1-9]\d)|9\.\d{1,2})\Z", re.ASCII)  # sama dengan core.ValidPHP di panel: 8.2 ke atas, tanpa daftar tetap
 
 SHIM = r"""#!/bin/sh
 # Dibangkitkan oleh `lab php shims`. Jangan diedit; perubahan ditimpa.
@@ -33,12 +33,24 @@ PREFIX="${MACPANEL_PHP_PREFIX:-/opt/homebrew/opt}"
 DEFAULT_FILE="${MACPANEL_PHP_DEFAULT_FILE:-$HOME/.config/macminiops/php-default}"
 FORCE="__FORCE__"
 
+# Seri yang dipegang formula `php` (yang terbaru), dibaca dari nama folder Cellar-nya: /opt/homebrew/opt/php -> .../php/8.6.0
+latest() {
+  k=$(cd -P "$PREFIX/php" 2>/dev/null && pwd) || return 1
+  k=${k##*/}
+  case "$k" in [0-9]*.*.*) printf '%s' "${k%.*}" ;; *) printf '8.5' ;; esac
+}
+
 bin_of() {
   case "$1" in
-    8.5) p="$PREFIX/php/bin/php" ;;
-    8.[2-4]) p="$PREFIX/php@$1/bin/php" ;;
+    [0-7].*|8.[01]) return 1 ;;
+    [0-9].[0-9]|[0-9].[0-9][0-9]) ;;
     *) return 1 ;;
   esac
+  p="$PREFIX/php@$1/bin/php"
+  if [ ! -x "$p" ]; then
+    [ "$(latest)" = "$1" ] || return 1
+    p="$PREFIX/php/bin/php"
+  fi
   [ -x "$p" ] && printf '%s' "$p"
 }
 
@@ -63,8 +75,9 @@ pick() {
   fi
   v=$(head -n 1 "$DEFAULT_FILE" 2>/dev/null | tr -d ' \r\t')
   if b=$(bin_of "$v"); then printf '%s\tdefault global\t%s\n' "$v" "$b"; return 0; fi
-  b=$(bin_of 8.5) || b=/opt/homebrew/bin/php
-  printf '%s\tbawaan Homebrew\t%s\n' "8.5" "$b"
+  v=8.5
+  b=$(bin_of 8.5) || { b=/opt/homebrew/bin/php; v=$(latest) || v=8.5; }
+  printf '%s\tbawaan Homebrew\t%s\n' "$v" "$b"
 }
 
 if [ -n "$FORCE" ]; then
@@ -241,6 +254,8 @@ def php_default(a):
         return
     if a.version:
         set_default(a.version)
+        if installed_shims():
+            write_shims()  # shim lama bisa belum mengenal seri ini
         print(f"OK: PHP CLI default = {a.version}" + ("" if installed_shims() else " (jalankan: lab php shims)"))
     else:
         print(read_default() or "(belum diatur)")

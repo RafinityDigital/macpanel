@@ -210,7 +210,7 @@ func send(cl *http.Client, allow bool, c config, title, body, level string) erro
 	req.Header.Set("User-Agent", "macpanel")
 	resp, err := cl.Do(req)
 	if err != nil {
-		return errors.New(scrub("gagal terhubung ke server notifikasi: "+err.Error(), c.Topic))
+		return errors.New("gagal terhubung ke server notifikasi: " + scrub(err.Error(), c.Topic))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))

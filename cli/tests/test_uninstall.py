@@ -793,3 +793,16 @@ def test_docker_tools_optional_not_in_default_level3(tmp_path):
     assert "brew uninstall nginx" in default and not any(f"brew uninstall {f}" in default for f in ("colima", "docker", "lima", "docker-compose"))
     withd = " ".join(s["desc"] for s in U.build_plan(env, 3, str(tmp_path / "o"), with_docker=True))
     assert all(f"brew uninstall {f}" in withd for f in ("colima", "docker", "lima", "docker-compose"))
+
+
+def test_final_backup_cannot_be_inside_what_is_deleted_even_through_a_link(tmp_path):
+    """Pemeriksaan lama membandingkan teks path: tautan (atau huruf besar/kecil di APFS) ke ~/MacPanel lolos, lalu backup ikut terhapus."""
+    env = make_env(tmp_path)
+    (tmp_path / "disk").symlink_to(env.mp / "backup")
+    bad = [tmp_path / "disk/akhir", env.brew / "var/mysql/akhir", env.home / ".cache/macpanel/akhir"]
+    if (env.home / "macpanel").exists():  # disk tidak membedakan huruf besar/kecil
+        bad.append(env.home / "macpanel/akhir")
+    for d in bad:
+        with pytest.raises(U.UninstallError, match="backup-dir"):
+            U.build_plan(env, 3, backup_dir=str(d))
+    assert U.build_plan(env, 3, backup_dir=str(tmp_path / "aman"))

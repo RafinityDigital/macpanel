@@ -466,7 +466,7 @@ def whitelist_remove(id_, path=None):
 
 def _hid(i):
     """Id yang dicatat di riwayat: hanya bentuk id sah. Masukan ngawur (jalur, `..`) tidak pernah disimpan."""
-    ok = isinstance(i, str) and re.fullmatch(r"(?:(?:bk|cx|lc|xc|in):)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}", i) and ".." not in i
+    ok = isinstance(i, str) and re.fullmatch(r"(?:(?:bk|cx|lc|xc|in|pg|la|op|ap):)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}", i) and ".." not in i
     return i if ok else "(id tidak sah)"
 
 
