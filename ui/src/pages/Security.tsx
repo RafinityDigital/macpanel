@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { Lock } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
 import LoginHistoryCard from "../features/security/LoginHistoryCard";
 import PanelAccessCard from "../features/security/PanelAccessCard";
 import SessionsCard, { Where } from "../features/security/SessionsCard";
 import TrustedDevicesCard from "../features/security/TrustedDevicesCard";
 import { uaText, type NewLoginRow } from "../features/security/model";
-import { Alert, Card, PageHead, useLoad } from "../ui";
+import { Alert, Card, EmptyState, PageHead, State, useLoad } from "../ui";
+import { useExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 
 export default function Security() {
@@ -19,7 +21,7 @@ export default function Security() {
         <SessionsCard />
         <LoginHistoryCard />
         <TrustedDevicesCard />
-        {admin && <PanelAccessCard />}
+        {admin ? <PanelAccessCard /> : <Card title={t("sec.pa.title")}><EmptyState kind="off" compact icon={Lock} title={t("sec.pa.adminOnly")} /></Card>}
       </div>
     </>
   );
@@ -30,15 +32,27 @@ function NewLogins() {
   const t = useT();
   const q = useLoad(() => get<{ rows: NewLoginRow[] }>("/api/security/new-logins"));
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  useExpire(err, () => setErr(""));
   const rows = q.data?.rows ?? [];
+  // Tidak terbaca bukan berarti tidak ada login baru.
+  if (!q.data && q.error)
+    return (
+      <Card title={t("sec.new.title")}>
+        <State loading={false} error={q.error} onRetry={q.reload}>{null}</State>
+      </Card>
+    );
   if (rows.length === 0) return null;
   const ack = async (id: number) => {
     setErr("");
+    setBusy(true);
     try {
       await post("/api/security/new-logins/ack", { id });
       await q.reload();
     } catch (e) {
       setErr(errText(e));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -53,7 +67,7 @@ function NewLogins() {
                 <span>{r.browser || r.os ? t("sec.new.row", { user: r.user, time: fmtTime(r.at), ua: uaText(r.browser, r.os) }) : t("sec.new.rowNoUa", { user: r.user, time: fmtTime(r.at) })}</span>
                 <Where device={r.device} ip={r.ip} />
               </span>
-              <button type="button" className="btn btn-sm" onClick={() => void ack(r.id)}>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void ack(r.id)}>
                 {t("sec.new.ack")}
                 <span className="sr"> {r.user} {r.ip}</span>
               </button>

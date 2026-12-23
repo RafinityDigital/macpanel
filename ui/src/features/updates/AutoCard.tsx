@@ -2,6 +2,7 @@ import { useState } from "react";
 import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Field, State } from "../../ui";
+import { useExpire } from "../ui/useExpire";
 import { DAYS, groupSkipped, runText, type AutoItem, type AutoRun, type AutoStatus } from "./auto";
 
 interface Props {
@@ -18,6 +19,7 @@ export default function AutoCard({ data: s, error, loading, reload }: Props) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const [edit, setEdit] = useState(false);
   const act = async (path: "/api/updates/auto" | "/api/updates/auto/ack", body: unknown) => {
     setBusy(true);

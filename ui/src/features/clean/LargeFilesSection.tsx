@@ -6,6 +6,7 @@ import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { Alert, EmptyState, State, useLoad } from "../../ui";
 import { Fold } from "../ui/Fold";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { ageLabel, isMasked, parseLarge, scanAge } from "./model";
 
@@ -23,6 +24,8 @@ export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  useExpire(err, () => setErr(""));
+  useExpire(note, () => setNote(""), OK_MS);
   const lv = useListView(data?.rows ?? [], (r) => r.path, LARGE_PAGE);
   const now = Math.floor(Date.now() / 1000);
 

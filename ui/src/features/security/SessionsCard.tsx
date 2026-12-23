@@ -4,6 +4,7 @@ import { errText, fmtTime, get, post } from "../../api";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { uaText, type SessionRow } from "./model";
 
 interface Resp {
@@ -27,6 +28,7 @@ export default function SessionsCard() {
   const q = useLoad(() => get<Resp>("/api/me/sessions"));
   const [ask, setAsk] = useState<SessionRow | "others" | null>(null);
   const [msg, setMsg] = useState("");
+  useExpire(msg, () => setMsg(""), OK_MS);
   const list = q.data?.sessions ?? [];
   const others = list.filter((s) => !s.current).length;
   const now = Math.floor(Date.now() / 1000);
@@ -43,7 +45,7 @@ export default function SessionsCard() {
         <p className="small muted">{t("sec.sess.help", { idle: q.data?.idle_minutes ?? 30 })}</p>
         {msg && <Alert tone="ok">{msg}</Alert>}
         {q.data?.tailnet_error && <p className="small muted">{t("sec.tailnetUnknown")}</p>}
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} empty={!q.loading && list.length === 0} emptyState={{ kind: "ok", compact: true, icon: MonitorSmartphone, title: t("sec.sess.none"), desc: t("empty.sess.d") }}>
+        <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload} empty={!!q.data && list.length === 0} emptyState={{ kind: "ok", compact: true, icon: MonitorSmartphone, title: t("sec.sess.none"), desc: t("empty.sess.d") }}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack sec-tbl">
               <caption className="sr">{t("sec.sess.title")}</caption>

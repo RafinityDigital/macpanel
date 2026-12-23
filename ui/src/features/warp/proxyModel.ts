@@ -46,7 +46,8 @@ export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState
   if (!isReady(s, w)) return "live";
   if (sameIp(s)) return "exposed";
   if (s.id !== v.chosen?.id) return "ready";
-  return v.on ? "used" : "chosen";
+  // Menyala tetapi terjeda, ditahan, atau tidak menjawab: Status mengatakan itu, jadi barisnya tidak boleh mengaku sedang dipakai.
+  return v.exit === "via" ? "used" : "chosen";
 }
 
 /** Proxy masih lewat koneksi ini, jadi menghapusnya harus didahului mematikan proxy. Sama dengan penolakan di lab. */
@@ -71,6 +72,9 @@ export function knownIp(v: ProxyView, ip: IpCheck | null): { ip: string; at: num
   if (ip && ip.source === v.chosen.id && ip.proxy.ip && (!last || ip.at >= last.at)) return { ip: ip.proxy.ip, at: ip.at };
   return last;
 }
+
+/** Ukuran IP yang lebih tua dari ini tidak lagi ditulis sebagai IP sekarang; jaringannya bisa sudah berganti. */
+export const freshIp = (at: number, now: number) => now - at < 15 * 60;
 
 /** Aplikasi Docker yang sakelarnya masih menyala dari kartu lama. */
 export const appsStillOn = (apps: AppProxy[] | undefined) => (apps ?? []).filter((a) => a.uses_warp);

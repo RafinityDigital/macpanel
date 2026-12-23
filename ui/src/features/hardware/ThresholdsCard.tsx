@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { useT } from "../../i18n";
+import { currentLang, useT } from "../../i18n";
 import { Alert, Card, Field, State, useLoad } from "../../ui";
+import { useNoteExpire } from "../ui/useExpire";
 import { changed, isDefault, parseNum, THR_FIELDS, thrError, type Thr } from "./thresholds";
 
 // Ikon SlidersHorizontal: kartu ini tentang ambang yang digeser, jadi relevan dengan isinya.
@@ -19,14 +20,15 @@ type Note = { tone: "ok" | "bad"; text: string } | null;
 export default function ThresholdsCard() {
   const t = useT();
   const q = useLoad(() => get<Resp>("/api/hw/thresholds"));
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  // Hanya kolom yang disentuh; sisanya dibaca dari server, jadi Muat ulang tidak menimpa yang sedang diketik.
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const r = q.data;
 
-  useEffect(() => {
-    if (r) setDraft(Object.fromEntries(THR_FIELDS.map((f) => [f.key, String(r.thresholds[f.key]).replace(".", ",")])));
-  }, [r]);
+  useNoteExpire(note, () => setNote(null));
+  const num = (v: number) => (currentLang() === "id" ? String(v).replace(".", ",") : String(v));
+  const draft: Record<string, string> = r ? Object.fromEntries(THR_FIELDS.map((f) => [f.key, edits[f.key] ?? num(r.thresholds[f.key])])) : {};
 
   const parsed = r ? (Object.fromEntries(THR_FIELDS.map((f) => [f.key, parseNum(draft[f.key] ?? "")])) as unknown as Thr) : null;
   const err = parsed ? thrError(parsed) : "";
@@ -39,6 +41,7 @@ export default function ThresholdsCard() {
     try {
       await post("/api/hw/thresholds", body);
       await q.reload();
+      setEdits({});
       setNote({ tone: "ok", text: done });
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
@@ -49,7 +52,7 @@ export default function ThresholdsCard() {
 
   return (
     <Card title={<><SlidersHorizontal size={18} className="icon" aria-hidden="true" /> {t("system.thr.title")}</>}>
-      <State loading={q.loading && !r} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !r} error={q.error} stale={!!r} onRetry={q.reload}>
         {r && parsed && (
           <div className="stack">
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
@@ -64,9 +67,9 @@ export default function ThresholdsCard() {
               }}
             >
               {THR_FIELDS.map((f) => (
-                <Field key={f.key} label={t("system.thr.fieldLabel", { label: f.label, unit: f.unit })} hint={t("system.thr.default", { v: r.defaults[f.key], unit: f.unit })}>
+                <Field key={f.key} label={t("system.thr.fieldLabel", { label: f.label, unit: f.unit })} hint={t("system.thr.default", { v: num(r.defaults[f.key]), unit: f.unit })}>
                   {(id, dd) => (
-                    <input id={id} aria-describedby={dd} placeholder={String(r.defaults[f.key])} inputMode="decimal" value={draft[f.key] ?? ""} disabled={!r.can_edit || busy} aria-invalid={!!err && !Number.isFinite(parsed[f.key])} onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })} />
+                    <input id={id} aria-describedby={dd} placeholder={num(r.defaults[f.key])} inputMode="decimal" value={draft[f.key] ?? ""} disabled={!r.can_edit || busy} aria-invalid={!!err && !Number.isFinite(parsed[f.key])} onChange={(e) => setEdits((c) => ({ ...c, [f.key]: e.target.value }))} />
                   )}
                 </Field>
               ))}

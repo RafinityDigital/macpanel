@@ -981,6 +981,8 @@ const system: Record<string, string> = {
   "system.proc.stopTitle": "Stop {name} ({pid})",
   "system.proc.stopVerb": "Stop process",
   "system.proc.stopBody": "The process is asked to stop (SIGTERM). Unsaved work in that process may be lost.",
+  "system.proc.done": "{name} has stopped.",
+  "system.proc.slow": "{name} was asked to stop but is still running. Wait a moment, then press Reload.",
   "system.proc.sent": "Command sent.",
   "system.disk.title": "Disk usage per folder",
   "system.disk.d1": "{free} free of {total}.",

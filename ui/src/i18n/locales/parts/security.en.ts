@@ -1,6 +1,7 @@
 // Security area (Security page). Keys: sec.<name>.
 const en: Record<string, string> = {
   "sec.desc": "Who is signed in to your account, sign-in history, and the devices allowed to open the panel.",
+  "sec.ua.unknown": "unknown device",
   "sec.ua.both": "{browser} on {os}",
   "sec.thisDevice": "This device",
   "sec.stepupNote": "The panel asks for your password again if you have not confirmed it in the last 15 minutes. This action is recorded in Activity.",
@@ -61,6 +62,9 @@ const en: Record<string, string> = {
   "sec.link.open": "Open Security",
 
   "sec.pa.title": "Devices allowed to open the panel",
+  "sec.pa.adminOnly": "Only an admin can change who may open the panel.",
+  "sec.pa.search": "Search devices",
+  "sec.pa.searchHint": "Name, system, or IP",
   "sec.pa.help": "Only checked devices can open {host}; other devices on the tailnet get a 403 page. Changes are tested with nginx -t before they apply.",
   "sec.pa.on": "On",
   "sec.pa.off": "Not enabled",

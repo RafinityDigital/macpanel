@@ -71,6 +71,13 @@ export function uaText(browser: string, os: string): string {
   return browser || os || "-";
 }
 
+/** Label perangkat tepercaya dibuat server dalam bahasa Indonesia ("Chrome di macOS", internal/auth/devices.go DeviceLabel). */
+export function deviceLabel(raw: string): string {
+  const m = /^(.+) di (.+)$/.exec(raw);
+  if (!m) return raw;
+  return uaText(m[1], m[2] === "perangkat tidak dikenal" ? t("sec.ua.unknown") : m[2]);
+}
+
 /** Filter riwayat login (id dikirim ke server sebagai ?result=). */
 export const LOGIN_FILTERS = ["all", "ok", "fail", "locked", "logout"] as const;
 export type LoginFilter = (typeof LOGIN_FILTERS)[number];

@@ -4,6 +4,7 @@ import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
+import { useNoteExpire } from "../ui/useExpire";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
 // Ikon: ShieldBan = port diblokir, BrickWallShield = helper firewall, Check = pertahankan perubahan.
@@ -21,6 +22,7 @@ export default function BlockedPortsCard({ q }: Props) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const [del, setDel] = useState<number | null>(null);
   const [uninst, setUninst] = useState(false);
   const ready = !!fw && helperReady(fw);
@@ -169,6 +171,7 @@ export function PendingChange({ until, reload }: { until: number | null; reload:
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const box = useRef<HTMLDivElement>(null);
   const waiting = until !== null;
   useEffect(() => {

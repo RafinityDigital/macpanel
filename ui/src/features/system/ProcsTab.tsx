@@ -5,6 +5,7 @@ import { useT } from "../../i18n";
 import { fmtMem } from "../../lib";
 import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { useNoteExpire } from "../ui/useExpire";
 import { ageText, cpuText, procDetail, sortProcs, type Proc, type ProcSort } from "./procs";
 
 // Ikon: Cpu = proses, Square = hentikan (sama dengan Docker dan Proxy).
@@ -17,6 +18,7 @@ export default function ProcsTab() {
   const [by, setBy] = useState<ProcSort>("cpu");
   const [kill, setKill] = useState<Proc | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const rows = useMemo(() => sortProcs(q.data?.procs ?? EMPTY, by), [q.data, by]);
   const lv = useListView(rows, (p) => `${p.name} ${procDetail(p)}`, 10, [{ id: "stoppable", label: t("system.proc.stoppable"), test: (p) => p.killable }]);
   const stoppable = lv.facets.find((f) => f.id === "stoppable")?.count ?? 0;
@@ -93,7 +95,7 @@ export default function ProcsTab() {
           body={<><p><strong>{kill.name}</strong> <span className="small muted">{procDetail(kill)}</span></p><p>{t("system.proc.stopBody")}</p></>}
           onConfirm={async () => {
             const r = await post<{ job?: number; output?: string }>("/api/sys/kill", { pid: kill.pid });
-            setNote({ tone: "ok", text: r.output ?? t("system.proc.sent") });
+            setNote({ tone: "ok", text: !r.output ? t("system.proc.sent") : t(/^OK:/m.test(r.output) ? "system.proc.done" : "system.proc.slow", { name: kill.name }) });
             setTimeout(q.reload, 800);
           }}
           onClose={() => setKill(null)}

@@ -33,7 +33,7 @@ vi.mock("../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => `t${n}`,
 }));
-vi.mock("../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { status: string; output: string }) => void) => { jobCb = cb; } }));
+vi.mock("../jobs", async (orig) => ({ ...(await orig<typeof import("../jobs")>()), trackJob: (_i: number, _l: string, cb: (j: { status: string; output: string }) => void) => { jobCb = cb; } }));
 
 import Backups from "./Backups";
 

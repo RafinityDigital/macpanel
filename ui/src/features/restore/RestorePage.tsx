@@ -165,16 +165,16 @@ export default function RestorePage() {
             </fieldset>
             {rows.length > FIRST && !all && <div><button className="btn" onClick={() => setAll(true)}>{t("rst.showAll", { n: rows.length })}</button></div>}
             {row && usable(row) && (
-              <>
+              <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && !checking) void check(); }}>
                 <Field label={t("rst.key")} hint={row.secrets ? t("rst.keyHint") : t("rst.keyOff")}>
                   {(id, dd) => <input id={id} aria-describedby={dd} type="password" className="mono" placeholder="AGE-SECRET-KEY-1..." autoComplete="off" spellCheck={false} disabled={!row.secrets || busy || checking} value={key} onChange={(e) => setKey(e.target.value)} />}
                 </Field>
                 <div>
-                  <button className={plan ? "btn" : "btn btn-primary"} disabled={busy || checking} onClick={check}>
+                  <button className={plan ? "btn" : "btn btn-primary"} disabled={busy || checking}>
                     {checking ? t("rst.checking") : plan ? t("rst.checkAgain") : t("rst.check")}
                   </button>
                 </div>
-              </>
+              </form>
             )}
           </div>
         </State>

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errText, get } from "../../api";
 import type { GetPath } from "../../api.gen";
-import { appendPage, emptyCursor, pagePath, type CursorPage, type CursorState } from "./paging";
+import { useRefreshable } from "../../refresh";
+import { appendPage, emptyCursor, pagePath, refreshHead, type CursorPage, type CursorState } from "./paging";
 
 /**
  * Daftar berhalaman dari server (cursor). Pencarian dikirim ke server (`q`) setelah jeda 300 ms.
@@ -40,6 +41,18 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
     void first();
   }, [first]);
 
+  /** Polling: status baris yang sudah tampil ikut bergerak, tetapi daftar yang sudah dimuat lebih banyak tidak kembali ke halaman pertama. */
+  const refresh = useCallback(async () => {
+    const my = gen.current;
+    try {
+      const pg = await get<CursorPage<T>>(pagePath(base, { limit, q: applied }));
+      if (my === gen.current) setSt((cur) => refreshHead(cur, pg));
+    } catch {
+      /* jaringan putus sebentar: putaran berikutnya mencoba lagi */
+    }
+  }, [base, limit, applied]);
+  useRefreshable(first);
+
   const more = useCallback(async () => {
     if (!st.next || loadingMore) return;
     const my = gen.current;
@@ -56,5 +69,5 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
     }
   }, [base, limit, applied, st.next, loadingMore]);
 
-  return { q, setQ, searching: applied !== "", rows: st.rows, total: st.total, hasMore: st.next > 0, loading, loadingMore, error, reload: first, more };
+  return { q, setQ, searching: applied !== "", rows: st.rows, total: st.total, hasMore: st.next > 0, loading, loadingMore, error, reload: first, refresh, more };
 }

@@ -3,6 +3,7 @@ import { Check, Copy, Download } from "lucide-react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
+import { useExpire } from "../ui/useExpire";
 import { phase, type WarpStatus } from "./model";
 import { useAct, type Note } from "./useAct";
 
@@ -13,6 +14,7 @@ export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: s
   const t = useT();
   const [mode, setMode] = useState("proxy");
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
+  useExpire(copied, () => setCopied(""), 2000);
   const ph = phase(w);
   useEffect(() => {
     setMode(w.safe_modes.includes(w.mode) ? w.mode : "proxy");

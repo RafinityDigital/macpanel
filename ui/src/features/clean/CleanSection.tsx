@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { Fold } from "../ui/Fold";
+import { useExpire } from "../ui/useExpire";
 import UsageRows from "../volumes/UsageRows";
 import { AppsSection } from "./AppsSection";
 import { CleanHistory } from "./CleanHistory";
@@ -33,6 +34,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const [working, setWorking] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
+  useExpire(err, () => setErr(""));
   const [review, setReview] = useState<{ ids: string[]; preview: RunResult } | null>(null);
   const [ack, setAck] = useState(false);
   const [careful, setCareful] = useState<ScanRow | null>(null);

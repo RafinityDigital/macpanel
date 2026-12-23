@@ -1,13 +1,59 @@
-import { get, post } from "../../api";
+import { useSyncExternalStore } from "react";
+import { errText, get, post } from "../../api";
 import type { TunStatus } from "./tunModel";
 
 /** Jeda antar pemeriksaan; objek supaya tes bisa menolkannya. */
 export const pace = { ms: 4000, times: 3 };
 
-/** Nyalakan Semua aplikasi sampai tetap menyala. Layanan di Mac selalu mulai dengan percobaan yang mati sendiri; yang mengonfirmasinya adalah
+// Pemeriksaan tetap jalan walau pengguna pindah halaman di panel, jadi keadaannya disimpan di sini, bukan di komponen.
+let running: Promise<void> | null = null;
+let missed = "";
+let watchers = 0;
+const subs = new Set<() => void>();
+const emit = () => subs.forEach((f) => f());
+
+/** Sedang menyalakan dan memeriksa, dari halaman mana pun dimulainya. */
+export const useTurningOn = () =>
+  useSyncExternalStore(
+    (f) => {
+      subs.add(f);
+      return () => subs.delete(f);
+    },
+    () => running !== null,
+  );
+
+/** Dipasang kartu Status: ikut menunggu pemeriksaan yang masih berjalan, atau menyampaikan kegagalan yang terjadi saat halamannya ditinggalkan. */
+export function watchTurnOn(onRunning: (p: Promise<void>) => void, onMissed: (text: string) => void): () => void {
+  watchers++;
+  if (running) onRunning(running);
+  else if (missed) onMissed(missed);
+  missed = "";
+  return () => {
+    watchers--;
+  };
+}
+
+/** Nyalakan Semua aplikasi sampai tetap menyala. Panggilan kedua selama masih berjalan ikut menunggu yang pertama. */
+export function turnOnAll(notAnswering: string): Promise<void> {
+  if (running) return running;
+  missed = "";
+  running = check(notAnswering)
+    .catch((e) => {
+      if (!watchers) missed = errText(e);
+      throw e;
+    })
+    .finally(() => {
+      running = null;
+      emit();
+    });
+  emit();
+  return running;
+}
+
+/** Layanan di Mac selalu mulai dengan percobaan yang mati sendiri; yang mengonfirmasinya adalah
  *  browser ini, sesudah beberapa kali berhasil membaca panel LEWAT jaringan yang baru. Bila panel tidak terjangkau lagi, tidak ada yang
  *  mengonfirmasi, dan jaringan kembali sendiri. */
-export async function turnOnAll(notAnswering: string) {
+async function check(notAnswering: string) {
   await post("/api/tun/trial", {});
   // Satu dua bacaan yang gagal wajar tepat sesudah jaringan berpindah; yang dihitung hanya yang berhasil.
   for (let seen = 0, tries = 0; seen < pace.times; tries++) {

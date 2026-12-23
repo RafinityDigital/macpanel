@@ -6,6 +6,7 @@ import { errMsg } from "../../serverText";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "../../ui";
 import BlockDialog from "../firewall/BlockDialog";
 import type { FwStatus } from "../firewall/model";
+import { useNoteExpire } from "../ui/useExpire";
 import { blockOff, blockable, displayName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak (bentuknya berbeda, jadi tidak hanya bergantung pada warna). ShieldBan = blokir.
@@ -28,6 +29,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
   const [ask, setAsk] = useState<ExItem | null>(null);
   const [block, setBlock] = useState<ExItem | null>(null);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const [busy, setBusy] = useState("");
   const noteRef = useRef<HTMLDivElement>(null);
   const v = q.data;

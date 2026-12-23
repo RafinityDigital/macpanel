@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyBlock, changed, initialPick, resultLabel, resultTone, selectedIPs, uaText, type PanelAccess, type TailDevice } from "./model";
+import { setLang } from "../../i18n";
+import { applyBlock, changed, deviceLabel, initialPick, resultLabel, resultTone, selectedIPs, uaText, type PanelAccess, type TailDevice } from "./model";
 
 const dev = (o: Partial<TailDevice>): TailDevice => ({ name: "x", dns: "", os: "", ips: ["100.64.0.9"], online: true, self: false, allowed: false, partial: false, client: false, ...o });
 const mini = dev({ name: "mini", ips: ["100.64.0.10", "fd7a:115c:a1e0::a"], self: true, allowed: true });
@@ -13,6 +14,13 @@ describe("halaman Keamanan: logika", () => {
     expect(uaText("Chrome", "")).toBe("Chrome");
     expect(uaText("", "iOS")).toBe("iOS");
     expect(uaText("Safari", "macOS")).toMatch(/Safari (di|on) macOS/);
+  });
+  it("label perangkat tepercaya dari server ikut bahasa panel", () => {
+    setLang("en");
+    expect(deviceLabel("Chrome di macOS")).toBe("Chrome on macOS");
+    expect(deviceLabel("Browser di perangkat tidak dikenal")).toBe("Browser on unknown device");
+    setLang("id");
+    expect(deviceLabel("Chrome di macOS")).toBe("Chrome di macOS");
   });
   it("hasil login: label dan warna", () => {
     expect(resultTone("ok")).toBe("ok");

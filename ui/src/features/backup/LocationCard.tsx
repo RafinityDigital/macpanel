@@ -4,6 +4,7 @@ import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
 import { Alert, Card, Chip, Modal, State, usePoll } from "../../ui";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { type BackupLoc, fsLabel, INTERNAL, type LocsResponse, locLabel, pickable } from "./model";
 
 /** Kartu "Lokasi backup": satu lokasi aktif yang dipilih dari disk yang sedang terbaca (internal atau eksternal). */
@@ -19,6 +20,7 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [done, setDone] = useState("");
+  useExpire(done, () => setDone(""), OK_MS);
   const [forgetId, setForgetId] = useState<string | null>(null);
   const locs = q.data?.locations ?? [];
   const active = locs.find((l) => l.active);
@@ -63,7 +65,7 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
   };
   return (
     <Card title={t("ops.bkl.title")}>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && locs.length === 0} emptyState={{ kind: "off", compact: true, icon: HardDrive, title: t("empty.bkl.t"), desc: t("empty.bkl.d"), action: { label: t("common.reload"), onClick: () => void q.reload() } }} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && locs.length === 0} emptyState={{ kind: "off", compact: true, icon: HardDrive, title: t("empty.bkl.t"), desc: t("empty.bkl.d"), action: { label: t("common.reload"), onClick: () => void q.reload() } }} onRetry={q.reload}>
         <div className="stack">
           <p className="small muted">{t("ops.bkl.intro")}</p>
           {active && (
@@ -74,7 +76,7 @@ export default function LocationCard({ q, legacyOffsite, onChanged }: { q: Retur
             </p>
           )}
           {done && <Alert tone="ok">{done}</Alert>}
-          <fieldset className="loc-list">
+          <fieldset className="loc-list bk-locs">
             <legend className="sr">{t("ops.bkl.legend")}</legend>
             {locs.map((l) => {
               const p = pickable(l);

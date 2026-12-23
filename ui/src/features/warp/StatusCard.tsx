@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Laptop } from "lucide-react";
 import { fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
@@ -7,27 +7,31 @@ import { Alert, Card, Chip } from "../../ui";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
 import Coverage, { AllAppsMore, warpBlocks } from "./Coverage";
 import { sameIp, type EgressStatus } from "./egressModel";
-import { knownIp, proxyView, sourceName, type Cover } from "./proxyModel";
+import { freshIp, knownIp, proxyView, sourceName, type Cover } from "./proxyModel";
 import { lastWord, needsSetup, problem, type TunStatus } from "./tunModel";
 import { turnOff } from "./turnOff";
-import { turnOnAll } from "./turnOnAll";
+import { turnOnAll, useTurningOn, watchTurnOn } from "./turnOnAll";
 import { useAct } from "./useAct";
 
 // Ikon: Laptop = lalu lintas Mac ini.
 
 export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; tunFailed?: boolean; reload: () => Promise<unknown> }) {
   const t = useT();
-  const { busy, note, setNote, act } = useAct(reload);
-  const [ip, setIp] = useState<IpCheck | null>(null);
+  const { busy: own, note, setNote, act } = useAct(reload);
+  const turning = useTurningOn();
+  const busy = own || (turning ? "trial" : "");
+  // Hasil cek hanya berlaku untuk cakupan saat diukur: selama Semua aplikasi menyala, jalur tanpa proxy memang tidak terukur.
+  const [measured, setMeasured] = useState<{ ip: IpCheck; all: boolean } | null>(null);
   const [want, setWant] = useState<Cover | null>(null);
   const v = proxyView(w, e, tun);
   const all = v.cover === "all";
+  const now = Date.now() / 1000;
+  const ip = measured && measured.all === all && freshIp(measured.ip.at, now) ? measured.ip : null;
   /** Pilihan di layar: yang baru ditekan, selain itu yang sedang berlaku. */
   const sel: Cover = want ?? v.cover ?? (lastWord(tun) ? "all" : "system");
   const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w));
   const sp = w.sysproxy;
   const name = v.chosen ? sourceName(v.chosen) : t("proxy.noConnection");
-  const now = Date.now() / 1000;
   const back = recentOutage(sp, now);
   const foreign = foreignServices(w);
   const known = knownIp(v, ip);
@@ -42,6 +46,11 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
     else await reload().catch(() => undefined);
     return done;
   };
+  useEffect(() => {
+    const off = watchTurnOn((p) => void run("trial", () => p, t("proxy.all.kept")), (text) => setNote({ tone: "bad", text }));
+    return off;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const toggle = () =>
     v.on ? run("sys", () => turnOff(w, tun), t("warp.sys.turnedOff"))
     : sel === "all" ? run("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))
@@ -60,7 +69,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   const why = all && tun ? problem(tun) : "";
   const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : `proxy.exit.${v.exit}`;
   const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
-  const check = () => act("ip", async () => setIp(await post<IpCheck>("/api/warp/ip", {})));
+  const check = () => act("ip", async () => setMeasured({ ip: await post<IpCheck>("/api/warp/ip", {}), all }));
 
   return (
     <Card title={<span className="with-icon"><Laptop size={18} aria-hidden="true" /> {t("proxy.status")}</span>}>
@@ -72,7 +81,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
               {t(exitKey, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
             </p>
             {!result && (v.exit === "via" || v.exit === "direct") && (
-              <p className="small muted">{known ? <>{t("proxy.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
+              <p className="small muted">{known && !freshIp(known.at, now) ? t("proxy.ip.old", { ago: fmtAgo(now - known.at) }) : known ? <>{t("proxy.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
             )}
           </div>
           <div className="px-switch">

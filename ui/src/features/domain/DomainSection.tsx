@@ -3,6 +3,7 @@ import { ArrowRight, Check, Copy, Globe, Network, RotateCcw, ShieldCheck, Triang
 import { errText, get, post } from "../../api";
 import { currentTld, useT } from "../../i18n";
 import { Alert, Card, Chip, Field, Modal, State, useLoad, type Tone } from "../../ui";
+import { useNoteExpire } from "../ui/useExpire";
 import { canReview, confirmMatches, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
 
 const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad" };
@@ -56,7 +57,7 @@ function SudoDialog({ title, body, verb, busyText, onSubmit, onClose }: { title:
   };
   return (
     <Modal title={title} onClose={onClose}>
-      <div className="stack">
+      <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void go(); }}>
         <p>{body}</p>
         <Field label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")}>
           {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="current-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
@@ -64,9 +65,9 @@ function SudoDialog({ title, body, verb, busyText, onSubmit, onClose }: { title:
         {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
         <div className="row">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
-          <button type="button" className="btn btn-primary" onClick={go} disabled={busy || pw === ""}>{busy ? busyText : verb}</button>
+          <button className="btn btn-primary" disabled={busy || pw === ""}>{busy ? busyText : verb}</button>
         </div>
-      </div>
+      </form>
     </Modal>
   );
 }
@@ -187,7 +188,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
       <div className="stack">
         <StepsBar step={step} />
         {step === 0 && (
-          <>
+          <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (canReview(c, d.tld, risk) && !busy) void review(); }}>
             <div role="radiogroup" aria-label={t("settings.dom.suggested")} className="dom-picks">
               {RECOMMENDED.map((r) => (
                 <button key={r} type="button" role="radio" aria-checked={c.tld === r} className={`dom-pick${c.tld === r ? " on" : ""}`} onClick={() => { setRaw(r); setRisk(false); }}>
@@ -216,9 +217,9 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
             <div className="row">
               <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-              <button type="button" className="btn btn-primary" disabled={!canReview(c, d.tld, risk) || busy} onClick={review}>{busy ? t("state.loading") : t("settings.dom.continue")}</button>
+              <button className="btn btn-primary" disabled={!canReview(c, d.tld, risk) || busy}>{busy ? t("state.loading") : t("settings.dom.continue")}</button>
             </div>
-          </>
+          </form>
         )}
         {step === 1 && plan?.plan && (
           <>
@@ -258,7 +259,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
           </>
         )}
         {step === 2 && (
-          <>
+          <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && pw !== "" && confirmMatches(typed, c.tld)) void apply(); }}>
             <p>{t("settings.dom.confirmIntro", { old: d.tld, new: c.tld })}</p>
             <Field label={t("settings.dom.typeLabel", { tld: c.tld })}>
               {(id) => <input id={id} className="mono" placeholder={c.tld} value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
@@ -269,10 +270,10 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
             <div className="row">
               <button type="button" className="btn" onClick={() => setStep(1)} disabled={busy}>{t("settings.dom.back")}</button>
-              <button type="button" className="btn btn-primary" disabled={busy || pw === "" || !confirmMatches(typed, c.tld)} onClick={apply}>{busy ? t("settings.dom.changing") : t("settings.dom.apply")}</button>
+              <button className="btn btn-primary" disabled={busy || pw === "" || !confirmMatches(typed, c.tld)}>{busy ? t("settings.dom.changing") : t("settings.dom.apply")}</button>
             </div>
             {busy && <p className="small muted" role="status">{t("settings.dom.wait")}</p>}
-          </>
+          </form>
         )}
       </div>
     </Modal>
@@ -284,6 +285,7 @@ export default function DomainSection() {
   const q = useLoad(() => get<DomainStatus>("/api/domain"));
   const [dlg, setDlg] = useState<"" | "change" | "finish" | "rollback">("");
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const d = q.data;
   const phase = d ? phaseOf(d) : "normal";
   const tld = d?.tld ?? currentTld();
@@ -300,7 +302,7 @@ export default function DomainSection() {
 
   return (
     <Card title={t("settings.dom.title")} action={d && phase === "normal" ? <button type="button" className="btn" onClick={() => setDlg("change")}>{t("settings.dom.change")}</button> : undefined}>
-      <State loading={q.loading && !d} error={q.error} onRetry={q.reload} skeleton="rows">
+      <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload} skeleton="rows">
         {d && (
           <div className="stack">
             <p className="small muted">{t("settings.dom.desc")}</p>

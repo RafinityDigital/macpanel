@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, waitFor } from "@testing-library/react";
 
 let accounts: unknown[] = [];
-vi.mock("../api", () => ({ get: async () => ({ accounts }), post: async () => ({}), errText: String, fmtTime: (n: number) => `T${n}` }));
+let role = "admin";
+let gets = 0;
+vi.mock("../api", () => ({ getRole: () => role, get: async () => { gets++; return { accounts }; }, post: async () => ({}), errText: String, fmtTime: (n: number) => `T${n}` }));
 vi.mock("./DbUsers", () => ({ SecretDialog: () => null }));
 import Users from "./Users";
 
@@ -26,5 +28,14 @@ describe("halaman Pengguna: aktivitas akun", () => {
     render(<Users />);
     await waitFor(() => expect(line("ani")).toBeTruthy());
     expect(line("ani")).not.toMatch(/undefined|NaN/);
+  });
+  it("hanya-baca: dijelaskan hanya untuk admin, tanpa permintaan yang pasti ditolak dan tanpa tombol Tambah", () => {
+    role = "viewer";
+    gets = 0;
+    render(<Users />);
+    expect(document.body.textContent).toMatch(/Hanya admin|Only an admin/);
+    expect(document.querySelectorAll("button")).toHaveLength(0);
+    expect(gets).toBe(0);
+    role = "admin";
   });
 });

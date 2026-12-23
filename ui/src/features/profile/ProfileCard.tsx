@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Check, ImageUp, UserRound } from "lucide-react";
 import { errText, post } from "../../api";
 import { Alert, Card, Field } from "../../ui";
+import { useNoteExpire } from "../ui/useExpire";
 import { fileToLogo } from "../appearance/logo";
 import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
@@ -11,10 +12,15 @@ import { Avatar, AVATARS, setMe, useMe } from "./avatar";
 export default function ProfileCard() {
   const me = useMe();
   const t = useT();
-  const [name, setName] = useState(me.display_name);
-  const [avatar, setAvatar] = useState(me.avatar);
+  // null = belum disentuh. Profil bisa tiba sesudah kartu ini tampil (baru saja masuk); salinan awal yang kosong akan terlihat seperti
+  // perubahan dan menghapus nama saat disimpan.
+  const [nameEdit, setName] = useState<string | null>(null);
+  const [avatarEdit, setAvatar] = useState<string | null>(null);
+  const name = nameEdit ?? me.display_name;
+  const avatar = avatarEdit ?? me.avatar;
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const file = useRef<HTMLInputElement>(null);
   const dirty = name.trim() !== me.display_name || avatar !== me.avatar;
   const save = async (e: React.FormEvent) => {
@@ -24,7 +30,8 @@ export default function ProfileCard() {
     try {
       const r = await post<{ display_name: string; avatar: string }>("/api/me/profile", { display_name: name.trim(), avatar });
       setMe(r);
-      setName(r.display_name);
+      setName(null);
+      setAvatar(null);
       setMsg({ tone: "ok", text: t("settings.pc.saved") });
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });

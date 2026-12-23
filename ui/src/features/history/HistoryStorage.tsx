@@ -5,6 +5,7 @@ import { getRole } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
+import { useNoteExpire } from "../ui/useExpire";
 import { MIN_AUDIT_DAYS, MIN_JOBS_DAYS, parseDays, parseHistInfo, type HistInfo } from "./model";
 
 type Pruned = { audit: number; jobs: number };
@@ -19,6 +20,7 @@ export function HistoryStorage() {
   const [now, setNow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const [confirm, setConfirm] = useState(false);
   const viewer = getRole() === "viewer";
 

@@ -6,6 +6,7 @@ import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
 import { Alert, Card, Chip, State, useLoad } from "../../ui";
 import { EmptyState } from "../ui/EmptyState";
+import { useNoteExpire } from "../ui/useExpire";
 import DriveRelease from "./DriveRelease";
 import { driveVolAt, loadDrives, unmountedVols, type Drive, type DriveVol } from "./drives";
 import { KIND_KEY, fullness, usedPct, type Volume } from "./model";
@@ -22,6 +23,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
   const t = useT();
   const dq = useLoad(loadDrives);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [mounting, setMounting] = useState<string | null>(null);
   const [release, setRelease] = useState<{ vol: DriveVol; drive: Drive } | null>(null);
   const vols = (q.data?.volumes ?? []).filter((v) => !show || show(v));

@@ -94,6 +94,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
         <State
           loading={loading && !data}
           error={error}
+          stale={!!data}
           empty={!!data && items.length === 0}
           emptyState={{
             kind: "ok",

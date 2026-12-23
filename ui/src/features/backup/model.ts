@@ -30,6 +30,14 @@ export interface LocsResponse {
   locations: BackupLoc[];
 }
 
+/** Alasan satu backup masuk daftar hapus (teks dari `lab backup prune --dry-run`) -> kunci i18n; null = teks tak dikenal, tampil apa adanya. */
+export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.days"; n: number } | null {
+  const keep = /^melebihi (\d+) backup terakhir$/.exec(raw);
+  if (keep) return { key: "ops.bc.r.keep", n: Number(keep[1]) };
+  const days = /^lebih tua dari (\d+) hari$/.exec(raw);
+  return days ? { key: "ops.bc.r.days", n: Number(days[1]) } : null;
+}
+
 export type Pick = "ok" | "unmounted" | "readonly" | "unsupported";
 
 /** Bisa dipilih? Disk yang dicabut atau tidak bisa ditulis tetap tampil (agar daftar tidak menghilang) tetapi tidak bisa dipilih. */

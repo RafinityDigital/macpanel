@@ -630,6 +630,8 @@ textarea.mono { width: 100%; }
 .pmenu-item:focus-visible { background: var(--raised); } @media (hover: hover) and (pointer: fine) { .pmenu-item:hover { background: var(--raised); } }
 @media (max-width: 760px) { .pmenu-name, .pmenu-chev { display: none; } .pmenu-btn { padding: 4px; min-width: 44px; justify-content: center; } }
 .user-row { gap: var(--s3); } .user-row > div { flex: 1; min-width: 0; }
+.user-manage .btn { white-space: normal; } /* tombol panjang membungkus, dialog tidak melebihi layar 320 px */
+.user-row .profile-name, .tok-item > span { overflow-wrap: anywhere; } /* nama sepanjang batasnya tidak melebarkan halaman di ponsel */
 
 /* Skeleton konsisten: bila tidak berada di dalam kartu/dialog, ia tampil sebagai kartu sendiri, sama seperti isi yang akan datang */
 .sk-wrap { padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); min-height: 160px; }
@@ -1402,5 +1404,5 @@ html { text-size-adjust: 100%; }
 .rst-cmd { overflow-wrap: anywhere; }
 .rst-off { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .rst-off > :first-child { flex: 1 1 260px; margin: 0; min-width: 0; }
-.rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
-.rst-rows .loc-opt.off strong { color: var(--muted); }
+.bk-locs .loc-opt.off, .rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
+.bk-locs .loc-opt.off strong, .rst-rows .loc-opt.off strong { color: var(--muted); }
