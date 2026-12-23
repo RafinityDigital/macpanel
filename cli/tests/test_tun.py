@@ -32,7 +32,9 @@ FAKES = {
   *--socks5-hostname*) cat "$F/conn" ;;
   *40399*) cat "$F/seen" ;;
   *ghcr.io*) while [ "$1" != -o ]; do shift; done; cp "$F/bottle" "$2" ;;
-  *) [ -s "$F/tun" ] && cat "$F/inet" || echo 000 ;;
+  *) n=$(cat "$F/late" 2>/dev/null || echo 0)
+    if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$F/late"; echo 000; exit 7; fi
+    [ -s "$F/tun" ] && cat "$F/inet" || echo 000 ;;
 esac""",
     "route": """shift; op=$1; shift
 up() { [ -s "$F/tun" ] && kill -0 "$(cat "$F/tun")" 2>/dev/null; }
@@ -218,6 +220,24 @@ def test_a_trial_that_cannot_work_changes_nothing(root, why, world):
     root.ask("trial", strict=True)
     root.start().wait("failed", why).ended()
     assert root.clean() and not (root.dir / "run" / "kept").exists()
+
+
+@pytest.mark.macos
+def test_connections_refused_right_after_the_routes_move_do_not_end_the_trial(root):
+    """Regresi 2026-12-23: dua uji pertama ditolak dalam 0,02 detik dan percobaan langsung dinyatakan gagal."""
+    root.put().set(late="3")
+    root.trial()
+    assert "gagal" not in (root.dir / "events.log").read_text()
+    root.wait("off", "timeout").ended()
+    assert root.clean()
+
+
+@pytest.mark.macos
+def test_the_reason_the_internet_test_failed_is_logged(root):
+    root.put().set(late="999")
+    root.ask("trial")
+    root.start().wait("failed", "no_internet").ended()
+    assert "curl 7, HTTP 000" in (root.dir / "events.log").read_text() and root.clean()
 
 
 @pytest.mark.macos

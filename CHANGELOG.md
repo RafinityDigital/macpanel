@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: the "All apps" trial could stop within a second with "the internet does not work through this connection", because it tested the internet once while macOS was still switching routes. It now keeps testing for about 20 seconds and logs why a test failed. Run the setup script again to get this version.
+
 - Fix: encrypted DNS was switched off for good after a restart, because its guard gave up after 3 seconds while the network was still starting. The guard now waits, ignores a network that is down, and when the chain itself fails uses the original DNS only until it recovers. The card shows this as "On, on hold".
 - Fix: on System → Disk space, a box ticked just as the cleanup list appeared could be cleared again.
 - Restore from backup says when the key works, and a backup that is still being written is shown as "In progress" instead of "Incomplete".

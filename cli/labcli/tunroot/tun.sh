@@ -119,7 +119,20 @@ trusted() { # semua yang dijalankan root milik root, tidak bisa ditulis yang lai
 as_nobody() { sudo -n -u nobody "$@"; }
 http() { as_nobody curl -q -s -o /dev/null -w '%{http_code}' "$@" 2>/dev/null; }
 reach() { local u; for u in $URLS; do [ "$(http -m 6 --socks5-hostname "127.0.0.1:$PORT" "$u")" = 204 ] && return 0; done; return 1; }
-through() { local u; for u in $URLS; do [ "$(http -m 8 --noproxy '*' "$u")" = 204 ] && return 0; done; return 1; }
+through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi satu uji yang langsung gagal belum berarti apa-apa
+  local u code rc end=$((SECONDS + 2 * SETTLE))
+  while :; do
+    for u in $URLS; do
+      code=$(http -m 5 --noproxy '*' "$u")
+      rc=$?
+      [ "$code" = 204 ] && return 0
+    done
+    alive && [ $SECONDS -lt $end ] || break
+    sleep 1
+  done
+  log "uji internet gagal: curl $rc, HTTP ${code:-000}"
+  return 1
+}
 
 def4() { netstat -rn -f inet | awk '$1 == "default" && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 def6() { netstat -rn -f inet6 | awk '$1 == "default" && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
@@ -469,6 +482,8 @@ run() {
         rise || finish failed "$WHY"
         fuse_up
         through || finish failed no_internet
+        fuse_down # dihitung lagi dari sini, supaya lamanya pengujian tidak memotong waktu percobaan
+        fuse_up
         to trial
         loop
         ;;
