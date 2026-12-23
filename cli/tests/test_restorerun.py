@@ -377,6 +377,22 @@ def test_a_token_in_a_worker_command_is_not_shown(mac, tmp_path):
 # ---------------------------------------------------------------- daftar backup dan keluaran untuk panel
 
 
+def test_a_backup_still_being_written_is_not_called_broken(tmp_path, monkeypatch):
+    names = ["20261223-180800", "20261223-180145"]
+    rows = [dict(loc="internal", name=n, at=1, size=5, files=["developer.tar.gz"]) for n in names]
+    monkeypatch.setattr(backuploc, "volumes", lambda run=None: [])
+    monkeypatch.setattr(backuploc, "scan_root", lambda x: rows)
+    monkeypatch.setattr(backuploc, "active", lambda: backuploc.INTERNAL)
+    monkeypatch.setattr(backuploc, "load_catalog", lambda: {"items": []})
+    monkeypatch.setattr(P, "ROOT", tmp_path)
+    (tmp_path / "backup/.lock").mkdir(parents=True)
+    pid = tmp_path / "backup/.lock/pid"
+    pid.write_text(str(os.getpid()))
+    assert [(b["making"], b["complete"]) for b in P.listing()["backups"]] == [(True, False), (False, False)]
+    pid.write_text("999999")
+    assert not any(b["making"] for b in P.listing()["backups"])
+
+
 def test_the_list_names_the_disk_that_is_not_connected(monkeypatch):
     ssd = "/Volumes/SSD - Ext"
     monkeypatch.setattr(backuploc, "volumes", lambda run=None: [])

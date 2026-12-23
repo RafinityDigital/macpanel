@@ -14,6 +14,10 @@ describe("dohPhase", () => {
     expect(dohPhase(st({ enabled: true, upstream_ok: false, system_ok: true }))).toBe("broken");
     expect(dohPhase(st({ enabled: true }))).toBe("broken");
   });
+  it("tertahan: penjaga memakai DNS biasa untuk sementara; tidak berlaku bila sudah dimatikan", () => {
+    expect(dohPhase(st({ enabled: true, held: true, upstream_ok: true, system_ok: true }))).toBe("held");
+    expect(dohPhase(st({ enabled: false, held: true }))).toBe("off");
+  });
 });
 
 describe("testVerdict", () => {

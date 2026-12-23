@@ -324,13 +324,53 @@ def test_guard_ok_while_the_chain_answers(env):
     assert D.load_state()["enabled"]
 
 
-def test_guard_restores_dns_when_the_chain_dies(env):
+def guard(env, at, up=(), plain=True):
+    """Satu putaran penjaga pada detik `at`; `up` = rantai menjawab."""
+
+    def probe(host, port, name, timeout=0):
+        ok = bool(up) if host == D.LISTEN_HOST else plain
+        return ["1.2.3.4"] if ok else None
+
+    return D.guard_once(run=env.run, probe=probe, sleep=lambda s: None, now=lambda: at)
+
+
+def test_guard_falls_back_only_after_the_grace_and_comes_back_by_itself(env, capsys):
     on(env)
-    env.up.discard((D.LISTEN_HOST, D.SYSTEM_PORT))
-    slept = []
-    assert D.guard_once(run=env.run, probe=env.probe, sleep=slept.append) == "disabled"
-    assert slept == [3]  # satu kali coba ulang sebelum bertindak
-    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and not D.load_state()["enabled"]
+    assert guard(env, 100) == "waiting" and guard(env, 130) == "waiting"
+    assert env.dns["Wi-Fi"] == [D.LISTEN_HOST]
+    assert guard(env, 100 + D.GRACE) == "held" and guard(env, 200) == "held"
+    st = D.load_state()
+    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and env.dns["Ethernet"] == [] and st["enabled"] and st["held"]
+    assert D.GUARD_LABEL in env.agents and D.LABEL in env.agents, "penjaga harus tetap hidup untuk menyalakannya lagi"
+    assert D.status(run=env.run, probe=env.probe)["held"]
+    assert guard(env, 230, up=True) == "restored"
+    st = D.load_state()
+    assert set(map(tuple, env.dns.values())) == {(D.LISTEN_HOST,)} and "held" not in st and st["services"]["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"]
+    assert "sementara" in capsys.readouterr().out
+
+
+def test_guard_changes_nothing_while_the_network_is_not_ready(env):
+    """Regresi 2026-12-23: sesudah Mac dimulai ulang jaringan belum siap, dan penjaga mematikan DNS terenkripsi untuk seterusnya."""
+    on(env)
+    for at in (0, 15, 60, 600):
+        assert guard(env, at, plain=False) == "offline"
+    assert env.dns["Wi-Fi"] == [D.LISTEN_HOST] and D.load_state()["enabled"]
+    assert guard(env, 615, up=True) == "ok"
+
+
+def test_guard_counts_the_grace_again_after_an_answer(env):
+    on(env)
+    assert guard(env, 100) == "waiting" and guard(env, 115, up=True) == "ok"
+    assert guard(env, 100 + D.GRACE) == "waiting"
+
+
+def test_turning_off_while_held_keeps_the_original_dns(env):
+    on(env)
+    guard(env, 0), guard(env, 1), guard(env, 1 + D.GRACE + 1)
+    D.doh_off(run=env.run)
+    st = D.load_state()
+    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and not st["enabled"] and "held" not in st
+    assert guard(env, 500, up=True) == "idle" and env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"]
 
 
 def test_guard_tolerates_a_blip(env):

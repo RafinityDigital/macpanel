@@ -9,7 +9,7 @@ import { useAct } from "./useAct";
 
 // Ikon: ShieldCheck = perlindungan / menyalakan, ShieldOff = mematikan, FlaskConical = uji pencegatan.
 
-const PHASE_TONE = { off: "mute", on: "ok", broken: "bad" } as const;
+const PHASE_TONE = { off: "mute", on: "ok", broken: "bad", held: "warn" } as const;
 const HASH = "#/sistem/dns/terenkripsi";
 const useDoh = () => usePoll(() => get<DohStatus>("/api/doh"), 15000);
 
@@ -51,7 +51,7 @@ export default function EncryptedDnsCard() {
             <p className="small">{t("doh.short")}</p>
             {!d.enabled && !d.installed && <p className="small muted">{t("doh.notInstalled")}</p>}
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            {phase === "broken" && <Alert tone="warn">{t("doh.broken")}</Alert>}
+            {(phase === "broken" || phase === "held") && <Alert tone="warn">{t(`doh.${phase}`)}</Alert>}
 
             {!d.enabled && form ? (
               <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void turnOn(); }}>

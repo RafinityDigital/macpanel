@@ -10,6 +10,8 @@ export interface BackupRow {
   available: boolean;
   /** false: berkas penanda (SHA256SUMS) atau isinya tidak ada, jadi tidak bisa dipakai. */
   complete: boolean;
+  /** Sedang ditulis sekarang, jadi belum lengkap. */
+  making?: boolean;
   /** Dibuat MacPanel versi lama: tanpa daftar paket, worker, dan cron. */
   old: boolean;
   /** Memuat arsip .env terenkripsi. */

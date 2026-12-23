@@ -140,6 +140,12 @@ describe("halaman", () => {
     expect(text()).toMatch(/Kunci backup belum dimasukkan|No backup key entered/);
     expect(text()).toMatch(/masukkan kunci backup|enter the backup key/);
   });
+  it("kunci yang cocok dikatakan, bukan hanya diam", async () => {
+    plan = mk();
+    await opened();
+    expect(text()).toMatch(/Kunci cocok|The key works/);
+    expect(text()).not.toMatch(/Kunci backup belum dimasukkan|No backup key entered/);
+  });
   it("sebagian gagal: langkah, sebab, dan yang harus dilakukan tampil per situs", async () => {
     plan = mk({ run: { at: 1, ended: 2, sites: ["toko"], dbs: ["mariadb:toko"], tasks: [] }, databases: [db({ done: true, result: { status: "ok" } })], sites: [site({ result: { status: "fail", step: "build", error: "build gagal", fix: "Baca pesannya" } })] });
     await opened();

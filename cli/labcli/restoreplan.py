@@ -541,6 +541,15 @@ def space_needed(info, folders, dbs):
 # ---------------------------------------------------------------- daftar backup
 
 
+def backup_running():
+    """backup.sh sedang berjalan: kuncinya dipegang proses yang masih hidup."""
+    try:
+        os.kill(int((ROOT / "backup/.lock/pid").read_text()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
 def listing():
     """Backup di semua disk yang sedang terpasang, juga yang belum pernah dipilih sebagai lokasi di Mac ini, dan disk yang tidak terpasang."""
     from labcli import backuploc as loc
@@ -555,7 +564,7 @@ def listing():
         seen.add(x)
     rows += [dict(i, available=False) for i in loc.load_catalog()["items"] if i["loc"] not in seen and not loc.is_mounted(i["loc"])]
     rows += [dict(r, available=True) for x in {i["loc"] for i in loc.load_catalog()["items"]} - seen if loc.is_mounted(x) for r in _scan(loc, x)]
-    out = []
+    out, making = [], backup_running()
     for r in sorted(rows, key=lambda r: (r["available"], r["name"]), reverse=True):
         f = set(r["files"])
         complete = "SHA256SUMS" in f and ("developer.tar.gz" in f or bool(f & set(box.DUMPS.values())))
@@ -568,6 +577,7 @@ def listing():
                 size=r["size"],
                 available=r["available"],
                 complete=complete,
+                making=making and not complete and r["available"] and not out,  # yang sedang ditulis selalu yang terbaru
                 old="manifest.json" not in f,
                 secrets="secrets.tar.gz.age" in f,
             )

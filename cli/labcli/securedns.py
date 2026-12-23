@@ -53,6 +53,7 @@ TOML = DIR / "dnscrypt-proxy.toml"
 STATE = DIR / "state.json"
 LABEL = "com.macminiops.doh"
 GUARD_LABEL = "com.macminiops.doh-guard"
+GRACE = 45  # detik rantai boleh diam sebelum DNS biasa dipakai sementara
 AGENTS = HOME / "Library" / "LaunchAgents"
 LOG = HOME / "Library" / "Logs" / "macminiops-doh.log"
 GUARD_INTERVAL = 15
@@ -384,6 +385,8 @@ def doh_off(run=None, runner=None, state_path=None, sleep=time.sleep):
             continue  # layanan hilang (adaptor dicabut): tidak ada yang perlu dipulihkan
         st["services"].pop(svc, None)
     st.update(enabled=False)
+    st.pop("held", None)
+    st.pop("since", None)
     save_state(st, state_path)
     _remove_agent(GUARD_LABEL)
     if runner is not None and runner.password is not None:
@@ -393,20 +396,67 @@ def doh_off(run=None, runner=None, state_path=None, sleep=time.sleep):
     return restored
 
 
-def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep):
-    """Dipanggil tiap beberapa detik: bila DNS terenkripsi menyala tetapi rantai berhenti menjawab, kembalikan DNS sistem."""
+def _say(msg):
+    print(time.strftime("%F %T"), msg, flush=True)
+
+
+def guard_once(run=None, state_path=None, probe=query_a, sleep=time.sleep, now=time.time):
+    """Dipanggil tiap 15 detik selama DNS terenkripsi menyala. Pilihan pengguna tidak pernah diubah: bila rantai mati lebih lama dari GRACE
+    padahal internet hidup, DNS sistem dikembalikan SEMENTARA, dan diarahkan lagi ke rantai begitu ia menjawab. Jaringan yang belum siap
+    (boot, bangun tidur, internet putus) bukan alasan mengubah apa pun."""
+    run = run or _run
     st = load_state(state_path)
     if not st["enabled"]:
         _remove_agent(GUARD_LABEL)
         return "idle"
-    if probe(LISTEN_HOST, SYSTEM_PORT, "example.com"):
-        return "ok"
-    sleep(3)  # dnsmasq atau dnscrypt-proxy mungkin baru restart
-    if probe(LISTEN_HOST, SYSTEM_PORT, "example.com"):
-        return "ok"
-    doh_off(run, None, state_path)
-    print(time.strftime("%F %T"), "rantai DNS terenkripsi tidak menjawab: DNS sistem dikembalikan otomatis", flush=True)
-    return "disabled"
+
+    def chain():
+        return probe(LISTEN_HOST, SYSTEM_PORT, "example.com")
+
+    if chain() or (sleep(3) or chain()):  # coba sekali lagi: dnsmasq atau dnscrypt-proxy mungkin baru restart
+        if not st.get("held") and not st.get("since"):
+            return "ok"
+        held = st.pop("held", None)
+        st.pop("since", None)
+        if held:
+            _point(st["services"], lambda old: [LISTEN_HOST], run)
+            _say("rantai DNS terenkripsi menjawab lagi: DNS sistem kembali terenkripsi")
+        _save_if_on(st, state_path)
+        return "restored" if held else "ok"
+    if st.get("held"):
+        return "held"
+    if not probe(PROVIDERS[st["provider"]][0], 53, "example.com"):
+        if st.pop("since", None):
+            _save_if_on(st, state_path)
+        return "offline"
+    if not st.get("since"):
+        st["since"] = int(now())
+        _save_if_on(st, state_path)
+        return "waiting"
+    if 0 <= now() - st["since"] < GRACE:
+        return "waiting"
+    st["held"] = int(now())
+    if not _save_if_on(st, state_path):
+        return "idle"
+    _point(st["services"], lambda old: old, run)
+    _say("rantai DNS terenkripsi tidak menjawab: DNS biasa dipakai sementara, kembali terenkripsi otomatis saat pulih")
+    return "held"
+
+
+def _save_if_on(st, state_path):
+    """Pengguna bisa mematikan DNS terenkripsi selagi penjaga memeriksa; keadaan lama tidak boleh menyalakannya lagi."""
+    if not load_state(state_path)["enabled"]:
+        return False
+    save_state(st, state_path)
+    return True
+
+
+def _point(services, value, run):
+    for svc, old in services.items():
+        try:
+            set_dns(svc, value(old), run)
+        except DohError:
+            continue  # adaptor dicabut
 
 
 # ----------------------------------------------------------------- status dan uji
@@ -422,6 +472,7 @@ def status(run=None, state_path=None, probe=query_a):
     return {
         "installed": os.access(BINARY, os.X_OK),
         "enabled": st["enabled"],
+        "held": bool(st["enabled"] and st.get("held")),
         "provider": st["provider"],
         "providers": list(PROVIDERS),
         "agent": agent_running(),

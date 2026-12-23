@@ -5,6 +5,8 @@ export type DohService = { name: string; dns: string[]; ours: boolean };
 export type DohStatus = {
   installed: boolean;
   enabled: boolean;
+  /** Rantai mati terlalu lama: DNS biasa dipakai sementara, penjaga mengembalikannya sendiri. */
+  held?: boolean;
   provider: string;
   providers: string[];
   agent: boolean;
@@ -24,11 +26,12 @@ export type DohTest = {
   system_uses_doh: boolean;
 };
 
-/** off = belum menyala; on = menyala dan rantai menjawab; broken = menyala tetapi rantai tidak menjawab (penjaga akan mengembalikan DNS). */
-export type DohPhase = "off" | "on" | "broken";
+/** off = belum menyala; on = menyala dan rantai menjawab; broken = menyala tetapi rantai tidak menjawab; held = penjaga memakai DNS biasa untuk sementara. */
+export type DohPhase = "off" | "on" | "broken" | "held";
 
 export function dohPhase(d: DohStatus): DohPhase {
   if (!d.enabled) return "off";
+  if (d.held) return "held";
   return d.upstream_ok && d.system_ok ? "on" : "broken";
 }
 

@@ -200,11 +200,11 @@ function BackupOption({ r, on, ok, onPick, t }: { r: BackupRow; on: boolean; ok:
         <span className="loc-head">
           <strong>{fmtTime(backupTime(r.name) || r.at)}</strong>
           {!r.available && <Chip tone="mute">{t("rst.unplugged")}</Chip>}
-          {r.available && !r.complete && <Chip tone="bad">{t("rst.incomplete")}</Chip>}
+          {r.available && !r.complete && <Chip tone={r.making ? "info" : "bad"}>{t(r.making ? "rst.making" : "rst.incomplete")}</Chip>}
           {r.old && r.complete && <Chip tone="warn">{t("rst.old")}</Chip>}
         </span>
         <span className="small muted loc-head"><Icon size={16} aria-hidden="true" />{r.disk || t("ops.bkl.internal")} · {fmtBytes(r.size)}</span>
-        {r.available && !r.complete && <span className="small">{t("rst.incompleteWhy")}</span>}
+        {r.available && !r.complete && <span className="small">{t(r.making ? "rst.makingWhy" : "rst.incompleteWhy")}</span>}
       </span>
     </label>
   );
@@ -238,7 +238,7 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
   return (
     <>
       {plan.missing.length > 0 && <Alert tone="warn">{[t("rst.lacks"), ...plan.missing].join("\n")}</Alert>}
-      {plan.secrets && !plan.unlocked && <Alert tone="warn">{t("rst.noKey")}</Alert>}
+      {plan.secrets && (plan.unlocked ? <Alert tone="ok">{t("rst.keyOk")}</Alert> : <Alert tone="warn">{t("rst.noKey")}</Alert>)}
       <Card title={t("rst.sites")}>
         {plan.sites.length === 0 ? <EmptyState kind="off" compact title={t("rst.sites0")} /> : (
           <ul className="rst-list">
