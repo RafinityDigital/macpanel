@@ -39,6 +39,7 @@ PANEL_AGENTS = [
     "com.macminiops.regproxy",
     "com.macminiops.backup",
     "com.macminiops.backup-mount",
+    "com.macminiops.backup-catchup",
     "com.macminiops.auto-update",
     "com.macminiops.warp-guard",
     "com.macminiops.doh-guard",
@@ -335,8 +336,14 @@ def guard_path(env, path):
     raise UninstallError(f"path di luar daftar yang boleh dihapus: {p}")
 
 
+def _inside(child, parent):
+    """child sama dengan atau di dalam parent, menurut disk: lewat tautan, dan di APFS tanpa membedakan huruf besar/kecil."""
+    c, p = Path(os.path.realpath(child)), Path(os.path.realpath(parent))
+    return any(a == p or (a.exists() and p.exists() and os.path.samefile(a, p)) for a in (c, *c.parents))
+
+
 def build_plan(env, level, backup_dir=None, with_docker=False):
-    """Daftar langkah berurutan. Murni: tidak membaca atau mengubah mesin."""
+    """Daftar langkah berurutan. Tidak mengubah mesin; yang dibaca hanya letak --backup-dir."""
     if level not in (1, 2, 3, 4):
         raise UninstallError("tingkat harus 1, 2, 3, atau 4")
     if level == 4:
@@ -345,8 +352,9 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         if not backup_dir:
             raise UninstallError("tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)")
         bd = Path(os.path.abspath(backup_dir))
-        if bd == env.mp or env.mp in bd.parents or bd == env.home / ".config/macminiops" or (env.home / ".config/macminiops") in bd.parents:
-            raise UninstallError("--backup-dir tidak boleh berada di dalam ~/MacPanel atau ~/.config/macminiops (ikut terhapus)")
+        doomed = [env.mp, env.home / ".config/macminiops", env.home / ".cache/macpanel", *(env.brew / "var" / d for d in DATA_DIRS)]
+        if any(_inside(bd, d) for d in [*doomed, *([Path(env.mkcert_caroot)] if env.mkcert_caroot else [])]):
+            raise UninstallError("--backup-dir tidak boleh berada di dalam folder yang ikut dihapus (~/MacPanel, ~/.config/macminiops, data database)")
     P = []
     gl = f"gui/{env.uid}"
     la = env.home / "Library/LaunchAgents"

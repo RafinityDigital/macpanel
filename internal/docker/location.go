@@ -27,7 +27,7 @@ func DockerLocationMove(a *core.App, w http.ResponseWriter, r *http.Request, ss 
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "docker_move", in.Target, []string{"docker", "location", "move", in.Target}, ""))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "docker_move", in.Target, []string{"docker", "location", "move", in.Target}, "", core.CutoverLimit))
 }
 
 // DockerLocationForget: POST /api/docker/location/forget-backup {confirm:"hapus"}. Menghapus cadangan pemindahan terakhir.

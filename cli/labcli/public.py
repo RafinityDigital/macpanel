@@ -333,7 +333,6 @@ def run(a):
         [CLOUDFLARED, "tunnel", "--no-autoupdate", "--url", f"http://127.0.0.1:{port}"],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
         env={"PATH": "/opt/homebrew/bin:/usr/bin:/bin", "HOME": str(HOME)},
     )
 
@@ -352,21 +351,24 @@ def run(a):
     import select
 
     assert p.stdout is not None
-    got, url = False, ""
+    got, url, buf = False, "", b""
     while time.time() < deadline and p.poll() is None:
         r, _, _ = select.select([p.stdout], [], [], 1.0)
         if not r:
             continue
-        line = p.stdout.readline()
-        if not line:
+        # os.read, bukan readline: baris yang sudah masuk buffer Python tidak terlihat select, jadi alamatnya baru terbaca saat ada log berikutnya
+        chunk = os.read(p.stdout.fileno(), 65536)
+        if not chunk:
             break
-        if (m := URL_RE.search(line)) and not url:
-            url = m.group(0)
-        if url and not got and "Registered tunnel connection" in line:  # alamat baru diumumkan setelah tunnel benar-benar tersambung
-            st = read_state(name) or {}
-            st["url"] = url
-            write_state(name, st)
-            got = True
+        *lines, buf = (buf + chunk).split(b"\n")
+        for line in (ln.decode(errors="replace") for ln in lines):
+            if (m := URL_RE.search(line)) and not url:
+                url = m.group(0)
+            if url and not got and "Registered tunnel connection" in line:  # alamat baru diumumkan setelah tunnel benar-benar tersambung
+                st = read_state(name) or {}
+                st["url"] = url
+                write_state(name, st)
+                got = True
     bye()
 
 

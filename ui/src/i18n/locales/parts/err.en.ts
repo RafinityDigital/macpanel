@@ -285,6 +285,7 @@ const err: Record<string, string> = {
   "err.overview.invalid_server_address": "invalid server address",
   "err.overview.destination_address_refused_internal": "destination address refused (internal)",
   "err.overview.could_not_save_topic": "could not save the topic",
+  "err.overview.could_not_reach_server": "could not connect to the notification server: {reason}",
   "err.overview.fill_topic_first": "fill in the topic first",
   "err.overview.fill_topic_before_turning": "fill in the topic before turning notifications on",
   "err.overview.notification_server_answered_http": "the notification server answered HTTP {code}",

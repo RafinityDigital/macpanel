@@ -302,6 +302,12 @@ def bk_config(a):
     r = launchd.bootstrap(lc, f"gui/{uid}", BK_PLIST)
     if r.returncode:
         die("launchctl gagal: " + (r.stderr or r.stdout).strip()[-200:])
+    from labcli import backupcatch
+
+    backupcatch.anchor()  # jadwal baru: slot yang sudah lewat tidak dikejar
+    err = backupcatch.install(lc)
+    if err:
+        print("peringatan: pengejar backup terlewat gagal dipasang: " + err)
     print(
         f"OK: backup {'harian' if a.every_days == 1 else f'tiap {a.every_days} hari'} pukul {a.time}, simpan {a.keep} terakhir"
         + (f", hapus yang lebih tua dari {a.days} hari" if a.days else "")
@@ -387,6 +393,10 @@ def backup(a):
         return cmd_dest(a)
     if a.act == "loc":
         return loc.cmd(a)
+    if a.act == "catchup":
+        from labcli import backupcatch
+
+        sys.exit(backupcatch.run())
     if a.act == "ls":
         return bk_ls(a)
     if a.act == "extract":

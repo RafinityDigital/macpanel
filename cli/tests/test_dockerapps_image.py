@@ -302,3 +302,36 @@ def test_inspect_reports_policy_errors_and_env_names_not_values(w, monkeypatch):
     r = da.inspect_app(da.manifest("rustfs"))
     assert r["policy_errors"] == w.policy and r["env_names"] == ["RUSTFS_ACCESS_KEY", "RUSTFS_SECRET_KEY"]
     assert "{random}" not in json.dumps(r)
+
+
+def test_install_can_be_repeated_after_a_failed_download(w):
+    """Pesannya "jalankan lagi, kemajuan tersimpan", tetapi folder tanpa penanda dulu dianggap milik orang lain dan ditolak selamanya."""
+    w.up_fail = da.RETRIES
+    with pytest.raises(SystemExit):
+        da.install(a())
+    env = (w.www / "mailpit/.env").read_text() if (w.www / "mailpit/.env").exists() else None
+    da.install(a())
+    assert da.status(da.manifest("mailpit"))["state"] == "running" and da.marker(w.www / "mailpit")["state"] == "installed"
+    assert env is None or (w.www / "mailpit/.env").read_text() == env
+
+
+def test_install_can_be_repeated_after_the_site_step_failed(w, monkeypatch):
+    ok = da.site_add
+    monkeypatch.setattr(da, "site_add", lambda m: da.die("nginx menolak"))
+    with pytest.raises(SystemExit):
+        da.install(a())
+    monkeypatch.setattr(da, "site_add", ok)
+    da.install(a())
+    assert da.marker(w.www / "mailpit")["state"] == "installed"
+
+
+def test_slow_git_is_a_normal_failure_not_a_crash(monkeypatch):
+    from labcli import catalogsrc
+
+    def slow(cmd, **kw):
+        raise da.subprocess.TimeoutExpired(cmd, kw["timeout"])
+
+    monkeypatch.setattr(da.subprocess, "run", slow)
+    for g in (da.git, catalogsrc._git):
+        r = g("clone", "x", timeout=5)
+        assert r.returncode and "5 detik" in r.stderr

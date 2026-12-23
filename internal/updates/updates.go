@@ -136,6 +136,16 @@ type checkCache struct {
 	mu   sync.Mutex
 	body map[string]any
 	at   time.Time
+	gen  int // naik tiap ForgetCheck; bacaan yang dimulai sebelum itu tidak boleh disimpan
+}
+
+// put menyimpan hasil bacaan yang dimulai pada generasi gen; dibuang bila paket berubah selagi membaca.
+func (c *checkCache) put(gen int, body map[string]any, at time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.gen == gen {
+		c.body, c.at = body, at
+	}
 }
 
 // ForgetCheck membuang hasil tersimpan (dipanggil saat pembaruan/pin dijalankan).
@@ -144,6 +154,7 @@ func ForgetCheck(a *core.App) {
 		c := core.Local[checkCache](a, k)
 		c.mu.Lock()
 		c.body = nil
+		c.gen++
 		c.mu.Unlock()
 	}
 }
@@ -158,6 +169,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		core.WriteJSON(w, 200, body)
 		return
 	}
+	gen := cc.gen
 	cc.mu.Unlock()
 	res := a.RunLabTimeout([]string{"update", "check", "--json"}, "", a.Timeout)
 	if res.Code != 0 {
@@ -170,9 +182,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		return
 	}
 	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "checked": a.Now().Unix()}
-	cc.mu.Lock()
-	cc.body, cc.at = body, a.Now()
-	cc.mu.Unlock()
+	cc.put(gen, body, a.Now())
 	core.WriteJSON(w, 200, body)
 }
 
@@ -453,6 +463,7 @@ func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 		core.WriteJSON(w, 200, body)
 		return
 	}
+	gen := cc.gen
 	cc.mu.Unlock()
 	res := a.RunLabTimeout([]string{"update", "inventory", "--json"}, "", a.Timeout)
 	if res.Code != 0 {
@@ -465,9 +476,7 @@ func UpdatesInventory(a *core.App, w http.ResponseWriter, r *http.Request, _ *st
 		return
 	}
 	body := map[string]any{"items": rows, "checked": a.Now().Unix(), "autoremove": ParseInventoryOrphans(res.Out)}
-	cc.mu.Lock()
-	cc.body, cc.at = body, a.Now()
-	cc.mu.Unlock()
+	cc.put(gen, body, a.Now())
 	core.WriteJSON(w, 200, body)
 }
 

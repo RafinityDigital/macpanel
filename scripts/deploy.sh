@@ -8,6 +8,8 @@ PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 U=$(id -u)
 [ -x ./panel ] || { echo "biner ./panel tidak ada (jalankan make build)"; exit 1; }
 [ -f "$PLIST" ] || { echo "LaunchAgent tidak ada: $PLIST (jalankan install.sh)"; exit 1; }
+# Perubahan rilis di luar biner (konfigurasi nginx situs panel, LaunchAgent baru). Gagal di sini tidak membatalkan deploy: yang lama tetap jalan.
+cli/lab setup upgrade || echo "PERINGATAN: perubahan di luar biner belum diterapkan (pesan di atas). Ulangi: lab setup upgrade"
 launchctl bootout "gui/$U/$LABEL" 2>/dev/null || true
 sleep 3
 launchctl bootstrap "gui/$U" "$PLIST"

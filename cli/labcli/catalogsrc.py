@@ -136,7 +136,11 @@ def external_manifests(taken):
 
 
 def _git(*args, cwd=None, timeout=180):
-    return subprocess.run([GIT, *args], cwd=cwd, text=True, capture_output=True, timeout=timeout, env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1"))
+    cmd = [GIT, *args]
+    try:
+        return subprocess.run(cmd, cwd=cwd, text=True, capture_output=True, timeout=timeout, env=dict(os.environ, GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1"))
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"git tidak selesai dalam {timeout} detik")
 
 
 def add_source(url, sid=None, git=_git):

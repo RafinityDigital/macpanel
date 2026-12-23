@@ -127,13 +127,9 @@ func HookDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"deleted": true})
 }
 
-var hookBusy sync.Map
-
 var hookSeenMu sync.Mutex
 
 var hookSeen = map[string]time.Time{}
-
-const hookMinGap = 15 * time.Second
 
 const HookMaxBody = 1 << 20
 
@@ -237,40 +233,9 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 		hookReply(w, 202, map[string]any{"ignored": "branch"})
 		return
 	}
-	now := a.Now()
-	if hookReplay(r.Header.Get("X-GitHub-Delivery"), now) {
+	if hookReplay(r.Header.Get("X-GitHub-Delivery"), a.Now()) {
 		hookReply(w, 202, map[string]any{"ignored": "pengiriman ganda"})
 		return
 	}
-	if h.LastAt != 0 && now.Sub(time.Unix(h.LastAt, 0)) < hookMinGap {
-		hookReply(w, 202, map[string]any{"ignored": "terlalu cepat"})
-		return
-	}
-	if _, busy := hookBusy.LoadOrStore(site, struct{}{}); busy {
-		hookReply(w, 202, map[string]any{"ignored": "deploy sedang berjalan"})
-		return
-	}
-	a.Store.SetHookLast(site, now.Unix(), "berjalan")
-	short := p.After
-	if len(short) > 7 {
-		short = short[:7]
-	}
-	short = regexp.MustCompile(`[^0-9a-f]`).ReplaceAllString(short, "")
-	steps := strings.Join(h.Steps, ",")
-	detail := site + " [" + steps + "] " + short
-	id := a.Store.AddJob("webhook", "webhook_deploy "+detail, "berjalan", "", 0, now)
-	a.Store.Audit("webhook", "webhook_deploy", detail+" -> mulai", ip, now)
-	a.BG.Add(1)
-	go func() {
-		defer a.BG.Done()
-		defer hookBusy.Delete(site)
-		a.Mu.Lock()
-		res := a.RunLabTimeout([]string{"deploy", "run", site, steps}, "", a.LongTimeout)
-		a.Mu.Unlock()
-		st := core.StatusOf(res)
-		a.Store.FinishJob(id, st, res.Code, res.Out, a.Now())
-		a.Store.SetHookLast(site, a.Now().Unix(), st)
-		a.Store.Audit("webhook", "webhook_deploy", detail+" -> "+st, ip, a.Now())
-	}()
-	hookReply(w, 202, map[string]any{"job": id, "status": "berjalan"})
+	hooksOf(a).push(a, w, h, hookPush{branch: h.Branch, commit: p.After, ip: ip})
 }

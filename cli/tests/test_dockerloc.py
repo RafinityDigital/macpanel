@@ -157,3 +157,33 @@ def test_stopped_docker_stays_stopped(world):
     world["st"]["running"] = False
     dl.move(ns(str(world["ext"])))
     assert world["calls"] == []
+
+
+def test_unwritable_destination_is_found_before_docker_is_stopped(world, monkeypatch):
+    """macOS menolak disk eksternal (izin Removable Volumes): dulu Docker sudah dihentikan, lalu perintahnya jatuh dan Docker tetap mati."""
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(dl, "_svc", lambda act: calls.append(act) or "")
+    ext = dl._vols()[1]["mount"]
+    os.chmod(ext, 0o500)
+    try:
+        with pytest.raises(SystemExit):
+            dl.move(SimpleNamespace(target=ext))
+    finally:
+        os.chmod(ext, 0o700)
+    assert calls == []
+
+
+def test_failed_switch_puts_the_old_location_back(world, monkeypatch):
+    """Tanpa _disks/colima, Colima membuat disk data baru yang kosong saat dinyalakan: semua container tampak hilang."""
+
+    def refuse(self, target, target_is_directory=False):
+        raise OSError(1, "Operation not permitted")
+
+    before = (world["src"] / "datadisk").read_bytes()
+    monkeypatch.setattr(dl.Path, "symlink_to", refuse)
+    with pytest.raises(SystemExit):
+        dl.move(ns(str(world["ext"])))
+    assert not world["src"].is_symlink() and (world["src"] / "datadisk").read_bytes() == before
+    assert world["calls"] == ["stop", "start"]

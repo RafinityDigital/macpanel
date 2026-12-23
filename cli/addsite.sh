@@ -62,7 +62,9 @@ elif [ -n "$PHPV" ]; then
   LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$query_string; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ ^/index\\.php(/|$) {\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-%s.sock;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }\n    location ~ \\.php$ { return 404; }' "$DIR" "$PHPV")
   fi
 elif [[ "$TARGET" =~ ^[0-9]+$ ]]; then
-  LOC=$(printf 'location / {\n        include %s/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:%s;\n    }' "$N" "$TARGET")
+  PROXY=proxy.conf
+  if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_proxy.conf" ]; then PROXY=panel_proxy.conf; fi   # batas tunggu lebih panjang
+  LOC=$(printf 'location / {\n        include %s/snippets/%s;\n        proxy_pass http://127.0.0.1:%s;\n    }' "$N" "$PROXY" "$TARGET")
 else
   DIR=$(cd "${TARGET/#\~/$HOME}" && pwd)
   LOC=$(printf 'root %s;\n    index index.html;\n    location / { try_files $uri $uri/ =404; }' "$DIR")

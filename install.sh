@@ -196,7 +196,7 @@ say "Backup schedule and log rotation"
 
 say "https://panel.$TLD in nginx"
 "$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: lab setup certs")
-if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"
+if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: lab setup upgrade")
 else "$OPS/scripts/addsite.sh" panel 9100 || NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
 if ERR="$(nginx -t 2>&1)"; then
   if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || NEXT+=("nginx is running but did not reload: brew services restart nginx")

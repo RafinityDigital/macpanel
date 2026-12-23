@@ -561,6 +561,7 @@ def reg_dev(top):
     b = top.add_parser("backup").add_subparsers(dest="act", required=True)
     b.add_parser("list")
     b.add_parser("run")
+    b.add_parser("catchup", help="dipakai launchd saat login: jalankan satu backup terjadwal yang terlewat karena Mac mati")
     q = b.add_parser("config")
     q.add_argument("cact", choices=["get", "set"])
     q.add_argument("--time")
@@ -656,6 +657,7 @@ def reg_setup(top):
     lang(q)
     for nm, hp in (
         ("agents", "pasang jadwal backup dan rotasi log"),
+        ("upgrade", "terapkan perubahan rilis di luar biner panel (dipanggil make deploy; aman diulang)"),
         ("certs", "buat ulang sertifikat situs yang berkasnya hilang"),
         ("workers", "pasang lagi worker dan cron yang disimpan uninstall tingkat 2"),
     ):

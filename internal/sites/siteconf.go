@@ -113,6 +113,17 @@ func defaultModel(s SiteInfo) Model {
 	return m
 }
 
+// proxyHeaders = nginx/snippets/proxy.conf tanpa proxy_read_timeout (dijaga TestProxySiteHasNoDuplicateDirective).
+const proxyHeaders = `        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_buffering off;
+`
+
 func Generate(a *core.App, name string, m Model) (string, error) {
 	if err := validateModel(a, &m); err != nil {
 		return "", err
@@ -174,7 +185,8 @@ func Generate(a *core.App, name string, m Model) (string, error) {
 		}
 		fmt.Fprintf(&body, "    root %s;\n    index index.html;\n    location / { try_files $uri $uri/ %s; }\n", m.Target, fb)
 	case "proxy":
-		fmt.Fprintf(&body, "    location / {\n        include %s/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:%s;\n        proxy_read_timeout %ds;\n    }\n", a.NginxDir, m.Target, m.ReadTimeout)
+		// Isi snippets/proxy.conf ditulis langsung, bukan di-include: snippet itu punya proxy_read_timeout sendiri dan nginx menolak direktif ganda.
+		fmt.Fprintf(&body, "    location / {\n%s        proxy_pass http://127.0.0.1:%s;\n        proxy_read_timeout %ds;\n    }\n", proxyHeaders, m.Target, m.ReadTimeout)
 	}
 	var b strings.Builder
 	b.WriteString(ModelHeader + string(mj) + "\n")

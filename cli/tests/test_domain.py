@@ -580,3 +580,61 @@ def test_wildcard_in_old_cert_is_carried_to_new_cert_and_kept_after_finish(env):
 
 def test_unreadable_cert_san_does_not_break_migration(env):
     assert D.wildcard_names("/nonexistent.pem", "lab", "test") == []
+
+
+# ---------------------------------------------------------------- pemulihan dari kegagalan di tengah jalan
+
+
+def boom(*a, **k):
+    raise D.DomainError("gagal disengaja")
+
+
+@pytest.mark.parametrize("has_file", [True, False])
+def test_set_failure_at_the_last_step_leaves_no_half_migration(env, monkeypatch, has_file):
+    """tld dan tld-old ditulis sebelum --origin panel. Dulu tld-old tertinggal ("migrasi sebelumnya belum selesai") dan, di pemasangan lama tanpa
+    berkas tld, akhiran baru tetap berlaku padahal semua konfigurasi sudah kembali ke yang lama."""
+    if not has_file:
+        D.tld_file().unlink()
+    monkeypatch.setattr(D, "set_panel_origins", boom)
+    with pytest.raises(D.DomainError, match="disengaja"):
+        D.apply_set("test", FakeRunner())
+    assert D.current_tld() == "lab" and D.transition_old() is None
+
+
+def test_rollback_restores_the_default_suffix_when_there_was_no_tld_file(env):
+    D.tld_file().unlink()
+    D.apply_set("test", FakeRunner())
+    assert D.current_tld() == "test"
+    D.apply_rollback(FakeRunner())
+    assert D.current_tld() == "lab" and D.transition_old() is None
+
+
+def test_rollback_skips_what_was_removed_during_the_transition(env):
+    import shutil
+
+    D.apply_set("test", FakeRunner())
+    shutil.rmtree(env.root / "wwwroot/gitea")
+    odd = env.ops / "nginx/sites/odd.conf"
+    odd.unlink()
+    D.apply_rollback(FakeRunner())
+    assert D.current_tld() == "lab" and "urusin.test" not in (env.ops / "nginx/sites/urusin.conf").read_text()
+    assert not odd.exists(), "situs yang sudah Anda hapus tidak dihidupkan lagi"
+
+
+def test_rollback_can_be_repeated_after_nginx_refused(env):
+    D.apply_set("test", FakeRunner())
+    env.nginx_ok = False
+    with pytest.raises(D.DomainError, match="nginx -t"):
+        D.apply_rollback(FakeRunner())
+    env.nginx_ok = True
+    D.apply_rollback(FakeRunner())
+    assert D.transition_old() is None and D.current_tld() == "lab"
+
+
+def test_finish_checks_the_panel_before_touching_dns(env, monkeypatch):
+    D.apply_set("test", FakeRunner())
+    monkeypatch.setattr(D, "set_panel_origins", boom)
+    r = FakeRunner()
+    with pytest.raises(D.DomainError, match="disengaja"):
+        D.apply_finish(r)
+    assert r.calls == [], "dnsmasq dan /etc/resolver tidak boleh sudah berubah saat berkasnya dipulihkan"

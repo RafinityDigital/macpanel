@@ -188,13 +188,7 @@ def test_fpm_pool_listens_on_the_socket_nginx_points_to(tmp_path, v):
     assert php.write_pool(f, v) is False, "pool sah tidak ditulis ulang"
 
 
-@pytest.mark.parametrize(
-    "v",
-    [
-        *VERS[:-1],
-        pytest.param("8.6", marks=pytest.mark.xfail(strict=True, reason="phpdefault.VER_RE dan shim bin_of masih 8.2-8.5; default CLI 8.6 ditolak (celah, lihat laporan)")),
-    ],
-)
+@pytest.mark.parametrize("v", VERS)
 def test_cli_default_every_version(env, capsys, v):
     lab_ok(env, capsys, "php", "default", v)
     assert pd.DEFAULT_FILE.read_text() == v + "\n"

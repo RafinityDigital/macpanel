@@ -13,6 +13,9 @@ import (
 
 func TestWebhookReceiverSecurity(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
+	old := deploy.HookWait
+	deploy.HookWait = func(time.Duration) {}
+	t.Cleanup(func() { deploy.HookWait = old })
 	o.App.LongTimeout = 20 * time.Second
 	sec := testenv.SetupHook(t, o)
 	push := `{"ref":"refs/heads/main","after":"0123456789abcdef"}`
@@ -96,6 +99,7 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	if w := o.Hook("demo", push, good, "push", "ok2", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "cepat") {
 		t.Errorf("debounce: %d %s", w.Code, w.Body.String())
 	}
+	o.App.BG.Wait() // push yang tertunda selesai dulu
 	o.Now = o.Now.Add(time.Minute)
 	if w := o.Hook("demo", push, good, "push", "ok3", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), `"job"`) {
 		t.Errorf("setelah jeda harus jalan: %d %s", w.Code, w.Body.String())

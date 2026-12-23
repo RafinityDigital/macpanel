@@ -255,3 +255,27 @@ def test_guard_makes_a_real_database_start_impossible_in_unit_tests(tmp_path, mo
     with pytest.raises(AssertionError, match="tidak boleh menginisialisasi"):
         d.prepare_dst()  # tanpa pagar ini, baris ini akan menjalankan database sungguhan
     assert not Path(d.dst_datadir).exists()
+
+
+def test_failed_preparation_stops_the_temporary_server_and_can_be_repeated(tmp_path, monkeypatch):
+    """Orkestrator belum memegang tujuan saat prepare_dst gagal, jadi tidak membersihkannya: server sementara tetap jalan dan folder datanya membuat
+    percobaan berikutnya selalu ditolak ("sudah ada dan bukan cluster kosong")."""
+    d, rec = drv("mariadb", tmp_path, monkeypatch, "11.8")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/mariadbd").touch()
+    monkeypatch.setattr(dbver, "bindir", lambda e, v=None: str(tmp_path / "bin") + "/")
+    d.dst_datadir = str(tmp_path / "mariadb-12.3")
+    stopped = []
+    monkeypatch.setattr(sw, "destroy_temp", lambda i: stopped.append(i.datadir))
+    monkeypatch.setattr(sw, "stop", lambda i: None)
+
+    def init(i):
+        Path(i.datadir).mkdir()
+        raise sw.SwitchError("server tujuan tidak siap")
+
+    monkeypatch.setattr(sw, "init_start", init)
+    with pytest.raises(sw.SwitchError, match="tidak siap"):
+        d.prepare_dst()
+    assert stopped == [d.dst_datadir] and not Path(d.dst_datadir).exists() and Path(d.dst_datadir + ".failed-T").is_dir()
+    with pytest.raises(sw.SwitchError, match="tidak siap"):
+        d.prepare_dst()

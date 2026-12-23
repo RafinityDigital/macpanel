@@ -23,6 +23,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -237,6 +238,12 @@ def move(a):
         if final.exists() or final.is_symlink():
             die(f"folder tujuan sudah ada: {final}. Pindahkan atau hapus dulu agar tidak tertimpa")
     work = final.with_name(final.name + ".partial")
+    try:  # sebelum Docker dihentikan: macOS bisa menolak disk eksternal walau izin berkasnya benar
+        work.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryFile(dir=work.parent):
+            pass
+    except OSError as e:
+        die(f"tujuan {c['name']} tidak bisa ditulis ({e.strerror or e}); Docker tidak dihentikan dan tidak ada yang diubah")
     if work.exists():
         shutil.rmtree(work)  # sisa salinan setengah jadi milik perintah ini sendiri, tidak pernah dipakai Docker
     was_running = _docker_running()
@@ -257,7 +264,6 @@ def move(a):
             _svc("start")
         die("disk data masih dipakai VM (in_use_by); pastikan Docker benar-benar berhenti lalu coba lagi")
     _step(3, "menyalin dan membandingkan per byte (bisa beberapa menit di disk USB)")
-    work.parent.mkdir(parents=True, exist_ok=True)
     r = subprocess.run(["/bin/cp", "-pR", str(src), str(work)], capture_output=True, text=True)
     if r.returncode:
         shutil.rmtree(work, ignore_errors=True)
@@ -271,21 +277,30 @@ def move(a):
             if was_running:
                 _svc("start")
             die(f"salinan {rel} tidak identik; dibatalkan, lokasi lama tetap dipakai")
-    work.rename(final)
 
     _step(4, "mengalihkan Docker ke lokasi baru (lokasi lama disimpan sebagai cadangan)")
-    if cur["kind"] == "internal":
-        backup = DISKS / f"colima.bak-{time.strftime('%Y%m%d-%H%M%S')}"
-        LINK.rename(backup)
-    else:
-        backup = src
-        LINK.unlink()
-    if a.target == "internal":
-        final.rename(LINK)
-        new_path = LINK
-    else:
-        LINK.symlink_to(final)
-        new_path = final
+    backup = DISKS / f"colima.bak-{time.strftime('%Y%m%d-%H%M%S')}" if cur["kind"] == "internal" else src
+    new_path = LINK if a.target == "internal" else final
+    try:
+        work.rename(final)
+        if cur["kind"] == "internal":
+            LINK.rename(backup)
+        else:
+            LINK.unlink()
+        if a.target == "internal":
+            final.rename(LINK)
+        else:
+            LINK.symlink_to(final)
+    except OSError as e:
+        # Tanpa LINK, Colima membuat disk data baru yang kosong saat dinyalakan: kembalikan dulu.
+        if not os.path.lexists(LINK):
+            if cur["kind"] == "internal":
+                backup.rename(LINK)
+            else:
+                LINK.symlink_to(src)
+        if was_running:
+            _svc("start")
+        die(f"pengalihan gagal ({e.strerror or e}); lokasi lama tetap dipakai. Salinan baru ada di {final if final.exists() else work}")
     save_state({"backup": str(backup), "at": int(time.time()), "from": cur["path"], "to": str(new_path)})
 
     if not was_running:

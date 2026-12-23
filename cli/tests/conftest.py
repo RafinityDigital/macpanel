@@ -162,6 +162,16 @@ def _no_launchd_wait(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_backup_catchup(tmp_path, monkeypatch):
+    """Tes tidak boleh menulis catatan atau memasang LaunchAgent pengejar backup milik mesin ini."""
+    from labcli import backupcatch
+
+    monkeypatch.setattr(backupcatch, "STATE", tmp_path / "bc" / "catchup.json")
+    monkeypatch.setattr(backupcatch, "ATTEMPT", tmp_path / "bc" / "attempt")
+    monkeypatch.setattr(backupcatch, "PLIST", tmp_path / "bc" / "agent.plist")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_auto_update(tmp_path, monkeypatch):
     """Tes tidak boleh memegang kunci paket, membaca setelan, atau memasang LaunchAgent pembaruan otomatis milik mesin ini."""
     from labcli import autoupdate, pkglock
