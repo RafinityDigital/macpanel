@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, Field, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 
 type Tunnel = { site: string; url: string; expires: number; seconds_left: number };
@@ -51,18 +52,20 @@ export function PublicAccess({ name }: { name: string }) {
     }
   };
   const copy = (u: string) => {
-    navigator.clipboard.writeText(u).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
+    // Tanpa HTTPS navigator.clipboard tidak ada sama sekali: jangan lempar galat diam-diam, beri tahu untuk menyalin manual.
+    Promise.resolve()
+      .then(() => navigator.clipboard.writeText(u))
+      .then(() => {
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => setMsg({ tone: "bad", text: t("manage.copyFail") }));
   };
   return (
     <Card title={t("pub.title")}>
-      <State loading={loading && !data} error={error} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
         {data && !data.installed && (
-          <p>
-            {t("pub.notInstalled")} <a href="#/aplikasi">{t("pub.openApps")}</a>
-          </p>
+          <EmptyState kind="off" compact icon={Globe} title={t("pub.notInstalled")} desc={t("manage.pub.off.d")} action={{ label: t("pub.openApps"), href: "#/aplikasi/cloudflared" }} />
         )}
         {data?.installed && active && data.tunnel && (
           <>

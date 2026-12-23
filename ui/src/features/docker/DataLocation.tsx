@@ -80,8 +80,9 @@ export function DataLocation() {
     });
     setBusy(true);
     setNote("");
-    trackJob(r.job, t("dev.docker.loc.job", { name: target.name }), () => {
+    trackJob(r.job, t("dev.docker.loc.job", { name: target.name }), (j) => {
       setBusy(false);
+      if (j.status !== "ok") setNote(j.output || t("dev.failed"));
       setPick("");
       q.reload();
     });
@@ -104,6 +105,7 @@ export function DataLocation() {
       <State
         loading={q.loading && !q.data}
         error={q.error || (q.data && !d ? t("dev.docker.loc.unreadable") : "")}
+        stale={!!d}
         onRetry={q.reload}
       >
         {d && cur && (

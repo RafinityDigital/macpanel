@@ -61,7 +61,7 @@ export function SiteDetail({ name }: { name: string }) {
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
           {tab === "umum" || tab === "rewrite" || tab === "domain" || tab === "akses" ? (
-            <State loading={settings.loading && !settings.data} error={settings.error} onRetry={settings.reload}>
+            <State loading={settings.loading && !settings.data} error={settings.error} stale={!!settings.data} onRetry={settings.reload}>
               {settings.data &&
                 (settings.data.model ? (
                   <>

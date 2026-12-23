@@ -22,7 +22,7 @@ export default function Monitoring() {
   return (
     <>
       <PageHead title={t("nav.monitor")} desc={t("system.mon.desc")} action={<RangePicker value={range} onChange={setRange} />} />
-      <State loading={met.loading && !m} skeleton="chart" error={met.error} onRetry={met.reload}>
+      <State loading={met.loading && !m} skeleton="chart" error={met.error} stale={!!m} onRetry={met.reload}>
         {m && (
           <>
             <Card title={<><Cpu size={18} className="icon" aria-hidden="true" /> {t("system.mon.cpuTitle", { label })}</>}>
@@ -50,12 +50,18 @@ export default function Monitoring() {
             </div>
 
             <VolumeHistory vols={m.vols} volumes={sys.data?.volumes} label={label} />
+          </>
+        )}
+      </State>
 
-            <HardwareSection range={range} />
+      {/* Di luar State metrik: masing-masing punya sumber sendiri, jadi grafik CPU yang gagal dimuat tidak ikut menghilangkannya. */}
+      <HardwareSection range={range} />
 
-            <NetSection range={range} />
-            <ExposureSummary />
+      <NetSection range={range} />
+      <ExposureSummary />
 
+        {m && (
+          <>
             <h2 className="card-title" style={{ marginTop: 8 }}>
               <Network size={18} className="icon" aria-hidden="true" /> {t("system.mon.bw")}
             </h2>
@@ -115,10 +121,9 @@ export default function Monitoring() {
             )}
           </>
         )}
-      </State>
 
       <Card title={t("system.mon.top")}>
-        <State loading={sys.loading && !sys.data} error={sys.error} empty={!!sys.data && !(sys.data.top ?? []).length} emptyState={{ kind: "off", compact: true, icon: Cpu, title: t("system.mon.topEmpty"), desc: t("empty.top.d"), action: { label: t("common.reload"), onClick: () => void sys.reload() } }} onRetry={sys.reload}>
+        <State loading={sys.loading && !sys.data} error={sys.error} stale={!!sys.data} empty={!!sys.data && !(sys.data.top ?? []).length} emptyState={{ kind: "off", compact: true, icon: Cpu, title: t("system.mon.topEmpty"), desc: t("empty.top.d"), action: { label: t("common.reload"), onClick: () => void sys.reload() } }} onRetry={sys.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">
               <thead>

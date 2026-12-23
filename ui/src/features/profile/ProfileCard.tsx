@@ -51,8 +51,8 @@ export default function ProfileCard() {
             <button type="button" className={`logo-opt ${avatar === "" ? "on" : ""}`} aria-pressed={avatar === ""} aria-label={t("settings.pc.initial")} title={t("settings.pc.initial")} onClick={() => setAvatar("")}>
               <Avatar name={me.user} display={name} size={28} />
             </button>
-            {AVATARS.map(({ id, label, Icon }) => (
-              <button key={id} type="button" className={`logo-opt ${avatar === `icon:${id}` ? "on" : ""}`} aria-pressed={avatar === `icon:${id}`} aria-label={label} title={label} onClick={() => setAvatar(`icon:${id}`)}>
+            {AVATARS.map(({ id, Icon }) => (
+              <button key={id} type="button" className={`logo-opt ${avatar === `icon:${id}` ? "on" : ""}`} aria-pressed={avatar === `icon:${id}`} aria-label={t(`manage.av.${id}`)} title={t(`manage.av.${id}`)} onClick={() => setAvatar(`icon:${id}`)}>
                 <Icon size={20} aria-hidden="true" />
               </button>
             ))}

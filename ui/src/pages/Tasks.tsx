@@ -2,16 +2,20 @@ import { useEffect, useState } from "react";
 import { CalendarClock, Cog, Plus, RotateCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { useBusy } from "../features/manage/busy";
+import { taskStatus } from "../features/manage/text";
 import AddTask, { TypeIcon } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
 import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
-import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, Tabs, sentence, statusTone, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, statusTone, useLoad } from "../ui";
 import { useT } from "../i18n";
 
 /** Status dari `lab worker|job list` untuk hasil pemulihan yang belum dinyalakan. */
 const OFF = "nonaktif";
 
+type Kind = "worker" | "job";
+type Note = { tone: "ok" | "bad"; text: string } | null;
 
 interface Task {
   name: string;
@@ -24,28 +28,13 @@ interface Task {
 
 export default function Tasks({ sub = "" }: { sub?: string }) {
   const t = useT();
-  const [kind, setKind] = useState<"worker" | "job">(sub === "job" ? "job" : "worker");
+  const [kind, setKind] = useState<Kind>(sub === "job" ? "job" : "worker");
   useEffect(() => { if (sub === "job" || sub === "worker") setKind(sub); }, [sub]);
-  const { data, error, loading, reload } = useLoad(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), [kind]);
-  const tasks = data?.tasks ?? [];
-  const statusFacets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: sentence(st === OFF ? t("dev.task.off") : st), test: (x: Task) => x.status === st }));
-  const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, statusFacets);
   const [adding, setAdding] = useState(false);
-  const [rm, setRm] = useState<string | null>(null);
-  const [log, setLog] = useState<string | null>(null);
-  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [note, setNote] = useState<Note>(null);
+  // Naik tiap kali tugas dibuat di luar daftar (dialog Tambah, saran Laravel), supaya daftarnya dimuat ulang.
+  const [rev, setRev] = useState(0);
   const noun = t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job");
-
-  const act = async (n: string, what: "restart" | "enable") => {
-    setNote(null);
-    try {
-      await post(what === "enable" ? `/api/tasks/${kind}/${n}/enable` : `/api/tasks/${kind}/${n}/restart`, {});
-      setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : "dev.task.restarted", { name: n }) });
-      setTimeout(reload, 600);
-    } catch (x) {
-      setNote({ tone: "bad", text: errText(x) });
-    }
-  };
   return (
     <>
       <PageHead
@@ -62,7 +51,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
         label={t("dev.task.kinds")}
         value={kind}
         onChange={(k) => {
-          setKind(k as "worker" | "job");
+          setKind(k as Kind);
           setNote(null);
         }}
         tabs={[
@@ -71,17 +60,61 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
         ]}
       />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      <TabPanel id={kind}>
+        {/* key: worker dan cron punya daftar sendiri. Tanpa ini daftar worker sempat tampil di tab cron, dan tombolnya mengirim nama worker sebagai cron. */}
+        <TaskList key={kind} kind={kind} rev={rev} noun={noun} setNote={setNote} onAdd={() => setAdding(true)} />
+      </TabPanel>
+      <LaravelHints onChanged={() => setRev((n) => n + 1)} />
+      {adding && (
+        <AddTask
+          kind={kind}
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            setNote({ tone: "ok", text: t("manage.task.added") });
+            setRev((n) => n + 1);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number; noun: string; setNote: (n: Note) => void; onAdd: () => void }) {
+  const t = useT();
+  const { data, error, loading, reload } = useLoad(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), [kind, rev]);
+  const tasks = data?.tasks ?? [];
+  const statusFacets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: taskStatus(st), test: (x: Task) => x.status === st }));
+  const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskStatus(x.status)} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, statusFacets);
+  const [rm, setRm] = useState<string | null>(null);
+  const [log, setLog] = useState<string | null>(null);
+  const busy = useBusy();
+
+  const act = (n: string, what: "restart" | "enable") =>
+    busy.run(n, async () => {
+      setNote(null);
+      try {
+        await post(what === "enable" ? `/api/tasks/${kind}/${n}/enable` : `/api/tasks/${kind}/${n}/restart`, {});
+        setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : "dev.task.restarted", { name: n }) });
+        setTimeout(reload, 600);
+      } catch (x) {
+        setNote({ tone: "bad", text: errText(x) });
+      }
+    });
+  return (
+    <>
       <Card>
         <State
           loading={loading && !data}
           error={error}
+          stale={!!data}
           empty={!!data && data.tasks.length === 0}
           emptyState={{
             kind: "start",
             icon: kind === "worker" ? Cog : CalendarClock,
             title: t(kind === "worker" ? "empty.task.worker.t" : "empty.task.job.t"),
             desc: t(kind === "worker" ? "empty.task.worker.d" : "empty.task.job.d"),
-            action: { label: t("dev.task.add", { noun }), icon: Plus, onClick: () => setAdding(true) },
+            action: { label: t("dev.task.add", { noun }), icon: Plus, onClick: onAdd },
           }}
           onRetry={reload}
         >
@@ -89,7 +122,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
           <ListSearch lv={lv} label={t("list.search")} hint={t("dev.task.searchHint")} />
           {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl tbl-stack">
               <thead>
                 <tr>
                   <th scope="col">{t("dev.col.name")}</th>
@@ -106,23 +139,23 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
               <tbody>
                 {lv.view.rows.map((x) => (
                   <tr key={x.name}>
-                    <td className="mono">{x.name}</td>
-                    <td>
-                      <Chip tone={statusTone(x.status)}>{x.status === OFF ? t("dev.task.off") : x.status}</Chip>
+                    <th scope="row" className="mono wrap-any">{x.name}</th>
+                    <td data-label={t("apps.col.status")}>
+                      <Chip tone={statusTone(x.status)}>{taskStatus(x.status)}</Chip>
                     </td>
-                    <td className="mono">{x.pid}</td>
-                    <td className="mono">{x.exit}</td>
-                    <td title={x.schedule}>
+                    <td className="mono" data-label="PID">{x.pid}</td>
+                    <td className="mono" data-label={t("dev.task.lastExit")}>{x.exit}</td>
+                    <td title={x.schedule} data-label={kind === "job" ? t("dev.task.schedule") : t("dev.task.mode")}>
                       {kind === "job" ? describe(x.schedule) : t("dev.task.always")}
                       {kind === "job" && <span className="small muted mono block">{x.schedule}</span>}
                     </td>
-                    <td className="mono cell-trunc col-low" title={x.cmd ?? ""}>
+                    <td className="mono cell-trunc col-low" title={x.cmd ?? ""} data-label={t("dev.task.typeCmd")}>
                       <TypeIcon t={parseTaskCommand(x.cmd ?? "").type} /> {parseTaskCommand(x.cmd ?? "").text}
                     </td>
                     <td className="cell-end">
                       <div className="row">
                         {x.status === OFF ? (
-                          <button className="btn" onClick={() => act(x.name, "enable")}>
+                          <button className="btn" disabled={busy.has(x.name)} onClick={() => void act(x.name, "enable")}>
                             {t("dev.task.enable")}<span className="sr"> {x.name}</span>
                           </button>
                         ) : (
@@ -130,12 +163,12 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
                             <button className="btn" onClick={() => setLog(x.name)}>
                               {t("apps.log")}<span className="sr"> {x.name}</span>
                             </button>
-                            <button className="btn btn-icon" onClick={() => act(x.name, "restart")} aria-label={t("dev.docker.restartAria", { name: x.name })}>
+                            <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.docker.restartAria", { name: x.name })} title={t("apps.restart")}>
                               <RotateCw size={18} aria-hidden="true" />
                             </button>
                           </>
                         )}
-                        <button className="btn btn-danger-ghost btn-icon" onClick={() => setRm(x.name)} aria-label={t("dev.docker.rmAria", { name: x.name })}>
+                        <button className="btn btn-danger-ghost btn-icon" disabled={busy.has(x.name)} onClick={() => setRm(x.name)} aria-label={t("dev.docker.rmAria", { name: x.name })} title={t("apps.remove")}>
                           <Trash2 size={18} aria-hidden="true" />
                         </button>
                       </div>
@@ -149,8 +182,6 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
           <Pager lv={lv} />
         </State>
       </Card>
-      <LaravelHints onChanged={reload} />
-      {adding && <AddTask kind={kind} onClose={() => setAdding(false)} onDone={() => { setAdding(false); reload(); }} />}
       {rm && (
         <ConfirmDialog
           title={t("dev.task.rmTitle", { noun, name: rm })}
@@ -159,6 +190,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
           body={<p>{t("dev.task.rmBody")}</p>}
           onConfirm={async () => {
             await post(`/api/tasks/${kind}/${rm}/remove`, { confirm: rm });
+            setNote({ tone: "ok", text: t("manage.task.removed", { name: rm }) });
             reload();
           }}
           onClose={() => setRm(null)}
@@ -174,11 +206,11 @@ function LogDialog({ kind, name, onClose }: { kind: string; name: string; onClos
   const { data, error, loading, reload } = useLoad(() => get<{ log: string }>(`/api/tasks/${kind}/${name}/logs?n=100`));
   return (
     <Modal title={t("apps.logTitle", { name })} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
         <pre className="logbox mono">{data?.log}</pre>
       </State>
       <div className="row-end log-actions">
-        <button className="btn" onClick={reload}>
+        <button className="btn" onClick={reload} disabled={loading}>
           {t("common.reload")}
         </button>
         <button className="btn" onClick={onClose}>

@@ -3,6 +3,8 @@ import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { Alert, Chip, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, searchEmpty, useLoad } from "../ui";
+import { useJobActive } from "../features/manage/busy";
+import { cfgHint } from "../features/manage/text";
 import { t, useT } from "../i18n";
 
 interface Ext {
@@ -53,7 +55,9 @@ type Filter = "all" | "toggle" | "builtin";
 function Extensions({ v }: { v: string }) {
   const t = useT();
   const q = useLoad(() => get<{ builtin: string[]; managed: Ext[] }>(`/api/php/${v}/ext`), [v]);
-  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [sent, setPending] = useState<Record<string, boolean>>({});
+  // Job tetap berjalan bila dialog ditutup lalu dibuka lagi; tombolnya ikut daftar job, bukan hanya status dialog ini.
+  const jobActive = useJobActive();
   const [err, setErr] = useState("");
   const [rm, setRm] = useState<Ext | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
@@ -74,6 +78,7 @@ function Extensions({ v }: { v: string }) {
     }
   };
   const managed = (q.data?.managed ?? []).filter((m) => m.name);
+  const pending = Object.fromEntries(managed.map((m) => [m.name, !!sent[m.name] || (["install", "remove", "enable", "disable"] as const).some((a) => jobActive(t(`dev.php.extJob.${a}`, { label: m.label, v })))]));
   const builtin = q.data?.builtin ?? [];
   const q2 = term.trim().toLowerCase();
   const mShow = filter === "builtin" ? [] : managed.filter((m) => !q2 || m.name.includes(q2) || m.label.toLowerCase().includes(q2));
@@ -100,6 +105,7 @@ function Extensions({ v }: { v: string }) {
       <State
         loading={q.loading && !q.data}
         error={q.error}
+        stale={!!q.data}
         empty={!!q.data && mShow.length + bShow.length === 0}
         emptyState={
           q2 || filter !== "all"
@@ -185,7 +191,7 @@ function Settings({ v }: { v: string }) {
       trackJob(r.job, t("dev.php.saveJob", { v }), (j) => {
         setBusy(false);
         setNote(j.status === "ok" ? { tone: "ok", text: t("dev.php.saved") } : { tone: "bad", text: j.output || t("dev.failed") });
-        setEdit({});
+        if (j.status === "ok") setEdit({});
         q.reload();
       });
     } catch (x) {
@@ -197,7 +203,7 @@ function Settings({ v }: { v: string }) {
     <form onSubmit={save} className="stack">
       <p className="small muted">{t("dev.php.iniNote", { v })}</p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         {[
           { g: "php", t: t("dev.php.sec.limits") },
           { g: "fpm", t: t("dev.php.sec.pool") },
@@ -208,7 +214,7 @@ function Settings({ v }: { v: string }) {
               {q.data?.keys
                 .filter((k) => (k.group ?? "php") === sec.g)
                 .map((k) => (
-                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: k.hint, cur: k.value || `${t("dev.php.default")}${k.default ? ` (${k.default})` : ""}` })}>
+                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: cfgHint(k.key, k.hint), cur: k.value || `${t("dev.php.default")}${k.default ? ` (${k.default})` : ""}` })}>
                     {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={edit[k.key] ?? ""} placeholder={t("dev.php.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
                   </Field>
                 ))}
@@ -238,9 +244,9 @@ function Fpm({ v }: { v: string }) {
           <RefreshCw size={18} aria-hidden="true" />
           {t("dev.php.restartFpm", { v })}
         </button>
-        <button className="btn" onClick={log.reload}>{t("dev.php.reloadLog")}</button>
+        <button className="btn" onClick={log.reload} disabled={log.loading}>{t("dev.php.reloadLog")}</button>
       </div>
-      <State loading={log.loading && !log.data} error={log.error} empty={!!log.data && !log.data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={log.reload}>
+      <State loading={log.loading && !log.data} error={log.error} stale={!!log.data} empty={!!log.data && !log.data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={log.reload}>
         <pre className="logbox" tabIndex={0} aria-label={t("dev.php.fpmLog", { v })}>{log.data?.log}</pre>
       </State>
       {restart && (

@@ -20,11 +20,11 @@ export function VersionSwitch({ engine, onClose, onDone }: { engine: DbEngine; o
 
   return (
     <Modal title={title} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
         {data && (
           <div className="stack">
             <p className="muted">{t("db.ver.intro", { engine: data.label, active: data.active })}</p>
-            {data.note && <Alert tone="warn">{data.note}</Alert>}
+            {data.note && <Alert tone="warn">{data.note.startsWith("daftar Homebrew") ? t("manage.db.brewNote") : data.note}</Alert>}
             <div role="radiogroup" aria-label={t("db.ver.pickLabel")}>
               {rows.map((r) => {
                 const st = rowState(r);

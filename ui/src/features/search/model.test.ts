@@ -54,7 +54,7 @@ describe("pencarian global", () => {
     const l = rank([...PAGES, ...items], "urusin");
     expect(l.map((h) => h.item.group)).toEqual(["Website", "Database"]);
     expect(rank([...PAGES, ...items], "backup").some((h) => h.item.hash === "#/tugas/job")).toBe(true);
-    expect(rank(items, "redis")[0].item.hash).toBe("#/aplikasi");
+    expect(rank(items, "redis")[0].item.hash).toBe("#/aplikasi/redis");
     const many = Array.from({ length: 30 }, (_, i) => fromSites([{ name: `x${i}`, host: `x${i}.lab`, mode: "php", system: false, enabled: true }])[0]);
     expect(rank(many, "x").length).toBe(6);
   });

@@ -13,27 +13,26 @@ import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
 
+/** null = belum terbaca. Nol yang sebenarnya dan gagal dibaca tidak boleh terlihat sama. */
 interface Counts {
-  sites: number;
-  sitesOn: number;
-  db: number;
-  workers: number;
-  jobs: number;
-  php: number;
+  sites: { on: number; n: number } | null;
+  db: number | null;
+  tasks: { w: number; j: number } | null;
+  php: number | null;
 }
 
 async function loadCounts(): Promise<Counts> {
   const [s, d, p, w, j] = await Promise.allSettled([get<any>("/api/sites"), get<any>("/api/db"), get<any>("/api/php"), get<any>("/api/tasks/worker"), get<any>("/api/tasks/job")]);
   const v = <T,>(r: PromiseSettledResult<T>): any => (r.status === "fulfilled" ? r.value : null);
-  const sites = (v(s)?.sites ?? []).filter((x: any) => !x.system);
+  const sites = v(s)?.sites?.filter((x: any) => !x.system);
   const db = v(d)?.databases;
+  const sys: string[] = v(d)?.system ?? ["dev"];
   return {
-    sites: sites.length,
-    sitesOn: sites.filter((x: any) => x.enabled).length,
-    db: db ? (db.mariadb?.length ?? 0) + (db.mysql?.length ?? 0) + (db.pgsql?.length ?? 0) : 0,
-    workers: v(w)?.tasks?.length ?? 0,
-    jobs: v(j)?.tasks?.length ?? 0,
-    php: (v(p)?.php ?? []).filter((x: any) => x.installed).length,
+    sites: sites ? { on: sites.filter((x: any) => x.enabled).length, n: sites.length } : null,
+    // Database milik server sendiri tidak dihitung, sama dengan angka di halaman Database.
+    db: db ? [...(db.mariadb ?? []), ...(db.mysql ?? []), ...(db.pgsql ?? [])].filter((n: string) => !sys.includes(n)).length : null,
+    tasks: v(w)?.tasks && v(j)?.tasks ? { w: v(w).tasks.length, j: v(j).tasks.length } : null,
+    php: v(p)?.php ? v(p).php.filter((x: any) => x.installed).length : null,
   };
 }
 
@@ -59,6 +58,8 @@ export default function Overview() {
   const netHour = physSeries(spark.data?.nets);
   const netPeak = netHour.rx.reduce((m, p) => Math.max(m, p[1]), 0);
 
+  // Tanpa daftar layanan tidak ada yang bisa dinyatakan "berjalan semua".
+  const unknown = !svc.data;
   const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data);
   const hero = heroLoading ? (
     <section className="hero" aria-label={t("ov.hero.aria")} role="status" aria-busy="true">
@@ -75,11 +76,11 @@ export default function Overview() {
     <section className={`hero ${bad.length ? "hero-bad" : ""}`} aria-label={t("ov.hero.aria")}>
       <div>
         <h1 className="hero-title">
-          <Mark tone={bad.length ? "bad" : "ok"} />
-          {svc.loading && !svc.data ? t("ov.checking") : heroKind === "bad" ? t("ov.attention", { n: bad.length }) : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
+          <Mark tone={unknown ? "warn" : bad.length ? "bad" : "ok"} />
+          {unknown ? t("manage.ov.unknown") : heroKind === "bad" ? t("ov.attention", { n: bad.length }) : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
         </h1>
         <p className="hero-sub">
-          {bad.length ? t("ov.down", { names: bad.map((b) => b.label).join(", ") }) : t("ov.running", { running, total, host: si?.host ?? "Mac mini" }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
+          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : bad.length ? t("ov.down", { names: bad.map((b) => b.label).join(", ") }) : t("ov.running", { running, total, host: si?.host ?? "Mac mini" }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
         </p>
       </div>
       <dl className="hero-facts">
@@ -89,7 +90,7 @@ export default function Overview() {
         </div>
         <div>
           <dt>{t("ov.tailnet")}</dt>
-          <dd className="mono">{si?.tailnet_ip || t("ov.notconn")}</dd>
+          <dd className="mono">{si ? si.tailnet_ip || t("ov.notconn") : t("fmt.na")}</dd>
         </div>
         <div>
           <dt>{t("ov.load")}</dt>
@@ -100,11 +101,11 @@ export default function Overview() {
   );
 
   const tiles = [
-    { href: "#/website", icon: Globe, label: t("nav.websites"), ds: t("ov.tile.web"), chip: counts.data ? (counts.data.sites ? t("ov.chip.sites", { on: counts.data.sitesOn, n: counts.data.sites }) : t("ov.chip.nosites")) : "" },
+    { href: "#/website", icon: Globe, label: t("nav.websites"), ds: t("ov.tile.web"), chip: counts.data?.sites ? (counts.data.sites.n ? t("ov.chip.sites", counts.data.sites) : t("ov.chip.nosites")) : "" },
     { href: "#/aplikasi", icon: Server, label: t("nav.apps"), ds: t("ov.tile.apps"), chip: svc.data ? t("ov.chip.running", { r: running, t: total }) : "" },
-    { href: "#/database", icon: Database, label: t("nav.databases"), ds: t("ov.tile.db"), chip: counts.data ? t("ov.chip.projects", { n: counts.data.db }) : "" },
-    { href: "#/tugas", icon: Timer, label: t("nav.tasks"), ds: t("ov.tile.tasks"), chip: counts.data ? t("ov.chip.tasks", { w: counts.data.workers, j: counts.data.jobs }) : "" },
-    { href: "#/runtime", icon: Boxes, label: t("nav.runtimes"), ds: t("ov.tile.rt"), chip: counts.data ? t("ov.chip.php", { n: counts.data.php }) : "" },
+    { href: "#/database", icon: Database, label: t("nav.databases"), ds: t("ov.tile.db"), chip: counts.data?.db != null ? t("ov.chip.projects", { n: counts.data.db }) : "" },
+    { href: "#/tugas", icon: Timer, label: t("nav.tasks"), ds: t("ov.tile.tasks"), chip: counts.data?.tasks ? t("ov.chip.tasks", counts.data.tasks) : "" },
+    { href: "#/runtime", icon: Boxes, label: t("nav.runtimes"), ds: t("ov.tile.rt"), chip: counts.data?.php != null ? t("ov.chip.php", { n: counts.data.php }) : "" },
     { href: "#/pembaruan", icon: Download, label: t("nav.updates"), ds: t("ov.tile.upd"), chip: "" },
   ];
 
@@ -128,7 +129,7 @@ export default function Overview() {
           ))}
         </ScrollRow>
       </nav>
-      <State loading={sys.loading && !sys.data} skeleton="cards" error={sys.error} onRetry={sys.reload}>
+      <State loading={sys.loading && !sys.data} skeleton="cards" error={sys.error} stale={!!si} onRetry={sys.reload}>
         {si && (
           <ul className="kpis" aria-label={t("ov.res")}>
             <li className="card kpi">
@@ -207,7 +208,7 @@ export default function Overview() {
       <div className="split">
         <div className="stackc">
           <Card title={<><Activity size={18} className="icon" aria-hidden="true" /> {t("ov.busy")}</>} action={<RangePicker value={range} onChange={setRange} />}>
-          <State loading={met.loading && !met.data} skeleton="chart" error={met.error} onRetry={met.reload}>
+          <State loading={met.loading && !met.data} skeleton="chart" error={met.error} stale={!!met.data} onRetry={met.reload}>
             {met.data && (
               <LineChart
                 title={t("ov.chart.title")}
@@ -241,11 +242,11 @@ export default function Overview() {
         </div>
         <div className="stackc">
           <Card title={t("ov.svc")} action={<a className="btn btn-sm" href="#/aplikasi">{t("ov.svc.manage")}</a>}>
-            <State loading={svc.loading && !svc.data} error={svc.error} onRetry={svc.reload}>
+            <State loading={svc.loading && !svc.data} error={svc.error} stale={!!svc.data} onRetry={svc.reload}>
               <ul className="svc-list">
                 {services.filter((s) => s.installed).map((s) => (
                   <li key={s.id}>
-                    <a href="#/aplikasi">{s.label}</a>
+                    <a href={`#/aplikasi/${s.id}`}>{s.label}</a>
                     <Chip tone={serviceView(s).tone}>{serviceView(s).text}</Chip>
                   </li>
                 ))}

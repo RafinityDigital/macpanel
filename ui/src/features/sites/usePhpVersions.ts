@@ -52,3 +52,20 @@ export function usePhpPreferred(): string {
   }, []);
   return v;
 }
+
+/** true hanya bila server sudah menjawab dan memang belum ada PHP terpasang (bukan saat masih memuat atau gagal). */
+export function useNoPhp(): boolean {
+  const [none, setNone] = useState(false);
+  useEffect(() => {
+    let off = false;
+    get<{ php: { installed: boolean }[] }>("/api/php")
+      .then((r) => {
+        if (!off) setNone(!r.php.some((p) => p.installed));
+      })
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, []);
+  return none;
+}

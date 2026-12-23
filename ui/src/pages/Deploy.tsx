@@ -3,7 +3,9 @@ import { Rocket } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
-import Webhook from "./Webhook";
+import { useJobActive } from "../features/manage/busy";
+import { stepLabel } from "../features/manage/text";
+import Webhook, { MAX_STEPS } from "./Webhook";
 import { useT } from "../i18n";
 
 interface Info {
@@ -20,7 +22,10 @@ export default function Deploy({ name }: { name: string }) {
   const t = useT();
   const q = useLoad(() => get<Info>(`/api/sites/${name}/deploy`), [name]);
   const [sel, setSel] = useState<Set<string> | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  // Deploy tetap berjalan saat pindah tab; tombolnya ikut status job, bukan hanya status komponen ini.
+  const jobActive = useJobActive();
+  const busy = sending || jobActive(t("ops.dp.job", { name }));
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState("");
   const steps = q.data?.steps ?? [];
@@ -60,7 +65,7 @@ export default function Deploy({ name }: { name: string }) {
   }
   return (
     <div className="stack">
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         {q.data && (
           <>
             <Card title={t("ops.dp.project")}>
@@ -84,16 +89,17 @@ export default function Deploy({ name }: { name: string }) {
                     <li key={s.id} className="list-row">
                       <label className="check">
                         <input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />
-                        <span>{s.label}</span>
+                        <span>{stepLabel(s)}</span>
                       </label>
                       <span className="mono small muted">{s.id}</span>
                     </li>
                   ))}
                 </ul>
               )}
+              {chosen.size > MAX_STEPS && <Alert tone="warn">{t("manage.dp.max")}</Alert>}
               {err && <Alert>{err}</Alert>}
               <div className="row-end">
-                <button className="btn btn-primary" disabled={busy || chosen.size === 0} onClick={run}>
+                <button className="btn btn-primary" disabled={busy || chosen.size === 0 || chosen.size > MAX_STEPS} onClick={run}>
                   <Rocket size={18} aria-hidden="true" />
                   {busy ? t("ops.running") : t("ops.dp.run", { n: chosen.size })}
                 </button>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Cpu, Download, ExternalLink, ShieldAlert, Store, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
-import { trackJob } from "../../jobs";
+import { isActive, trackJob, useTrackedJobs } from "../../jobs";
 import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad, usePoll } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
@@ -22,9 +22,13 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   const apps = list.data?.apps ?? [];
   const lv = useListView(apps, appSearchText, PAGE_ROWS, APP_FACETS);
   const ram = runningRam(apps);
+  // Pemasangan bisa berjalan bermenit-menit; tombol baris itu terkunci selama jobnya aktif supaya tidak terkirim dua kali.
+  const jobs = useTrackedJobs();
+  const working = (a: AppInfo) =>
+    jobs.some((j) => isActive(j.status) && (j.label.startsWith(t("dev.docker.app.installJob", { name: a.name, ref: "" })) || j.label === t("dev.docker.app.removeJob", { name: a.name }) || j.label === t("dev.docker.app.removeDataJob", { name: a.name })));
 
   return (
-    <State loading={list.loading && !list.data} error={list.error} onRetry={list.reload} skeleton="rows">
+    <State loading={list.loading && !list.data} error={list.error} stale={!!list.data} onRetry={list.reload} skeleton="rows">
       <div className="stack">
         {apps.length === 0 ? <EmptyState kind="off" icon={Store} title={t("dev.docker.app.none")} desc={t("empty.catalog.d")} /> : (
           <Card>
@@ -45,7 +49,7 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
                   </thead>
                   <tbody>
                     {lv.view.rows.map((a) => (
-                      <AppRow key={a.id} a={a} dockerRunning={dockerRunning} onInstall={() => setInst(a)} onRemove={() => setRm(a)} />
+                      <AppRow key={a.id} a={a} dockerRunning={dockerRunning} busy={working(a)} onInstall={() => setInst(a)} onRemove={() => setRm(a)} />
                     ))}
                   </tbody>
                 </table>
@@ -62,7 +66,7 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   );
 }
 
-function AppRow({ a, dockerRunning, onInstall, onRemove }: { a: AppInfo; dockerRunning: boolean; onInstall: () => void; onRemove: () => void }) {
+function AppRow({ a, dockerRunning, busy, onInstall, onRemove }: { a: AppInfo; dockerRunning: boolean; busy: boolean; onInstall: () => void; onRemove: () => void }) {
   const t = useT();
   const url = openUrl(a);
   const ram = ramLabel(a.ram_mb);
@@ -90,7 +94,7 @@ function AppRow({ a, dockerRunning, onInstall, onRemove }: { a: AppInfo; dockerR
       <td className="cell-end">
         <div className="row">
           {installable(a, dockerRunning) && (
-            <button className="btn btn-sm btn-primary" onClick={onInstall}>
+            <button className="btn btn-sm btn-primary" disabled={busy} onClick={onInstall}>
               <Download size={16} aria-hidden="true" /> {a.state === "removed" ? t("dev.docker.app.reinstall") : t("dev.docker.app.install")}
               <span className="sr"> {a.name}</span>
             </button>
@@ -102,7 +106,7 @@ function AppRow({ a, dockerRunning, onInstall, onRemove }: { a: AppInfo; dockerR
             </a>
           )}
           {removable(a, dockerRunning) && (
-            <button className="btn btn-sm btn-danger-ghost" onClick={onRemove}>
+            <button className="btn btn-sm btn-danger-ghost" disabled={busy} onClick={onRemove}>
               <Trash2 size={16} aria-hidden="true" /> {t("dev.docker.app.remove")}
               <span className="sr"> {a.name}</span>
             </button>

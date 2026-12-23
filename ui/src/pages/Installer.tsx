@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errText, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { trackJob } from "../jobs";
 import { Alert, Field, Modal, useLoad } from "../ui";
 import { useT } from "../i18n";
-import { usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
+import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
 
 const NAME = /^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/;
 const APP_NAME = /^[a-z][a-z0-9-]{0,28}[a-z0-9]$/;
@@ -26,12 +26,21 @@ function useRun(onDone: (name: string) => void) {
   const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Dialog boleh ditutup selama pemasangan berjalan (progresnya di baki). Setelah itu halaman tidak boleh berpindah sendiri.
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   const run = async (path: PostUrl, body: object, label: string, name: string) => {
     setBusy(true);
     setErr("");
     try {
       const r = await post<{ job: number }>(path, body);
       trackJob(r.job, label, (j) => {
+        if (!alive.current) return;
         setBusy(false);
         if (j.status === "ok") onDone(name);
         else setErr(j.output || t("ops.failed"));
@@ -47,6 +56,7 @@ function useRun(onDone: (name: string) => void) {
 export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
+  const noPhp = useNoPhp();
   const [kind, setKind] = useState<Kind>("laravel");
   const [runtime, setRuntime] = useState("");
   const [port, setPort] = useState("");
@@ -61,7 +71,7 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const isApp = !!meta.tool;
   const versions = (rts.data?.runtimes ?? []).filter((r) => r.tool === meta.tool && !r.pruned);
   const portNum = port === "" ? 0 : Number(port);
-  const ok = (isApp ? APP_NAME.test(name) : NAME.test(name)) && (!isApp || port === "" || (Number.isInteger(portNum) && portNum >= 1024 && portNum <= 65535));
+  const ok = (isApp ? APP_NAME.test(name) : NAME.test(name) && php !== "") && (!isApp || port === "" || (Number.isInteger(portNum) && portNum >= 1024 && portNum <= 65535));
   return (
     <Modal title={t("ops.in.title")} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ok) run("/api/installer", isApp ? { kind, name, ...(runtime ? { runtime } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind, name }), name); }}>
@@ -92,9 +102,10 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
         <Field label={t("ops.in.phpVersion")}>{(id) => <select id={id} value={php} onChange={(e) => setPhpPick(e.target.value)}>{phpVersions.map((v) => <option key={v}>{v}</option>)}</select>}</Field>
           </>
         )}
+        {!isApp && noPhp && <Alert tone="warn">{t("manage.site.noPhp")}</Alert>}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
           <button className="btn btn-primary" disabled={busy || !ok}>{busy ? t("ops.in.installing") : t("apps.install")}</button>
         </div>
       </form>
@@ -118,7 +129,7 @@ export function CloneModal({ src, onClose, onDone }: { src: string; onClose: () 
         </div>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
-          <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
+          <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
           <button className="btn btn-primary" disabled={busy || !ok}>{busy ? t("ops.in.cloning") : t("ops.in.clone")}</button>
         </div>
       </form>

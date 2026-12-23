@@ -2,10 +2,10 @@ import { useSyncExternalStore } from "react";
 import { Bot, Cat, Coffee, Dog, Fish, Gamepad2, Ghost, Music, Rabbit, Rocket, Smile, Star, User, type LucideIcon } from "lucide-react";
 
 // Avatar bawaan: ikon dengan latar warna aksen. Gambar sendiri disimpan sebagai PNG kecil (data URL) di server, per akun.
-export const AVATARS: { id: string; label: string; Icon: LucideIcon }[] = [
-  { id: "user", label: "Orang", Icon: User }, { id: "smile", label: "Senyum", Icon: Smile }, { id: "cat", label: "Kucing", Icon: Cat }, { id: "dog", label: "Anjing", Icon: Dog },
-  { id: "rabbit", label: "Kelinci", Icon: Rabbit }, { id: "fish", label: "Ikan", Icon: Fish }, { id: "bot", label: "Robot", Icon: Bot }, { id: "ghost", label: "Hantu", Icon: Ghost },
-  { id: "rocket", label: "Roket", Icon: Rocket }, { id: "gamepad", label: "Gim", Icon: Gamepad2 }, { id: "music", label: "Musik", Icon: Music }, { id: "coffee", label: "Kopi", Icon: Coffee }, { id: "star", label: "Bintang", Icon: Star },
+export const AVATARS: { id: string; Icon: LucideIcon }[] = [
+  { id: "user", Icon: User }, { id: "smile", Icon: Smile }, { id: "cat", Icon: Cat }, { id: "dog", Icon: Dog },
+  { id: "rabbit", Icon: Rabbit }, { id: "fish", Icon: Fish }, { id: "bot", Icon: Bot }, { id: "ghost", Icon: Ghost },
+  { id: "rocket", Icon: Rocket }, { id: "gamepad", Icon: Gamepad2 }, { id: "music", Icon: Music }, { id: "coffee", Icon: Coffee }, { id: "star", Icon: Star },
 ];
 
 export const initials = (display: string, name: string) => {
