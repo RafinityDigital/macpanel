@@ -141,11 +141,9 @@ through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi 
 def4() { netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 def6() { netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 via() { route -n get "$@" 2>/dev/null | awk '$1 == "interface:" { print $2 }'; }
-on_tun() { # di Mac tanpa IPv6 inti tidak memasang rute IPv6; itu sah hanya selama memang tidak ada jalan IPv6 keluar
-  local six
+on_tun() { # IPv4 lewat TUN, dan IPv6 tidak punya jalan keluar
   [ "$(via 1.1.1.1)" = $IF ] || return 1
-  six=$(via -inet6 2606:4700:4700::1111)
-  case $six in $IF) return 0 ;; "" | lo0) [ -z "$(def6)" ] ;; *) return 1 ;; esac
+  case $(via -inet6 2606:4700:4700::1111) in "" | lo0) return 0 ;; *) return 1 ;; esac
 }
 dns() { scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
 alive() { [ -n "$CORE_PID" ] && jobs -rp | grep -qx "$CORE_PID"; }
@@ -207,11 +205,14 @@ fence_up() {
 pass_up() {
   local ip g4=${GW4% *} g6=${GW6% *}
   drop_routes pass
+  # IPv6 ditolak oleh rute, bukan oleh inti: inti baru bisa menolak SESUDAH sambungan diterima, sehingga aplikasi mengira IPv6 jalan dan tidak
+  # beralih ke IPv4.
+  add_route pass -reject -inet6 -net 2000::/3 ::1
+  [ -z "$g6" ] || add_route pass -inet6 -ifscope "${GW6#* }" default "$g6" # untuk Tailscale dan VPN, yang mengikat diri ke antarmuka
   if [ "$STRICT" = 1 ] && [ -n "$g4" ]; then
     # Pagar juga menolak sambungan yang diikat ke antarmuka: inti, Tailscale, dan VPN Anda memakai cara itu untuk keluar langsung. Rute bawaan
     # khusus antarmuka hanya dipakai sambungan seperti itu; aplikasi biasa tetap kena pagar.
     add_route pass -inet -ifscope "${GW4#* }" default "$g4"
-    [ -z "$g6" ] || add_route pass -inet6 -ifscope "${GW6#* }" default "$g6"
     for ip in $NETS; do add_route pass -inet -net "$ip" "$g4"; done
   fi
   # Sambungan WARP yang sudah terbuka terikat ke alamat asalnya; bila rutenya pindah ke TUN, ia putus dan butuh belasan detik untuk pulih.
@@ -234,26 +235,25 @@ pass_up() {
 
 # ---------------------------------------------------------------- inti
 
-# Urutan aturan: yang tidak boleh masuk VPN dulu; lalu DNS yang ditanyakan langsung oleh aplikasi dijawab lewat koneksi; UDP lain dan IPv6
-# ditolak, bukan dibocorkan; sisanya (TCP IPv4) ke koneksi yang dipilih. Satu-satunya nilai dari luar adalah nomor port yang sudah diperiksa.
+# Urutan aturan: yang tidak boleh masuk VPN dulu; lalu DNS yang ditanyakan langsung oleh aplikasi dijawab lewat koneksi; UDP lain
+# ditolak, bukan dibocorkan; sisanya (TCP IPv4; IPv6 sudah ditolak rute) ke koneksi yang dipilih. Satu-satunya nilai dari luar adalah nomor port yang sudah diperiksa.
 write_config() {
   mkdir -p "$RUN/core"
   cat >"$RUN/config.json" <<EOF
 {
-  "log-level": "error", "mode": "rule", "ipv6": true, "allow-lan": false, "find-process-mode": "always", "geo-auto-update": false,
+  "log-level": "error", "mode": "rule", "ipv6": false, "allow-lan": false, "find-process-mode": "always", "geo-auto-update": false,
   "profile": {"store-selected": false, "store-fake-ip": false},
   "dns": {"enable": true, "ipv6": false, "enhanced-mode": "normal", "use-hosts": false, "use-system-hosts": false, "fake-ip-range": "172.31.233.1/30",
           "default-nameserver": ["1.1.1.1"], "nameserver": ["tcp://1.1.1.1#chosen", "tcp://9.9.9.9#chosen"]},
   "tun": {"enable": true, "stack": "gvisor", "device": "$IF", "auto-route": true, "auto-detect-interface": true, "dns-mode": "disabled", "dns-hijack": [],
-          "disable-icmp-forwarding": true, "inet6-address": ["fdfe:dcba:9876::1/126"],
-          "route-exclude-address": ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3",
-                                    "::1/128", "fc00::/7", "fe80::/10", "ff00::/8"]},
+          "disable-icmp-forwarding": true,
+          "route-exclude-address": ["0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3"]},
   "proxies": [{"name": "chosen", "type": "socks5", "server": "127.0.0.1", "port": $PORT, "udp": false}, {"name": "dns-out", "type": "dns"}],
   "rules": [
     "PROCESS-NAME,tailscaled,DIRECT", "PROCESS-NAME,io.tailscale.ipn.macsys.network-extension,DIRECT", "PROCESS-NAME,IPNExtension,DIRECT",
     "PROCESS-NAME,mihomo,DIRECT", "PROCESS-NAME,tor,DIRECT", "PROCESS-NAME,gost,DIRECT", "PROCESS-NAME,CloudflareWARP,DIRECT",
     "PROCESS-NAME,mDNSResponder,DIRECT", "PROCESS-NAME,dnsmasq,DIRECT", "PROCESS-NAME,dnscrypt-proxy,DIRECT", "PROCESS-NAME,timed,DIRECT",
-    "AND,((NETWORK,UDP),(DST-PORT,53)),dns-out", "NETWORK,UDP,REJECT", "IP-CIDR6,::/0,REJECT,no-resolve", "MATCH,chosen"
+    "AND,((NETWORK,UDP),(DST-PORT,53)),dns-out", "NETWORK,UDP,REJECT", "MATCH,chosen"
   ]
 }
 EOF
@@ -388,6 +388,7 @@ retry() { # menyala lagi sesudah inti mati atau gagal: mode ketat terus mencoba 
   elif [ $CRASHES -ge 3 ]; then
     finish failed "$1"
   else
+    drop_routes pass # aplikasi keluar biasa selama menunggu, termasuk lewat IPv6
     to waiting "$1"
   fi
 }

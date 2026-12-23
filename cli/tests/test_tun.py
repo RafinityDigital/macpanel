@@ -45,7 +45,7 @@ case $op in
   get)
     case "$*" in
       100.100.100.100) up && [ -f "$F/tsif-after" ] && i=$(cat "$F/tsif-after") || i=$(cat "$F/tsif" 2>/dev/null || echo utun0) ;;
-      -inet6*) if [ -f "$F/six" ]; then i=$(cat "$F/six"); elif up; then i=utun233; else i=lo0; fi ;;
+      -inet6*) if [ -f "$F/six" ]; then i=$(cat "$F/six"); else i=lo0; fi ;;
       *) if up; then i=utun233; elif grep -q -- "-reject" "$F/routes"; then i=lo0; else i=$(cat "$F/iface"); fi ;;
     esac
     echo "  interface: $i" ;;
@@ -59,6 +59,7 @@ echo $$ >"$F/tun"
 trap 'rm -f "$F/tun"; exit 0' TERM
 while :; do sleep 0.1; done
 """
+SIX = "-reject -inet6 -net 2000::/3 ::1"  # aplikasi harus langsung tahu IPv6 tidak ada, supaya beralih ke IPv4
 FENCE = ["-reject -inet -net 0.0.0.0/1 127.0.0.1", "-reject -inet -net 128.0.0.0/1 127.0.0.1", "-reject -inet6 -net ::/1 ::1", "-reject -inet6 -net 8000::/1 ::1"]
 
 
@@ -176,7 +177,7 @@ def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
 def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     root.put().trial(strict=True)
     # Regresi 2026-12-23: tanpa rute khusus antarmuka, pagar ikut menolak Tailscale, VPN, dan inti sendiri.
-    assert root.routes()[:5] == [*FENCE, "-inet -ifscope en1 default 192.168.0.1"]
+    assert root.routes()[:6] == [*FENCE, SIX, "-inet -ifscope en1 default 192.168.0.1"]
     root.proc.send_signal(signal.SIGSTOP)
     end = time.monotonic() + 15
     while root.routes() and time.monotonic() < end:
@@ -334,10 +335,10 @@ def test_strict_mode_holds_through_a_crash_with_no_gap(root):
     kept(root, strict=True)
     root.set(nostart="1")
     os.kill(root.tun_pid(), signal.SIGKILL)
-    assert [x for x in root.routes() if "-reject" in x] == FENCE  # sudah berdiri sebelum pengawas sempat bereaksi
+    assert [x for x in root.routes() if "-reject" in x] == [*FENCE, SIX]  # sudah berdiri sebelum pengawas sempat bereaksi
     root.wait("held", "crash")
     time.sleep(6)
-    assert root.status()["state"] == "held" and [x for x in root.routes() if "-reject" in x] == FENCE
+    assert root.status()["state"] == "held" and [x for x in root.routes() if "-reject" in x] == [*FENCE, SIX]
     (root.f / "nostart").unlink()
     root.wait("on")
 
@@ -375,7 +376,7 @@ def test_direct_paths_return_when_the_same_network_returns(root):
     end = time.monotonic() + 10
     while not root.routes() and time.monotonic() < end:
         time.sleep(0.1)
-    assert root.routes() == ["-inet -host 203.0.113.9 192.168.0.1"]
+    assert root.routes() == [SIX, "-inet -host 203.0.113.9 192.168.0.1"]
 
 
 @pytest.mark.macos
@@ -407,7 +408,7 @@ def test_direct_paths_follow_a_new_router(root):
     end = time.monotonic() + 10
     while "-inet -host 203.0.113.9 10.1.1.1" not in root.routes() and time.monotonic() < end:
         time.sleep(0.1)
-    assert root.routes() == ["-inet -host 203.0.113.9 10.1.1.1"]
+    assert root.routes() == [SIX, "-inet -host 203.0.113.9 10.1.1.1"]
 
 
 # ---- permintaan dari akun biasa
@@ -484,12 +485,12 @@ def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     c = json.loads(raw)
     assert "203.0.113.9" not in raw and c["proxies"][0] == {"name": "chosen", "type": "socks5", "server": "127.0.0.1", "port": 40300, "udp": False}
     assert {"100.64.0.0/10", "fc00::/7", "192.168.0.0/16", "127.0.0.0/8", "224.0.0.0/3"} <= set(c["tun"]["route-exclude-address"])
-    assert c["tun"]["dns-mode"] == "disabled" and c["tun"]["dns-hijack"] == [] and c["ipv6"] is True and c["tun"]["inet6-address"]
+    assert c["tun"]["dns-mode"] == "disabled" and c["tun"]["dns-hijack"] == [] and c["ipv6"] is False and "inet6-address" not in c["tun"]
     rules = c["rules"]
     stop = rules.index("NETWORK,UDP,REJECT")
     for name in ("tailscaled", "mihomo", "tor", "gost", "CloudflareWARP", "mDNSResponder", "dnsmasq", "dnscrypt-proxy", "timed"):
         assert rules.index(f"PROCESS-NAME,{name},DIRECT") < stop
-    assert rules[stop + 1 :] == ["IP-CIDR6,::/0,REJECT,no-resolve", "MATCH,chosen"]
+    assert rules[stop + 1 :] == ["MATCH,chosen"]
     assert not any(k in raw for k in ("external-controller", "listeners", "secret"))
 
 

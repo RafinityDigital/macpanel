@@ -26,6 +26,7 @@ route -n delete -inet -net 0.0.0.0/1 127.0.0.1 >/dev/null 2>&1
 route -n delete -inet -net 128.0.0.0/1 127.0.0.1 >/dev/null 2>&1
 route -n delete -inet6 -net ::/1 ::1 >/dev/null 2>&1
 route -n delete -inet6 -net 8000::/1 ::1 >/dev/null 2>&1
+route -n delete -inet6 -net 2000::/3 ::1 >/dev/null 2>&1
 if [ -d "$DIR/box" ]; then
   echo '{"v":1,"state":"off","reason":"emergency","port":0,"strict":false,"answers":true,"left":0,"since":'"$(date +%s)"',"beat":'"$(date +%s)"',"nonce":"","changed":""}' >"$DIR/box/status.json"
 fi
