@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: with strict mode on, "All apps" cut off Tailscale, the VPN and itself, so the trial always failed. The routes that hold traffic no longer block programs that must go out directly. Set it up again from the Proxy tab to get this version.
 - "All apps" coverage is now set up and removed from the Proxy tab with your Mac password, like encrypted DNS. Terminal is optional. New: `lab tun setup` and `lab tun remove`.
 - Fix: the message and the bell alert about a failed "All apps" trial could not be closed. The Status card now has **Dismiss message**, which clears both; `lab tun off` does the same.
 - Fix: the "All apps" trial could stop within a second with "the internet does not work through this connection", because it tested the internet once while macOS was still switching routes. It now keeps testing for about 20 seconds and logs why a test failed. Run the setup script again to get this version.

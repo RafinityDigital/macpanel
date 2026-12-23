@@ -134,8 +134,9 @@ through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi 
   return 1
 }
 
-def4() { netstat -rn -f inet | awk '$1 == "default" && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
-def6() { netstat -rn -f inet6 | awk '$1 == "default" && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
+# Tanda I = rute khusus antarmuka (juga yang ditambahkan pass_up); yang dicari di sini rute bawaan utama.
+def4() { netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
+def6() { netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 via() { route -n get "$@" 2>/dev/null | awk '$1 == "interface:" { print $2 }'; }
 on_tun() { [ "$(via 1.1.1.1)" = $IF ] && [ "$(via -inet6 2606:4700:4700::1111)" = $IF ]; }
 dns() { scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
@@ -198,7 +199,12 @@ fence_up() {
 pass_up() {
   local ip g4=${GW4% *} g6=${GW6% *}
   drop_routes pass
-  if [ "$STRICT" = 1 ] && [ -n "$g4" ]; then for ip in $NETS; do add_route pass -inet -net "$ip" "$g4"; done; fi
+  if [ "$STRICT" = 1 ] && [ -n "$g4" ]; then
+    # Pagar juga menolak sambungan yang diikat ke antarmuka: inti, Tailscale, dan VPN Anda memakai cara itu untuk keluar langsung. Rute bawaan
+    # khusus antarmuka hanya dipakai sambungan seperti itu; aplikasi biasa tetap kena pagar.
+    add_route pass -inet -ifscope "${GW4#* }" default "$g4"
+    for ip in $NETS; do add_route pass -inet -net "$ip" "$g4"; done
+  fi
   for ip in ${EP[@]+"${EP[@]}"}; do
     case $ip in
       *:*) [ -n "$g6" ] && add_route pass -inet6 -host "$ip" "$g6" ;;

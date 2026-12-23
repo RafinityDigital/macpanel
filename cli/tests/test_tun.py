@@ -27,7 +27,7 @@ FAKES = {
     "sudo": 'shift 3; exec "$@"',  # -n -u nobody <perintah>
     "stat": 'if [ "$2" = %u ]; then n=$(basename "$3"); [ -f "$F/owner-$n" ] && cat "$F/owner-$n" || echo 0; else /usr/bin/stat "$@"; fi',
     "launchctl": 'echo "$*" >>"$F/launchctl"; [ "$1" != print ]',
-    "netstat": '[ "$3" = inet ] && [ -f "$F/gw" ] && echo "default $(cat "$F/gw") UGScg en1"; exit 0',
+    "netstat": '[ "$3" = inet ] && { echo "default 10.9.9.9 UGScIg en1"; [ -f "$F/gw" ] && echo "default $(cat "$F/gw") UGScg en1"; }; exit 0',
     "scutil": 'sed "s/^/  nameserver[0] : /" "$F/dns"',
     "curl": """case "$*" in
   *--socks5-hostname*) cat "$F/conn" ;;
@@ -174,7 +174,8 @@ def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
 @pytest.mark.macos
 def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     root.put().trial(strict=True)
-    assert root.routes()[:4] == FENCE
+    # Regresi 2026-12-23: tanpa rute khusus antarmuka, pagar ikut menolak Tailscale, VPN, dan inti sendiri.
+    assert root.routes()[:5] == [*FENCE, "-inet -ifscope en1 default 192.168.0.1"]
     root.proc.send_signal(signal.SIGSTOP)
     end = time.monotonic() + 15
     while root.routes() and time.monotonic() < end:
