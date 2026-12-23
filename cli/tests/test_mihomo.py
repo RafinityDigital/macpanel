@@ -23,7 +23,7 @@ SECRETS = (PW, UUID, "TokenRahasia42", "sub.penyedia", "sg1.penyedia", "sg2.peny
 @pytest.fixture()
 def env(monkeypatch):
     """mihomo tiruan: `box` mencatat konfigurasi yang dimuat dan panggilan kendali."""
-    box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, answers=None, fail_load=False, fetched=[], body="", usage={}, ips={})
+    box = types.SimpleNamespace(up=False, loaded=[], calls=[], bad=None, ports=None, delays={}, answers=None, fail_load=False, fetched=[], body="", usage={}, ips={}, nudged=[])
 
     def test(cfg):
         return box.bad(cfg) if box.bad else None
@@ -59,6 +59,7 @@ def env(monkeypatch):
     monkeypatch.setattr(M, "_test", test)
     monkeypatch.setattr(M, "_load", load)
     monkeypatch.setattr(M, "ctl", ctl)
+    monkeypatch.setattr(M, "nudge", lambda sid, key: box.nudged.append((sid, key)))
     monkeypatch.setattr(M, "snapshot", snapshot)
     monkeypatch.setattr(M, "listening", lambda pid: snapshot()["ports"])
     monkeypatch.setattr(M, "agent_stop", lambda: setattr(box, "up", False))
@@ -319,6 +320,28 @@ def test_state_and_reasons(env):
     assert (st["up"], st["why"], st["why_first"]) == (False, "all_down", "timeout")
     env.ports = set()
     assert M.state("xx", rec())["why"] == "" and not M.serving("xx", rec())
+
+
+def test_an_old_failure_is_tested_again_instead_of_sticking(env, monkeypatch):
+    """Regresi 2026-12-23: uji sesaat sesudah restart gagal, lalu koneksi yang sehat tertulis gagal terus dan ditolak saat dipilih."""
+    M.add("xx", TJ)
+    M.start("xx")
+    k = keys()["SG"]
+    env.nudged.clear()
+    env.delays = {k: 0}
+    monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 10)
+    P.status()
+    assert env.nudged == [] and not M.serving("xx", rec())  # baru saja diuji: dipercaya
+    monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 60)
+    P.status()
+    assert env.nudged == [("xx", k)]
+    assert not M.serving("xx", rec())  # diuji lagi, tetap gagal
+    env.answers = ["sg1.penyedia.example"]
+    assert M.serving("xx", rec())
+    env.nudged.clear()
+    env.delays = {k: 90}
+    P.status()
+    assert env.nudged == []
 
 
 @pytest.mark.parametrize(

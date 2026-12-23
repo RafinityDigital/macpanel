@@ -35,6 +35,7 @@ TEST_URLS = ("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/
 DELAY_MS = 5000
 MAX_PASTE = 1024 * 1024
 FRESH_S = 60  # umur hasil uji yang masih dipercaya penjaga
+RETEST_S = 30  # detik; uji yang gagal dan lebih tua dari ini diulang saat statusnya dibaca
 SWEEP_S = 60  # jeda paling singkat antara dua uji semua server oleh penjaga
 CTL_TIMEOUT = 5
 PRUNE_S = 25
@@ -513,6 +514,20 @@ def explain(sid, s):
     return WHY_TEXT["all_down"] if many else WHY_TEXT[first]
 
 
+def stale_failure(st):
+    """Uji terakhir gagal, tetapi sudah lama. mihomo tidak menguji ulang koneksi yang tidak dipakai, jadi satu kegagalan sesaat (misalnya tepat
+    sesudah Mac dimulai ulang, sebelum jaringannya siap) akan menempel terus."""
+    return bool(st["running"] and st["key"] and not st["up"] and time.time() - st["tested"] > RETEST_S)
+
+
+def nudge(sid, key):
+    """Minta mihomo menguji satu server tanpa menunggu hasilnya; hasilnya terbaca pada pembacaan status berikutnya."""
+    c = _Unix("mihomo", timeout=2)
+    with contextlib.suppress(OSError, http.client.HTTPException):
+        c.request("GET", f"/proxies/{quote(f'{sid}|{key}', safe='')}/delay?url={quote(TEST_URLS[0], safe='')}&timeout={DELAY_MS}")
+    c.close()
+
+
 def serving(sid, s, probe=False):
     """Untuk proxy sistem dan penjaganya. probe=True (hanya penjaga): hasil uji yang sudah basi diperbarui dengan satu permintaan kecil lewat server
     yang dipakai; bila gagal dan pilihannya otomatis, semua server diuji supaya mihomo pindah ke yang masih hidup."""
@@ -521,7 +536,7 @@ def serving(sid, s, probe=False):
     if not st["running"] or s["port"] not in snap["ports"]:
         return False
     if not probe:
-        return st["up"]
+        return st["up"] or (stale_failure(st) and bool(sweep(sid, only_current=True)))
     if st["up"] and st["ms"] and time.time() - st["tested"] < FRESH_S:
         return True
     if sweep(sid, only_current=True):
@@ -992,6 +1007,8 @@ def refresh(sid):
 
 def describe(sid, s, snap):
     st = state(sid, s, snap)
+    if stale_failure(st):
+        nudge(sid, st["key"])
     d = {"running": st["running"], "alive": st["up"], "why": st["why"], "why_first": st["why_first"], "installed": os.access(BIN, os.X_OK)}
     d |= {k: s.get(k) for k in ("mode", "count", "types", "skipped", "updated", "usage", "pick", "tls", "http")}
     key = st["key"] or (s.get("pick") if s.get("pick") != "auto" else "")
