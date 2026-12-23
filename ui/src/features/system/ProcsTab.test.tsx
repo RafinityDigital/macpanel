@@ -45,6 +45,12 @@ describe("tab Proses", () => {
     expect(document.body.textContent).not.toContain("dikelola sistem");
   });
 
+  it("sebab sebagian besar baris tanpa tombol Hentikan tertulis sebelum tabelnya", async () => {
+    await show();
+    const note = screen.getByText(/hanya bisa menghentikan proses pengembangan milik Anda/);
+    expect(note.compareDocumentPosition(document.querySelector("table")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("proses bernama sama dibedakan lewat folder dan port, juga di pencarian", async () => {
     await show();
     expect(screen.getByText("PID 2 · folder toko · port 3000")).toBeTruthy();

@@ -14,6 +14,7 @@ const proxy: Record<string, string> = {
   "proxy.cover.allHint": "Includes terminal tools. Tailscale, the home network and local sites stay direct. UDP to the internet is closed.",
   "proxy.cover.now": "In use now",
   "proxy.cover.setup": "Needs setup",
+  "proxy.cover.unread": "This choice is locked because the All apps state can't be read. Press Reload.",
   "proxy.cover.toSystem": "Switch to this coverage",
   "proxy.cover.toSystemWhy": "Not applied yet. All apps still go through the proxy.",
   "proxy.cover.toAllWhy": "Not applied yet. Only apps that follow the macOS proxy are covered now.",
@@ -214,13 +215,14 @@ const proxy: Record<string, string> = {
   "proxy.sv.removeGo": "Yes, remove server",
   "proxy.guardStrict": "Strict mode is on: if the connection in use stops answering, the proxy stays on and its traffic is held until that connection answers again. The guard only records it after 45 seconds.",
   "proxy.strict": "Strict mode",
-  "proxy.strict.short": "If the connection dies, apps that go through the proxy lose internet instead of going out without a proxy.",
+  "proxy.strict.short": "When on and the connection dies, apps that use the proxy lose internet instead of going out without a proxy.",
+  "proxy.strict.unread": "Its state can't be read. Press Reload.",
   "proxy.strict.limits": "Covers the apps selected in the Status card, while the proxy is on. Tailscale, the home network and local sites are never held.",
   "proxy.strict.on": "Strict mode is on.",
   "proxy.strict.off": "Strict mode is off.",
   "proxy.strict.more.reboot": "After the Mac restarts, the proxy stays on and traffic is held until the connection is ready. The first seconds of startup are not covered yet.",
   "proxy.strict.more.change": "Switching or editing a connection does not turn off the proxy. A connection in use can only be removed after the proxy is turned off.",
-  "proxy.strict.more.bypass": "Local addresses, the home network, the tailnet and local sites stay direct, so this panel still opens while traffic is held.",
+  "proxy.strict.more.bypass": "Local addresses, the home network, Tailscale and local sites stay direct, so this panel still opens while traffic is held.",
   "proxy.strict.more.net": "For apps that follow the macOS proxy, a new network, such as an adapter you just plugged in, does not use the proxy yet. Turn the proxy off and on again to include it.",
   "proxy.strict.askTitle": "Turn off strict mode?",
   "proxy.strict.askBody": "Traffic is being held. If you turn off strict mode now, it is soon released and apps go out without a proxy.",
@@ -247,6 +249,7 @@ const proxy: Record<string, string> = {
   "proxy.rtc.safari": "No official setting to close it was found. Use another browser for sites that must not learn the IP you have without a proxy.",
   "proxy.rtc.more.why": "The panel has no switch for Chrome, Edge and Brave: the rule they enforce can only be set through a device profile with administrator rights, which this panel does not hold.",
   "proxy.rtc.more.left": "This closes only one path. Sites can still recognise you by signed-in accounts, cookies, time zone and browser traits.",
+  "proxy.rtc.more.list": "Only browsers installed on this Mac are listed. Firefox can be set directly from here.",
 };
 
 export default proxy;

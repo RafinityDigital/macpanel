@@ -46,7 +46,7 @@ describe("MaintenanceSection", () => {
     await waitFor(() => expect(card(T)).toBeTruthy());
     expect(boxes(card(T)).map((b) => b.disabled)).toEqual([true, true]);
     expect(card(T).querySelector(".sticky-bar")).toBeNull();
-    expect(card(A).textContent).toMatch(/No orphaned|Tidak ditemukan jadwal yatim/);
+    expect(card(A).textContent).toMatch(/No job with a missing program|Tidak ada jadwal yang programnya hilang/);
   });
 
   it("proses tak terperiksa mematikan saved-state walau ada kandidat; ql-cache tetap bisa", async () => {

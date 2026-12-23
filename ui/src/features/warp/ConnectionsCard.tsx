@@ -96,7 +96,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
             </div>
             <p className="small muted">{describe(s)}</p>
             {st === "starting" && <p className="small">{t("egress.starting", { pct: s.progress ?? 0 })}</p>}
-            {st === "failing" && <p className="small px-why">{sentence(t(`err.px.why_${s.why}`))}{s.why_first && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
+            {st === "failing" && <p className="small px-why">{sentence(t(`err.px.why_${s.why}`))}.{s.why_first && s.why_first !== s.why && ` ${t("proxy.whyFirst", { reason: t(`err.px.why_${s.why_first}`) })}`}</p>}
             {s.kind === "proxy" && st === "ready" && s.server && (s.count ?? 0) > 1 && <p className="small">{t(s.server.ms ? "proxy.via" : "proxy.viaUntested", { name: s.server.name, ms: s.server.ms ?? 0 })}</p>}
             {ready && sameIp(s) && <p className="small">{t("proxy.exposed.row")}</p>}
             {chosen && !["used", "chosen"].includes(rowState(s, w, v)) && <p className="small">{t(v.on ? "proxy.chosenOn" : "proxy.chosenOff")}</p>}

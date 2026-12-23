@@ -2,9 +2,12 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 
 jobs:
   go:
+    # Menit Mac di repo privat mahal: hanya saat dijalankan manual (gh workflow run ci). `make check` di Mac tetap wajib sebelum push.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5

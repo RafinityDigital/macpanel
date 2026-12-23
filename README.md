@@ -50,7 +50,7 @@ browser -> nginx (TLS, private-network only) -> panel (Go, 127.0.0.1:9100)
 Requirements: macOS (Apple Silicon), [Homebrew](https://brew.sh), and a private network such as [Tailscale](https://tailscale.com).
 
 ```sh
-git clone https://github.com/roqianjas/macpanel ~/MacPanel/server/panel
+git clone https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run     # show the plan, change nothing
 ./install.sh               # asks for confirmation (use --yes to skip)

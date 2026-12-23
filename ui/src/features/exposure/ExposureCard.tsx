@@ -5,8 +5,8 @@ import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "../../ui";
 import BlockDialog from "../firewall/BlockDialog";
-import { helperReady, type FwStatus } from "../firewall/model";
-import { canBlock, displayName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
+import type { FwStatus } from "../firewall/model";
+import { blockOff, blockable, displayName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak (bentuknya berbeda, jadi tidak hanya bergantung pada warna). ShieldBan = blokir.
 
@@ -34,6 +34,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
   const rows = v ? exRows(v, fw) : [];
   const local = v ? localServices(v.items) : [];
   const sum = v ? summary(v, rows) : null;
+  const off = blockOff(fw);
 
   // Tombol yang ditekan hilang bersama statusnya; fokus pindah ke hasilnya, bukan jatuh ke awal halaman.
   useEffect(() => {
@@ -81,7 +82,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                       const s = statusInfo(status);
                       const { name, hint, binds } = rowText(r, sshKeyOnly, t);
                       const mark = status === "flagged" && v.can_edit;
-                      const canStop = v.can_edit && canBlock(r, fw);
+                      const canStop = v.can_edit && blockable(r, fw);
                       return (
                         <tr key={item.key}>
                           <th scope="row" className="ex-name">
@@ -100,7 +101,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                                   </button>
                                 )}
                                 {canStop && (
-                                  <button type="button" className="btn btn-sm" aria-label={t("fw.rowBlockAria", { port: item.port })} onClick={() => setBlock(item)}>
+                                  <button type="button" className="btn btn-sm" disabled={off !== ""} aria-describedby={off ? "ex-off" : undefined} aria-label={t("fw.rowBlockAria", { port: item.port })} onClick={() => setBlock(item)}>
                                     <ShieldBan size={16} aria-hidden="true" /> {t("fw.rowBlock")}
                                   </button>
                                 )}
@@ -114,7 +115,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                 </table>
               </div>
             )}
-            {fw && !helperReady(fw) && rows.some((r) => r.status === "flagged") && <p className="small muted">{t("system.ex.needHelper")}</p>}
+            {v.can_edit && off && rows.some((r) => blockable(r, fw)) && <p id="ex-off" className="small muted">{t(off === "pf" ? "system.ex.pfOff" : "system.ex.needHelper")}</p>}
             {local.length > 0 && (
               <details className="px-more">
                 <summary>{t("system.ex.localN", { n: local.length })}</summary>

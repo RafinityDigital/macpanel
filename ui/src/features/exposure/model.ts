@@ -102,17 +102,27 @@ export function displayName(i: Pick<ExItem, "proc" | "hidden" | "service" | "por
 export function summary(v: Pick<ExView, "now" | "stale">, rows: readonly ExRow[]): { text: string; bad: boolean } {
   if (!v.now) return { text: t("system.ex.sum.none"), bad: false };
   const count = (s: RowStatus) => rows.filter((r) => r.status === s).length;
-  if (count("off") > 0) return { text: t("system.ex.sum.off", { n: count("off") }), bad: true };
+  const flagged = count("flagged") > 0 ? t("system.ex.sum.flagged", { n: count("flagged") }) : "";
+  if (count("off") > 0) return { text: [t("system.ex.sum.off", { n: count("off") }), flagged].filter(Boolean).join(" "), bad: true };
   if (v.stale) return { text: t("system.ex.sum.stale"), bad: true };
-  if (count("flagged") > 0) return { text: t("system.ex.sum.flagged", { n: count("flagged") }), bad: true };
+  if (flagged) return { text: flagged, bad: true };
   if (v.now.lan_ip === null) return { text: t("system.ex.sum.noip"), bad: true };
   return { text: t("system.ex.sum.ok"), bad: false };
 }
 
 export const isDefaultEntry = (e: string, defaults: readonly string[]): boolean => defaults.includes(e);
 
-/** Bisa diblokir langsung dari barisnya: mungkin terjangkau, helper siap, dan portnya tidak dilindungi. */
-export function canBlock(r: ExRow, fw: FwStatus | null): boolean {
-  if (!fw || !helperReady(fw) || fw.helper.pf_enabled === false) return false;
+/** Baris yang punya tombol Blokir: mungkin terjangkau dan portnya tidak dilindungi. Tombolnya tetap ada (mati) selama firewall belum siap. */
+export function blockable(r: ExRow, fw: FwStatus | null): boolean {
+  if (!fw) return false;
   return ["flagged", "allowed", "unknown", "system"].includes(r.status) && protectedReason(r.item.port, "tailnet", fw) === "";
 }
+
+/** Sebab tombol Blokir mati, atau "" bila siap dipakai. */
+export function blockOff(fw: FwStatus | null): "" | "helper" | "pf" {
+  if (!fw || !helperReady(fw)) return "helper";
+  return fw.helper.pf_enabled === false ? "pf" : "";
+}
+
+/** Bisa diblokir sekarang juga dari barisnya. */
+export const canBlock = (r: ExRow, fw: FwStatus | null): boolean => blockOff(fw) === "" && blockable(r, fw);

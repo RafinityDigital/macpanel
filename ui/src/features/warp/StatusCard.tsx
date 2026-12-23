@@ -14,7 +14,7 @@ import { useAct } from "./useAct";
 
 // Ikon: Laptop = lalu lintas Mac ini.
 
-export default function StatusCard({ w, e, tun, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
+export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; tunFailed?: boolean; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy, note, setNote, act } = useAct(reload);
   const [ip, setIp] = useState<IpCheck | null>(null);
@@ -104,7 +104,7 @@ export default function StatusCard({ w, e, tun, reload }: { w: WarpStatus; e: Eg
         )}
 
         {!v.on && busy !== "trial" && hint && <p id="px-sw-hint" className="small">{t(hint, { name })}</p>}
-        <Coverage w={w} tun={tun} v={v} name={name} sel={sel} onSel={(c) => { setNote(null); setWant(c); }} busy={busy} act={run} />
+        <Coverage w={w} tun={tun} failed={tunFailed} v={v} name={name} sel={sel} onSel={(c) => { setNote(null); setWant(c); }} busy={busy} act={run} />
         {v.exit === "down" && !all && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}
         {v.exit === "held" && (
           <div className="alert alert-warn stack" role="alert">

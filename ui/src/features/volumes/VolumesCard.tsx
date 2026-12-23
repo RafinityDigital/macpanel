@@ -18,7 +18,7 @@ export const loadVolumes = () => get<{ volumes: Volume[] }>("/api/sys/volumes");
  * Volume di disk eksternal fisik bisa dipasang (Pasang) dan dilepas/dikeluarkan (Lepas); disk internal tidak pernah diberi tombol.
  * `show` menyaring sesuai pilihan disk.
  */
-export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?: (v: Volume) => boolean; onOpen?: (v: Volume) => void }) {
+export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: VolumesLoad; show?: (v: Volume) => boolean; onOpen?: (v: Volume) => void; missing?: string[] }) {
   const t = useT();
   const dq = useLoad(loadDrives);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
@@ -29,6 +29,8 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
   const loose = unmountedVols(disks);
   // Dikatakan hanya bila kedua daftar benar-benar terbaca; gagal membaca bukan berarti tidak ada disk.
   const noExternal = !show && !!q.data && !!dq.data && !dq.error && disks.length === 0 && !vols.some((v) => v.kind === "external");
+  // Yang tercolok tetapi belum terpasang sudah punya barisnya sendiri di bawah.
+  const gone = missing.filter((n) => !loose.some((x) => x.vol.name === n));
   const reload = () => {
     q.reload();
     dq.reload();
@@ -86,8 +88,8 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
                     {(canOpen || ext) && (
                       <div className="row vol-actions">
                         {canOpen && (
-                          <button className="btn" onClick={() => onOpen?.(v)} aria-label={t("vol.openOf", { name: v.name })}>
-                            {t("vol.open")}
+                          <button className="btn" onClick={() => onOpen?.(v)} aria-label={t(v.kind === "internal" ? "vol.openCleanOf" : "vol.openOf", { name: v.name })}>
+                            {t(v.kind === "internal" ? "vol.openClean" : "vol.open")}
                           </button>
                         )}
                         {ext && (
@@ -101,6 +103,7 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
                 );
               })}
             </ul>
+            {gone.length > 0 && <p className="small muted">{t("vol.gone", { list: gone.join(", ") })}</p>}
             {dq.error && <p className="small muted">{t("drive.listFail")}</p>}
             {noExternal && (
               <EmptyState

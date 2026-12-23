@@ -73,6 +73,7 @@ export default function WebrtcGuard({ covered }: { covered: boolean }) {
         <div className="stack">
           <p className="small">{t("proxy.rtc.more.why")}</p>
           <p className="small">{t("proxy.rtc.more.left")}</p>
+          <p className="small">{t("proxy.rtc.more.list")}</p>
         </div>
       </details>
     </section>

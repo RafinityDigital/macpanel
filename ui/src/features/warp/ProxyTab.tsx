@@ -32,13 +32,13 @@ export default function ProxyTab() {
       <State loading={!ready && !error} error={error} stale={ready} onRetry={() => void reload()} skeleton="cards">
         {w && e && (
           <div className="stack-l">
-            <StatusCard w={w} e={e} tun={tun} reload={reload} />
+            <StatusCard w={w} e={e} tun={tun} tunFailed={!tq.data && !!tq.error} reload={reload} />
             <AppsStillOn />
             <ConnectionsCard w={w} e={e} tun={tun} reload={reload} />
           </div>
         )}
       </State>
-      <ProtectionCard w={w} tun={tun} reload={reload} />
+      <ProtectionCard w={w} failed={!w && !!wq.error} tun={tun} reload={reload} />
     </div>
   );
 }

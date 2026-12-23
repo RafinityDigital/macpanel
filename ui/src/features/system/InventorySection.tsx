@@ -60,13 +60,12 @@ export default function InventorySection() {
     >
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { direct: sum.direct, auto: sum.auto, time: fmtTime(q.data?.checked ?? 0) })}</p>
-        {orphans > 0 && (
-          <div className="row">
-            <button type="button" className="btn btn-sm" onClick={() => setCleaning(true)}>
-              <Eraser size={16} aria-hidden="true" /> {t("system.inv.ar.btn", { n: orphans })}
-            </button>
-          </div>
-        )}
+        <div className="row">
+          <button type="button" className="btn btn-sm" disabled={orphans === 0} aria-describedby={orphans === 0 ? "inv-ar-off" : undefined} onClick={() => setCleaning(true)}>
+            <Eraser size={16} aria-hidden="true" /> {t("system.inv.ar.btn", { n: orphans })}
+          </button>
+          {orphans === 0 && <span id="inv-ar-off" className="small muted">{t("system.inv.ar.idle")}</span>}
+        </div>
         <FilterTabs lv={lv} label={t("system.inv.filter")} />
         <ListSearch lv={lv} label={t("system.inv.search")} hint={t("system.inv.searchHint")} />
         {elsewhere > 0 ? (
