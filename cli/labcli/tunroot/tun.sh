@@ -138,7 +138,12 @@ through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi 
 def4() { netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 def6() { netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 via() { route -n get "$@" 2>/dev/null | awk '$1 == "interface:" { print $2 }'; }
-on_tun() { [ "$(via 1.1.1.1)" = $IF ] && [ "$(via -inet6 2606:4700:4700::1111)" = $IF ]; }
+on_tun() { # di Mac tanpa IPv6 inti tidak memasang rute IPv6; itu sah hanya selama memang tidak ada jalan IPv6 keluar
+  local six
+  [ "$(via 1.1.1.1)" = $IF ] || return 1
+  six=$(via -inet6 2606:4700:4700::1111)
+  case $six in $IF) return 0 ;; "" | lo0) [ -z "$(def6)" ] ;; *) return 1 ;; esac
+}
 dns() { scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
 alive() { [ -n "$CORE_PID" ] && jobs -rp | grep -qx "$CORE_PID"; }
 
