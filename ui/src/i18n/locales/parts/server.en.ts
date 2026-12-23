@@ -11,7 +11,7 @@ const server: Record<string, string> = {
   "svc.desc.cloudflared": "Opens one site to the internet temporarily (no account or domain). It has no process of its own: turn it on per site in the Public tab. Stop = all tunnels are turned off",
   "svc.desc.httpd": "Web server for sites that need .htaccess. Only 127.0.0.1:8080, behind nginx",
   "svc.desc.mailpit": "Dev mail catcher: SMTP 1025, UI 127.0.0.1:8025",
-  "svc.desc.netdata": "Real-time system metrics (stats.{tld})",
+  "svc.desc.netdata": "System metrics collector; the Homebrew package no longer includes the dashboard",
   "svc.desc.uptime-kuma": "Uptime monitor (kuma.{tld})",
   "svc.desc.dnsmasq": "DNS for *.{tld}; runs as root, controlled with sudo in the terminal",
   "svc.desc.panel": "This panel; it cannot stop itself",

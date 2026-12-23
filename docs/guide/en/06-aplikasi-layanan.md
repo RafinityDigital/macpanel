@@ -27,7 +27,7 @@ Installed during machine setup and managed with the start/stop buttons; all of t
 |---|---|---|
 | Adminer | `db.lab` | Web interface for databases |
 | Uptime Kuma | `kuma.lab` | Uptime monitor |
-| Netdata | `stats.lab` | Detailed system metrics |
+| Netdata | - | System metrics collector; the Homebrew package no longer includes the dashboard, use the Monitor page |
 
 ## Optional apps
 The **Install** button installs the app and creates the `<name>.lab` address:

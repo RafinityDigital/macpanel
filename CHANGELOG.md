@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- SSD temperature now comes from SMART through `smartmontools` (no sudo), so Netdata is optional. Homebrew removed the dashboard from its Netdata package, so `stats.<tld>` is no longer listed; use the Monitor page.
 - Fix: System → Disk space keeps the disk picker when only the internal disk is detected, and says plainly when no external disk is detected, with **Check again**. Hiding it made the feature look removed.
 - System → Firewall & ports rebuilt around three questions: what is open to the home network (moved here from Monitor, which keeps a one-line summary), which ports are blocked, and who can log in over SSH. "Blocked" and "In effect" now come from the running packet filter, not from the rule list. **Block** on a row applies the rule after one confirmation instead of only filling in a form. **Keep it** is now at the top of the tab and stays visible when a status refresh fails. SSH is listed as "no rule blocks it"; texts that claimed it was reachable over Tailscale only are corrected.
 - System → **Memory** is its own tab: one sentence on whether there is enough, biggest users, services you can stop, then swap (one line when little is used). The `sudo purge` card is gone. Alerts about leftover swap link here.

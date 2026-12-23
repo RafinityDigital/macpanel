@@ -27,7 +27,7 @@ Dipasang saat penyiapan mesin dan dikelola dari tombol mulai/hentikan; semuanya 
 |---|---|---|
 | Adminer | `db.lab` | Antarmuka web database |
 | Uptime Kuma | `kuma.lab` | Pemantau uptime |
-| Netdata | `stats.lab` | Metrik sistem terperinci |
+| Netdata | - | Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard, pakai halaman Pantau |
 
 ## Aplikasi opsional
 Tombol **Pasang** memasang aplikasi dan membuat alamat `<nama>.lab`:
