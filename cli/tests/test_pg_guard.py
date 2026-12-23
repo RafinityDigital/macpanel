@@ -103,3 +103,15 @@ def test_salinan_lama_dipangkas_jadi_lima(d):
     (data / "postmaster.pid").write_text(f"{dead_pid()}\n")
     run(data, kick)
     assert len(list(data.glob("postmaster.pid.stale.*"))) == 5
+
+
+def test_pid_postgres_dengan_path_panjang_tetap_dikenali(d):
+    """`ps` di Linux memotong baris menurut COLUMNS; postgres yang hidup tidak boleh dianggap basi karenanya."""
+    data, kick = d
+    pg = spawn("x" * 300, "postgres")
+    try:
+        (data / "postmaster.pid").write_text(f"{pg.pid}\n{data}\n")
+        run(data, kick)
+        assert (data / "postmaster.pid").exists() and not kick.exists()
+    finally:
+        pg.kill()

@@ -2,6 +2,7 @@
 
 import re
 import sys
+from pathlib import Path
 
 from labcli.core import MISE, die, stream
 
@@ -12,6 +13,8 @@ VER_RE = re.compile(r"^(latest|lts|\d+(\.\d+){0,2})$")
 
 
 def runtime(a):
+    if not Path(MISE).exists():
+        die("mise belum terpasang: brew install mise")
     if a.act == "list":
         sys.exit(stream([MISE, "ls"]))
     if a.tool not in TOOLS:

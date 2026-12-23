@@ -1,6 +1,8 @@
 """lab db: buat, hapus, dump, restore, daftar database (MariaDB, MySQL, PostgreSQL)."""
 
+import contextlib
 import gzip
+import io
 import os
 import re
 import secrets
@@ -13,6 +15,7 @@ from labcli.dbcore import (
     ENG,
     PG,
     PROJ,
+    NoEngine,
     check_name,
     exists,
     is_my,
@@ -27,13 +30,28 @@ from labcli.dbusers import purge_users
 BK = ROOT / "backup/db"
 
 
+def try_run(fn, *a, **kw):
+    """Jalankan kueri; mesin yang belum dipasang menjadi None, supaya satu mesin tidak menggagalkan daftar mesin lain."""
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):  # pesannya digantikan "(belum dipasang)"
+            return fn(*a, **kw)
+    except (NoEngine, FileNotFoundError):  # tanpa kata sandi, atau db.env sudah dipulihkan tetapi programnya belum dipasang
+        return None
+
+
 def cmd_list(a):
     for eng, g in ENG.items():
         print(g["label"] + ":")
-        r = my_run("SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN ('information_schema','mysql','performance_schema','sys') ORDER BY 1", ["-N"], eng=eng)
+        r = try_run(my_run, "SELECT schema_name FROM information_schema.schemata WHERE schema_name NOT IN ('information_schema','mysql','performance_schema','sys') ORDER BY 1", ["-N"], eng=eng)
+        if r is None:
+            print("  (belum dipasang)")
+            continue
         print("  " + (r.stdout.strip().replace("\n", "\n  ") or "(kosong)") if not r.returncode else "  (tidak terjangkau: " + r.stderr.strip()[:80] + ")")
     print("PostgreSQL:")
-    r = pg_run("SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres') ORDER BY 1", ["-At"])
+    r = try_run(pg_run, "SELECT datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres') ORDER BY 1", ["-At"])
+    if r is None:
+        print("  (belum dipasang)")
+        return
     print("  " + (r.stdout.strip().replace("\n", "\n  ") or "(kosong)") if not r.returncode else r.stderr)
 
 
@@ -41,20 +59,21 @@ def db_sizes():
     """Ukuran tiap database per mesin dalam byte: {mariadb: {nama: byte}, mysql: {...}, pgsql: {...}}. Mesin yang tak terjangkau dilewati (bukan galat)."""
     out = {"mariadb": {}, "mysql": {}, "pgsql": {}}
     for eng in ENG:
-        r = my_run(
+        r = try_run(
+            my_run,
             "SELECT table_schema, COALESCE(SUM(data_length + index_length), 0) FROM information_schema.tables "
             "WHERE table_schema NOT IN ('information_schema','mysql','performance_schema','sys') GROUP BY table_schema ORDER BY 1",
             ["-N", "-B"],
             eng=eng,
         )
-        if r.returncode:
+        if r is None or r.returncode:
             continue
         for ln in r.stdout.splitlines():
             name, _, size = ln.partition("\t")
             if name and size.strip().isdigit():
                 out[eng][name] = int(size)
-    r = pg_run("SELECT datname, pg_database_size(datname) FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' ORDER BY 1", ["-At", "-F", "\t"])
-    if not r.returncode:
+    r = try_run(pg_run, "SELECT datname, pg_database_size(datname) FROM pg_database WHERE NOT datistemplate AND datname <> 'postgres' ORDER BY 1", ["-At", "-F", "\t"])
+    if r is not None and not r.returncode:
         for ln in r.stdout.splitlines():
             name, _, size = ln.partition("\t")
             if name and size.strip().isdigit():
@@ -79,6 +98,8 @@ def cmd_active(a):
         print(dbver.formula(eng))
     elif a.field == "version":
         print(dbver.active(eng))
+    elif a.field == "datadir":
+        print(dbver.datadir(eng))
     else:
         for e in ("pgsql", "mariadb", "mysql"):
             print(f"{e:8} {dbver.label(e):16} {dbver.formula(e)}")

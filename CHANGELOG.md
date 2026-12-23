@@ -268,6 +268,16 @@
 - Sites whose project folder is outside `~/MacPanel/wwwroot` show a clear "not available through the panel" notice on the Deploy and .env tabs instead of a raw load error.
 - Temporary public access per site (Public tab, `lab public`) through Cloudflare Quick Tunnel: one loopback listener per site, explicit confirmation + step-up, time limit with automatic shutdown, Activity log, never restarts after reboot. Listener files live in `nginx/public/`, outside `sites/`, so they never appear as sites. Cloudflare Tunnel is an optional app (install/stop/remove from Apps). The Apps page can now install and remove Apache too.
 - Extra domains accept any host name (e.g. a Tailscale Funnel name) with an explicit public-exposure confirmation; only `.lab` names get an mkcert certificate.
+- **Reinstalling is dependable, and honest about what it cannot do.** `install.sh` now ends with a check of every piece (`lab setup check`) and exits 1 when the panel cannot be used. `--with minimal|recommended` (or a question) adds PHP, one database, Redis, Composer and runtimes through the panel's own commands (`lab setup stack`).
+- Fix (`install.sh`): on a clean Mac it stopped when `~/Library/LaunchAgents` did not exist, and it could not create the panel site because the certificate folder did not exist (that error was hidden). It also never installed the backup schedule, log rotation, the PostgreSQL guard link or the firewall helper binary, and never started nginx.
+- Fix (`install.sh`): running it again reset the domain to `.lab`, overwrote edited nginx snippets, and dropped the second origin during a domain change. A custom `MACPANEL_HOME` was ignored by nginx and the LaunchAgents. The printed DNS command fed `nameserver 127.0.0.1` to `sudo` as the password. Homebrew's `python3` is now installed because extracting from a backup fails on the Python 3.9 of the Command Line Tools.
+- `lab setup db mariadb|mysql|pgsql` installs a database from scratch on loopback with a generated root password. Until now nothing in the repo created `db.env`, although errors told you to run install.sh. Existing data is reused, or refused when its password is unknown.
+- Every backup now contains `manifest.json` (packages, pins, runtimes, PHP extensions, services, sites, workers) and `config.tar.gz` (php.ini, pools, my.cnf, dnsmasq, LaunchAgents). Per-project database credentials and proxy connections join the encrypted archive; they were in no backup before.
+- Fix: `backup.sh` failed on an installation without all of PostgreSQL and MySQL, or without dotfiles. `lab backup config set` crashed when the schedule was not installed.
+- `lab restore plan|packages|db`: compare a backup with this Mac, install missing packages, load a dump into an empty engine. Sites stay a manual, per-site step.
+- New guide chapter: Reinstalling MacPanel. New CI workflow `install.yml`, started by hand only, runs the installer on a clean macOS runner (not run yet).
+- Fix: on a Mac without every database, `lab db list` and the Databases page failed completely; engines that are not installed are now skipped. System → Disk space failed without Docker or Homebrew.
+- Tests: the CLI suite can run on Linux. Tests that need macOS tools carry the `macos` marker; the addsite tests now test this repo's script instead of a copy beside it.
 
 ## 0.1.0 (first public release, macOS only)
 

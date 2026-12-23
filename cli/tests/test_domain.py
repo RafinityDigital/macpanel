@@ -114,6 +114,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "AGENTS", agents)
     for name, val in dict(ROOT=root, OPS=ops, CERTS=certs, DNSMASQ_CONF=dns, RESOLVER_DIR=resolver, PANEL_PLIST=plist).items():
         monkeypatch.setattr(D, name, val)
+    for tool in ("MKCERT", "NGINX"):  # hanya diperiksa keberadaannya; yang menjalankannya fake_sh di bawah
+        exe = tmp_path / tool.lower()
+        exe.touch()
+        monkeypatch.setattr(D, tool, str(exe))
     e.root, e.ops, e.certs, e.dns, e.resolver, e.plist = root, ops, certs, dns, resolver, plist
     e.served = {"lab"}
     e.nginx_ok = True

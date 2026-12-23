@@ -1,10 +1,11 @@
 """lab php: pasang dan hapus versi PHP beserta pool FPM."""
 
 import os
+import pwd
 import time
 from pathlib import Path
 
-from labcli.core import BREW, HOME, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
+from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
 POOL = """; Pool dev PHP {v}. Dikelola `lab php`. Unix socket 0600, tanpa TCP.
@@ -133,7 +134,7 @@ def write_pool(path, v):
         if want in cur and "[dev]" in cur:
             return False
         path.rename(path.with_name(f"{path.name}.bak.{time.strftime('%Y%m%d-%H%M%S')}"))
-    path.write_text(POOL.format(v=v, user=os.environ.get("USER", HOME.name)))
+    path.write_text(POOL.format(v=v, user=os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name))
     return True
 
 

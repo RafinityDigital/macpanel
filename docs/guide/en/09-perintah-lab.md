@@ -216,6 +216,18 @@ lab app install|remove <nama>
 lab nginx test | reload
 ```
 
+## Reinstall and restore
+```
+lab setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
+lab setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
+lab setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten
+lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
+lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
+lab restore packages [backup] [--casks] [--yes]      # install packages from the manifest
+lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
+```
+Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
+
 ## Backups and updates
 ```
 lab backup run | list | prune | delete | ls | extract

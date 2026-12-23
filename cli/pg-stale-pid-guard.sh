@@ -11,7 +11,8 @@ F="$PGDATA/postmaster.pid"
 pid="$(head -n1 "$F" 2>/dev/null | tr -dc '0-9')"
 [ -n "$pid" ] || exit 0
 # 1. PID di berkas masih proses postgres: layanan sehat.
-if ps -p "$pid" -o command= 2>/dev/null | grep -q 'postgres'; then exit 0; fi
+# -ww: `ps` di Linux (CI) memotong baris menurut COLUMNS; di macOS keluaran lewat pipa memang tidak dipotong.
+if ps -ww -p "$pid" -o command= 2>/dev/null | grep -q 'postgres'; then exit 0; fi
 # 2. Ada postgres lain yang memakai data dir ini: jangan sentuh.
 if pgrep -f "postgres -D $PGDATA" >/dev/null 2>&1; then exit 0; fi
 ts="$(date +%Y%m%d-%H%M%S)"

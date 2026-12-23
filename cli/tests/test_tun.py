@@ -152,11 +152,13 @@ def root(tmp_path):
 # ---- percobaan
 
 
+@pytest.mark.macos
 def test_nothing_starts_without_a_request_or_a_confirmed_trial(root):
     root.put().start().ended()
     assert root.clean() and root.status()["state"] == "off" and not root.tun_pid()
 
 
+@pytest.mark.macos
 def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
     root.put().trial()
     assert root.tun_pid() and 0 < root.status()["left"] <= 5
@@ -166,6 +168,7 @@ def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
     assert root.clean() and root.status()["state"] == "off"
 
 
+@pytest.mark.macos
 def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     root.put().trial(strict=True)
     assert root.routes()[:4] == FENCE
@@ -177,6 +180,7 @@ def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     assert root.clean()
 
 
+@pytest.mark.macos
 def test_a_killed_supervisor_leaves_nothing_after_launchd_restarts_it(root):
     root.put().trial(strict=True)
     root.kill()
@@ -185,6 +189,7 @@ def test_a_killed_supervisor_leaves_nothing_after_launchd_restarts_it(root):
     assert root.clean() and root.status()["reason"] == "interrupted"
 
 
+@pytest.mark.macos
 def test_a_crash_during_the_trial_restores_everything(root):
     root.put().trial(strict=True)
     os.kill(root.tun_pid(), signal.SIGKILL)
@@ -205,6 +210,7 @@ def test_a_crash_during_the_trial_restores_everything(root):
         ("untrusted", {"owner_macpanel-tun": "501"}),
     ],
 )
+@pytest.mark.macos
 def test_a_trial_that_cannot_work_changes_nothing(root, why, world):
     root.put().set(**world)
     if why == "no_network":
@@ -214,6 +220,7 @@ def test_a_trial_that_cannot_work_changes_nothing(root, why, world):
     assert root.clean() and not (root.dir / "run" / "kept").exists()
 
 
+@pytest.mark.macos
 def test_a_changed_core_is_never_run(root):
     root.put()
     (root.dir / "macpanel-tun").write_bytes(root.core + b"# lain\n")
@@ -222,6 +229,7 @@ def test_a_changed_core_is_never_run(root):
     assert not (root.f / "tun").exists()
 
 
+@pytest.mark.macos
 def test_what_differs_afterwards_is_reported(root):
     root.put().trial()
     root.set(dns="8.8.8.8")
@@ -239,6 +247,7 @@ def kept(root, **kw):
     return root.wait("on")
 
 
+@pytest.mark.macos
 def test_confirmed_mode_survives_a_restart_until_turned_off(root):
     kept(root)
     root.proc.send_signal(signal.SIGTERM)  # shutdown
@@ -251,6 +260,7 @@ def test_confirmed_mode_survives_a_restart_until_turned_off(root):
     assert root.clean() and root.status()["state"] == "off"
 
 
+@pytest.mark.macos
 def test_without_strict_mode_a_dead_connection_pauses_and_comes_back(root):
     kept(root)
     root.set(conn="000")
@@ -261,6 +271,7 @@ def test_without_strict_mode_a_dead_connection_pauses_and_comes_back(root):
     assert root.tun_pid()
 
 
+@pytest.mark.macos
 def test_strict_mode_holds_when_the_connection_dies(root):
     kept(root, strict=True, eps=["203.0.113.9"])
     root.set(conn="000")
@@ -275,6 +286,7 @@ def test_strict_mode_holds_when_the_connection_dies(root):
     assert root.clean()
 
 
+@pytest.mark.macos
 def test_strict_mode_holds_through_a_crash_with_no_gap(root):
     kept(root, strict=True)
     root.set(nostart="1")
@@ -287,6 +299,7 @@ def test_strict_mode_holds_through_a_crash_with_no_gap(root):
     root.wait("on")
 
 
+@pytest.mark.macos
 def test_a_power_cut_does_not_leave_a_fence_that_exists_only_on_paper(root):
     kept(root, strict=True)
     os.kill(root.tun_pid(), signal.SIGKILL)
@@ -297,6 +310,7 @@ def test_a_power_cut_does_not_leave_a_fence_that_exists_only_on_paper(root):
     assert root.routes()[:4] == FENCE
 
 
+@pytest.mark.macos
 def test_after_boot_strict_mode_holds_before_anything_else(root):
     kept(root, strict=True)
     root.proc.send_signal(signal.SIGTERM)
@@ -308,6 +322,7 @@ def test_after_boot_strict_mode_holds_before_anything_else(root):
     root.wait("on", s=20)
 
 
+@pytest.mark.macos
 def test_direct_paths_return_when_the_same_network_returns(root):
     kept(root, eps=["203.0.113.9"])
     (root.f / "gw").unlink()
@@ -320,6 +335,7 @@ def test_direct_paths_return_when_the_same_network_returns(root):
     assert root.routes() == ["-inet -host 203.0.113.9 192.168.0.1"]
 
 
+@pytest.mark.macos
 def test_without_strict_mode_repeated_crashes_give_up(root):
     kept(root)
     root.set(nostart="1")
@@ -329,6 +345,7 @@ def test_without_strict_mode_repeated_crashes_give_up(root):
     assert root.clean() and not (root.dir / "run" / "kept").exists()
 
 
+@pytest.mark.macos
 def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
     kept(root, strict=True)
     root.ask("set", port=40010, strict=True)
@@ -340,6 +357,7 @@ def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
     assert json.loads((root.dir / "run" / "config.json").read_text())["proxies"][0]["port"] == 40010
 
 
+@pytest.mark.macos
 def test_direct_paths_follow_a_new_router(root):
     kept(root, eps=["203.0.113.9"])
     root.set(gw="10.1.1.1")
@@ -405,6 +423,7 @@ def test_hostile_requests_are_refused_whole(root, text):
     assert parse(root, text) == "" and not (root.f / "pwned").exists()
 
 
+@pytest.mark.macos
 def test_old_and_replayed_requests_do_nothing(root):
     root.put().ask("trial", now=time.time() - 3600)
     root.start().ended()
@@ -415,6 +434,7 @@ def test_old_and_replayed_requests_do_nothing(root):
     assert root.clean() and root.status()["reason"] == "timeout"
 
 
+@pytest.mark.macos
 def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     root.put().trial(eps=["203.0.113.9"])
     raw = (root.dir / "run" / "config.json").read_text()
@@ -446,6 +466,7 @@ def sh(root, path, **env):
     return subprocess.run(["/bin/bash", str(path)], capture_output=True, text=True, timeout=60, env={"PATH": "/usr/bin:/bin", **env})
 
 
+@pytest.mark.macos
 def test_emergency_stop_works_without_the_supervisor(root):
     kept(root, strict=True)
     os.kill(root.tun_pid(), signal.SIGKILL)
@@ -475,6 +496,7 @@ def install(root, monkeypatch, local=None, pin=None, **env):
     return sh(root, f, **{"SUDO_UID": "501", **env})
 
 
+@pytest.mark.macos
 def test_install_puts_everything_in_place_but_starts_nothing(root, monkeypatch):
     r = install(root, monkeypatch, local=root.core)
     assert r.returncode == 0 and "masih MATI" in r.stdout, r.stdout + r.stderr
@@ -491,12 +513,14 @@ def test_install_puts_everything_in_place_but_starts_nothing(root, monkeypatch):
     assert r.returncode == 0 and not root.dir.exists() and not Path(root.over["PLIST"]).exists(), r.stdout + r.stderr
 
 
+@pytest.mark.macos
 def test_install_takes_the_official_package_when_the_local_binary_differs(root, monkeypatch):
     r = install(root, monkeypatch, local=b"diubah", pin=bottle(root, root.core))
     assert r.returncode == 0 and (root.dir / "macpanel-tun").read_bytes() == root.core, r.stdout + r.stderr
 
 
 @pytest.mark.parametrize("bad", ["bottle", "binary"])
+@pytest.mark.macos
 def test_install_refuses_anything_that_does_not_match_its_fingerprint(root, monkeypatch, bad):
     pin = bottle(root, b"jahat")
     r = install(root, monkeypatch, local=b"diubah", pin=pin if bad == "binary" else "1" * 64)

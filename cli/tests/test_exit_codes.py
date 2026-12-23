@@ -7,6 +7,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 HERE = os.path.dirname(__file__)
 LAB = os.path.join(HERE, "..", "lab")
 PKG = os.path.join(HERE, "..", "labcli")
@@ -50,4 +52,8 @@ def test_failures_exit_nonzero():
 
 def test_success_exits_zero():
     assert run("firewall", "status").returncode == 0
+
+
+@pytest.mark.macos  # rencana uninstall membaca Keychain lewat /usr/bin/security
+def test_uninstall_plan_exits_zero():
     assert run("uninstall", "--level", "1").returncode == 0

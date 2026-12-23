@@ -5,7 +5,7 @@ import subprocess
 from labcli import phpdefault as pd
 from labcli import worker
 
-ADDSITE = str(__import__("pathlib").Path(__file__).resolve().parents[2].parent / "scripts/addsite.sh")
+ADDSITE = str(__import__("pathlib").Path(__file__).resolve().parents[1] / "addsite.sh")
 
 
 def test_worker_php_bin_uses_real_formula_for_any_series(monkeypatch):

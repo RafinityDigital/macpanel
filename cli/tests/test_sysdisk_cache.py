@@ -2,9 +2,11 @@ import json
 import os
 import stat
 
+import pytest
 from labcli import sysinfo
 
 
+@pytest.mark.macos
 def test_disk_cache_roundtrip_private(tmp_path):
     p = tmp_path / "sys-disk.json"
     sysinfo.save_disk_cache({"rows": [{"name": "a", "kb": 5}], "total": 1, "free": 1, "at": 100}, p)

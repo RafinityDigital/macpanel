@@ -68,16 +68,24 @@ if [ -f "$DEST_CONF" ]; then
   AGE_RECIPIENT=$(sed -n 's/^AGE_RECIPIENT=\(age1[0-9a-z]*\)$/\1/p' "$DEST_CONF" | head -1)
 fi
 
-lab_bin() { "$(dirname "$0")/lab" db active "$1" bin; }
+LAB="$(cd "$(dirname "$0")" && pwd)/lab"
+lab_bin() { "$LAB" db active "$1" bin; }
+# db.env dari backup lama bisa menyebut mesin yang belum dipasang lagi di Mac ini. Dilewati hanya bila program DAN datanya tidak ada; selain itu wajib di-dump.
+have_db() { [ -n "$1" ] || return 1; [ -x "$(lab_bin "$2")$3" ] || [ -d "$("$LAB" db active "$2" datadir)" ]; }
+# Mesin database yang belum pernah dipasang (tidak ada kata sandinya di db.env) dilewati dengan pesan. Yang terdaftar WAJIB berhasil di-dump.
+if [ -f "$HOME/.config/macminiops/db.env" ]; then set -a; . "$HOME/.config/macminiops/db.env"; set +a; fi
 echo "[1/7] PostgreSQL dump"
-set -a; . "$HOME/.config/macminiops/db.env"; set +a
+if have_db "${POSTGRES_PASSWORD:-}" pgsql pg_dumpall; then
 PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz"
+else echo "  PostgreSQL belum dipasang; tidak ada yang di-dump"; fi
 
-echo "[2/7] MySQL dump"
+echo "[2/7] MySQL dan MariaDB dump"
+if have_db "${MYSQL_ROOT_PASSWORD:-}" mysql mysqldump; then
 MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz"
-if [ -n "${MARIADB_ROOT_PASSWORD:-}" ]; then
+else echo "  MySQL belum dipasang; tidak ada yang di-dump"; fi
+if have_db "${MARIADB_ROOT_PASSWORD:-}" mariadb mariadb-dump; then
   MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz"
-fi
+else echo "  MariaDB belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[3/7] ~/MacPanel/wwwroot (tanpa node_modules/.venv/build cache, tanpa .env)"
 # bagian ini bernama 'developer' demi kompatibilitas arsip lama; isinya MacPanel (situs, server, docs) tanpa folder backup
@@ -91,8 +99,18 @@ echo "[4/7] Dotfiles"
 cd "$HOME"
 FILES=""
 for f in .zshrc .zprofile .gitconfig .gitignore_global .ssh/config .config/mise/config.toml; do [ -e "$f" ] && FILES="$FILES $f"; done
-tar -czf "$OUT/dotfiles.tar.gz" $FILES
+[ -n "$FILES" ] && tar -czf "$OUT/dotfiles.tar.gz" $FILES
 ls "$HOME"/.ssh/*.pub >/dev/null 2>&1 && tar -czf "$OUT/ssh-public-keys.tar.gz" .ssh/*.pub .ssh/authorized_keys 2>/dev/null || true
+
+echo "      Daftar paket, konfigurasi (php.ini, my.cnf, LaunchAgent, worker, cron)"
+if "$LAB" restore manifest > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
+else rm -f "$OUT/manifest.json"; echo "peringatan: manifest gagal dibuat; daftar paket TIDAK ada di backup ini"; fi
+CFGLIST=$(mktemp "${TMPDIR:-/tmp}/bk-config.XXXXXX")
+if "$LAB" restore files plain > "$CFGLIST" && [ -s "$CFGLIST" ]; then
+  # -h: isi berkasnya, bukan tautannya (nginx.conf dan dnsmasq.conf bisa berupa symlink ke ~/MacPanel)
+  COPYFILE_DISABLE=1 tar -czhf "$OUT/config.tar.gz" -C / -T "$CFGLIST" && chmod 600 "$OUT/config.tar.gz" || { rm -f "$OUT/config.tar.gz"; echo "peringatan: berkas konfigurasi gagal disimpan"; }
+fi
+rm -f "$CFGLIST"
 
 echo "[5/7] DB panel (snapshot konsisten; kunci enkripsi TOTP ada di Keychain dan SENGAJA tidak ikut)"
 PANEL_DB="$HOME/.config/macminiops/panel/panel.db"
@@ -118,9 +136,11 @@ fi
 echo "[7/7] Rahasia terenkripsi (.env situs, data 9Router, db.env) dengan kunci publik age"
 if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
   LIST=$(mktemp "${TMPDIR:-/tmp}/bk-secrets.XXXXXX")
+  # db.env, redis.env, kredensial proyek, koneksi proxy
+  SECRET_FILES=$("$LAB" restore files secret) || { echo "peringatan: daftar kredensial tidak lengkap; hanya db.env yang ikut"; SECRET_FILES=".config/macminiops/db.env"; }
   ( cd "$HOME"
     find "$MPREL/wwwroot" -maxdepth 3 \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print
-    for f in .config/macminiops/db.env .config/macminiops/redis.env; do [ -f "$f" ] && echo "$f"; done
+    printf '%s\n' "$SECRET_FILES" | while read -r f; do [ -f "$f" ] && echo "$f"; done
     [ -d .9router ] && find .9router -type f ! -path '.9router/logs/*' ! -path '.9router/runtime/*' ! -path '.9router/backups/*' -print
   ) > "$LIST" 2>/dev/null || true
   if [ -s "$LIST" ]; then

@@ -12,13 +12,20 @@ sys.path.insert(0, str(CLI_DIR))
 os.environ["COLUMNS"] = "100"  # lebar tetap supaya teks bantuan argparse deterministik
 
 LIVE = os.environ.get("MACPANEL_LIVE") == "1"
+MACOS = sys.platform == "darwin"
 
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "live: menyentuh mesin nyata (database, docker); butuh MACPANEL_LIVE=1")
+    config.addinivalue_line("markers", "macos: menjalankan alat yang hanya ada di macOS (launchctl, pfctl, plutil, stat -f, sandbox-exec); dilewati di Linux")
 
 
 def pytest_collection_modifyitems(config, items):
+    if not MACOS:
+        nomac = pytest.mark.skip(reason="butuh macOS: memakai alat atau folder yang tidak ada di sistem ini")
+        for it in items:
+            if "macos" in it.keywords:
+                it.add_marker(nomac)
     if LIVE:
         return
     skip = pytest.mark.skip(reason="tes live: set MACPANEL_LIVE=1 untuk menjalankan")
@@ -82,6 +89,9 @@ def _isolate_proxy_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(proxysrc, "DIR", tmp_path / "px")
     monkeypatch.setattr(proxysrc, "REG", tmp_path / "px" / "sources.json")
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")
+    real = proxysrc._run
+    # Tes tidak boleh menanyai atau mengubah launchd mesin ini; perintah lain tetap jalan.
+    monkeypatch.setattr(proxysrc, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes") if argv[0] == "/bin/launchctl" else real(argv, *a, **k))
     from labcli import mihomo
 
     # Tes tidak boleh menyentuh LaunchAgent mihomo milik mesin ini; tes integrasi menjalankan prosesnya sendiri.
