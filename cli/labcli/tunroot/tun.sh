@@ -26,6 +26,8 @@ PROBE_EVERY=@PROBE@    # detik antara dua uji koneksi
 SETTLE=@SETTLE@        # detik menunggu rute dan DNS kembali seperti semula
 URLS="https://www.gstatic.com/generate_204 https://cp.cloudflare.com/generate_204"
 NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
+WARP_PORT=40000
+WARP_NETS="162.159.192.0/21 2606:4700:100::/46" # pintu masuk Cloudflare WARP, bukan situs
 
 KEPT=false # yang gagal adalah mode yang sudah dipertahankan, bukan percobaan
 PHASE="" STATE=off REASON="" PORT=0 STRICT=0 NONCE="" CHANGED="" SINCE=0
@@ -209,7 +211,17 @@ pass_up() {
     # Pagar juga menolak sambungan yang diikat ke antarmuka: inti, Tailscale, dan VPN Anda memakai cara itu untuk keluar langsung. Rute bawaan
     # khusus antarmuka hanya dipakai sambungan seperti itu; aplikasi biasa tetap kena pagar.
     add_route pass -inet -ifscope "${GW4#* }" default "$g4"
+    [ -z "$g6" ] || add_route pass -inet6 -ifscope "${GW6#* }" default "$g6"
     for ip in $NETS; do add_route pass -inet -net "$ip" "$g4"; done
+  fi
+  # Sambungan WARP yang sudah terbuka terikat ke alamat asalnya; bila rutenya pindah ke TUN, ia putus dan butuh belasan detik untuk pulih.
+  if [ "$PORT" = $WARP_PORT ]; then
+    for ip in $WARP_NETS; do
+      case $ip in
+        *:*) [ -z "$g6" ] || add_route pass -inet6 -net "$ip" "$g6" ;;
+        *) [ -z "$g4" ] || add_route pass -inet -net "$ip" "$g4" ;;
+      esac
+    done
   fi
   for ip in ${EP[@]+"${EP[@]}"}; do
     case $ip in
@@ -445,7 +457,7 @@ loop() {
         [ "$PHASE" = trial ] && finish failed other_vpn
         fall
         retry other_vpn
-      elif [ "$(def4)" != "$GW4" ]; then # pindah atau putus jaringan: jalan langsung mengikuti router yang baru, juga bila kembali ke router yang sama
+      elif [ "$(def4)/$(def6)" != "$GW4/$GW6" ]; then # pindah atau putus jaringan: jalan langsung mengikuti router yang baru, juga bila kembali ke router yang sama
         GW4=$(def4) GW6=$(def6)
         [ -z "$GW4" ] || pass_up
       fi
