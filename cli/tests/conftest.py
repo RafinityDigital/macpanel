@@ -12,13 +12,20 @@ sys.path.insert(0, str(CLI_DIR))
 os.environ["COLUMNS"] = "100"  # lebar tetap supaya teks bantuan argparse deterministik
 
 LIVE = os.environ.get("MACPANEL_LIVE") == "1"
+MACOS = sys.platform == "darwin"
 
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "live: menyentuh mesin nyata (database, docker); butuh MACPANEL_LIVE=1")
+    config.addinivalue_line("markers", "macos: menjalankan alat yang hanya ada di macOS (launchctl, pfctl, plutil, stat -f, sandbox-exec); dilewati di Linux")
 
 
 def pytest_collection_modifyitems(config, items):
+    if not MACOS:
+        nomac = pytest.mark.skip(reason="butuh macOS: memakai alat atau folder yang tidak ada di sistem ini")
+        for it in items:
+            if "macos" in it.keywords:
+                it.add_marker(nomac)
     if LIVE:
         return
     skip = pytest.mark.skip(reason="tes live: set MACPANEL_LIVE=1 untuk menjalankan")
@@ -82,6 +89,9 @@ def _isolate_proxy_registry(tmp_path, monkeypatch):
     monkeypatch.setattr(proxysrc, "DIR", tmp_path / "px")
     monkeypatch.setattr(proxysrc, "REG", tmp_path / "px" / "sources.json")
     monkeypatch.setattr(proxysrc, "SECRETS", tmp_path / "px" / "secrets")
+    real = proxysrc._run
+    # Tes tidak boleh menanyai atau mengubah launchd mesin ini; perintah lain tetap jalan.
+    monkeypatch.setattr(proxysrc, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes") if argv[0] == "/bin/launchctl" else real(argv, *a, **k))
     from labcli import mihomo
 
     # Tes tidak boleh menyentuh LaunchAgent mihomo milik mesin ini; tes integrasi menjalankan prosesnya sendiri.
@@ -149,3 +159,19 @@ def _no_launchd_wait(monkeypatch):
     from labcli import launchd
 
     monkeypatch.setattr(launchd, "_sleep", lambda s: None)
+
+
+@pytest.fixture(autouse=True)
+def _isolate_auto_update(tmp_path, monkeypatch):
+    """Tes tidak boleh memegang kunci paket, membaca setelan, atau memasang LaunchAgent pembaruan otomatis milik mesin ini."""
+    from labcli import autoupdate, pkglock
+
+    d = tmp_path / "au"
+    monkeypatch.setattr(pkglock, "PATH", d / "update.lock")
+    monkeypatch.setattr(autoupdate, "CONF", d / "auto-update.json")
+    monkeypatch.setattr(autoupdate, "STATE", d / "auto-update-state.json")
+    monkeypatch.setattr(autoupdate, "AGENTS", d / "agents")
+    monkeypatch.setattr(autoupdate, "LOG", d / "auto-update.log")
+    monkeypatch.setattr(autoupdate, "PANEL_DB", d / "panel.db")
+    monkeypatch.setattr(autoupdate, "SU_PLIST", d / "su.plist")
+    monkeypatch.setattr(autoupdate, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 1, "", "diblokir di tes"))

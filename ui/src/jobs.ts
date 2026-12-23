@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { get } from "./api";
 import { t } from "./i18n";
-import { jobStatusText, summaryLine, type SumLine } from "./serverText";
+import { failReason, jobStatusText, summaryLine, type SumLine } from "./serverText";
 
 export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus" | "sebagian";
 
@@ -14,6 +14,8 @@ export interface TrackedJob {
   /** Detik unix (jam server) saat job dibuat / mulai berjalan; 0 = belum diketahui. */
   at: number;
   started: number;
+  /** Aksi mentah server ("update_apply gh"); "" sebelum jawaban pertama. */
+  action?: string;
 }
 
 /** Baris dari /api/jobs/active dan /api/jobs. */
@@ -27,6 +29,8 @@ export interface JobRowInfo {
   user: string;
   code: number;
   size: number;
+  /** Alasan satu baris untuk job yang gagal (teks server; tampilkan lewat failReason). */
+  reason?: string;
 }
 
 export const isActive = (s: string): boolean => s === "antre" || s === "berjalan";
@@ -105,7 +109,7 @@ export function lastLineText(out: string): string {
   return s ? `${s.label}: ${s.text}` : l;
 }
 
-export { jobStatusText };
+export { failReason, jobStatusText };
 
 /** Satu baris terakhir yang berisi sesuatu, untuk menampilkan progres singkat. */
 export function lastLine(out: string): string {
@@ -135,9 +139,10 @@ function poll(j: TrackedJob, onDone?: (j: TrackedJob) => void) {
   const started = Date.now();
   const tick = async () => {
     try {
-      const r = await get<{ status: JobStatus; output: string; at?: number; started?: number }>(`/api/jobs/${j.id}`);
+      const r = await get<{ status: JobStatus; output: string; at?: number; started?: number; action?: string }>(`/api/jobs/${j.id}`);
       j.status = r.status;
       j.output = r.output;
+      if (r.action) j.action = r.action;
       if (r.at) j.at = r.at;
       if (r.started) j.started = r.started;
     } catch {
@@ -171,6 +176,10 @@ export async function syncActiveJobs(): Promise<void> {
   for (const row of r.jobs ?? []) {
     const have = jobs.find((x) => x.id === row.id);
     if (have) {
+      if (!have.action) {
+        have.action = row.action;
+        changed = true;
+      }
       if (have.at !== row.at || have.started !== row.started) {
         have.at = row.at;
         have.started = row.started;
@@ -182,7 +191,7 @@ export async function syncActiveJobs(): Promise<void> {
       }
       continue;
     }
-    const j: TrackedJob = { id: row.id, label: jobLabel(row.action), status: row.status, output: "", dismissed: false, at: row.at, started: row.started };
+    const j: TrackedJob = { id: row.id, label: jobLabel(row.action), status: row.status, output: "", dismissed: false, at: row.at, started: row.started, action: row.action };
     jobs = [j, ...jobs];
     changed = true;
     poll(j);

@@ -2,6 +2,7 @@
 
 import json
 import os
+import pwd
 import re
 import shutil
 import subprocess
@@ -36,7 +37,7 @@ PROTECTED_COMM = {
 
 def ps_rows():
     r = sh(["/bin/ps", "-axo", "pid=,ppid=,user=,pcpu=,pmem=,rss=,etime=,comm="])
-    me = os.environ.get("USER", HOME.name)
+    me = os.environ.get("USER") or pwd.getpwuid(os.getuid()).pw_name
     out = []
     for l in r.stdout.splitlines():
         f = l.split(None, 7)

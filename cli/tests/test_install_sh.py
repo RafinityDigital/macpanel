@@ -1,0 +1,349 @@
+"""install.sh dari awal sampai akhir di kotak pasir: HOME, MACPANEL_HOME, dan prefix Homebrew palsu; brew, launchctl, mkcert, nginx,
+security, curl, go, dan pnpm tiruan yang menyimpan keadaan di berkas. sandbox-exec menolak tulis di luar folder sementara, jaringan, dan
+menjalankan apa pun dari /opt/homebrew, launchctl, security, atau sudo yang asli, jadi mesin ini tidak bisa tersentuh.
+
+Yang dibuktikan: urutan, pengulangan, kegagalan tiap langkah, dan pesan. Yang TIDAK dibuktikan: perilaku Homebrew, launchd, Keychain, dan nginx
+yang asli. Itu hanya terbukti di Mac bersih atau job CI .github/workflows/install.yml.
+"""
+
+import hashlib
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[2]
+SANDBOX = "/usr/bin/sandbox-exec"  # tidak ada = gagal, bukan dilewati diam-diam
+pytestmark = pytest.mark.macos
+
+HEAD = '#!/bin/bash\necho "$(basename "$0") $*" >> "$STUB/calls"\n'
+STUBS = {
+    "xcode-select": '[ "${FAIL:-}" != clt ]',
+    "uname": '[ "$1" = -m ] && echo arm64 || echo Darwin',
+    "sudo": "exit 1",
+    "pgrep": '[ -f "$STUB/nginx-up" ]',
+    "brew": """case "$1" in
+  list) [ -d "$MACPANEL_BREW_PREFIX/opt/$3" ] || exit 1; echo "$3 1.0";;
+  install) shift; [ $# -gt 1 ] && { for f in "$@"; do "$0" install "$f" || exit 1; done; exit; }; set -- install "$1"
+    [ "${FAIL:-}" = "brew-$2" ] && { echo "Error: download failed"; exit 1; }
+    mkdir -p "$MACPANEL_BREW_PREFIX/opt/$2"; [ -e "$STUB/pool/$2" ] && cp -R "$STUB/pool/$2" "$MACPANEL_BREW_PREFIX/bin/$2"
+    if [ "$2" = nginx ]; then mkdir -p "$MACPANEL_BREW_PREFIX/etc/nginx"; for f in nginx.conf nginx.conf.default; do [ -e "$MACPANEL_BREW_PREFIX/etc/nginx/$f" ] || echo stock > "$MACPANEL_BREW_PREFIX/etc/nginx/$f"; done; fi
+    if [ "$2" = dnsmasq ]; then echo "# contoh" > "$MACPANEL_BREW_PREFIX/etc/dnsmasq.conf"; fi; exit 0;;
+  services) [ "$2 $3" = "start nginx" ] && touch "$STUB/nginx-up"; exit 0;;
+esac""",
+    "launchctl": """l="${2##*/}"; mkdir -p "$STUB/loaded"
+case "$1" in
+  bootstrap) l="$(basename "$3" .plist)"; [ "${FAIL:-}" = launchctl ] && { echo "Bootstrap failed: 125: Domain does not support specified action" >&2; exit 125; }
+    n=$(cat "$STUB/race" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n-1)) > "$STUB/race"; echo "Bootstrap failed: 5: Input/output error" >&2; exit 5; }
+    [ -f "$STUB/loaded/$l" ] && exit 5; /usr/bin/plutil -lint -s "$3" || exit 1; touch "$STUB/loaded/$l";;
+  bootout) [ -f "$STUB/loaded/$l" ] || exit 3; rm "$STUB/loaded/$l";;
+  print) [ -f "$STUB/loaded/$l" ];;
+  print-disabled) cat "$STUB/disabled" 2>/dev/null; exit 0;;
+esac""",
+    "security": """case "$1" in
+  find-generic-password) [ -f "$STUB/key" ];;
+  verify-cert) [ -f "$STUB/trusted" ];;
+  *) exit 0;;
+esac""",
+    "curl": """[ "${FAIL:-}" = panel ] && { printf 000; exit 7; }
+[ -f "$STUB/loaded/com.macminiops.panel" ] || { printf 000; exit 7; }
+case "$*" in *https://*) [ -f "$STUB/nginx-up" ] && grep -q "nginx/sites/" "$MACPANEL_BREW_PREFIX/etc/nginx/nginx.conf" && [ -f "$MACPANEL_HOME/server/nginx/sites/panel.conf" ] || { printf 000; exit 7; };; esac
+printf 200""",
+}
+POOL = {
+    "node": "exit 0",
+    "dnsmasq": "exit 0",
+    "nginx": """[ "$1" = -s ] && { [ -f "$STUB/nginx-up" ]; exit; }
+[ "${FAIL:-}" = nginx ] && { echo "nginx: [emerg] bind() failed" >&2; exit 1; }
+for c in $(cat "$MACPANEL_HOME"/server/nginx/sites/*.conf 2>/dev/null | sed -n 's/^ *ssl_certificate[_key]* *\\(.*\\);/\\1/p'); do [ -f "$c" ] || { echo "nginx: [emerg] cannot load certificate \\"$c\\"" >&2; exit 1; }; done""",
+    "mkcert": """[ "$1" = -CAROOT ] && { echo "$HOME/ca"; exit 0; }
+[ "${FAIL:-}" = mkcert ] && { echo "ERROR: mkcert" >&2; exit 1; }
+mkdir -p "$HOME/ca"; touch "$HOME/ca/rootCA.pem"; touch "$2" "$4\"""",
+    "pnpm": """[ "${FAIL:-}" = pnpm ] && { echo "ERR_PNPM"; exit 1; }
+[ "$1" = run ] && { mkdir -p dist; echo ok > dist/index.html; }; exit 0""",
+    "go": """[ "${FAIL:-}" = go ] && { echo "build failed"; exit 1; }
+cat > "$3" <<'E'
+#!/bin/bash
+case "$1 ${2:-}" in
+  "init-key ") [ "${FAIL:-}" = keychain ] && { echo "panel: Keychain terkunci untuk sesi ini (SSH)." >&2; exit 1; }
+    [ -f "$STUB/key" ] && { echo "panel: kunci sudah ada, tidak ditimpa" >&2; exit 1; }; touch "$STUB/key"; echo "OK: kunci dibuat";;
+  "user list") cat "$STUB/users" 2>/dev/null; exit 0;;
+esac
+E
+chmod +x "$3\"""",
+}
+
+
+def script(path, body):
+    path.write_text(HEAD + body + "\n")
+    path.chmod(0o755)
+
+
+class Mac:
+    """Satu Mac palsu yang bertahan di antara beberapa kali menjalankan install.sh."""
+
+    def __init__(self, tmp, home="Users/orang-lain", root=None):
+        self.tmp = Path(os.path.realpath(tmp))
+        self.home, self.prefix, self.stub, self.src = self.tmp / home, self.tmp / "brew", self.tmp / "stub", self.tmp / "src/macpanel"
+        self.root = self.tmp / root if root else self.home / "MacPanel"
+        self.custom_root = bool(root)
+        for d in (self.home, self.prefix / "bin", self.prefix / "etc", self.stub / "pool", self.src / "ui", self.tmp / "t"):
+            d.mkdir(parents=True)
+        for d in ("cli", "scripts", "nginx", "docs/guide"):
+            shutil.copytree(REPO / d, self.src / d, ignore=shutil.ignore_patterns("tests", "__pycache__", ".coverage"))
+        shutil.copy2(REPO / "install.sh", self.src)
+        for n, b in STUBS.items():
+            script(self.prefix / "bin" / n, b)
+        for n, b in POOL.items():
+            script(self.stub / "pool" / n, b)
+        (self.stub / "pool/python3").write_text(f'#!/bin/bash\nexec "{sys.executable}" "$@"\n')
+        (self.stub / "pool/python3").chmod(0o755)
+
+    def profile(self):
+        py = {os.path.realpath(sys.executable), sys.executable}
+        return f"""(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(allow file-write* (subpath "{self.tmp}") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd") (literal "/dev/stdout") (literal "/dev/stderr"))
+(deny process-exec (subpath "/opt/homebrew") (literal "/bin/launchctl") (literal "/usr/bin/security") (literal "/usr/bin/sudo") (literal "/usr/sbin/networksetup"))
+(allow process-exec (subpath "{os.path.realpath(sys.base_prefix)}") {" ".join(f'(literal "{p}")' for p in py)})
+"""
+
+    def run(self, *args, fail="", stdin=""):
+        env = {
+            "HOME": str(self.home),
+            "PATH": f"{self.prefix}/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "TMPDIR": str(self.tmp / "t"),
+            "LANG": "en_US.UTF-8",
+            "STUB": str(self.stub),
+            "FAIL": fail,
+            "MACPANEL_BREW_PREFIX": str(self.prefix),
+            "MACPANEL_RESOLVER_DIR": str(self.tmp / "resolver"),
+            "MACPANEL_RETRY_DELAY": "0",
+            "MACPANEL_CHECK_WAIT": "0",
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+        if self.custom_root:
+            env["MACPANEL_HOME"] = str(self.root)
+        r = subprocess.run([SANDBOX, "-p", self.profile(), "/bin/bash", str(self.src / "install.sh"), *args], env=env, input=stdin, capture_output=True, text=True, timeout=120, cwd=self.tmp)
+        self.out = r.stdout + r.stderr
+        return r.returncode
+
+    def ok(self, *args, **kw):
+        rc = self.run("--yes", *args, **kw)
+        assert rc == 0, self.out
+        return self.out
+
+    def calls(self):
+        f = self.stub / "calls"
+        return f.read_text().splitlines() if f.exists() else []
+
+    def agent(self, name):
+        return self.home / f"Library/LaunchAgents/com.macminiops.{name}.plist"
+
+    def loaded(self):
+        d = self.stub / "loaded"
+        return sorted(p.name for p in d.iterdir()) if d.exists() else []
+
+    def state(self):
+        """Isi semua berkas yang dipasang (bukan hasil build atau catatan tiruan)."""
+        out = {}
+        for base in (self.home, self.root, self.prefix / "etc"):
+            for p in sorted(base.rglob("*")):
+                if p.is_symlink():
+                    out[str(p)] = os.readlink(p)
+                elif p.is_file():
+                    out[str(p)] = hashlib.sha256(p.read_bytes()).hexdigest()
+        return out
+
+
+@pytest.fixture
+def mac(tmp_path):
+    return Mac(tmp_path)
+
+
+def test_first_run_on_an_empty_mac(mac):
+    out = mac.ok()
+    assert "The panel is running." in out and "FAIL" not in out
+    assert mac.loaded() == ["com.macminiops.backup", "com.macminiops.logrotate", "com.macminiops.panel"], "jadwal backup dan rotasi log wajib ikut terpasang"
+    ngx = mac.prefix / "etc/nginx/nginx.conf"
+    assert os.readlink(ngx) == str(mac.root / "server/nginx/nginx.conf")
+    assert (mac.root / "server/nginx/sites/panel.conf").exists() and (mac.prefix / "etc/nginx/certs/panel.lab.pem").exists()
+    assert (mac.prefix / "etc/nginx/certs").stat().st_mode & 0o777 == 0o700
+    for n in ("lab", "panelctl"):
+        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / n
+    assert (mac.root / "server/scripts/pg-stale-pid-guard.sh").resolve().exists()
+    assert (mac.src / "fwhelper").exists(), "helper firewall harus ikut dibangun"
+    assert "address=/lab/127.0.0.1" in (mac.prefix / "etc/dnsmasq.conf").read_text()
+    assert not any(c.startswith("sudo") for c in mac.calls()), "install.sh tidak boleh memakai sudo"
+    text = "".join(p.read_text() for p in (mac.root / "server/nginx").rglob("*.conf"))
+    assert "__ROOT__" not in text and "__HOME__" not in text
+
+
+def test_printed_dns_commands_do_not_feed_text_to_sudo_as_a_password(mac):
+    out = mac.ok()
+    assert "sudo -S" not in out
+    assert "echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab" in out
+    (mac.tmp / "resolver").mkdir()
+    (mac.tmp / "resolver/lab").write_text("nameserver 127.0.0.1\n")
+    out = mac.ok()
+    assert "sudo tee /etc/resolver" not in out and "lab sys dns" in out
+
+
+def test_second_run_changes_nothing(mac):
+    mac.ok()
+    before = mac.state()
+    out = mac.ok()
+    assert mac.state() == before
+    assert "already linked" in out and "site already present" in out and "key already present" in out
+    assert not [c for c in mac.calls()[len(mac.calls()) // 2 :] if c.startswith("brew install")]
+
+
+def test_second_run_keeps_your_changes(mac):
+    mac.ok()
+    snip = mac.root / "server/nginx/snippets/proxy.conf"
+    snip.write_text(snip.read_text() + "proxy_buffering off;\n")
+    (mac.root / "server/tld").write_text("test\n")
+    bk = plistlib.loads(mac.agent("backup").read_bytes())
+    bk["StartCalendarInterval"] = {"Hour": 5, "Minute": 0}
+    mac.agent("backup").write_bytes(plistlib.dumps(bk))
+    p = plistlib.loads(mac.agent("panel").read_bytes())
+    i = p["ProgramArguments"].index("--origin") + 1
+    p["ProgramArguments"][i] = "https://panel.test,https://panel.lab"  # ditulis `lab domain` selama dua akhiran berdampingan
+    mac.agent("panel").write_bytes(plistlib.dumps(p))
+    out = mac.ok()
+    assert "proxy_buffering off;" in snip.read_text() and "kept your" in out
+    assert (mac.root / "server/tld").read_text() == "test\n", "akhiran domain tidak boleh kembali ke .lab"
+    assert plistlib.loads(mac.agent("backup").read_bytes())["StartCalendarInterval"]["Hour"] == 5
+    assert plistlib.loads(mac.agent("panel").read_bytes())["ProgramArguments"][i] == "https://panel.test,https://panel.lab"
+    assert list(mac.agent("panel").parent.glob("com.macminiops.panel.plist.bak-*")), "plist lama dicadangkan"
+
+
+@pytest.mark.parametrize(
+    ("fail", "message"),
+    [
+        ("brew-nginx", "could not install: nginx"),
+        ("brew-go", "could not install: go"),
+        ("pnpm", "building the interface failed"),
+        ("go", "building the panel failed"),
+        ("mkcert", "panel site was not created"),
+        ("launchctl", "Domain does not support specified action"),
+        ("nginx", "nginx refuses its configuration"),
+        ("keychain", "security unlock-keychain"),
+        ("panel", "panel.log"),
+    ],
+)
+def test_a_failure_at_any_step_is_reported_and_a_rerun_recovers(mac, fail, message):
+    assert mac.run("--yes", fail=fail) != 0, "kegagalan tidak boleh keluar 0:\n" + mac.out
+    assert message in mac.out and "The panel is running." not in mac.out
+    mac.ok()
+
+
+@pytest.mark.parametrize(("break_", "message"), [("clt", "xcode-select --install"), ("brew", "https://brew.sh")])
+def test_missing_prerequisites_stop_before_anything_is_written(mac, break_, message):
+    if break_ == "brew":
+        (mac.prefix / "bin/brew").unlink()
+    assert mac.run("--yes", fail=break_) == 1 and message in mac.out
+    assert not mac.root.exists() and not (mac.home / "Library").exists()
+
+
+def test_dry_run_and_no_terminal_change_nothing(mac):
+    before = mac.state()
+    assert mac.run("--dry-run") == 0 and "Brew packages: nginx" in mac.out
+    assert mac.run() == 1 and "--yes" in mac.out
+    assert mac.state() == before and not any("install" in c for c in mac.calls())
+
+
+def test_customised_nginx_is_left_alone_and_the_result_is_not_called_finished(mac):
+    d = mac.prefix / "etc/nginx"
+    d.mkdir()
+    (d / "nginx.conf.default").write_text("stock\n")
+    (d / "nginx.conf").write_text("http { }\n")
+    assert mac.run("--yes") == 1
+    assert (d / "nginx.conf").read_text() == "http { }\n" and "NOT FINISHED" in mac.out
+    assert f"include {mac.root}/server/nginx/sites/*.conf;" in mac.out
+    (d / "nginx.conf").write_text(f"http {{ include {mac.root}/server/nginx/sites/*.conf; }}\n")
+    mac.ok()
+
+
+def test_launchd_race_and_a_label_turned_off(mac):
+    (mac.stub / "race").write_text("3")
+    (mac.stub / "disabled").write_text('\t"com.macminiops.backup" => disabled\n')
+    out = mac.ok()
+    assert "left off (you turned it off)" in out and "com.macminiops.backup" not in mac.loaded() and "com.macminiops.panel" in mac.loaded()
+
+
+def test_reinstall_after_uninstall_level_1_explains_the_lost_2fa_key(mac):
+    """Tingkat 1 menghapus agen dan kunci Keychain, tetapi panel.db dan akunnya tetap ada."""
+    mac.ok()
+    (mac.stub / "users").write_text("pemilik              admin\n")
+    (mac.stub / "key").unlink()
+    for n in ("panel", "backup", "logrotate"):
+        mac.agent(n).unlink()
+        (mac.stub / "loaded" / f"com.macminiops.{n}").unlink()
+    ngx = mac.prefix / "etc/nginx/nginx.conf"
+    ngx.unlink()
+    shutil.copy2(f"{ngx}.default", ngx)
+    out = mac.ok()
+    assert "panel user 2fa on pemilik" in out
+    assert len(mac.loaded()) == 3 and ngx.is_symlink()
+
+
+def test_sites_from_a_backup_get_new_certificates(mac):
+    sites = mac.root / "server/nginx/sites"
+    sites.mkdir(parents=True)
+    c = mac.prefix / "etc/nginx/certs"
+    (sites / "toko.conf").write_text(f"server {{\n  server_name toko.lab *.toko.lab;\n  ssl_certificate {c}/toko.lab.pem;\n  ssl_certificate_key {c}/toko.lab-key.pem;\n}}\n")
+    assert "certificate created: toko.lab, *.toko.lab" in mac.ok()
+    assert (c / "toko.lab-key.pem").stat().st_mode & 0o777 == 0o600
+
+
+def test_custom_root_reaches_nginx_launchd_and_the_cli(tmp_path):
+    mac = Mac(tmp_path, root="srv/panel-root")
+    out = mac.ok()
+    assert f"include {mac.root}/server/nginx/sites/*.conf;" in (mac.root / "server/nginx/nginx.conf").read_text()
+    for n in ("panel", "backup", "logrotate"):
+        assert plistlib.loads(mac.agent(n).read_bytes())["EnvironmentVariables"]["MACPANEL_HOME"] == str(mac.root)
+    assert not (mac.home / "MacPanel").exists() and "export MACPANEL_HOME=" in out
+
+
+def test_a_root_nginx_cannot_use_is_refused(tmp_path):
+    mac = Mac(tmp_path, root="ada spasi/MacPanel")
+    assert mac.run("--yes") == 1 and "without spaces" in mac.out
+
+
+def test_domain_choice(mac):
+    assert mac.run("--yes", "--tld", "Bad!") == 2
+    mac.ok("--tld", "test")
+    assert (mac.root / "server/tld").read_text() == "test\n" and (mac.root / "server/nginx/sites/panel.conf").exists()
+    mac.ok()
+    assert (mac.root / "server/tld").read_text() == "test\n"
+    assert mac.run("--yes", "--tld", "lab") == 1 and "lab domain set lab" in mac.out
+
+
+def test_recommended_failure_does_not_hide_a_working_panel(mac):
+    """Homebrew asli ditolak kotak pasir, jadi tumpukan gagal: panel tetap dilaporkan jalan dan perintah ulangnya disebut."""
+    out = mac.ok("--with", "recommended", "--php", "none", "--db", "none")
+    assert "Run again: lab setup stack --php none --db none --yes" in out
+
+
+def test_interactive_question_offers_the_stack(mac):
+    assert mac.run(stdin="y\nn\n") == 0, mac.out
+    assert "Usual stack:" not in mac.out and "lab setup stack" in mac.out
+
+
+def test_every_lab_command_the_installer_prints_exists():
+    from labcli.cli import build_parser
+
+    text = (REPO / "install.sh").read_text()
+    cmds = set(re.findall(r"(?:\"\$LAB\"|\blab) ((?:setup|restore|domain) [a-z]+)", text))
+    assert {"setup agents", "setup check", "setup stack", "restore plan"} <= cmds
+    extra = {"setup stack": [], "setup check": [], "restore plan": [], "domain set": ["test"]}
+    for c in cmds:
+        build_parser().parse_args([*c.split(), *extra.get(c, [])])

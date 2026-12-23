@@ -1,10 +1,10 @@
 # Backup
 
 ## Isi backup
-Setiap backup berisi: berkas semua situs (`wwwroot`), dump seluruh database (MariaDB, MySQL, PostgreSQL), berkas konfigurasi pribadi (dotfiles), kunci publik SSH, dan snapshot database panel, ditambah daftar kontrol `SHA256SUMS` untuk memeriksa keutuhan. Bila Docker sedang berjalan, dump database dari container PostgreSQL aplikasi Docker (nama berakhiran `-postgres-N`) ikut disimpan; bila Docker mati, bagian itu dilewati dan dicatat di log. Kunci privat SSH dan kunci enkripsi TOTP sengaja tidak ikut. Arsip disimpan di folder `backup/`.
+Setiap backup berisi: berkas semua situs (`wwwroot`), dump seluruh database (MariaDB, MySQL, PostgreSQL), berkas konfigurasi pribadi (dotfiles), kunci publik SSH, dan snapshot database panel, ditambah daftar kontrol `SHA256SUMS` untuk memeriksa keutuhan. Bila Docker sedang berjalan, dump database dari container PostgreSQL aplikasi Docker (nama berakhiran `-postgres-N`) ikut disimpan; bila Docker mati, bagian itu dilewati dan dicatat di log. Ikut juga `manifest.json` (daftar paket Homebrew, runtime, ekstensi PHP, layanan, situs, worker) dan `config.tar.gz` (php.ini, pool PHP, my.cnf, dnsmasq, LaunchAgent). Berkas konfigurasi yang tampak memuat rahasia tidak ikut dan namanya disebut di manifest. Mesin database yang belum dipasang dilewati. Kunci privat SSH, kunci enkripsi TOTP, dan CA sertifikat sengaja tidak ikut. Volume Docker juga tidak ikut. Cara memulihkan ada di bab Pasang ulang. Arsip disimpan di folder `backup/`.
 
 ## Rahasia terenkripsi (opsional, sangat disarankan)
-Berkas `.env` situs, data 9Router, dan `db.env` **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
+Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
 
 1. Di perangkat yang Anda percaya (bukan Mac mini): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
 2. Ambil baris `Public key: age1...` (kunci publik aman dibagikan), lalu: `lab backup dest set --age-recipient age1...`.

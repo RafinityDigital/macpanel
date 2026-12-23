@@ -681,3 +681,11 @@ def test_history_never_stores_raw_invalid_ids_or_paths(tmp_path):
     assert e["ids"][-4:] == good and e["ids"][:8] == ["(id tidak sah)"] * 8
     assert [i["id"] for i in e["items"]][-4:] == good and {s["id"] for s in e["skipped"]} == {"(id tidak sah)"}
     assert e["bytes"] == 12
+
+
+def test_missing_homebrew_or_docker_is_an_unmeasured_row_not_a_crash(monkeypatch):
+    def gone(*a, **k):
+        raise FileNotFoundError(a[0][0])
+
+    monkeypatch.setattr(clean, "sh", gone)
+    assert clean.brew_cleanup_bytes() == (0, False) and clean.docker_ready() is False

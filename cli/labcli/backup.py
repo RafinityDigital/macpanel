@@ -31,7 +31,7 @@ RESTORE_DIR = ROOT / "backup/restore"
 BK_NAME = re.compile(r"^\d{8}-\d{6}$")
 
 
-PARTS = {"developer": "developer.tar.gz", "dotfiles": "dotfiles.tar.gz"}
+PARTS = {"developer": "developer.tar.gz", "dotfiles": "dotfiles.tar.gz", "config": "config.tar.gz"}
 
 
 PATH_OK = re.compile(r"^[A-Za-z0-9._@+ /-]{1,300}$")
@@ -61,7 +61,7 @@ BK_RETIRED = ROOT / "backup/retired"
 DUMP_RE = re.compile(r"^[a-z0-9_-]+-(mariadb|mysql|pgsql)-\d{8}-\d{6}\.sql\.gz$")
 
 
-EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles)-\d{6}$")
+EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles|config)-\d{6}$")
 
 
 def bk_read_sched():
@@ -228,6 +228,23 @@ def bk_extras(a):
     print(f"OK: {g} item dihapus, {kb // 1024} MB dibebaskan")
 
 
+def bk_default_plist():
+    """Jadwal harian 02:30. Dipasang `lab setup agents`; dulu dibuat dengan tangan, jadi pemasangan baru tidak punya backup otomatis."""
+    env = {"HOME": str(HOME), "PATH": ENV["PATH"]}
+    if ROOT != HOME / "MacPanel":
+        env["MACPANEL_HOME"] = str(ROOT)
+    log = str(HOME / "Library/Logs/macminiops-backup.log")
+    return {
+        "Label": BK_LABEL,
+        "ProgramArguments": ["/bin/bash", str(OPS / "scripts/backup.sh")],
+        "EnvironmentVariables": env,
+        "StartCalendarInterval": {"Hour": 2, "Minute": 30},
+        "Nice": 10,
+        "StandardOutPath": log,
+        "StandardErrorPath": log,
+    }
+
+
 def bk_config(a):
     import plistlib
 
@@ -264,8 +281,12 @@ def bk_config(a):
     BK_CONF.parent.mkdir(parents=True, exist_ok=True)
     BK_CONF.write_text(f"KEEP={a.keep}\nDAYS={a.days}\nEXTRA_DAYS={a.extra_days}\nENABLED={int(en)}\nEVERY_DAYS={a.every_days}\n")
     os.chmod(BK_CONF, 0o600)
-    pl = plistlib.loads(BK_PLIST.read_bytes())
-    shutil.copy2(BK_PLIST, f"{BK_PLIST}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
+    if BK_PLIST.exists():
+        pl = plistlib.loads(BK_PLIST.read_bytes())
+        shutil.copy2(BK_PLIST, f"{BK_PLIST}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
+    else:  # pemasangan baru, atau agennya dilepas uninstall tingkat 1
+        pl = bk_default_plist()
+        BK_PLIST.parent.mkdir(parents=True, exist_ok=True)
     pl["StartCalendarInterval"] = {"Hour": int(tm.group(1)), "Minute": int(tm.group(2))}
     BK_PLIST.write_bytes(plistlib.dumps(pl))
     uid = os.getuid()
@@ -333,6 +354,8 @@ def bk_extract(a):
     p = idx.norm(a.path or "")
     if not p or not path_ok(p):
         die("path tidak valid")
+    if not hasattr(tarfile, "data_filter"):  # Python 3.9 bawaan Command Line Tools
+        die("butuh Python yang lebih baru: brew install python3")
     RESTORE_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(RESTORE_DIR, 0o700)
     dest = RESTORE_DIR / f"{a.name}-{a.part}-{time.strftime('%H%M%S')}"

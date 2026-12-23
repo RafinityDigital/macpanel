@@ -45,11 +45,17 @@ def mounted(path):
     return os.path.isdir(path)
 
 
-def read_last():
+def read_json(path):
+    """Isi berkas JSON berupa kamus; {} bila tidak ada, rusak, atau bukan kamus."""
     try:
-        return json.loads(LAST.read_text())
+        d = json.loads(path.read_text())
     except (OSError, ValueError):
         return {}
+    return d if isinstance(d, dict) else {}
+
+
+def read_last():
+    return read_json(LAST)
 
 
 def offsite_state(now=None):

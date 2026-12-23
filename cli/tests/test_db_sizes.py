@@ -40,3 +40,36 @@ def test_sizes_queries_exclude_system_schemas(monkeypatch):
     D.db_sizes()
     assert all("information_schema" in s and "performance_schema" in s for s in seen[:2])
     assert "datistemplate" in seen[-1] and "postgres" in seen[-1]
+
+
+def test_one_installed_engine_is_listed_when_the_others_are_not(monkeypatch, tmp_path, capsys):
+    """`install.sh --with recommended` memasang satu mesin; dulu daftar database gagal seluruhnya karena dua mesin lain tidak ada."""
+    import types
+
+    from labcli import dbcore
+
+    monkeypatch.setattr(dbcore, "CRED", tmp_path)
+    (tmp_path / "db.env").write_text("MARIADB_ROOT_PASSWORD=x\n")
+    monkeypatch.setattr(dbcore.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(returncode=0, stdout="toko\n", stderr=""))
+    D.cmd_list(None)
+    out = capsys.readouterr().out
+    assert "  toko\n" in out and out.count("(belum dipasang)") == 2
+    monkeypatch.setattr(dbcore.subprocess, "run", lambda cmd, **k: types.SimpleNamespace(returncode=0, stdout="toko\t5\n", stderr=""))
+    assert D.db_sizes() == {"mariadb": {"toko": 5}, "mysql": {}, "pgsql": {}}
+    (tmp_path / "db.env").unlink()
+    assert D.db_sizes() == {"mariadb": {}, "mysql": {}, "pgsql": {}}
+
+
+def test_restored_credentials_without_the_program_do_not_break_the_list(monkeypatch, tmp_path, capsys):
+    """Mac baru: db.env dari backup sudah ada, mesinnya belum dipasang."""
+    from labcli import dbcore
+
+    monkeypatch.setattr(dbcore, "CRED", tmp_path)
+    (tmp_path / "db.env").write_text("MARIADB_ROOT_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nPOSTGRES_PASSWORD=x\n")
+
+    def gone(cmd, **k):
+        raise FileNotFoundError(cmd[0])
+
+    monkeypatch.setattr(dbcore.subprocess, "run", gone)
+    D.cmd_list(None)
+    assert capsys.readouterr().out.count("(belum dipasang)") == 3

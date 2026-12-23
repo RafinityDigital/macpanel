@@ -10,8 +10,9 @@ MP="${MACPANEL_HOME:-$HOME/MacPanel}"
 #   addsite.sh --list                    -> daftar site
 # Sertifikat per site dibuat mkcert. Config diuji (nginx -t); gagal = otomatis dibatalkan.
 set -euo pipefail
-export PATH=/opt/homebrew/bin:$PATH
-W="$MP/server"; N="$W/nginx"; C=/opt/homebrew/etc/nginx/certs
+B="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"   # hanya tes yang mengubahnya
+export PATH="$B/bin:$PATH"
+W="$MP/server"; N="$W/nginx"; C="$B/etc/nginx/certs"
 TLD=$(tr -d '[:space:]' < "$W/tld")
 
 reload() {
@@ -72,6 +73,7 @@ ALLOW=tailnet_only.conf
 if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_devices.conf" ]; then ALLOW=panel_devices.conf; fi
 
 rollback() { rm -f "$F" "$C/$HOST.pem" "$C/$HOST-key.pem"; [ "$AP" = 1 ] && "$W/scripts/lab" apache site-remove "$NAME" >/dev/null 2>&1; true; }
+mkdir -p "$C"; chmod 700 "$C"   # Mac baru: Homebrew tidak membuat folder ini
 ( cd "$C" && mkcert -cert-file "$HOST.pem" -key-file "$HOST-key.pem" "${MKNAMES[@]}" >/dev/null 2>&1 ) || { echo "mkcert gagal"; rollback; exit 1; }
 chmod 600 "$C/$HOST-key.pem"
 

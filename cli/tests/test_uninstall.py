@@ -777,6 +777,7 @@ def test_backup_verification_failure_aborts_before_any_delete(tmp_path, monkeypa
     assert env.mp.exists() and (env.brew / "var/mysql/data").exists()
 
 
+@pytest.mark.macos
 def test_exit_code_reflects_failure():
     import subprocess as sp
     import sys

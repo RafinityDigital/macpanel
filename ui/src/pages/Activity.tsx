@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ListChecks, ScrollText, Search, Trash2 } from "lucide-react";
 import { fmtTime, getRole } from "../api";
-import { isActive, jobLabel, type JobRowInfo } from "../jobs";
+import { failReason, isActive, jobLabel, type JobRowInfo } from "../jobs";
 import { JobDetail, StatusChip, durationOf } from "../features/jobs/JobDetail";
 import { FacetBar } from "../features/list/ListTools";
 import { useCursorList } from "../features/list/useCursorList";
@@ -161,7 +161,10 @@ export default function Activity() {
                       {jobLabel(j.action) !== j.action && <span className="mono small muted job-raw">{j.action}</span>}
                       <span className="small muted job-raw">{j.user || "-"}</span>
                     </th>
-                    <td data-label={t("apps.col.status")}><StatusChip s={j.status} /></td>
+                    <td data-label={t("apps.col.status")}>
+                      <StatusChip s={j.status} />
+                      {j.reason && <span className="small job-raw job-why">{failReason(j.reason)}</span>}
+                    </td>
                     <td data-label={t("ops.job.duration")} className="mono col-low">{durationOf(j)}</td>
                     <td className="cell-end">
                       <div className="job-acts">

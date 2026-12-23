@@ -234,8 +234,10 @@ def old_logs(directory=LOG_DIR, days=LOG_AGE_DAYS, now=None):
 
 
 def docker_ready():
-    r = sh(["docker", "info", "--format", "{{.ServerVersion}}"])
-    return r.returncode == 0
+    try:
+        return sh(["docker", "info", "--format", "{{.ServerVersion}}"]).returncode == 0
+    except FileNotFoundError:  # Docker tidak dipasang (pemasangan minimal)
+        return False
 
 
 def docker_dangling_bytes():
@@ -275,7 +277,10 @@ def docker_build_cache_bytes():
 
 def brew_cleanup_bytes():
     """`brew cleanup -n` hanya mengukur (tidak menghapus). Baris 'free approximately X' bila ada yang bisa dibersihkan."""
-    r = sh(["/opt/homebrew/bin/brew", "cleanup", "-n"])
+    try:
+        r = sh(["/opt/homebrew/bin/brew", "cleanup", "-n"])
+    except FileNotFoundError:  # Homebrew tidak ada: satu baris tak terukur, bukan seluruh analisis gagal
+        return 0, False
     if r.returncode:
         return 0, False
     m = re.search(r"free approximately ([0-9.,]+\s*[KMGT]?B)", r.stdout or "")

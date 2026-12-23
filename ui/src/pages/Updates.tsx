@@ -1,18 +1,41 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
-import { trackJob } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad } from "../ui";
+import { isActive, trackJob, useTrackedJobs } from "../jobs";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad, usePoll } from "../ui";
 import { useT } from "../i18n";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
-import { needsPlan, pinnedSkipped, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
+import AutoCard from "../features/updates/AutoCard";
+import { rowNote, type AutoStatus } from "../features/updates/auto";
+import { abiChecked, needsPlan, pinnedSkipped, planGate, planTotal, type Plan, type PlanRow } from "../features/updates/plan";
 
 interface Resp {
   updates: U[];
   pins: string[];
   errors: string[];
   checked: number;
+}
+
+const JOB = "update_apply ";
+/** null = tidak memasang otomatis; "" = memasang; selain itu alasan pemasangan sedang berhenti. */
+type AutoMode = null | "" | "hold" | "backup";
+
+/** Target pembaruan yang sedang antre/berjalan (dari tab atau perangkat mana pun) -> statusnya. */
+function useRunning(onFinished: () => void): Map<string, string> {
+  const jobs = useTrackedJobs();
+  const running = new Map(jobs.filter((j) => isActive(j.status) && j.action?.startsWith(JOB)).map((j) => [j.action!.slice(JOB.length), j.status]));
+  const key = [...running.keys()].sort().join(" ");
+  const before = useRef(key);
+  const done = useRef(onFinished);
+  done.current = onFinished;
+  useEffect(() => {
+    const now = new Set(key.split(" "));
+    const ended = before.current.split(" ").some((k) => k && !now.has(k));
+    before.current = key;
+    if (ended) done.current();
+  }, [key]);
+  return running;
 }
 
 const PAGE_KEY: Record<string, string> = { runtime: "nav.runtimes", database: "nav.databases", aplikasi: "nav.apps", "sistem/terpasang": "ops.up.page.installed" };
@@ -35,6 +58,17 @@ export default function Updates({ sub = "" }: { sub?: string }) {
   const [pick, setPick] = useState<U | "libs" | null>(null);
   const [pin, setPin] = useState<U | null>(null);
   const items = useMemo(() => data?.updates ?? [], [data]);
+  const auto = usePoll(() => get<AutoStatus>("/api/updates/auto"), 30_000);
+  const autoOn: AutoMode = !auto.data?.enabled || auto.data.mode !== "install" ? null : auto.data.hold ? "hold" : auto.data.backup_ok ? "" : "backup";
+  // Daftar dimuat ulang tiap satu pembaruan selesai, juga yang dimulai dari tab lain atau oleh pembaruan otomatis.
+  const running = useRunning(recheck);
+  const runId = auto.data?.last?.id ?? 0;
+  const seenRun = useRef(runId);
+  useEffect(() => {
+    if (seenRun.current && runId !== seenRun.current) recheck();
+    seenRun.current = runId;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runId]);
   const goal = linkedUpdate(items, sub);
   const tab: Tab = picked ?? goal.tab;
   // Hanya untuk tampilan pertama; setelah pengguna memilih tab sendiri, daftar tidak lagi disaring ke paket dari tautan.
@@ -55,6 +89,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
         }
       />
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
+      <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
       <Card title={t("ops.up.available")}>
         <State
           loading={loading && !data}
@@ -71,9 +106,9 @@ export default function Updates({ sub = "" }: { sub?: string }) {
         >
           <FacetBar facets={facets} value={active} onChange={(id) => setTab(id as Tab)} label={t("ops.up.filter")} />
           {active === "lib" ? (
-            <LibPanel items={items} q0={q0} onLibs={() => setPick("libs")} onPick={setPick} />
+            <LibPanel items={items} running={running} auto={autoOn} q0={q0} onLibs={() => setPick("libs")} onPick={setPick} />
           ) : (
-            <UpdateList key={active} tab={active} items={items} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
+            <UpdateList key={active} tab={active} items={items} running={running} auto={autoOn} q0={q0} onPick={setPick} onPin={setPin} onOpenLibs={() => setTab("lib")} />
           )}
           {data && (
             <p className="small muted">
@@ -82,7 +117,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
           )}
         </State>
       </Card>
-      {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} onDone={recheck} />}
+      {pick && <UpgradeDialog pick={pick} items={items} onClose={() => setPick(null)} />}
       {pin && <PinDialog u={pin} onClose={() => setPin(null)} onDone={recheck} />}
     </>
   );
@@ -109,7 +144,7 @@ function Notes({ u }: { u: U }) {
   );
 }
 
-function UpdateList({ tab, items, q0, onPick, onPin, onOpenLibs }: { tab: Tab; items: U[]; q0: string; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
+function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }: { tab: Tab; items: U[]; running: Map<string, string>; auto: AutoMode; q0: string; onPick: (u: U) => void; onPin: (u: U) => void; onOpenLibs: () => void }) {
   const t = useT();
   const rows = useMemo(() => rowsFor(items, tab), [items, tab]);
   const lv = useListView(rows, (u) => `${u.name} ${u.from} ${u.to} ${u.kind} ${u.source}`, undefined, undefined, { q: q0 });
@@ -142,6 +177,9 @@ function UpdateList({ tab, items, q0, onPick, onPin, onOpenLibs }: { tab: Tab; i
           {lv.view.rows.map((u) => {
             const page = originPage(u);
             const ap = actionPage(u);
+            const job = running.get(upTarget(u));
+            const held = u.blocked_libs?.length ? t("ops.up.heldWhy", { libs: u.blocked_libs.join(", "), users: (u.blocked_by ?? []).join(", ") }) : u.needs?.length ? t("ops.up.needsWhy", { names: u.needs.join(", ") }) : "";
+            const note = auto === null ? "" : rowNote(t, u, auto);
             return (
               <li key={`${u.source}:${u.name}`} className="uprow">
                 <div className="up-main">
@@ -163,13 +201,20 @@ function UpdateList({ tab, items, q0, onPick, onPin, onOpenLibs }: { tab: Tab; i
                     )}
                     {u.major && <Chip tone="bad">{majorApp(u) ? t("ops.up.majorOk") : t("ops.up.major")}</Chip>}
                     {u.major && <Notes u={u} />}
-                    {!u.major && u.note && u.note !== "pinned" && u.note !== "bulk" && <Chip tone="mute">{t(`ops.up.n.${u.note}`)}</Chip>}
+                    {!u.major && !held && u.note && u.note !== "pinned" && u.note !== "bulk" && <Chip tone="mute">{t(`ops.up.n.${u.note}`)}</Chip>}
                     {u.kind === "panel" && !!u.behind && <Chip tone="mute">{t("ops.up.behind", { n: u.behind })}</Chip>}
                   </div>
+                  {held && <p className="small">{held}</p>}
+                  {note && <p className="small muted">{note}</p>}
                 </div>
                 <span className="mono up-ver">{u.kind === "newver" ? t("ops.up.available2", { to: u.to }) : `${u.from} → ${u.to}`}</span>
                 <div className="up-act">
-                  {u.upgradable ? (
+                  {job ? (
+                    <button className="btn" disabled>
+                      {t(job === "antre" ? "ops.up.queued" : "ops.up.running")}
+                      <span className="sr"> {u.name}</span>
+                    </button>
+                  ) : held ? null : u.upgradable ? (
                     <button className={u.kind === "newver" ? "btn btn-primary" : "btn"} onClick={() => onPick(u)}>
                       {u.kind === "newver" ? t("ops.up.install") : majorApp(u) ? t("ops.up.upgradeMajor") : t("ops.up.upgrade")}
                       <span className="sr"> {u.name}</span>
@@ -220,24 +265,34 @@ function upgradableUsers(u: U, items: readonly U[]): string[] {
   return users.length > 0 && users.every((n) => outdated.has(n)) ? users : [];
 }
 
+type Held = Pick<U, "blocked_by" | "blocked_libs" | "needs">;
+/** Alasan pustaka ditahan pin atau menunggu paket lain, sama di tab Pustaka dan di rencana. */
+function heldText(u: Held, t: ReturnType<typeof useT>): string {
+  if (u.needs?.length) return t("ops.up.skip.needs", { names: u.needs.join(", ") });
+  const names = (u.blocked_by ?? []).join(", ");
+  return u.blocked_libs?.length ? t("ops.up.skip.blockedVia", { libs: u.blocked_libs.join(", "), names }) : t("ops.up.skip.blocked", { names });
+}
+
 function skipText(u: U, via: string[], t: ReturnType<typeof useT>): string {
   const reason = skipReason(u);
   if (reason === "major" && via.length > 0) return t("ops.up.skip.majorVia", { names: via.slice(0, 5).join(", ") });
-  const head = reason === "blocked" ? t("ops.up.skip.blocked", { names: (u.blocked_by ?? []).join(", ") }) : majorLib(u) ? t("ops.up.skip.majorLib") : t(`ops.up.skip.${reason}`);
+  const head = reason === "blocked" || reason === "needs" ? heldText(u, t) : majorLib(u) ? t("ops.up.skip.majorLib") : t(`ops.up.skip.${reason}`);
   return u.used_by?.length ? `${head}. ${t("ops.up.usedBy", { names: u.used_by.slice(0, 5).join(", ") })}` : `${head}.`;
 }
 
-function LibPanel({ items, q0, onLibs, onPick }: { items: U[]; q0: string; onLibs: () => void; onPick: (u: U) => void }) {
+function LibPanel({ items, running, auto, q0, onLibs, onPick }: { items: U[]; running: Map<string, string>; auto: AutoMode; q0: string; onLibs: () => void; onPick: (u: U) => void }) {
   const t = useT();
   const libs = bulkLibs(items);
   const lv = useListView(libs.ok, (u) => `${u.name} ${(u.used_by ?? []).join(" ")}`, undefined, undefined, { q: q0 });
   return (
     <div className="stack">
-      <p className="small muted">{t("ops.up.libHint")}</p>
+      <p className="small muted">
+        {t("ops.up.libHint")} {auto !== null && t("ops.up.autoLibs")}
+      </p>
       {libs.ok.length > 0 ? (
         <div className="row">
-          <button className="btn btn-primary" onClick={onLibs}>
-            {t("ops.up.libAll", { n: libs.ok.length })}
+          <button className="btn btn-primary" disabled={running.has("lib:all")} onClick={onLibs}>
+            {running.has("lib:all") ? t(running.get("lib:all") === "antre" ? "ops.up.queued" : "ops.up.running") : t("ops.up.libAll", { n: libs.ok.length })}
           </button>
           {libs.withPinned.length > 0 && <span className="small muted">{t("ops.up.libWithPinned", { names: libs.withPinned.join(", ") })}</span>}
         </div>
@@ -288,8 +343,8 @@ function LibPanel({ items, q0, onLibs, onPick }: { items: U[]; q0: string; onLib
                 <div className="row">
                   <Notes u={u} />
                   {majorLib(u) && (
-                    <button className="btn" onClick={() => onPick(u)}>
-                      {t("ops.up.libUpgrade")}
+                    <button className="btn" disabled={running.has(upTarget(u))} onClick={() => onPick(u)}>
+                      {running.has(upTarget(u)) ? t("ops.up.running") : t("ops.up.libUpgrade")}
                       <span className="sr"> {u.name}</span>
                     </button>
                   )}
@@ -319,25 +374,17 @@ function Rows({ title, rows }: { title: string; rows: PlanRow[] }) {
   );
 }
 
-/** Rencana lengkap dari server sebelum konfirmasi: semua yang berubah, termasuk yang tidak diminta. */
-function PlanView({ target }: { target: string }) {
+/** Rencana lengkap dari server sebelum konfirmasi: semua yang berubah, termasuk yang tidak diminta, dan apakah backup akan dibuat. */
+function PlanView({ target, plan, err, agreed, onAgree }: { target: string; plan: Plan | null; err: string; agreed: boolean; onAgree: (v: boolean) => void }) {
   const t = useT();
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    let live = true;
-    get<Plan>(`/api/updates/plan?target=${encodeURIComponent(target)}`)
-      .then((p) => live && setPlan(p))
-      .catch((e) => live && setErr(errText(e)));
-    return () => {
-      live = false;
-    };
-  }, [target]);
   if (err) return <p className="alert alert-warn">{t("ops.up.plan.err", { msg: err })}</p>;
   if (!plan) return <p className="small muted" role="status">{t("ops.up.plan.loading")}</p>;
+  if (plan.notes.includes("current")) return <p className="alert alert-ok">{t("ops.up.plan.current")}</p>;
   const skippedPins = pinnedSkipped(plan);
+  const abi = abiChecked(plan);
+  const bk = plan.backup;
   return (
-    <div className="stack plan" role="status">
+    <div className="stack plan" data-target={target}>
       <p className="small">
         <strong>{t("ops.up.plan.total", { n: planTotal(plan) })}</strong>
       </p>
@@ -347,29 +394,57 @@ function PlanView({ target }: { target: string }) {
       <Rows title={t("ops.up.plan.restart", { n: plan.restart.length })} rows={plan.restart.map((name) => ({ name, from: "", to: "" }))} />
       {plan.skipped.length > 0 && (
         <p className="small muted">
-          {t("ops.up.plan.skipped", {
-            list: plan.skipped.map((s) => (s.reason === "blocked" ? `${s.name} (${t("ops.up.skip.blocked", { names: s.blocked_by.join(", ") })})` : `${s.name} (${t(`ops.up.skip.${s.reason}`)})`)).join("; "),
-          })}
+          {t("ops.up.plan.skipped", { list: plan.skipped.map((s) => `${s.name} (${s.reason === "blocked" || s.reason === "needs" ? heldText(s, t) : t(`ops.up.skip.${s.reason}`)})`).join("; ") })}
         </p>
       )}
       {skippedPins.length > 0 && <p className="small muted">{t("ops.up.plan.pinSkipped", { names: skippedPins.join(", ") })}</p>}
+      {abi.length > 0 && <p className="small">{t("ops.up.plan.checkAbi", { libs: abi.join(", ") })}</p>}
+      {plan.notes.includes("dry-run-failed") && <p className="alert alert-warn">{t("ops.up.plan.differs")}</p>}
       <p className="small muted">{t("ops.up.plan.after")}</p>
+      {bk?.ok && <p className="small">{t("ops.up.plan.backupOk")}</p>}
+      {bk && !bk.ok && (plan.databases?.length ?? 0) > 0 && <p className="alert alert-bad">{t("ops.up.plan.noBackupDb", { names: plan.databases!.join(", "), disk: bk.loc })}</p>}
+      {bk && !bk.ok && !plan.databases?.length && (
+        <div className="alert alert-warn stack">
+          <p>{t("ops.up.plan.noBackup", { disk: bk.loc })}</p>
+          <label className="check">
+            <input type="checkbox" checked={agreed} onChange={(e) => onAgree(e.target.checked)} />
+            {t("ops.up.plan.noBackupAgree")}
+          </label>
+        </div>
+      )}
     </div>
   );
 }
 
-function UpgradeDialog({ pick, items, onClose, onDone }: { pick: U | "libs"; items: U[]; onClose: () => void; onDone: () => void }) {
+function UpgradeDialog({ pick, items, onClose }: { pick: U | "libs"; items: U[]; onClose: () => void }) {
   const t = useT();
   const libs = bulkLibs(items);
   const target = pick === "libs" ? "lib:all" : upTarget(pick);
   const nv = pick !== "libs" && pick.kind === "newver";
   const title = pick === "libs" ? t("ops.up.libTitle", { n: libs.ok.length }) : nv ? t("ops.up.nvTitle", { name: pick.name }) : t("ops.up.title", { name: pick.name });
-  const plan = needsPlan(target, pick === "libs" ? "homebrew" : pick.source);
+  const wantPlan = needsPlan(target, pick === "libs" ? "homebrew" : pick.source);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [planErr, setPlanErr] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  useEffect(() => {
+    if (!wantPlan) return;
+    let live = true;
+    get<Plan>(`/api/updates/plan?target=${encodeURIComponent(target)}`)
+      .then((p) => live && setPlan(p))
+      .catch((e) => live && setPlanErr(errText(e)));
+    return () => {
+      live = false;
+    };
+  }, [target, wantPlan]);
+  // Tidak ada konfirmasi buta: tombol baru hidup setelah rencananya tampil dan, tanpa backup, setelah disetujui dengan tegas.
+  const gate = plan ? planGate(plan) : "no";
+  const blocked = wantPlan && (gate === "no" || (gate === "agree" && !agreed));
   return (
     <ConfirmDialog
       title={title}
       word={target}
       verb={nv ? t("ops.up.install") : t("ops.up.upgrade")}
+      blocked={blocked}
       body={
         <div className="stack">
           {pick === "libs" ? (
@@ -396,14 +471,14 @@ function UpgradeDialog({ pick, items, onClose, onDone }: { pick: U | "libs"; ite
               )}
             </>
           )}
-          {plan && <PlanView target={target} />}
+          {wantPlan && <PlanView target={target} plan={plan} err={planErr} agreed={agreed} onAgree={setAgreed} />}
         </div>
       }
       onConfirm={async () => {
         try {
           const major = pick !== "libs" && (majorApp(pick) || majorLib(pick));
-          const r = await post<{ job: number }>("/api/updates/apply", { target, confirm: target, allow_pinned: pick !== "libs" && pick.pinned, allow_major: major });
-          trackJob(r.job, title, onDone);
+          const r = await post<{ job: number }>("/api/updates/apply", { target, confirm: target, allow_pinned: pick !== "libs" && pick.pinned, allow_major: major, ...(gate === "agree" && agreed ? { no_backup: true } : {}) });
+          trackJob(r.job, title);
         } catch (x) {
           throw new Error(errText(x));
         }

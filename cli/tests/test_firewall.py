@@ -111,6 +111,7 @@ def test_pf_syntax_validation_real_pfctl():
     assert not ok and "99999" in msg
 
 
+@pytest.mark.macos
 def test_install_plan_order_and_safety(tmp_path):
     out = io.StringIO()
     run = F.Runner(dry=True, out=out)
@@ -125,6 +126,7 @@ def test_install_plan_order_and_safety(tmp_path):
     run.cleanup()
 
 
+@pytest.mark.macos
 def test_install_plan_backs_up_existing_conf_before_replacing(monkeypatch):
     seen = []
 
@@ -256,6 +258,7 @@ def _texts(run):
     return [open(f).read() for f in run.tmp]
 
 
+@pytest.mark.macos
 def test_install_helper_plan_installs_root_owned_helper_and_conf(tmp_path):
     binf = tmp_path / "fwhelper"
     binf.write_text("x")
@@ -277,6 +280,7 @@ def test_install_helper_plan_requires_built_binary(tmp_path):
         F.install_helper_plan({}, F.Runner(dry=True, out=io.StringIO()), str(tmp_path / "tidak-ada"), 501)
 
 
+@pytest.mark.macos
 def test_install_helper_plan_migrates_legacy_rustdesk_lock(tmp_path):
     binf = tmp_path / "fwhelper"
     binf.write_text("x")
@@ -547,6 +551,7 @@ def test_uninstall_without_helper_plans_sudo_steps_with_fixed_paths(monkeypatch,
     assert flush < next(n for n, c in enumerate(cmds) if "bootout" in c) < next(n for n, c in enumerate(cmds) if "/bin/rm -f" in c)
 
 
+@pytest.mark.macos
 def test_install_never_runs_the_looping_loader_in_the_foreground():
     """Regresi nyata: loader tanpa argumen menunggu Tailscale tanpa henti (mode daemon). Dipanggil sinkron saat pemasangan, ia
     tidak pernah kembali dan pemasangan dari panel kena timeout. Pemasangan harus memakai --once; hanya LaunchDaemon yang menjalankan mode loop."""

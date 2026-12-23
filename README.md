@@ -55,10 +55,15 @@ cd ~/MacPanel/server/panel
 ./install.sh --dry-run     # show the plan, change nothing
 ./install.sh               # asks for confirmation (use --yes to skip)
 ```
-The installer installs missing Homebrew packages (nginx, mkcert, dnsmasq, go, node, pnpm, sqlite), lays out `~/MacPanel/server`, copies the user guide, builds the UI and the Go binary, creates the Keychain key and the `panel` LaunchAgent (127.0.0.1:9100), and adds `https://panel.lab` to nginx. It never uses `sudo` or asks for passwords. At the end it offers to create the admin account (you type the password and scan the TOTP key; the script never sees them) and prints the steps you do yourself, such as DNS for `*.lab` (needs `sudo`).
-Options: `--no-brew`, `--no-system` (skip anything outside your home folder and the build), `--tld NAME`. It will not overwrite a customised nginx.conf (prints one `include` line to add instead).
+The repo is private: on a new Mac first run `brew install gh && gh auth login` with an account that has access. After the clone the installer needs no GitHub access.
 
-Tested: a clean copy of this repo installed into an empty HOME (`--no-brew --no-system`): UI built from scratch, Go binary built, layout correct, re-run is a no-op. Not tested: the system steps on a fresh Mac (mkcert, LaunchAgent, nginx link), since the author's machine already has them.
+The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, builds the UI and the Go binaries, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
+
+Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
+
+Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (`lab restore plan`).
+
+Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install`) runs it for real on a clean macOS runner.
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
@@ -66,7 +71,8 @@ Tested: a clean copy of this repo installed into an empty HOME (`--no-brew --no-
 - Backups are local; no offsite upload. Local HTTPS uses mkcert; no ACME. Alerts: in panel and optional ntfy push; no email, Telegram or webhook.
 - macOS Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. Anything needing `sudo` is shown as a command for you to run.
-- The system steps of the installer are verified on the author's machine, not yet on a freshly provisioned Mac.
+- The installer is not proven on a freshly provisioned Mac until the `install` workflow has passed once.
+- Not restored automatically: sites, workers, Docker volumes, Tailscale, the 2FA key. Adminer, Uptime Kuma and the local resolver on port 5354 have no installer.
 
 ## Contributing
 Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` is the gate.

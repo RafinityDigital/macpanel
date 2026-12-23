@@ -438,7 +438,8 @@ def test_oversized_paste_is_refused(env, monkeypatch, capsys):
     assert rc == 1 and "terlalu besar" in out
 
 
-def test_status_of_an_old_registry_is_unchanged(env):
+def test_status_of_an_old_registry_is_unchanged(env, monkeypatch):
+    monkeypatch.setattr(P, "loaded", lambda sid, run=None: False)
     P.DIR.mkdir(parents=True)
     P.REG.write_text(json.dumps({"active": "tor", "sources": {"tor": {"kind": "tor", "port": 40010}}}))
     d = P.status()

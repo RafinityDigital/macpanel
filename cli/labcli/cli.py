@@ -9,6 +9,7 @@ import json
 import sys
 
 from labcli.apache import apache
+from labcli.autoupdate import auto_cmd
 from labcli.backup import backup
 from labcli.clean import clean_cmd, mem_cmd
 from labcli.composer import composer
@@ -58,10 +59,12 @@ from labcli.proxysrc import egress_cmd
 from labcli.public import public
 from labcli.redis import redis_cmd
 from labcli.regproxy import proxy_cmd
+from labcli.restore import restore_cmd
 from labcli.runtime import runtime
 from labcli.securedns import PROVIDERS as DOH_PROVIDERS
 from labcli.securedns import doh_cmd
 from labcli.services import app, service
+from labcli.setup import setup_cmd
 from labcli.site import site
 from labcli.sysinfo import sysx
 from labcli.tailscale import tailscale_cmd
@@ -109,7 +112,7 @@ def reg_db(top):
     q.set_defaults(f=cmd_recover)
     q = db.add_parser("active", help="versi aktif tiap mesin database")
     q.add_argument("engine", nargs="?", choices=ENGINES, default="pgsql")
-    q.add_argument("field", nargs="?", choices=["bin", "formula", "version", "all"], default="all")
+    q.add_argument("field", nargs="?", choices=["bin", "formula", "version", "datadir", "all"], default="all")
     q.set_defaults(f=cmd_active)
     for nm, fn in (("create", cmd_create), ("dump", cmd_dump), ("drop", cmd_drop), ("restore", cmd_restore), ("users", cmd_users), ("passwd", cmd_passwd), ("creds", cmd_creds)):
         p = db.add_parser(nm)
@@ -279,7 +282,19 @@ def reg_sys(top):
     q.add_argument(
         "--allow-major", action="store_true", help="aplikasi npm, alat CLI Homebrew, dan pustaka yang dilewati karena mayor: izinkan versi mayor (npm: data dicadangkan, rollback bila tidak sehat)"
     )
+    q.add_argument("--no-backup", action="store_true", help="setuju berjalan tanpa backup bila disk backup tidak terpasang (ditolak bila menyentuh database)")
     q.add_argument("--dry-run", action="store_true")
+    q = u.add_parser("auto", help="pembaruan otomatis terjadwal: hanya alat baris perintah yang aman; bawaan mati")
+    q.add_argument(
+        "auto",
+        choices=["status", "on", "off", "set", "ack", "preview", "tick"],
+        help="preview = nilai pembaruan sekarang (hanya baca); ack = lanjutkan setelah kegagalan; tick = dipanggil LaunchAgent",
+    )
+    q.add_argument("--mode", choices=["install", "notify"], help="install = pasang yang aman; notify = beri tahu saja")
+    q.add_argument("--every", choices=["daily", "weekly"])
+    q.add_argument("--day", choices=["sun", "mon", "tue", "wed", "thu", "fri", "sat"], help="untuk weekly")
+    q.add_argument("--time", help="JJ:MM waktu lokal, bawaan 04:00")
+    q.add_argument("--json", action="store_true")
 
 
 def reg_pkg(top):
@@ -629,6 +644,48 @@ def reg_docker(top):
     q.add_argument("--yes", action="store_true")
 
 
+def reg_setup(top):
+    lang = lambda p: p.add_argument("--lang", choices=["id", "en"], default="id", help="bahasa keluaran")
+    s = top.add_parser("setup", help="lengkapi pemasangan dari nol: pemeriksaan, jadwal, database, tumpukan yang umum (aman diulang)").add_subparsers(dest="act", required=True)
+    q = s.add_parser("check", help="periksa tiap bagian; keluar 1 bila panel tidak bisa dipakai")
+    q.add_argument("--json", action="store_true")
+    q.add_argument("--wait", type=int, default=0, help="tunggu panel naik, maksimal sekian detik")
+    lang(q)
+    for nm, hp in (
+        ("agents", "pasang jadwal backup dan rotasi log"),
+        ("certs", "buat ulang sertifikat situs yang berkasnya hilang"),
+        ("workers", "pasang lagi worker dan cron yang disimpan uninstall tingkat 2"),
+    ):
+        lang(s.add_parser(nm, help=hp))
+    q = s.add_parser("db", help="pasang satu database di loopback dan buat kata sandi root; data yang ada tidak ditimpa")
+    q.add_argument("engine", choices=ENGINES)
+    lang(q)
+    q = s.add_parser("stack", help="PHP, database, Redis, Composer, Node/Python/Go; tanpa --yes hanya rencana")
+    q.add_argument("--php", default="8.4,8.5", help="versi dipisah koma, atau none")
+    q.add_argument("--db", choices=[*ENGINES, "none"], default="mariadb")
+    q.add_argument("--no-redis", action="store_true")
+    q.add_argument("--no-runtimes", action="store_true")
+    q.add_argument("--yes", action="store_true")
+    lang(q)
+    r = top.add_parser("restore", help="pulihkan dari backup di Mac baru: rencana, paket, dan database (satu per satu)").add_subparsers(dest="act", required=True)
+    r.add_parser("manifest", help="cetak daftar isi mesin ini (JSON); ikut di setiap backup")
+    r.add_parser("files", help="berkas konfigurasi untuk backup.sh: plain (biasa) atau secret (hanya terenkripsi)").add_argument("kind", choices=["plain", "secret"])
+    q = r.add_parser("plan", help="bandingkan backup dengan Mac ini (hanya membaca)")
+    q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
+    q.add_argument("--json", action="store_true")
+    lang(q)
+    q = r.add_parser("packages", help="pasang paket dari manifest; tanpa --yes hanya rencana")
+    q.add_argument("backup", nargs="?")
+    q.add_argument("--casks", action="store_true", help="ikutkan aplikasi Mac")
+    q.add_argument("--yes", action="store_true")
+    lang(q)
+    q = r.add_parser("db", help="muat dump ke mesin database yang masih kosong; tanpa --yes hanya rencana")
+    q.add_argument("engine", choices=ENGINES)
+    q.add_argument("backup", nargs="?")
+    q.add_argument("--yes", action="store_true")
+    lang(q)
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog="lab")
     top = ap.add_subparsers(dest="mod", required=True)
@@ -640,6 +697,7 @@ def build_parser():
     reg_pkg(top)
     reg_dev(top)
     reg_docker(top)
+    reg_setup(top)
     return ap
 
 
@@ -697,7 +755,7 @@ HANDLERS = {
     "service": service,
     "app": app,
     "pkg": pkg_cmd,
-    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory}.get(a.act, apply)(a),
+    "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd}.get(a.act, apply)(a),
     "ext": lambda a: ext_list(a.php) if a.act == "list" else ext_act(a),
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,
@@ -720,6 +778,8 @@ HANDLERS = {
     "appinstall": app_install,
     "siteclone": site_clone,
     "docker": run_docker,
+    "setup": setup_cmd,
+    "restore": restore_cmd,
 }
 
 

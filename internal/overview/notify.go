@@ -268,7 +268,7 @@ func NotifyTick(a *core.App, now time.Time) {
 	list, _ := CurrentAlerts(a)
 	cur := map[string]Alert{}
 	for _, al := range list {
-		if levelOK(c.Min, al.Level) {
+		if levelOK(c.Min, al.Level) && !al.Local {
 			cur[al.ID] = al
 		}
 	}
@@ -338,6 +338,7 @@ func RunNotify(ctx context.Context, a *core.App) {
 			return
 		case now := <-tk.C:
 			NotifyTick(a, now)
+			AutoUpdateTick(a, now)
 		}
 	}
 }

@@ -141,7 +141,7 @@ def test_parse_dry_run_lists_dependents_and_pinned():
     assert [x["name"] for x in d["requested"]] == ["protobuf", "libgit2"]
     assert d["dependents"] == [{"name": "netdata", "from": "2.13.0", "to": "2.13.0_1"}, {"name": "bat", "from": "0.26.1", "to": "0.27.0"}, {"name": "composer", "from": "2.11.3", "to": "2.11.4"}]
     assert d["pinned_skipped"] == ["mysql@8.4"]
-    assert uc.parse_dry_run("") == {"requested": [], "dependents": [], "pinned_skipped": []}
+    assert uc.parse_dry_run("") == {"requested": [], "dependents": [], "pinned_skipped": [], "installs": [], "current": []}
 
 
 def test_parse_dry_run_single_package_and_one_dependent():

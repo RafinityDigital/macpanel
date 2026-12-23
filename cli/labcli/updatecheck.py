@@ -81,18 +81,28 @@ def safe_homepage(url):
     return url if isinstance(url, str) and HOMEPAGE.match(url) else ""
 
 
-def brew_items(outdated, pins, services, leaves, graph=None):
-    """graph = hasil brew_graph() (opsional): menambahkan used_by dan homepage."""
+def active_version(f, active=None):
+    """Versi AKTIF dari satu baris `brew outdated`. `installed_versions` memuat semua keg terurut naik (tailscale: 1.104.7 lama dan
+    1.106.6 aktif), jadi elemen pertama bukan yang dipakai. active = {formula: versi tujuan symlink opt/<formula>}."""
+    vs = f.get("installed_versions") or [""]
+    cur = (active or {}).get(f.get("name"))
+    return cur if cur in vs else vs[-1]
+
+
+def brew_items(outdated, pins, services, leaves, graph=None, active=None):
+    """graph = hasil brew_graph() (opsional): menambahkan used_by dan homepage. active = versi aktif per formula (symlink opt)."""
     g = graph or {}
     used, home = g.get("used_by", {}), g.get("homepage", {})
     out = []
     for f in outdated.get("formulae", []):
         n = f["name"]
-        cur, new = f["installed_versions"][0], f["current_version"]
+        cur, new = active_version(f, active), f["current_version"]
         kind = classify_brew(n, services, leaves)
         if n == "php" and series(cur) != series(new):
             ns = ".".join(str(new).split(".")[:2])
-            out.append(dict(kind="newver", source="homebrew", name=f"PHP {ns}", **{"from": cur, "to": new}, pinned=False, major=False, upgradable=True, target=f"newver:php:{ns}", note="newseries"))
+            out.append(
+                dict(kind="newver", source="homebrew", name=f"PHP {ns}", **{"from": cur, "to": new}, pinned=False, major=False, upgradable=True, target=f"newver:php:{ns}", note="newseries", formula=n)
+            )
             continue
         major = is_major(cur, new) or (kind == "runtime" and series(cur) != series(new))
         pinned = n in pins
@@ -124,16 +134,25 @@ def brew_graph(info):
     formulae = (info or {}).get("formulae", []) or []
     names = {f.get("name") for f in formulae if f.get("name")}
     used, deps_all, home, onreq, ver, pinned = {}, {}, {}, {}, {}, set()
+    compat, built, tap, has_svc = {}, {}, {}, set()
     for f in formulae:
         n = f.get("name")
         if not n:
             continue
-        inst = (f.get("installed") or [{}])[-1] or {}
+        kegs = f.get("installed") or [{}]
+        # Beberapa keg bisa menumpuk; yang ter-link adalah yang dipakai. Formula keg-only tidak punya linked_keg: ambil yang terakhir.
+        inst = next((k for k in kegs if k and k.get("version") == f.get("linked_keg")), kegs[-1]) or {}
         direct = {d for d in f.get("dependencies") or [] if d in names}
         rt = {d.get("full_name") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
         deps_all[n] = (direct | rt) & names
         for d in direct:
             used.setdefault(d, set()).add(n)
+        # Versi kompatibilitas ABI yang dicatat Homebrew: milik formula terbaru, dan milik pustaka saat dependent ini dipasang.
+        compat[n] = f.get("compatibility_version")
+        built[n] = {d.get("full_name"): d.get("compatibility_version") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
+        tap[n] = f.get("tap") or ""
+        if f.get("service"):
+            has_svc.add(n)
         home[n] = f.get("homepage") or ""
         onreq[n] = bool(inst.get("installed_on_request"))
         ver[n] = inst.get("version") or ""
@@ -152,7 +171,7 @@ def brew_graph(info):
     for n, ds in deps_all.items():
         for d in ds:
             used_all.setdefault(d, set()).add(n)
-    return dict(used_by=used, used_by_all=used_all, deps_all=deps_all, homepage=home, on_request=onreq, version=ver, pinned=pinned)
+    return dict(used_by=used, used_by_all=used_all, deps_all=deps_all, homepage=home, on_request=onreq, version=ver, pinned=pinned, compat=compat, built=built, tap=tap, has_service=has_svc)
 
 
 def parse_linkage(text):
@@ -166,6 +185,33 @@ def parse_linkage(text):
         if m:
             out.add(m.group(1))
     return out
+
+
+def abi_declared(lib, user, graph):
+    """True bila Homebrew MENCATAT bahwa versi baru `lib` masih satu versi kompatibilitas dengan saat `user` dipasang. Catatan yang
+    hilang di salah satu sisi = tidak diketahui = False. Ini syarat perlu, bukan bukti: untuk formula ter-pin, `apply` masih
+    memeriksa isi bottle baru (lihat update.abi_proof) sebelum mengubah apa pun."""
+    new = graph.get("compat", {}).get(lib)
+    old = graph.get("built", {}).get(user, {}).get(lib)
+    return type(new) is int and type(old) is int and new == old
+
+
+def linked_files(text, lib):
+    """Nama berkas dylib milik `lib` yang di-link langsung, dari keluaran `brew linkage <f>`."""
+    out, on = set(), False
+    for ln in (text or "").splitlines():
+        if not ln.startswith(" "):
+            on = ln.strip().rstrip(":") == "Homebrew libraries"
+            continue
+        m = re.search(r"/([A-Za-z0-9._+-]+\.dylib) \(([a-z0-9][a-z0-9@._+-]{0,59})\)\s*$", ln) if on else None
+        if m and m.group(2) == lib:
+            out.add(m.group(1))
+    return out
+
+
+def held_libs(rows):
+    """{pustaka: [pin yang menahannya]} yang tidak boleh naik, termasuk yang masih menunggu bukti kompatibilitas."""
+    return {r["name"]: r.get("blocked_by") or r["check_abi"] for r in rows if r.get("kind") == "lib" and not r.get("blocked_libs") and (r.get("blocked_by") or r.get("check_abi"))}
 
 
 def pin_guard(lib, pins, used_by_all, outdated, links):
@@ -193,6 +239,10 @@ def guard_libs(rows, pins, graph, links):
             continue
         risk, co, block = pin_guard(r["name"], pins, graph.get("used_by_all", {}), outdated, links)
         r["pinned_dependents"] = risk
+        # Patch/minor dengan versi kompatibilitas sama: boleh direncanakan, asalkan apply membuktikannya dari bottle (check_abi).
+        if block and not r.get("major") and all(abi_declared(r["name"], p, graph) and links.get(p) for p in block):
+            r["check_abi"] = block
+            block = []
         if block:
             r["blocked_by"] = block
             if not r.get("skip"):
@@ -202,16 +252,103 @@ def guard_libs(rows, pins, graph, links):
     return rows
 
 
+# ---- rencana lengkap: semua yang akan disentuh, bukan hanya yang diminta
+
+
+def formula_of(row):
+    """Nama formula Homebrew sebuah baris (seri PHP baru memakai nama tampilan 'PHP 8.7')."""
+    return row.get("formula") or row["name"]
+
+
+def full_plan(names, rows, graph):
+    """Semua formula yang berubah bila `names` di-upgrade, dihitung sampai tidak ada tambahan lagi.
+
+    Mengapa tidak cukup `brew upgrade --dry-run`: dry-run menyebut dependent (php, php@8.2, ...) tetapi TIDAK menyebut dependensi
+    usang milik dependent itu. Pada 2026-12-23 `lib:all` melewati krb5, brew menaikkan php sebagai dependent, dan php menarik krb5.
+    Karena itu apply menjalankan brew dengan HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK=1 (brew hanya menyentuh yang diminta dan
+    dependensinya), dan dependent yang memang harus ikut dimasukkan ke rencana di sini secara terbuka.
+
+    along   : dependent usang yang ikut diminta, karena Homebrew tidak menyatakan pustakanya masih kompatibel dengannya
+    deps    : dependensi usang yang ditarik naik oleh brew
+    pinned  : pin yang dilepas sementara; check_abi: {pustaka: [pin]} yang harus dibuktikan dulu
+    blocked : [{name, blocked_by}] pustaka yang tidak boleh naik; stuck: [{name, needs}] dependent yang harus ikut tetapi tidak bisa"""
+    by = {formula_of(r): r for r in rows if r.get("source") == "homebrew"}
+    deps_all, used_all = graph.get("deps_all", {}), graph.get("used_by_all", {})
+    seen, along, pinned, stuck, todo = [], set(), set(), {}, list(names)
+    while todo:
+        n = todo.pop(0)
+        if n in seen:
+            continue
+        seen.append(n)
+        todo += sorted(d for d in deps_all.get(n, ()) if d in by and d not in seen)
+        row = by.get(n)
+        if not row:
+            continue
+        co = row.get("with_pinned", [])
+        pinned.update(co)
+        todo += [p for p in co if p not in seen]
+        if row.get("kind") != "lib":
+            continue
+        for d in sorted(used_all.get(n, ())):
+            r = by.get(d)
+            if not r or d in seen or d in along or r.get("pinned") or abi_declared(n, d, graph):
+                continue  # tidak usang (Homebrew menganggapnya tidak perlu dibangun ulang), di-pin (penjaga pin), atau kompatibel
+            if r.get("kind") == "newver" or r.get("major") or r.get("skip") in ("major", "pinned", "needs"):
+                stuck[n] = d
+                continue
+            along.add(d)
+            todo.append(d)
+    touched = [n for n in seen if n in by]
+    blocked = [dict(name=n, blocked_by=by[n]["blocked_by"]) for n in touched if by[n].get("blocked_by") and not by[n].get("blocked_libs")]
+    asked = set(names)
+    return dict(
+        touched=touched,
+        along=sorted(along - asked),
+        deps=sorted(set(touched) - asked - along - pinned),
+        pinned=sorted(pinned),
+        blocked=blocked,
+        stuck=[dict(name=k, needs=v) for k, v in sorted(stuck.items())],
+        check_abi={n: by[n]["check_abi"] for n in touched if by[n].get("check_abi")},
+    )
+
+
+def mark_blocked_rows(rows, graph):
+    """Baris yang upgrade-nya pasti ditolak harus mengatakannya sebelum tombolnya ditekan. php menarik krb5 yang ditahan pin:
+    upgradable=False, note='blocked', blocked_libs + blocked_by. needs = paket yang harus diperbarui lebih dulu. Pustaka seperti itu dilewati dari lib:all."""
+    todo = [r for r in rows if r.get("source") == "homebrew" and r.get("kind") != "panel" and not r.get("skip")]
+    plans = [(r, full_plan([formula_of(r)], rows, graph)) for r in todo]  # hitung semua dulu: hasil satu baris tidak memengaruhi yang lain
+    for r, p in plans:
+        held = [b for b in p["blocked"] if b["name"] != formula_of(r) and set(b["blocked_by"]) - {r["name"]}]
+        libs = [b["name"] for b in held]
+        users = sorted({u for b in held for u in b["blocked_by"]})
+        needs = sorted({s["needs"] for s in p["stuck"]} - {formula_of(r)})
+        if libs:
+            r.update(blocked_libs=libs, blocked_by=users, note="blocked", upgradable=False)
+        elif needs:
+            r.update(needs=needs, note="needs", upgradable=False)
+        else:
+            continue
+        if r["kind"] == "lib":
+            r["skip"] = "blocked" if libs else "needs"
+    return rows
+
+
 def lib_plan(rows):
     """Rencana 'perbarui semua pustaka': (yang diperbarui, pin yang ikut diperbarui, yang dilewati beserta alasan)."""
     libs = [r for r in rows if r.get("kind") == "lib"]
     ok = [r["name"] for r in libs if not r.get("skip")]
     co = sorted({p for r in libs if not r.get("skip") for p in r.get("with_pinned", [])})
-    skipped = [dict(name=r["name"], reason=r["skip"], blocked_by=r.get("blocked_by", []), used_by=r.get("used_by", [])) for r in libs if r.get("skip")]
+    skipped = [
+        dict(name=r["name"], reason=r["skip"], blocked_by=r.get("blocked_by", []), used_by=r.get("used_by", []), **{k: r[k] for k in ("blocked_libs", "needs") if r.get(k)})
+        for r in libs
+        if r.get("skip")
+    ]
     return ok, co, skipped
 
 
 DRY_HEAD = re.compile(r"^==> Would upgrade (\d+) (requested outdated packages?|outdated packages?|dependents?|dependency|dependencies)\b")
+DRY_INSTALL = re.compile(r"^==> Would install (\d+) (dependency|dependencies)\b")
+DRY_CURRENT = re.compile(r"^Warning: ([a-z0-9][a-z0-9@._+/-]{0,80}) \S+ already installed")
 DRY_ROW = re.compile(r"^([a-z0-9][a-z0-9@._+/-]{0,80})\s+(\S+(?:,\s*\S+)*)\s+->\s+(\S+)")
 ANSI = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -221,7 +358,7 @@ def parse_dry_run(text):
 
     Bagian yang dikenali: '==> Would upgrade N requested outdated package(s)', '==> Would upgrade N dependent(s)' (dependent
     yang IKUT diperbarui tanpa diminta) dan 'Warning: Not upgrading N pinned dependent(s):' (baris berikutnya: 'a 1.0, b 2.0')."""
-    out = dict(requested=[], dependents=[], pinned_skipped=[])
+    out = dict(requested=[], dependents=[], pinned_skipped=[], installs=[], current=[])
     sect = None
     for raw in (text or "").splitlines():
         ln = ANSI.sub("", raw).rstrip()
@@ -230,6 +367,13 @@ def parse_dry_run(text):
             # 'dependent(s)' = pemakai yang ikut dibangun ulang; 'dependency/dependencies' = pustaka yang ditarik naik oleh
             # paket yang diminta (mycli -> cryptography mayor). Keduanya berubah tanpa diminta, jadi tampil di bagian yang sama.
             sect = "dependents" if m.group(2).startswith("dependen") else "requested"
+            continue
+        if DRY_INSTALL.match(ln):
+            sect = "installs"
+            continue
+        m = DRY_CURRENT.match(ln)
+        if m:
+            out["current"].append(m.group(1).split("/")[-1])
             continue
         if re.match(r"^(Warning: )?Not upgrading \d+ pinned dependents?", ln):
             sect = "pinned"
@@ -243,6 +387,10 @@ def parse_dry_run(text):
                 name = r.group(1).split("/")[-1]
                 if all(x["name"] != name for x in out[sect]):
                     out[sect].append({"name": name, "from": r.group(2).split(",")[-1].strip(), "to": r.group(3)})
+        elif sect == "installs":
+            name = ln.split()[0].split("/")[-1]
+            if re.fullmatch(r"[a-z0-9][a-z0-9@._+-]{0,59}", name) and name not in out["installs"]:
+                out["installs"].append(name)
         elif sect == "pinned":
             for part in ln.split(","):
                 n = part.strip().split(" ")[0]
@@ -294,7 +442,7 @@ def bind_widened(before, after):
     return sorted(a for a in after if not is_loopback(a) and a not in before and (all_local or a.rsplit(":", 1)[-1] not in open_before))
 
 
-def inventory_items(info, services, leaves, pins=()):
+def inventory_items(info, services, leaves, pins=(), active=None):
     """Semua paket Homebrew terpasang (formula + cask) untuk tab Sistem > Paket. Jenis: app (layanan atau cask), runtime, tool, lib."""
     g = brew_graph(info)
     pins = set(pins) | g["pinned"]
@@ -309,7 +457,7 @@ def inventory_items(info, services, leaves, pins=()):
         latest = f"{st}_{rev}" if st and rev else st
         row = dict(
             name=n,
-            version=g["version"].get(n, ""),
+            version=(active or {}).get(n) or g["version"].get(n, ""),
             kind="app" if k == "service" else k,
             service=k == "service",
             cask=False,

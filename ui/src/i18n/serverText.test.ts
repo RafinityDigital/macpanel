@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { alertDetail, errFromBody, errMsg, matchServerText, summaryLine, svcDesc } from "../serverText";
+import { alertDetail, errFromBody, errMsg, failReason, matchServerText, summaryLine, svcDesc } from "../serverText";
 import { errText, ApiError } from "../api";
 import { jobLabel, jobSummary, lastLineText } from "../jobs";
 import { LOCALES, setLang } from "./index";
@@ -216,9 +216,17 @@ describe("judul, status, dan ringkasan job", () => {
     }
   });
 
+  it("alasan pembaruan yang ditahan pin tampil dalam bahasa UI", () => {
+    setLang("en");
+    expect(failReason("lab: upgrade php@8.2 ditahan: ikut menaikkan krb5, yang dipakai postgresql@17 (di-pin). Tunggu Homebrew membangun ulang postgresql@17, lalu periksa lagi")).toBe(
+      "upgrading php@8.2 is on hold: it would also raise krb5, which pinned postgresql@17 uses. Wait for Homebrew to rebuild postgresql@17, then check again",
+    );
+    expect(failReason("belum naik: krb5")).toBe("not upgraded: krb5");
+  });
+
   it("kata tetap dari lab di dalam ringkasan ikut diterjemahkan (paket/pustaka)", () => {
     setLang("en");
-    expect(summaryLine("GAGAL: tidak ada pustaka yang naik. Cek: brew doctor. Backup ada di ~/MacPanel/backup/staging")?.text).toBe("none of the libraries were upgraded. Check: brew doctor. The backup is in ~/MacPanel/backup/staging");
+    expect(summaryLine("GAGAL: tidak ada pustaka yang naik. Cek: brew doctor")?.text).toBe("none of the libraries were upgraded. Check: brew doctor");
     expect(summaryLine("OK: 3 paket diperbarui, 2 dependent ikut")?.text).toBe("3 packages updated, 2 dependents along");
     expect(summaryLine("SEBAGIAN BERHASIL. Perlu perhatian:")).toMatchObject({ kind: "partial", label: "Partly done", text: "needs attention:" });
   });

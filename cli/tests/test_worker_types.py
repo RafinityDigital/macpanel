@@ -95,6 +95,7 @@ def test_bad_cron_dies_not_crashes(env):
 
 
 # ---- tipe ----
+@pytest.mark.macos
 def test_shell_type_writes_private_script_and_runs_with_zsh(env, tmp_path, monkeypatch):
     nm, p = worker.build("job", "bk", A(env, type="shell", script_text="echo halo\nls\n", every="5m"))
     assert p["ProgramArguments"] == ["/bin/zsh", str(tmp_path / "tasks/bk.sh")] and p["LabType"] == "shell"
@@ -136,6 +137,7 @@ def test_runtime_types_require_matching_program(env):
         worker.build("worker", "w", A(env, type="php", cmd="/bin/echo hi"))
 
 
+@pytest.mark.macos
 def test_remove_deletes_script_and_failed_install_leaves_none(env, tmp_path, monkeypatch):
     monkeypatch.setattr(worker, "AGENTS", tmp_path / "agents")
     monkeypatch.setattr(worker, "plist_path", lambda kind, n: tmp_path / f"{kind}.{n}.plist")

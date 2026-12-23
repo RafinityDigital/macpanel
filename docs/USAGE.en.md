@@ -298,10 +298,10 @@ The **Laravel projects** card below the list inspects your Laravel sites and giv
 # Backups
 
 ## What a backup contains
-Every backup contains: the files of all sites (`wwwroot`), a dump of every database (MariaDB, MySQL, PostgreSQL), personal configuration files (dotfiles), SSH public keys, and a snapshot of the panel database, plus a `SHA256SUMS` checklist for verifying integrity. If Docker is running, the database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`) is saved as well; if Docker is off, that part is skipped and noted in the log. SSH private keys and the TOTP encryption key are deliberately excluded. Archives are stored in the `backup/` folder.
+Every backup contains: the files of all sites (`wwwroot`), a dump of every database (MariaDB, MySQL, PostgreSQL), personal configuration files (dotfiles), SSH public keys, and a snapshot of the panel database, plus a `SHA256SUMS` checklist for verifying integrity. If Docker is running, the database dump from the PostgreSQL containers of Docker apps (names ending in `-postgres-N`) is saved as well; if Docker is off, that part is skipped and noted in the log. It also contains `manifest.json` (Homebrew packages, runtimes, PHP extensions, services, sites, workers) and `config.tar.gz` (php.ini, PHP pools, my.cnf, dnsmasq, LaunchAgents). Configuration files that appear to hold secrets are left out and named in the manifest. Database engines that are not installed are skipped. SSH private keys, the TOTP encryption key and the certificate CA are deliberately not included. Docker volumes are not included either. Restoring is described in the chapter Reinstalling MacPanel. Archives are stored in the `backup/` folder.
 
 ## Encrypted secrets (optional, strongly recommended)
-Site `.env` files, 9Router data, and `db.env` are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open:
+Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open:
 
 1. On a device you trust (not the Mac mini): `age-keygen -o kunci-age.txt`. Keep that file somewhere safe outside this Mac. Do not send its contents to anyone, including in chat.
 2. Take the `Public key: age1...` line (the public key is safe to share), then: `lab backup dest set --age-recipient age1...`.
@@ -565,7 +565,15 @@ The number on the **All** tab is the total number of updates, libraries included
 
 **Pin** means a package is held at its version and is not upgraded until the pin is removed (used for databases). When a library is used by a pinned package, Homebrew does not rebuild that package, so it can fail to start after the library moves on. The panel therefore checks first: if Homebrew already has a version of the pinned package rebuilt for the new library, both are upgraded together (the pin is removed briefly and always put back, also on failure); if not, that library is skipped.
 
-Before you confirm, the dialog shows the **plan** from `brew upgrade --dry-run`: the requested packages, other packages Homebrew upgrades along with them, pins removed temporarily, services that will restart, and what is skipped. After the update:
+There is one exception: a small update that Homebrew's own records still call compatible. The panel downloads the new package without installing it and compares its library with the one in use: same file name, compatibility version not lower, every old function still there. If that is proven the library may move on; if not, it stays on hold. A change in how a function behaves cannot be seen this way.
+
+Other packages can be held too, for example PHP when it needs a newer version of a held library. Its row says what holds it and has no Upgrade button; wait until Homebrew rebuilds the pinned package.
+
+Before you confirm, the dialog shows the **plan**: the requested packages, every other package that changes with them, pins removed temporarily, services that will restart, and what is skipped. Right before running, the plan is compared with `brew upgrade --dry-run`; if they differ, nothing is changed.
+
+A backup is made first. If the backup disk is not connected, the dialog says so and you have to tick a box to go on without a backup. An update that touches a database is refused without one.
+
+After the update:
 
 - linkage of every package that uses an upgraded package is checked (`brew linkage --test`); broken ones are repaired automatically (pinned ones are only reported);
 - old kegs are cleaned up only once everything is healthy, so programs still using the old version do not break halfway;
@@ -574,9 +582,23 @@ Before you confirm, the dialog shows the **plan** from `brew upgrade --dry-run`:
 
 Configs an upgrade does not overwrite: `nginx.conf`, `redis.conf`, `my.cnf`, and the Netdata config in `/opt/homebrew/etc` stay yours (Homebrew writes `.default` examples). The default PHP-FPM `www.conf` that Homebrew restores is disabled automatically; Apache uses its own config outside the Homebrew folder.
 
-From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>`.
+From the terminal: `lab update check`, `lab update plan <target>` (plan, read-only), `lab update apply <target>` (`--no-backup` if the backup disk is not connected and you agree).
 
-Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password.
+Updates run in the background and their progress appears in the bottom right corner. Each update asks you to retype the target name and re-verify your password. If one fails, **Processes** shows the reason in one line; click the row for the full log.
+
+### Automatic updates
+The **Automatic updates** card above the list is off by default. When on, this Mac checks for updates every week (Sunday 04:00 by default) or every day and installs the safe ones only. **Only notify me** checks without installing anything.
+
+Safe means a command-line tool from Homebrew's official catalog, a patch or minor step, and a plan that does not touch a service, runtime, database, network or container tool, security component, or a library one of those uses. Anything not recognised counts as not safe. These always wait for you: databases, PHP, Node, Go, Python and their managers, nginx, Apache, dnsmasq, Redis, Tailscale, Docker, mihomo, pinned packages, major versions, libraries on their own, Mac apps, npm apps, macOS and MacPanel. While the feature is on, every row in the list says whether it will be installed automatically and, if not, why.
+
+- **Backup.** Without a recent successful backup (36 hours for daily backups, longer to match your backup schedule) nothing is installed; you are only told.
+- **Failure.** If one tool fails, the rest is not continued and installs stop until you press **I checked it, continue**. Homebrew has no way back to the old version, so the panel does not promise one.
+- **One job at a time.** While a backup, a panel job or Homebrew is working, or a service has a problem, the run is postponed.
+- **The Mac was off.** A missed run is caught up once, about five minutes after you log in, no matter how many were missed. With FileVault nothing runs before you log in: after a power cut the Mac waits at the login screen and catches up only after that. After sleep, it catches up once the Mac wakes.
+- **No internet.** It tries again every 15 minutes for about 12 hours of awake time, then waits for the next scheduled run.
+- **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
+
+The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From the terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
 
 # Account and security
 
@@ -933,6 +955,18 @@ lab app install|remove <nama>
 lab nginx test | reload
 ```
 
+## Reinstall and restore
+```
+lab setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
+lab setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
+lab setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten
+lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
+lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
+lab restore packages [backup] [--casks] [--yes]      # install packages from the manifest
+lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
+```
+Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
+
 ## Backups and updates
 ```
 lab backup run | list | prune | delete | ls | extract
@@ -941,7 +975,10 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
+lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
+lab update auto ack                          # continue after a failure
 lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
 lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
 lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)
@@ -1509,3 +1546,90 @@ lab warp app status                     # Docker apps that support a proxy
 lab warp app on | off <app|compose-project>
 lab doh status | on | off | test
 ```
+
+# Reinstalling MacPanel
+
+This chapter covers three situations: a new Mac, the same Mac after `lab uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
+
+| Part | Installed by `install.sh` | With one command | By you | In the backup |
+|---|---|---|---|---|
+| Panel, nginx, certificates, `lab` | yes | | | code and nginx files |
+| Backup schedule, log rotation | yes | `lab setup agents` | | schedule |
+| PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `lab setup stack` | | package list, php.ini, pools |
+| MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `lab setup db <engine>` | | dumps of every database |
+| Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
+| Sites | | | one at a time | files (without `node_modules`, `dist`, `.env`) |
+| Database passwords, `.env`, proxy connections | | | open with your `age` key | only if an `age` public key is set |
+| Workers and cron jobs | | `lab setup workers` (after uninstall level 2) | from the backup | definitions and scripts |
+| Panel accounts | | | create new, or new 2FA | `panel.db`, without the 2FA key |
+| `.lab` DNS, certificate trust | files are prepared | | the printed `sudo` commands | |
+| Tailscale | | `lab tailscale install` | log in | no |
+| Docker | | `lab app install docker` | | PostgreSQL dumps only, **not volumes** |
+| Adminer, Uptime Kuma, the local DNS resolver on port 5354 | | | install by hand | files and LaunchAgents |
+
+## New Mac
+1. Install the Command Line Tools: `xcode-select --install`, and wait until it finishes.
+2. Install Homebrew from `https://brew.sh`, then run the two "Next steps" commands it prints so that Terminal finds `brew`.
+3. Sign in to GitHub, then get the installer and run it. The MacPanel repo is private: without signing in to an account that has access, GitHub answers "not found". In `gh auth login` choose GitHub.com, HTTPS, and sign in with the browser. Keep your GitHub password and 2FA somewhere other than the old Mac.
+```
+brew install gh
+gh auth login
+gh repo clone RafinityDigital/macpanel ~/MacPanel/server/panel
+cd ~/MacPanel/server/panel
+./install.sh --dry-run
+./install.sh
+```
+4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
+6. After doing the TODO lines, check again with `lab setup check`.
+
+## Same Mac after an uninstall
+**Level 1** (panel only): run `./install.sh` from `~/MacPanel/server/panel`. Sites, databases and accounts are still there. The uninstall deleted the 2FA key from the Keychain, so old codes no longer work: run `~/MacPanel/server/panel/panel user 2fa on <name>` for a new key. Turn proxy connections, encrypted DNS and the firewall helper on again from the panel. If backups go to an external disk, choose the location again so that backups also run when the disk is connected.
+
+**Level 2** (apps stopped): the same, then start what you need. The data is still there and is reused, not recreated.
+```
+lab setup db mariadb            # likewise mysql, pgsql
+lab service start php-8.4       # likewise redis, mailpit
+lab app install docker          # only puts its LaunchAgent back
+lab setup workers               # workers and cron jobs saved by the uninstall
+```
+This level removes port blocks: add them again under System, Firewall and ports. Uptime Kuma and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
+
+**Level 3** (everything removed): treat it as a new Mac with a backup. The final backup is in the `macpanel-final-...` folder you chose during the uninstall.
+
+## New Mac with an old backup
+The order matters: secrets first, so the new databases use the old passwords. The example uses a disk named `Disk`; set `B` to your newest backup folder.
+1. Want to keep the old panel accounts and history? Before installing, create the folder `~/.config/macminiops/panel` and copy `panel.db` from the backup into it. Otherwise skip this; a new account is created at the end of the installation.
+2. Install as on a new Mac, without the stack: `./install.sh --yes`. If you use the old `panel.db`, create a new 2FA key: `~/MacPanel/server/panel/panel user 2fa on <name>`.
+3. See what would be restored. This only reads:
+```
+lab restore plan /Volumes/Disk/macmini-backup
+B=/Volumes/Disk/macmini-backup/20260101-023000
+```
+4. Open the secrets with the `age` private key you keep outside the old Mac. Without that key, or if the plan says there are no secrets, passwords and `.env` files must be recreated.
+```
+brew install age
+age -d -i kunci-age.txt "$B/secrets.tar.gz.age" | tar -xzf - -k -C ~
+```
+5. Install the missing packages. You get current versions, not the old ones. Mac apps are included only with `--casks`.
+```
+lab restore packages "$B"
+lab restore packages "$B" --yes
+```
+6. Restore databases one at a time. A dump is refused if the engine already contains databases. PostgreSQL role passwords are not in the dump: run `lab db passwd <name> --engine pgsql` per project, then update its `.env`.
+```
+lab setup db mariadb
+lab restore db mariadb "$B" --yes
+```
+7. Restore sites one at a time. `-k` does not overwrite files that already exist. `node_modules`, `.venv`, `.next` and `dist` are not in the backup: install the project's packages and build it again.
+```
+tar -xzf "$B/developer.tar.gz" -k -C ~ MacPanel/wwwroot/shop
+lab site add shop ~/MacPanel/wwwroot/shop/public --php 8.4
+```
+8. Workers, cron jobs and settings (php.ini, my.cnf) are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf "$B/config.tar.gz" -C ~/old`. Recreating workers and cron jobs in the panel is the safest way.
+9. Tailscale: `lab tailscale install --apply`, `tailscale up`, then System, DNS. The IP is new, so DNS for your other devices has to be updated.
+10. Trust the new certificates on every device; the old CA is deliberately not in the backup.
+11. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
+
+## What is not proven yet
+The installer is tested automatically with stand-ins for Homebrew, launchd, the Keychain and nginx, and loading dumps is tested with real databases. A real installation from scratch is only proven on a clean Mac or by the `install` job in GitHub Actions. Run `lab restore plan` now and then while the old Mac still works, so gaps in the backup show up before you need it.

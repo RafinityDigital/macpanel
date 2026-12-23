@@ -16,6 +16,7 @@ import (
 	"github.com/roqianjas/macpanel/internal/sites"
 	"github.com/roqianjas/macpanel/internal/store"
 	"github.com/roqianjas/macpanel/internal/system"
+	"github.com/roqianjas/macpanel/internal/updates"
 	"github.com/roqianjas/macpanel/internal/warp"
 )
 
@@ -28,6 +29,8 @@ type Alert struct {
 	// Code + Args: kunci terjemahan stabil untuk UI (Title/Detail tetap berbahasa Indonesia sebagai cadangan dan untuk notifikasi).
 	Code string         `json:"code,omitempty"`
 	Args map[string]any `json:"args,omitempty"`
+	// Local: hanya tampil di panel, tidak dikirim sebagai pesan (pengirimnya punya jalur sendiri).
+	Local bool `json:"-"`
 }
 
 func coded(a Alert, code string, args map[string]any) Alert {
@@ -227,7 +230,8 @@ func computeAlerts(a *core.App) []Alert {
 	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
 	}
-	return nonNil(out)
+	_, hold := updates.ReadAutoState(a.Home)
+	return nonNil(append(out, autoAlert(hold)...))
 }
 
 // CurrentAlerts mengembalikan peringatan aktif (dihitung ulang paling cepat tiap AlertsTTL) dan waktu hitungnya.

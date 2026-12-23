@@ -1,0 +1,57 @@
+# Satu-satunya bukti pemasangan NYATA dari nol: runner macOS bersih, Homebrew, launchd, Keychain, dan nginx asli.
+name: install
+on:
+  workflow_dispatch:  # HANYA manual: menit macOS repo privat terbatas. gh workflow run install -f profile=recommended
+    inputs:
+      profile:
+        description: Yang dipasang
+        type: choice
+        options: [minimal, recommended]
+        default: minimal
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - name: Pasang dari nol
+        run: ./install.sh --yes --with ${{ inputs.profile }} --php 8.4 --db mariadb
+      - name: Panel menjawab, langsung dan lewat nginx
+        run: |
+          curl -fsS http://127.0.0.1:9100/healthz
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve panel.lab:443:127.0.0.1 https://panel.lab/healthz
+      - name: Akun admin
+        run: openssl rand -hex 16 | ~/MacPanel/server/panel/panel user add ci-admin --password-stdin > /dev/null
+      - name: Langkah sudo yang dicetak pemasang benar-benar bekerja
+        run: |
+          sudo brew services start dnsmasq
+          sudo mkdir -p /etc/resolver
+          echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab
+          sleep 3
+          dscacheutil -q host -a name panel.lab | grep 127.0.0.1
+      - name: Pemasangan kedua tidak mengubah konfigurasi
+        run: |
+          snap() { find ~/MacPanel/server/nginx ~/Library/LaunchAgents /opt/homebrew/etc/nginx -type f -exec shasum {} + | sort; }
+          snap > "$RUNNER_TEMP/before"
+          ./install.sh --yes
+          snap | diff "$RUNNER_TEMP/before" -
+      - name: Tumpukan umum berjalan
+        if: inputs.profile == 'recommended'
+        run: |
+          lab db create citest --engine mariadb
+          lab service list
+          lab setup db pgsql
+      - name: Backup dan rencana pemulihan
+        run: |
+          lab backup run
+          lab restore plan --lang en
+          test -s "$(ls -d ~/MacPanel/backup/staging/20* | tail -1)/manifest.json"
+      - name: Log bila gagal
+        if: failure()
+        run: |
+          lab setup check --lang en || true
+          tail -50 ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true

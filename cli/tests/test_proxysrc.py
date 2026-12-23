@@ -89,7 +89,8 @@ def test_add_custom_stores_password_0600_outside_registry(env):
     assert oct(P.DIR.stat().st_mode & 0o777) == "0o700" and oct(P.REG.stat().st_mode & 0o777) == "0o600"
 
 
-def test_describe_never_returns_the_password(env):
+def test_describe_never_returns_the_password(env, monkeypatch):
+    monkeypatch.setattr(P, "loaded", lambda sid, run=None: False)
     P.add_source("kantor", "custom", {"scheme": "socks5", "host": "up.example", "up_port": 1080, "user": "u1"}, secret="Rahasia-123")
     d = P.describe("kantor", P.load()["sources"]["kantor"], {"proxy_port": 40000})
     assert d["login"] is True and "Rahasia-123" not in json.dumps(d) and "password" not in json.dumps(d).lower()
@@ -444,6 +445,7 @@ def test_the_stored_login_is_never_sent_to_a_new_address(custom, err_code):
 def test_same_exit_ip_is_decided_on_full_addresses_and_remembered(env, monkeypatch, direct, want):
     P.add_source("kantor", "custom", {"scheme": "http", "host": "h.example", "up_port": 1})
     monkeypatch.setattr(P, "alive", lambda *a, **k: True)
+    monkeypatch.setattr(P, "loaded", lambda sid, run=None: True)
     r = P.test_source("kantor", lambda argv, timeout=30, input=None: subprocess.CompletedProcess(argv, 0, "203.0.113.9" if "--socks5-hostname" in argv else direct, ""))
     d = next(s for s in P.status({"proxy_port": 40000})["sources"] if s["id"] == "kantor")
     assert r["different"] is want and d["check"]["different"] is want and r["via"] == "203.0.*.*"

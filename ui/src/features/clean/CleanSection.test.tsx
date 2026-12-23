@@ -147,14 +147,14 @@ describe("CleanSection: daftar perlindungan", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /Select all|Pilih semua/ })[0]);
     expect(bar(0)).toMatch(/\b1\b/);
     expect(bar(0)).not.toMatch(/\b2\b/);
-    expect(review(0).disabled).toBe(false);
+    await waitFor(() => expect(review(0).disabled).toBe(false));
   });
 
   it("memilih lalu melindungi satu-satunya pilihan: tidak ada yang tersisa untuk dibersihkan", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(box(GO));
-    expect(review(0).disabled).toBe(false);
+    await waitFor(() => expect(review(0).disabled).toBe(false));
     fireEvent.click(prots()[GO]);
     await waitFor(() => expect(box(GO).disabled).toBe(true));
     expect(review(0).disabled).toBe(true);
@@ -240,7 +240,8 @@ describe("DetectedSection: perlindungan", () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(dbox("com.b"));
-    expect(review(0).disabled).toBe(false);
+    // Tombol terkunci sampai daftar perlindungan selesai dimuat, dan itu bisa sesudah barisnya tampil.
+    await waitFor(() => expect(review(0).disabled).toBe(false));
     fireEvent.click(prots()[1]);
     await waitFor(() => expect(dbox("com.b").disabled).toBe(true));
     expect(review(0).disabled).toBe(true);

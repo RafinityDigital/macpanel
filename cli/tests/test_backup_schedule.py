@@ -15,6 +15,7 @@ SCRIPT = os.path.join(os.path.dirname(__file__), "..", "backup.sh")
 def run_script(tmp_path, conf, force=False, last_age_h=None, dest=None, extra_env=None, lock_pid=None):
     home = tmp_path / "h"
     (home / ".config/macminiops").mkdir(parents=True)
+    (home / ".config/macminiops/db.env").write_text("exit 9\n")  # berhenti di langkah dump: yang diuji di sini hanya keputusan jalan atau dilewati
     mp = tmp_path / "mp"
     (mp / "backup/staging").mkdir(parents=True)
     if conf is not None:
@@ -42,13 +43,14 @@ def test_script_skips_when_disabled(tmp_path):
     assert r.returncode == 0 and "dimatikan" in r.stdout and not list((tmp_path / "mp/backup/staging").glob("*/postgres*"))
 
 
+@pytest.mark.macos
 def test_script_skips_when_recent_for_interval(tmp_path):
     r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=3\n", last_age_h=24)
     assert r.returncode == 0 and "kurang dari 3 hari" in r.stdout
 
 
 def test_script_runs_when_interval_elapsed_or_daily(tmp_path):
-    # tanpa db.env di HOME palsu, langkah dump gagal: itu tandanya skrip TIDAK melewati (bukan "dilewati")
+    # db.env palsu menghentikan langkah dump: itu tandanya skrip TIDAK melewati (bukan "dilewati")
     r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=3\n", last_age_h=80)
     assert "dilewati" not in r.stdout and r.returncode != 0
     r = run_script(tmp_path / "x", "ENABLED=1\nEVERY_DAYS=1\n", last_age_h=1) if (tmp_path / "x").mkdir() is None else None
@@ -112,6 +114,14 @@ def test_set_rejects_bad_values(cfg, kw):
     with pytest.raises(SystemExit):
         B.bk_config(args(**kw))
     assert not B.BK_CONF.exists()
+
+
+def test_schedule_can_be_set_on_a_fresh_install_without_the_agent(cfg, capsys):
+    """Dulu: FileNotFoundError, karena plist-nya hanya pernah dibuat dengan tangan."""
+    B.BK_PLIST.unlink()
+    B.bk_config(args(time="04:20"))
+    d = plistlib.loads(B.BK_PLIST.read_bytes())
+    assert d["StartCalendarInterval"] == {"Hour": 4, "Minute": 20} and d["ProgramArguments"][1].endswith("scripts/backup.sh")
 
 
 def test_corrupt_conf_falls_back_to_defaults(cfg):

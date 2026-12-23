@@ -2,9 +2,17 @@
 
 import json
 import plistlib
+import subprocess
 
 import pytest
 from labcli import hardware as hw
+
+
+@pytest.fixture(autouse=True)
+def _pmset(monkeypatch):
+    """hw_snapshot tanpa `therm` menjalankan pmset; jawabannya tidak boleh bergantung pada mesin ini."""
+    monkeypatch.setattr(hw, "sh", lambda cmd, **k: subprocess.CompletedProcess(cmd, 1, "", ""))
+
 
 MACMON = {
     "temp": {"cpu_temp_avg": 42.66346, "gpu_temp_avg": 41.989582},

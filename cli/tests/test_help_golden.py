@@ -6,7 +6,10 @@ perbarui snapshot: `python3 cli/tests/update_golden.py` lalu tinjau diff-nya.
 
 import argparse
 
+from labcli import cli
 from labcli.cli import build_parser
+
+PHPS = ["8.2", "8.3", "8.4", "8.5", "8.6"]  # tetap: daftar asli mengikuti PHP yang terpasang di mesin
 
 
 def walk(parser, path=()):
@@ -17,7 +20,8 @@ def walk(parser, path=()):
                 yield from walk(sub, (*path, name))
 
 
-def test_help_tree_matches_snapshot(golden):
+def test_help_tree_matches_snapshot(golden, monkeypatch):
+    monkeypatch.setattr(cli, "PHPS", PHPS)
     now = dict(walk(build_parser()))
     assert set(now) == set(golden), f"perintah berubah: tambah={sorted(set(now) - set(golden))} hilang={sorted(set(golden) - set(now))}"
     beda = [k for k in golden if now[k] != golden[k]]

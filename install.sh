@@ -1,141 +1,241 @@
 #!/bin/bash
-MP="${MACPANEL_HOME:-$HOME/MacPanel}"
 # MacPanel installer (macOS, Apple Silicon). Idempotent: safe to run again.
 #   ./install.sh             -> show the plan, then ask for confirmation
-#   ./install.sh --yes       -> run without asking
+#   ./install.sh --yes       -> run without asking (installs the minimal profile unless --with is given)
 #   ./install.sh --dry-run   -> only show the plan
+#   --with minimal|recommended   minimal: the panel only. recommended: also PHP, one database, Redis, Composer, Node/Python/Go
+#   --php 8.4,8.5            PHP versions for recommended (or none)
+#   --db mariadb|mysql|pgsql|none   database for recommended (default: mariadb)
 #   --no-brew     skip `brew install`
-#   --no-system   skip everything that touches the system (mkcert, LaunchAgent, nginx reload, symlinks into /opt/homebrew)
-#   --tld NAME    local domain (default: lab)
+#   --no-system   skip everything that touches the system (certificates, LaunchAgents, nginx, symlinks into /opt/homebrew)
+#   --tld NAME    local domain for a first install (default: lab). To change it later: lab domain set
 # Never uses sudo and never asks for passwords. Steps that need sudo are printed at the end for you to run yourself.
+# Ends with a check of every piece; exits 1 when the panel cannot be used.
+# Environment: MACPANEL_HOME (default ~/MacPanel). MACPANEL_BREW_PREFIX is for the tests only.
 set -euo pipefail
 
-YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=lab
+usage() { sed -n '2,/^set -euo/p' "$0" | sed '$d'; }
+die() { echo "ERROR: $*" >&2; exit 1; }
+say() { printf '\n==> %s\n' "$*"; }
+
+YES=0; DRY=0; BREW=1; SYSTEM=1; TLD=""; WITH=""; PHPV="8.4,8.5"; DB=mariadb
 while [ $# -gt 0 ]; do case "$1" in
   --yes|-y) YES=1;; --dry-run) DRY=1;; --no-brew) BREW=0;; --no-system) SYSTEM=0;;
-  --tld) TLD="${2:?--tld butuh nilai}"; shift;;
-  -h|--help) sed -n 2,11p "$0"; exit 0;;
+  --tld) TLD="${2:?--tld needs a value}"; shift;;
+  --with) WITH="${2:?--with needs minimal or recommended}"; shift;;
+  --php) PHPV="${2:?--php needs a value}"; shift;;
+  --db) DB="${2:?--db needs a value}"; shift;;
+  -h|--help) usage; exit 0;;
   *) echo "unknown option: $1"; exit 2;; esac; shift; done
-[[ "$TLD" =~ ^[a-z]{2,10}$ ]] || { echo "TLD must be 2-10 lowercase letters"; exit 2; }
+case "$WITH" in ""|minimal|recommended) ;; *) echo "--with must be minimal or recommended"; exit 2;; esac
+case "$DB" in mariadb|mysql|pgsql|none) ;; *) echo "--db must be mariadb, mysql, pgsql or none"; exit 2;; esac
+[[ "$PHPV" =~ ^(none|[0-9]{1,2}\.[0-9]{1,2}(,[0-9]{1,2}\.[0-9]{1,2})*)$ ]] || { echo "--php must look like 8.4,8.5 or none"; exit 2; }
+[ -z "$TLD" ] || [[ "$TLD" =~ ^[a-z]{2,10}$ ]] || { echo "TLD must be 2-10 lowercase letters"; exit 2; }
 
-say() { printf '\n==> %s\n' "$*"; }
-run() { if [ "$DRY" = 1 ]; then echo "  [dry-run] $*"; else "$@"; fi; }
+[ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set to an existing folder."
+MP="${MACPANEL_HOME:-$HOME/MacPanel}"
+[[ "$MP" =~ ^/[A-Za-z0-9._/@+-]+$ ]] || die "the work folder must be an absolute path without spaces or special characters (nginx cannot use it otherwise): $MP"
+export MACPANEL_HOME="$MP"
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OPS="$MP/server"; PANEL="$OPS/panel"; WEB="$OPS"; BREWP=/opt/homebrew
-LOGS="$HOME/Library/Logs"; AGENT="$HOME/Library/LaunchAgents/com.macminiops.panel.plist"
+OPS="$MP/server"; PANEL="$OPS/panel"; NGINX="$OPS/nginx"; BREWP="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"
+CERTS="$BREWP/etc/nginx/certs"
+LOGS="$HOME/Library/Logs"; LABEL=com.macminiops.panel; AGENT="$HOME/Library/LaunchAgents/$LABEL.plist"
+STAMP="$(date +%Y%m%d-%H%M%S)"
 NEXT=()
 
 say "Preflight checks"
-[ "$(uname -s)" = Darwin ] || { echo "macOS only."; exit 1; }
+[ "$(uname -s)" = Darwin ] || die "macOS only."
+[ "$(id -u)" != 0 ] || die "Do not run as root."
 [ "$(uname -m)" = arm64 ] || echo "warning: designed for Apple Silicon (arm64); the /opt/homebrew path is used as-is."
-[ -x "$BREWP/bin/brew" ] || { echo "Homebrew not found in $BREWP. Install it from https://brew.sh and run again."; exit 1; }
+xcode-select -p >/dev/null 2>&1 || die "Command Line Tools are missing. Run 'xcode-select --install', wait until it finishes, then run this again."
+[ -x "$BREWP/bin/brew" ] || die "Homebrew not found in $BREWP. Install it from https://brew.sh and run this again."
 export PATH="$BREWP/bin:$BREWP/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
-[ "$(id -u)" != 0 ] || { echo "Do not run as root."; exit 1; }
+if [ "$SRC" != "$PANEL" ] && [ -e "$PANEL" ] && [ ! -L "$PANEL" ]; then die "$PANEL already exists and is not a symlink. Run the installer from there, or move that folder away."; fi
+OLDTLD=""; if [ -f "$OPS/tld" ]; then OLDTLD="$(tr -d '[:space:]' < "$OPS/tld")"; fi
+if [ -n "$OLDTLD" ] && [ -n "$TLD" ] && [ "$TLD" != "$OLDTLD" ]; then die "this installation already uses .$OLDTLD. Change it with 'lab domain set $TLD', not with --tld."; fi
+TLD="${OLDTLD:-${TLD:-lab}}"
 
 NEED=(nginx mkcert dnsmasq sqlite)
 [ "$(uname -m)" = arm64 ] && NEED+=(macmon smartmontools)  # suhu CPU/GPU dan SSD tanpa sudo; hanya Apple Silicon
 have_tool() { command -v "$1" >/dev/null 2>&1 || { command -v mise >/dev/null 2>&1 && mise which "$1" >/dev/null 2>&1; }; }
-for t in go node pnpm; do have_tool "$t" || NEED+=("$t"); done
-MISSING=(); for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || have_tool "$f" || MISSING+=("$f"); done
+MISSING=()
+for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || MISSING+=("$f"); done
+for f in go node pnpm; do have_tool "$f" || MISSING+=("$f"); done
+[ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # CLI `lab`; Python 3.9 dari Command Line Tools terlalu lama
 
+stack_text() { echo "PHP $PHPV, database $DB, Redis, Composer, Node, Python, Go (through mise)"; }
 say "Plan"
 cat <<EOF
   Work folder  : $OPS  (panel in $PANEL)
   Domain       : panel.$TLD  (loopback + Tailscale only; LAN access is refused with 403)
   Brew packages: ${MISSING[*]:-(all present)}
-  Creates      : symlinks for the 'lab' and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, mkcert certificates, the panel LaunchAgent (127.0.0.1:9100)
-  Never does   : sudo, passwords, DNS (printed at the end); you type the admin password yourself
+  Profile      : ${WITH:-minimal}$([ "$WITH" = recommended ] && echo ": $(stack_text)")
+  Creates      : symlinks for the 'lab' and 'panelctl' CLIs in $BREWP/bin, nginx.conf + snippets, local certificates,
+                 LaunchAgents for the panel (127.0.0.1:9100), the daily backup and log rotation; starts nginx
+  Never does   : sudo, passwords, overwriting your sites, databases or changed configuration files
 EOF
 [ "$DRY" = 1 ] && exit 0
-if [ "$YES" != 1 ]; then read -r -p "Continue? [y/N] " a; [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled."; exit 1; }; fi
+if [ "$YES" != 1 ]; then
+  a=""; read -r -p "Continue? [y/N] " a || true
+  [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled. (Without a terminal, use --yes.)"; exit 1; }
+  if [ -z "$WITH" ] && [ "$SYSTEM" = 1 ] && [ "$BREW" = 1 ]; then
+    a=""; read -r -p "Also install the usual stack ($(stack_text))? [y/N] " a || true
+    [[ "$a" =~ ^[Yy]$ ]] && WITH=recommended
+  fi
+fi
 
 if [ "$BREW" = 1 ] && [ ${#MISSING[@]} -gt 0 ]; then
   say "Installing Homebrew packages: ${MISSING[*]}"
-  HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_CURL_RETRIES=5 brew install "${MISSING[@]}"
+  export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_CURL_RETRIES=5
+  FAILED=""
+  for f in "${MISSING[@]}"; do   # satu per satu: satu unduhan gagal tidak membatalkan paket lain
+    "$BREWP/bin/brew" install "$f" || { sleep "${MACPANEL_RETRY_DELAY:-5}"; "$BREWP/bin/brew" install "$f"; } || FAILED="$FAILED $f"
+  done
+  [ -z "$FAILED" ] || die "Homebrew could not install:$FAILED. Fix the message above (often the network), then run this again; finished packages are skipped."
 fi
 
 say "Folder layout"
-mkdir -p "$MP/wwwroot" "$MP/docs" "$OPS/scripts" "$WEB/nginx/sites" "$WEB/nginx/snippets" "$LOGS" "$MP/backup" "$HOME/.config/macminiops/projects"
-chmod 700 "$HOME/.config/macminiops" "$HOME/.config/macminiops/projects"
-if [ "$SRC" != "$PANEL" ]; then
-  if [ -e "$PANEL" ] && [ ! -L "$PANEL" ]; then echo "$PANEL already exists and is not a symlink; move it away or run the installer from there."; exit 1; fi
-  ln -sfn "$SRC" "$PANEL"; echo "  $PANEL -> $SRC"
-fi
-for f in lab panelctl addsite.sh backup.sh logrotate.sh; do ln -sfn "../panel/cli/$f" "$OPS/scripts/$f"; done
-chmod +x "$SRC"/cli/*
-echo "$TLD" > "$WEB/tld"
+mkdir -p "$MP/wwwroot" "$MP/docs" "$MP/backup" "$OPS/scripts" "$NGINX/sites" "$NGINX/snippets" "$NGINX/public" "$LOGS" "$HOME/Library/LaunchAgents" "$HOME/.config/macminiops/projects"
+chmod 700 "$MP/backup" "$HOME/.config/macminiops" "$HOME/.config/macminiops/projects"
+if [ "$SRC" != "$PANEL" ]; then ln -sfn "$SRC" "$PANEL"; echo "  $PANEL -> $SRC"; fi
+for f in lab panelctl addsite.sh backup.sh logrotate.sh pg-stale-pid-guard.sh; do
+  chmod +x "$SRC/cli/$f"; ln -sfn "../panel/cli/$f" "$OPS/scripts/$f"
+done
+[ -n "$OLDTLD" ] || echo "$TLD" > "$OPS/tld"
 bash "$SRC/scripts/guide.sh" install  # panduan pengguna untuk halaman Dokumentasi
-for f in "$SRC"/nginx/snippets/*; do sed "s#__HOME__#$HOME#g" "$f" > "$WEB/nginx/snippets/$(basename "$f")"; done
-sed "s#__HOME__#$HOME#g" "$SRC/nginx/nginx.conf" > "$WEB/nginx/nginx.conf.new"
-if [ ! -f "$WEB/nginx/nginx.conf" ]; then mv "$WEB/nginx/nginx.conf.new" "$WEB/nginx/nginx.conf"; else
-  cmp -s "$WEB/nginx/nginx.conf" "$WEB/nginx/nginx.conf.new" && rm -f "$WEB/nginx/nginx.conf.new" || echo "  your nginx.conf exists and differs; the new version is saved at $WEB/nginx/nginx.conf.new (not overwritten)"; fi
+# Berkas nginx dari repo. Yang sudah ada dan berbeda tidak ditimpa: bisa berisi perubahan Anda (batas akses, streaming).
+place() { # $1 = sumber di repo, $2 = tujuan
+  sed "s#__ROOT__#$MP#g" "$1" > "$2.new"
+  if [ ! -f "$2" ]; then mv "$2.new" "$2"
+  elif cmp -s "$2" "$2.new"; then rm -f "$2.new"
+  else echo "  kept your $2; the version from this release is in $2.new"; fi
+}
+for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename "$f")"; done
+place "$SRC/nginx/nginx.conf" "$NGINX/nginx.conf"
 
 say "Building the panel"
 tool() { if command -v "$1" >/dev/null 2>&1; then "$@"; else mise exec -- "$@"; fi; }
-( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build )
-( cd "$PANEL" && tool go build -o panel ./cmd/panel )
-[ -x "$PANEL/panel" ] && echo "  binary: $PANEL/panel"
+( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build ) || die "building the interface failed (see above). The panel is not installed yet; fix the message above and run this again."
+( cd "$PANEL" && tool go build -o panel ./cmd/panel && tool go build -o fwhelper ./cmd/fwhelper ) || die "building the panel failed (see above). The panel is not installed yet; fix the message above and run this again."
+( cd "$PANEL" && bash scripts/sign.sh panel ) || true  # tanpa sertifikat lokal: tidak ditandatangani, bukan kegagalan
+echo "  binary: $PANEL/panel"
 
-if [ "$SYSTEM" = 1 ]; then
-  say "System integration"
-  CLI="$BREWP/bin/lab"
-  if [ -e "$CLI" ] && [ ! -L "$CLI" ]; then echo "  $CLI exists and is not a symlink; skipped"; else ln -sfn "$OPS/scripts/lab" "$CLI"; echo "  $CLI -> $OPS/scripts/lab"; fi
-  PCTL="$BREWP/bin/panelctl"
-  if [ -e "$PCTL" ] && [ ! -L "$PCTL" ]; then echo "  $PCTL exists and is not a symlink; skipped"; else ln -sfn "$OPS/scripts/panelctl" "$PCTL"; echo "  $PCTL -> $OPS/scripts/panelctl"; fi
-  NGX="$BREWP/etc/nginx/nginx.conf"
-  if [ -L "$NGX" ] && [ "$(readlink "$NGX")" = "$WEB/nginx/nginx.conf" ]; then echo "  nginx.conf already linked"
-  elif [ ! -e "$NGX" ] || cmp -s "$NGX" "$BREWP/etc/nginx/nginx.conf.default" 2>/dev/null; then
-    [ -e "$NGX" ] && cp -p "$NGX" "$NGX.bak.$(date +%Y%m%d-%H%M%S)"; ln -sfn "$WEB/nginx/nginx.conf" "$NGX"; echo "  $NGX -> $WEB/nginx/nginx.conf"
-  else echo "  your nginx.conf is customised; NOT changed. Add this line to your http {} block: include $WEB/nginx/sites/*.conf;"; NEXT+=("Add 'include $WEB/nginx/sites/*.conf;' to the http block in $NGX"); fi
-  say "Local certificates (mkcert)"
-  mkcert -install || NEXT+=("Run 'mkcert -install' in Terminal (needs your Mac login password)")
-  say "TOTP encryption key in the Keychain"
-  "$PANEL/panel" init-key 2>&1 | tail -1 || true
-  say "Panel LaunchAgent"
-  cat > "$AGENT" <<EOF
+if [ "$SYSTEM" != 1 ]; then
+  echo; echo "(--no-system: system steps and the final check are skipped; the panel is not running)"
+  exit 0
+fi
+
+LAB="$OPS/scripts/lab"
+say "System integration"
+for c in lab panelctl; do
+  l="$BREWP/bin/$c"
+  if [ -e "$l" ] && [ ! -L "$l" ]; then echo "  $l exists and is not a symlink; skipped"; NEXT+=("$l belongs to another program; use $OPS/scripts/$c instead")
+  else ln -sfn "$OPS/scripts/$c" "$l"; echo "  $l -> $OPS/scripts/$c"; fi
+done
+NGX="$BREWP/etc/nginx/nginx.conf"
+mkdir -p "$CERTS"; chmod 700 "$CERTS"
+if [ -L "$NGX" ] && [ "$(readlink "$NGX")" = "$NGINX/nginx.conf" ]; then echo "  nginx.conf already linked"
+elif [ ! -e "$NGX" ] || cmp -s "$NGX" "$NGX.default"; then
+  if [ -e "$NGX" ]; then cp -p "$NGX" "$NGX.bak.$STAMP"; fi
+  ln -sfn "$NGINX/nginx.conf" "$NGX"; echo "  $NGX -> $NGINX/nginx.conf"
+elif grep -qF "$NGINX/sites/" "$NGX"; then echo "  your own nginx.conf already includes the panel's sites"
+else
+  echo "  your nginx.conf is customised; NOT changed"
+  NEXT+=("Add these lines to the http block in $NGX, then run install.sh again:  map \$http_upgrade \$connection_upgrade { default upgrade; '' close; }   include $NGINX/sites/*.conf;   include $NGINX/public/*.conf;")
+fi
+
+say "2FA encryption key in the Keychain"
+HADUSERS="$("$PANEL/panel" user list 2>/dev/null || true)"
+if K="$("$PANEL/panel" init-key 2>&1)"; then
+  echo "  $K"
+  if [ -n "$HADUSERS" ]; then  # panel.db lama (reinstall atau dari backup) dengan kunci baru: rahasia 2FA lama tidak terbaca
+    u="$(printf '%s\n' "$HADUSERS" | awk 'NR==1{print $1}')"
+    NEXT+=("Existing accounts were found but the old 2FA key is gone, so their codes no longer work. For each account: $PANEL/panel user 2fa on $u   (prints a new setup key)")
+  fi
+elif [[ "$K" == *"sudah ada"* ]]; then echo "  key already present"
+else echo "  $K"; NEXT+=("Create the key: $PANEL/panel init-key   (over SSH first: security unlock-keychain ~/Library/Keychains/login.keychain-db)"); fi
+
+say "Panel LaunchAgent"
+xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
+ORIGIN="https://panel.$TLD"
+if [ -f "$AGENT" ]; then  # saat ganti akhiran domain, `lab domain` menulis dua origin; jangan hilangkan yang lama
+  OLD="$(/usr/libexec/PlistBuddy -c 'Print :ProgramArguments' "$AGENT" 2>/dev/null | sed -n '/--origin/{n;s/^ *//;p;}' || true)"
+  case ",$OLD," in *",$ORIGIN,"*) ORIGIN="$OLD";; esac
+fi
+ROOTENV=""; [ "$MP" = "$HOME/MacPanel" ] || ROOTENV="<key>MACPANEL_HOME</key><string>$(xml "$MP")</string>"
+cat > "$AGENT.new" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>Label</key><string>com.macminiops.panel</string>
+  <key>Label</key><string>$LABEL</string>
   <key>ProgramArguments</key><array>
-    <string>$PANEL/panel</string><string>serve</string><string>--addr</string><string>127.0.0.1:9100</string>
-    <string>--hook-addr</string><string>127.0.0.1:9101</string><string>--origin</string><string>https://panel.$TLD</string><string>--ui</string><string>$PANEL/ui/dist</string>
+    <string>$(xml "$PANEL")/panel</string><string>serve</string><string>--addr</string><string>127.0.0.1:9100</string>
+    <string>--hook-addr</string><string>127.0.0.1:9101</string><string>--origin</string><string>$(xml "$ORIGIN")</string><string>--ui</string><string>$(xml "$PANEL")/ui/dist</string>
   </array>
-  <key>WorkingDirectory</key><string>$PANEL</string>
-  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$BREWP/bin:/usr/bin:/bin</string><key>HOME</key><string>$HOME</string></dict>
+  <key>WorkingDirectory</key><string>$(xml "$PANEL")</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$BREWP/bin:/usr/bin:/bin</string><key>HOME</key><string>$(xml "$HOME")</string>$ROOTENV</dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer>
   <!-- Tanpa ProcessType=Background: prioritas Background membuat semua perintah lab dari panel ~3,5x lebih lambat. -->
-  <key>StandardOutPath</key><string>$LOGS/panel.log</string><key>StandardErrorPath</key><string>$LOGS/panel.log</string>
+  <key>StandardOutPath</key><string>$(xml "$LOGS")/panel.log</string><key>StandardErrorPath</key><string>$(xml "$LOGS")/panel.log</string>
 </dict></plist>
 EOF
-  U=$(id -u); launchctl bootout "gui/$U/com.macminiops.panel" 2>/dev/null || true; sleep 1
-  launchctl bootstrap "gui/$U" "$AGENT" && echo "  LaunchAgent loaded"
-  say "panel.$TLD site in nginx"
-  "$OPS/scripts/addsite.sh" panel 9100 2>&1 | tail -2 || true
-  nginx -t 2>&1 | tail -1
-else
-  echo; echo "(--no-system: system steps skipped)"
+if [ -f "$AGENT" ] && ! cmp -s "$AGENT" "$AGENT.new"; then cp -p "$AGENT" "$AGENT.bak-$STAMP"; fi
+mv "$AGENT.new" "$AGENT"
+D="gui/$(id -u)"
+launchctl enable "$D/$LABEL" 2>/dev/null || true   # label yang pernah dimatikan menolak bootstrap
+launchctl bootout "$D/$LABEL" 2>/dev/null || true
+LOADED=0
+for _ in 1 2 3 4 5 6 7 8; do  # bootout selesai di latar; bootstrap terlalu cepat gagal "5: Input/output error"
+  if ERR="$(launchctl bootstrap "$D" "$AGENT" 2>&1)"; then LOADED=1; break; fi
+  sleep "${MACPANEL_RETRY_DELAY:-1}"
+done
+if [ "$LOADED" = 1 ]; then echo "  loaded"; else echo "  NOT loaded: $ERR"; NEXT+=("The panel LaunchAgent did not load. Log in on the Mac's screen (not only SSH) and run install.sh again"); fi
+
+say "Backup schedule and log rotation"
+"$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: lab setup agents")
+
+say "https://panel.$TLD in nginx"
+"$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: lab setup certs")
+if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"
+else "$OPS/scripts/addsite.sh" panel 9100 || NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
+if ERR="$(nginx -t 2>&1)"; then
+  if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || NEXT+=("nginx is running but did not reload: brew services restart nginx")
+  else "$BREWP/bin/brew" services start nginx || NEXT+=("Start nginx: brew services start nginx"); fi
+else printf '%s\n' "$ERR" | grep -E 'emerg|error' | head -3 || true; NEXT+=("nginx refuses its configuration (message above). Fix the file it names, then run install.sh again"); fi
+
+# DNS: berkasnya disiapkan tanpa sudo. Port 53 dan /etc/resolver butuh root, jadi itu dicetak.
+DNSC="$BREWP/etc/dnsmasq.conf"
+if ! grep -qE '^[[:space:]]*[^#[:space:]]' "$DNSC" 2>/dev/null; then  # tidak ada, atau contoh bawaan yang semuanya komentar
+  if [ ! -f "$OPS/dnsmasq.conf" ]; then
+    printf '# DNS lokal .%s. Hanya menjawab .%s, tidak meneruskan nama lain (bukan open resolver).\nport=53\nlisten-address=127.0.0.1\nbind-interfaces\nno-resolv\nno-hosts\ndomain-needed\naddress=/%s/127.0.0.1\n' "$TLD" "$TLD" "$TLD" > "$OPS/dnsmasq.conf"
+  fi
+  if [ -e "$DNSC" ] || [ -L "$DNSC" ]; then mv "$DNSC" "$DNSC.bak.$STAMP"; fi
+  ln -s "$OPS/dnsmasq.conf" "$DNSC"; echo "  $DNSC -> $OPS/dnsmasq.conf"
+elif ! grep -q "^address=/$TLD/" "$DNSC"; then NEXT+=("Your dnsmasq.conf has no rule for .$TLD: echo 'address=/$TLD/127.0.0.1' >> $DNSC"); fi
+
+if [ "$WITH" = recommended ]; then
+  say "Usual stack: $(stack_text)"
+  "$LAB" setup stack --php "$PHPV" --db "$DB" --yes --lang en || NEXT+=("Part of the stack failed (see above). Run again: lab setup stack --php $PHPV --db $DB --yes")
 fi
 
-say "Done. Steps left for you"
-NEXT+=("Create the admin account: $PANEL/panel user add <name>   (you type the password and note the TOTP key; add the key to your authenticator app)")
-NEXT+=("DNS for *.$TLD (needs sudo): add 'address=/$TLD/<Tailscale-IP-or-127.0.0.1>' to $BREWP/etc/dnsmasq.conf, then 'sudo brew services start dnsmasq' and 'echo nameserver 127.0.0.1 | sudo -S -p '' tee /etc/resolver/$TLD'")
-if ! command -v tailscale >/dev/null 2>&1 && [ ! -d /Applications/Tailscale.app ]; then
-  NEXT+=("Tailscale is not installed. The Homebrew version is recommended (runs before login, good for remote reboots): brew install tailscale && sudo brew services start tailscale && sudo tailscale up --hostname=<machine-name> --accept-routes --operator=\$USER")
-fi
-NEXT+=("Once the tailnet IP is known ('tailscale ip -4'): put it in dnsmasq.conf (listen-address and address=/$TLD/), then add a split-DNS entry for '$TLD' pointing to that IP in the Tailscale admin console. The IP changes if Tailscale is reinstalled.")
-NEXT+=("Start nginx: brew services start nginx    (if not running)")
-NEXT+=("Open https://panel.$TLD from a device on your tailnet")
-i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done
-
-# Guided finish: offer to create the admin now. The password is typed by you into the panel's own prompt; this script never sees it.
-if [ "$SYSTEM" = 1 ] && [ -t 0 ] && [ -x "$PANEL/panel" ]; then
-  if ! "$PANEL/panel" user list 2>/dev/null | grep -q .; then
-    echo
-    read -r -p "Create the admin account now? [Y/n] " a
-    if [[ ! "$a" =~ ^[Nn]$ ]]; then
-      read -r -p "Admin username (lowercase letters, digits, - _): " u
-      [[ "$u" =~ ^[a-z0-9_-]{3,32}$ ]] && "$PANEL/panel" user add "$u" || echo "Skipped: run '$PANEL/panel user add <name>' when ready."
-    fi
+# Guided finish: the password is typed by you into the panel's own prompt; this script never sees it.
+if [ -t 0 ] && [ -z "$("$PANEL/panel" user list 2>/dev/null || true)" ]; then
+  echo; a=""; read -r -p "Create the admin account now? [Y/n] " a || true
+  if [[ ! "$a" =~ ^[Nn]$ ]]; then
+    u=""; read -r -p "Admin username (3-32 lowercase letters, digits, - _): " u || true
+    if [[ "$u" =~ ^[a-z0-9_-]{3,32}$ ]]; then "$PANEL/panel" user add "$u" || true; else echo "Skipped: not a valid name."; fi
   fi
 fi
+
+say "Check"
+RC=0; "$LAB" setup check --wait "${MACPANEL_CHECK_WAIT:-40}" --lang en || RC=1
+
+say "Steps left for you (besides the TODO lines above)"
+[ "$MP" = "$HOME/MacPanel" ] || NEXT+=("You use a custom folder. Add to ~/.zprofile so 'lab' finds it: export MACPANEL_HOME='$MP'")
+[ "$WITH" = recommended ] || NEXT+=("Optional, PHP + database + Redis + runtimes: lab setup stack   (shows the list first)")
+if [ -d "$MP/server/saved-agents" ]; then NEXT+=("Workers and cron jobs saved by 'lab uninstall' can be put back: lab setup workers"); fi
+NEXT+=("Restoring from a backup? lab restore plan /Volumes/<disk>/macmini-backup")
+[ "$RC" != 0 ] || NEXT+=("Open https://panel.$TLD")
+i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done
+[ "$RC" = 0 ] || { echo; echo "NOT FINISHED: the check above shows what failed and what to do. Running install.sh again is safe."; }
+exit "$RC"

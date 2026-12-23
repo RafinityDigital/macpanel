@@ -27,11 +27,13 @@ vi.mock("../api", () => ({
   errText: (e: unknown) => (e instanceof Error ? e.message : String(e)),
   fmtTime: String,
 }));
+const TRACKED: never[] = [];
 const tracked: number[] = [];
 vi.mock("../jobs", () => ({
-  trackJob: (job: number, _title: string, done: () => void) => {
+  isActive: (s: string) => s === "antre" || s === "berjalan",
+  useTrackedJobs: () => TRACKED,
+  trackJob: (job: number) => {
     tracked.push(job);
-    done();
   },
 }));
 
@@ -84,6 +86,5 @@ describe("pustaka yang dilewati karena versi mayor", () => {
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ url: "/api/updates/apply", body: { target: "fzf", confirm: "fzf", allow_pinned: false, allow_major: true } });
     expect(tracked).toEqual([7]);
-    await waitFor(() => expect(gets).toContain("/api/updates?fresh=1"));
   });
 });

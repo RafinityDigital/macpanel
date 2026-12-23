@@ -3,6 +3,7 @@
 import os
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from labcli import dbver
@@ -43,11 +44,19 @@ DBNAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
 RESERVED = {"mysql", "sys", "information_schema", "performance_schema", "postgres", "template0", "template1", "root", "dev", "admin"}
 
 
+class NoEngine(SystemExit):
+    """Mesin database belum dipasang. Sama seperti die() (pesan ke stderr, kode keluar 1), tetapi bisa dibedakan: daftar semua mesin melewatinya."""
+
+    def __init__(self, msg):
+        print("lab:", msg, file=sys.stderr)
+        super().__init__(1)
+
+
 def load_root():
     env = {}
     f = CRED / "db.env"
     if not f.exists():
-        die(f"kredensial root database belum ada ({f}); jalankan install.sh dulu")
+        raise NoEngine(f"kredensial root database belum ada ({f}); pasang database dulu: lab setup db mariadb|mysql|pgsql")
     for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             k, v = ln.split("=", 1)
@@ -65,7 +74,7 @@ def check_name(n):
 def my_run(sql=None, args=(), stdin=None, binary="cli", eng="mysql"):
     root, g = load_root(), ENG[eng]
     if g["key"] not in root:
-        die(f"kata sandi root {g['label']} tidak ada di db.env")
+        raise NoEngine(f"kata sandi root {g['label']} tidak ada di db.env")
     e = dict(os.environ, MYSQL_PWD=root[g["key"]])
     cmd = [g["bin"] + g["dump" if binary == "dump" else "cli"], "-h127.0.0.1", f"-P{g['port']}", "-uroot", *args]
     return subprocess.run(cmd, env=e, input=sql, text=True, capture_output=True, stdin=stdin)
@@ -73,6 +82,8 @@ def my_run(sql=None, args=(), stdin=None, binary="cli", eng="mysql"):
 
 def pg_run(sql=None, args=(), db="postgres", binary="psql"):
     root = load_root()
+    if "POSTGRES_PASSWORD" not in root:
+        raise NoEngine("kata sandi root PostgreSQL tidak ada di db.env")
     e = dict(os.environ, PGPASSWORD=root["POSTGRES_PASSWORD"])
     cmd = [PG + binary, "-h127.0.0.1", "-Udev", "-v", "ON_ERROR_STOP=1", *args] if binary == "psql" else [PG + binary, "-h127.0.0.1", "-Udev", *args]
     if binary == "psql":

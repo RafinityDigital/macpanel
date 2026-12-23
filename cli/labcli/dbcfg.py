@@ -82,7 +82,7 @@ def my_live(eng, k):
     root = {}
     f = HOME / ".config/macminiops/db.env"
     if not f.exists():
-        die(f"kredensial root database belum ada ({f}); jalankan install.sh dulu")
+        die(f"kredensial root database belum ada ({f}); pasang database dulu: lab setup db mariadb|mysql|pgsql")
     for ln in f.read_text().splitlines():
         if "=" in ln and not ln.startswith("#"):
             a, b = ln.split("=", 1)

@@ -216,6 +216,18 @@ lab app install|remove <nama>
 lab nginx test | reload
 ```
 
+## Reinstall and restore
+```
+lab setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
+lab setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
+lab setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten
+lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
+lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
+lab restore packages [backup] [--casks] [--yes]      # install packages from the manifest
+lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
+```
+Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
+
 ## Backups and updates
 ```
 lab backup run | list | prune | delete | ls | extract
@@ -224,7 +236,10 @@ lab backup loc list|set|move|forget           # single backup location (internal
 lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
-lab update apply <paket> [--allow-pinned] [--allow-major] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update apply <paket> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<alat>, npm:<aplikasi>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
+lab update auto status|preview [--json]      # automatic updates: state, or how each update is judged right now (read-only)
+lab update auto on|off|set [--mode install|notify] [--every weekly|daily] [--day sun..sat] [--time HH:MM]   # off by default; on installs the LaunchAgent, off removes it
+lab update auto ack                          # continue after a failure
 lab update inventory [--json]                # every installed Homebrew package: type, pin, used by, outdated, removable/lock reason (read-only)
 lab pkg remove <name> [--cask] [--json]      # plan to remove one CLI tool or Mac app: size, orphaned libraries, Brewfile line (read-only)
 lab pkg remove <name> [--cask] --yes         # run: checks repeated, brew uninstall without --force/--zap, then the Brewfile line is removed (backup .bak-<time>)

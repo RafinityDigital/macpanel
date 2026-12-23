@@ -93,6 +93,7 @@ def test_used_never_negative():
     assert V.entry({"dev": "/dev/x", "mp": "/Volumes/a", "fs": "apfs", "opts": []}, {}, (5, 9))["used"] == 0
 
 
+@pytest.mark.macos
 def test_real_machine_smoke_lists_at_least_the_internal_disk():
     rows = V.collect()
     assert rows and rows[0]["kind"] == "internal" and rows[0]["total"] > 0
