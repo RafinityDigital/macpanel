@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/testenv"
@@ -654,4 +655,26 @@ func TestTunSetupAndRemoveSendThePasswordOnlyViaStdin(t *testing.T) {
 		}
 	}
 	resetSudoLimiter()
+}
+
+// Mengembalikan jaringan tidak boleh antre di belakang pekerjaan panjang (pemulihan bisa berjam-jam) yang memegang kunci mutasi.
+func TestTunOffDoesNotWaitForLongJobs(t *testing.T) {
+	o := testenv.NewWarpEnv(t)
+	o.App.Mu.Lock()
+	done := make(chan int, 1)
+	go func() {
+		c, _ := o.Post("/api/tun/off", `{}`)
+		done <- c
+	}()
+	select {
+	case c := <-done:
+		o.App.Mu.Unlock()
+		if c != 200 {
+			t.Fatalf("off: %d", c)
+		}
+	case <-time.After(5 * time.Second):
+		o.App.Mu.Unlock()
+		<-done
+		t.Fatal("off menunggu pekerjaan lain selesai")
+	}
 }

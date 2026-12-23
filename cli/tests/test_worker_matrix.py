@@ -279,3 +279,66 @@ def test_add_retries_transient_bootstrap_io_error(fake, monkeypatch, capsys, kin
     assert f"{kind} '{NAME}' aktif" in capsys.readouterr().out
     assert len(fake.ops("bootstrap")) == 2 and worker.label(kind, NAME) in fake.loaded
     assert worker.plist_path(kind, NAME).exists()
+
+
+# ----------------------------------------------------------------- kegagalan dan nama yang berdekatan
+
+
+@pytest.fixture
+def quiet(fake, monkeypatch):
+    monkeypatch.setattr(worker, "DISABLED", fake.tmp / "disabled")
+    return fake
+
+
+def _cmd(fake, kind, name, *extra):
+    lab(kind, "add", name, "--dir", fake.dev / "app", "--cmd", "/bin/echo hi", *extra)
+
+
+def test_restart_that_fails_is_reported_as_failed(quiet):
+    """Dulu selalu keluar 0, jadi panel mencatat "ok" untuk worker yang tidak pernah dimulai ulang."""
+    _cmd(quiet, "worker", "api")
+    quiet.loaded.clear()
+    with pytest.raises(SystemExit) as e:
+        lab("worker", "restart", "api")
+    assert e.value.code not in (0, None)
+
+
+def test_removing_one_worker_leaves_a_different_one_with_a_numbered_name(quiet):
+    _cmd(quiet, "worker", "api")
+    _cmd(quiet, "worker", "api-2")
+    lab("worker", "remove", "api")
+    assert worker.names("worker") == ["api-2"]
+
+
+def test_removing_a_procs_group_still_removes_all_of_it(quiet):
+    _cmd(quiet, "worker", "api", "--procs", "3")
+    lab("worker", "remove", "api")
+    assert worker.names("worker") == []
+
+
+def test_procs_group_is_all_or_nothing(quiet, monkeypatch):
+    real = worker.install
+
+    def install(kind, nm, p):
+        quiet.fail_bootstrap = nm.endswith("-3")
+        real(kind, nm, p)
+
+    monkeypatch.setattr(worker, "install", install)
+    with pytest.raises(SystemExit):
+        _cmd(quiet, "worker", "api", "--procs", "3")
+    assert worker.names("worker") == [] and quiet.loaded == set()
+
+
+def test_shared_script_survives_until_its_last_user_and_is_never_replaced(quiet):
+    def shell(kind, text, *extra):
+        lab(kind, "add", "tugas", "--dir", quiet.dev / "app", "--type", "shell", "--script-stdin", *extra, stdin=text)
+
+    sf = worker.SCRIPTS / "tugas.sh"
+    shell("worker", "echo satu\n", "--procs", "2")
+    lab("worker", "remove", "tugas-1")
+    assert sf.read_text() == "echo satu\n", "tugas-2 masih menjalankan skrip ini"
+    with pytest.raises(SystemExit):
+        shell("job", "echo dua\n", "--every", "5m")
+    assert sf.read_text() == "echo satu\n" and worker.names("job") == []
+    lab("worker", "remove", "tugas-2")
+    assert not sf.exists()

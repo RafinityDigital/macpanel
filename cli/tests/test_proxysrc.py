@@ -450,3 +450,13 @@ def test_same_exit_ip_is_decided_on_full_addresses_and_remembered(env, monkeypat
     d = next(s for s in P.status({"proxy_port": 40000})["sources"] if s["id"] == "kantor")
     assert r["different"] is want and d["check"]["different"] is want and r["via"] == "203.0.*.*"
     assert "113.9" not in json.dumps([r, d])
+
+
+def test_a_stopped_source_does_not_come_back_at_the_next_login(env):
+    """Agen koneksi memakai RunAtLoad: plist yang tertinggal menyalakan lagi koneksi yang sudah dihentikan setelah reboot."""
+    P.add_source("tor", "tor", {})
+    ok = lambda argv, timeout=20: subprocess.CompletedProcess(argv, 1 if "print" in argv else 0, "", "")  # noqa: E731
+    P.bootstrap("tor", ["/bin/echo"], ok)
+    assert P.plist_path("tor").exists()
+    P.stop_source("tor", ok)
+    assert not P.plist_path("tor").exists() and "tor" in P.load()["sources"]

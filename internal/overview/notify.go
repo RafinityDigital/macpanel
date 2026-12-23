@@ -290,7 +290,10 @@ func NotifyTick(a *core.App, now time.Time) {
 		}
 		st.Seen++
 		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
-		st.Level, st.Title = al.Level, al.Title
+		st.Title = al.Title
+		if !escalated { // kenaikan ke "bad" baru dicatat setelah pesannya terkirim; kalau tidak, pesan yang tertahan atau gagal hilang
+			st.Level = al.Level
+		}
 		due := st.SentAt == 0 && st.Seen >= debounceTicks
 		remind := st.SentAt != 0 && al.Level == "bad" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
 		if !(due || escalated || remind) {
@@ -303,7 +306,7 @@ func NotifyTick(a *core.App, now time.Time) {
 		x.record(now, err, c.Topic)
 		x.sent = append(x.sent, now)
 		if err == nil {
-			st.SentAt, st.Silent = now.Unix(), false
+			st.Level, st.SentAt, st.Silent = al.Level, now.Unix(), false
 			changed = true
 		}
 	}

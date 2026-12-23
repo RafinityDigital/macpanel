@@ -144,9 +144,21 @@ def build(kind, n, a, idx=None):
     return nm, p
 
 
+def _script_shared(sf, own):
+    """Worker/cron LAIN yang menjalankan berkas skrip yang sama (proses lain dari --procs, atau worker dan cron bernama sama)."""
+    for f in [*AGENTS.glob("com.lab.*.plist"), *DISABLED.glob("com.lab.*.plist")]:
+        try:
+            p = plistlib.loads(f.read_bytes())
+        except (OSError, ValueError, plistlib.InvalidFileException):
+            continue
+        if p.get("LabScript") == str(sf) and p.get("Label") != own:
+            return True
+    return False
+
+
 def _drop_script(p):
     sf = p.get("LabScript")
-    if sf and Path(sf).parent == SCRIPTS:
+    if sf and Path(sf).parent == SCRIPTS and not _script_shared(sf, p.get("Label")):
         Path(sf).unlink(missing_ok=True)
 
 
@@ -165,7 +177,10 @@ def install(kind, nm, p):
         SCRIPTS.mkdir(parents=True, exist_ok=True)
         os.chmod(SCRIPTS, 0o700)
         sf = Path(p["LabScript"])
-        sf.write_text(text if text.endswith("\n") else text + "\n")
+        text = text if text.endswith("\n") else text + "\n"
+        if sf.exists() and sf.read_text() != text and _script_shared(sf, p["Label"]):
+            die(f"skrip {sf.name} sudah dipakai worker atau cron lain; pilih nama lain")
+        sf.write_text(text)
         os.chmod(sf, 0o700)
     with open(f, "wb") as fh:
         plistlib.dump(p, fh)
@@ -236,16 +251,34 @@ def cmd_add(kind, a):
     if kind == "worker" and a.procs > 1:
         if a.procs > 8:
             die("--procs maks 8")
-        for i in range(1, a.procs + 1):
-            nm, p = build(kind, a.name, a, i)
-            install(kind, nm, p)
+        made = []
+        try:
+            for i in range(1, a.procs + 1):
+                nm, p = build(kind, a.name, a, i)
+                install(kind, nm, p)
+                made.append(nm)
+        except SystemExit:
+            for nm in made:  # semua atau tidak sama sekali: sisa sebagian membuat percobaan ulang ditolak "sudah ada"
+                remove_one(kind, nm)
+            raise
     else:
         nm, p = build(kind, a.name, a)
         install(kind, nm, p)
 
 
+def remove_one(kind, n):
+    lc("bootout", f"gui/{UID}/{label(kind, n)}")
+    try:
+        _drop_script(plistlib.loads(plist_path(kind, n).read_bytes()))
+    except (OSError, ValueError):
+        pass
+    plist_path(kind, n).unlink(missing_ok=True)
+
+
 def targets(kind, n):
-    t = [x for x in names(kind) if x == n or re.fullmatch(re.escape(n) + r"-\d+", x)]
+    """Nama yang persis, atau (bila tidak ada) kelompok --procs. "api" dan "api-2" bisa dua worker berbeda: menghapus yang satu tidak boleh menghapus yang lain."""
+    have = names(kind)
+    t = [n] if n in have else [x for x in have if re.fullmatch(re.escape(n) + r"-\d+", x)]
     if not t:
         die(f"{kind} '{n}' tidak ada")
     return t
@@ -281,19 +314,19 @@ def run(kind, a):
             if f.exists():
                 print("\n".join(f.read_text(errors="replace").splitlines()[-a.n :]))
     elif a.act == "restart":
+        bad = []
         for n in targets(kind, a.name):
             r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")
             print(n, "restart" if not r.returncode else r.stderr.strip())
+            if r.returncode:
+                bad.append(n)
+        if bad:
+            die(f"gagal dimulai ulang: {', '.join(bad)}")
     elif a.act == "remove":
         if a.name in disabled_names(kind) and a.name not in names(kind):
             disabled_path(kind, a.name).unlink()
             print("dihapus:", a.name, "(belum pernah dinyalakan)")
             return
         for n in targets(kind, a.name):
-            lc("bootout", f"gui/{UID}/{label(kind, n)}")
-            try:
-                _drop_script(plistlib.loads(plist_path(kind, n).read_bytes()))
-            except (OSError, ValueError):
-                pass
-            plist_path(kind, n).unlink(missing_ok=True)
+            remove_one(kind, n)
             print("dihapus:", n, "(log dipertahankan)")

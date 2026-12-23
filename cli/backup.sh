@@ -56,8 +56,9 @@ echo $$ > "$LOCK/pid"
 # Tanpa `trap EXIT`: bash mengembalikan status 0 dari trap bila skrip mati karena `.` db.env gagal (kegagalan tampak sukses). Kunci yang tertinggal
 # karena kegagalan dibersihkan oleh jalan berikutnya (PID-nya sudah mati).
 
-# Disk internal: tulis langsung ke staging. Disk eksternal: susun di folder kerja internal, salin ke disk, verifikasi, baru hapus kerja.
-if [ -n "$BACKUP_DIR" ]; then OUT="$MP/backup/.work/$TS"; else OUT="$ROOTDIR/$TS"; fi
+# Selalu disusun di folder kerja; baru masuk lokasi backup setelah lengkap dan checksum-nya jadi. Backup yang berhenti di tengah jalan (database mati,
+# listrik padam) tidak boleh terlihat sebagai backup terbaru, menunda jadwal, atau menggeser backup baik lewat retensi.
+OUT="$MP/backup/.work/$TS"
 find "$MP/backup/.work" -maxdepth 1 -mindepth 1 -type d -mtime +3 -exec rm -rf {} + 2>/dev/null || true
 mkdir -p "$OUT"; chmod 700 "$MP/backup" "$OUT"; [ -d "$MP/backup/staging" ] && chmod 700 "$MP/backup/staging"; [ -d "$MP/backup/.work" ] && chmod 700 "$MP/backup/.work"
 
@@ -155,6 +156,10 @@ fi
 
 # Checksum + validasi arsip
 ( cd "$OUT" && shasum -a 256 * > SHA256SUMS && for f in *.gz; do gzip -t "$f"; done )
+if [ -z "$BACKUP_DIR" ]; then
+  mkdir -p "$ROOTDIR"; chmod 700 "$ROOTDIR"
+  mv "$OUT" "$ROOTDIR/$TS"; OUT="$ROOTDIR/$TS"
+fi
 echo "OK: $OUT"; du -sh "$OUT"
 
 # Lokasi eksternal: salin ke disk, verifikasi checksum. Gagal = peringatan keras (folder kerja dipertahankan 3 hari untuk dicoba lagi).

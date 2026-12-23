@@ -176,6 +176,26 @@ func TestNotifyEscalationAndReminder(t *testing.T) {
 	}
 }
 
+// Pesan kenaikan ke "bad" yang gagal terkirim dulu hilang: tingkatnya sudah dicatat, jadi baru diingatkan 6 jam kemudian.
+func TestNotifyFailedEscalationIsRetried(t *testing.T) {
+	n, tick, _, _, _ := setupNotify(t, "warn")
+	tick(50)
+	tick(88)
+	tick(88)
+	n.f.setCode(500)
+	tick(97)
+	n.f.setCode(200)
+	before := n.f.n()
+	tick(97)
+	if n.f.n() != before+1 || n.f.last().Priority != "high" {
+		t.Fatalf("eskalasi yang gagal harus dicoba lagi: %d -> %d %+v", before, n.f.n(), n.f.last())
+	}
+	tick(97)
+	if n.f.n() != before+1 {
+		t.Fatal("setelah terkirim tidak boleh diulang")
+	}
+}
+
 func TestNotifyDeliveryFailureIsRetriedAndNeverLeaksTopic(t *testing.T) {
 	n, tick, _, get, _ := setupNotify(t, "bad")
 	tick(50)

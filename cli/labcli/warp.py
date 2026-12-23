@@ -523,7 +523,8 @@ def _restore_socks(svc, server, port, enabled, run):
     _ns(["-setsocksfirewallproxystate", svc, "on" if enabled else "off"], run)
 
 
-def sysproxy_on(run=None, state_path=None, wait=True):
+def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
+    """from_guard=True: dipanggil penjaga sendiri. Agennya jelas sudah termuat, dan memuat ulang (bootout) dari dalam berarti membunuh diri sendiri."""
     run = run or _run
     sid, port = active_source(run)
     if sid is None:
@@ -570,7 +571,8 @@ def sysproxy_on(run=None, state_path=None, wait=True):
     stale = [state.pop(k, None) for k in ("guard", "held")]
     if any(x is not None for x in stale):  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu atau ditahan
         save_state(state, state_path)
-    install_guard()
+    if not from_guard:
+        install_guard()
     return done
 
 
@@ -634,11 +636,11 @@ def install_guard():
 
 
 def remove_guard():
-    _launchctl("bootout", f"gui/{os.getuid()}/{LABEL}")
-    try:
+    try:  # berkas dulu: bila dipanggil penjaga sendiri, bootout mematikan proses ini saat itu juga
         PLIST.unlink()
     except OSError:
         pass
+    _launchctl("bootout", f"gui/{os.getuid()}/{LABEL}")
 
 
 def _glog(msg):
@@ -685,8 +687,8 @@ def guard_once(run=None, state_path=None, now=None):
         if now - auto.get("at", now) > GUARD_AUTO_MAX:
             g.clear()
             keep()
-            remove_guard()
             _glog("menyerah menyalakan lagi proxy sistem: koneksi %s tidak pulih dalam %d jam" % (source_name(), GUARD_AUTO_MAX // 3600))
+            remove_guard()
             return "gave-up"
         if not serving():
             if g.pop("ok_since", None) is not None:
@@ -698,14 +700,13 @@ def guard_once(run=None, state_path=None, now=None):
             return "waiting"
         keep()
         try:
-            done = sysproxy_on(run, state_path)
+            done = sysproxy_on(run, state_path, from_guard=True)
         except WarpError as e:
             _glog("gagal menyalakan lagi proxy sistem: " + str(e))
             g.pop("ok_since", None)
             state = load_state(state_path)
             state["guard"] = g
             save_state(state, state_path)
-            install_guard()  # rollback tidak boleh mencopot penjaga: rencana nyala ulang masih berlaku
             return "waiting"
         _glog("koneksi %s sudah melayani stabil: proxy sistem dinyalakan lagi otomatis (%s)" % (source_name(), ", ".join(done)))
         return "restored"

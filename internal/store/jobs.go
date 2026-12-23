@@ -62,6 +62,7 @@ func (s *Store) SetJobProgress(id int64, out string) {
 // MarkStaleJobs menandai job yang masih antre/berjalan saat panel baru start (prosesnya sudah mati bersama panel).
 func (s *Store) MarkStaleJobs(now time.Time) {
 	_, _ = s.DB.Exec("UPDATE jobs SET status='terputus', ended=? WHERE status IN ('berjalan','antre')", now.Unix())
+	_, _ = s.DB.Exec("UPDATE hooks SET last_result='terputus' WHERE last_result='berjalan'")
 }
 
 const jobCols = "id,at,usr,action,status,code,output,started,ended,length(output)"

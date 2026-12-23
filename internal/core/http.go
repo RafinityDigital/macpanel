@@ -6,7 +6,11 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
+
+// writeGrace: waktu untuk mengirim satu jawaban JSON, terlepas dari lamanya aksi yang menghasilkannya.
+const writeGrace = 30 * time.Second
 
 func SecHeaders(w http.ResponseWriter) {
 	h := w.Header()
@@ -19,6 +23,9 @@ func SecHeaders(w http.ResponseWriter) {
 }
 
 func WriteJSON(w http.ResponseWriter, code int, v any) {
+	// WriteTimeout server dihitung sejak permintaan dibaca. Aksi yang lebih lama dari itu (pasang paket, menunggu giliran a.Mu) selesai dengan
+	// benar tetapi jawabannya terbuang; beri waktu tulis baru tepat sebelum menjawab. Galat = penulis tanpa tenggat (tes), diabaikan.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(writeGrace))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(v)

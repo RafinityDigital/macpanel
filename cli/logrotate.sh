@@ -21,6 +21,8 @@ LOGS=(
   "$HOME/Library/Logs/panel.log"
   "$HOME/Library/Logs/macminiops-backup.log"
   "$HOME/Library/Logs/macminiops-auto-update.log"
+  "$HOME/Library/Logs/macminiops-doh.log"
+  "$HOME/Library/Logs/macminiops-warp-guard.log"
   "$HOME/Library/Logs/9router.log"
   "$HOME/Library/Logs/mariadb.log"
   "$HOME/Library/Logs/colima.log"
@@ -30,6 +32,8 @@ LOGS=(
 # MySQL: log galat dan slow log ada di datadir (nama berisi hostname, jadi glob)
 for g in /opt/homebrew/var/mysql/*.err /opt/homebrew/var/mysql/*slow.log; do [ -f "$g" ] && LOGS+=("$g"); done
 # glob: log worker/job lab dan pool PHP-FPM dev (kosong bila belum ada)
+# koneksi proxy: proxy-tor-notice.log SENGAJA tidak ikut; persen kesiapan Tor dibaca dari sana, jadi mengosongkannya membuat Tor tampak belum siap
+for g in "$HOME"/Library/Logs/macminiops/proxy-*.log; do [ -f "$g" ] && [ "${g##*/}" != proxy-tor-notice.log ] && LOGS+=("$g"); done
 for g in "$HOME"/Library/Logs/lab/*.log /opt/homebrew/var/log/php-fpm-dev-*.log; do [ -f "$g" ] && LOGS+=("$g"); done
 ts=$(date +%Y%m%d-%H%M%S); rotated=0
 for f in "${LOGS[@]}"; do

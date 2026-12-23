@@ -2319,3 +2319,15 @@ func TestCatalogSourceActionOnlySyncOrRemoveWithValidID(t *testing.T) {
 		}
 	}
 }
+
+// Docker boleh lebih lama dari batas aksi biasa; dulu lab dibunuh di detik ke-120 dan dicatat timeout padahal VM masih naik.
+func TestDockerServiceUsesLongTimeout(t *testing.T) {
+	o := testenv.NewOpsEnv(t, `sleep 1; echo "OK: $1 $2 $3"`)
+	o.App.Timeout, o.App.LongTimeout = 300*time.Millisecond, 20*time.Second
+	if c, b := o.Post("/api/services/docker/start", `{}`); c != 200 {
+		t.Fatalf("docker: %d %s", c, b)
+	}
+	if c, b := o.Post("/api/services/redis/start", `{}`); c != 422 || !strings.Contains(b, "timeout") {
+		t.Fatalf("layanan lain tetap memakai batas biasa: %d %s", c, b)
+	}
+}

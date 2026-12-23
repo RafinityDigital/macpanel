@@ -282,8 +282,9 @@ def test_backup_works_on_a_fresh_install_and_carries_manifest_and_config(tmp_pat
 
 @pytest.mark.macos
 def test_backup_still_fails_loudly_when_an_installed_database_cannot_be_dumped(tmp_path):
-    r, _ = run_backup(tmp_path, db_env="POSTGRES_PASSWORD=x\n")
+    r, out = run_backup(tmp_path, db_env="POSTGRES_PASSWORD=x\n")
     assert r.returncode != 0 and "OK:" not in r.stdout
+    assert out is None, "backup setengah jadi tidak boleh terlihat sebagai backup: ia menutupi peringatan dan menggeser backup baik lewat retensi"
 
 
 @pytest.mark.macos

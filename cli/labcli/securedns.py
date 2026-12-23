@@ -268,11 +268,11 @@ def _install_agent(label, plist):
 
 
 def _remove_agent(label):
-    _launchctl("bootout", f"gui/{os.getuid()}/{label}")
-    try:
+    try:  # berkas dulu: bila penjaga melepas dirinya sendiri, bootout mematikan proses ini saat itu juga
         (AGENTS / f"{label}.plist").unlink()
     except OSError:
         pass
+    _launchctl("bootout", f"gui/{os.getuid()}/{label}")
 
 
 def agent_running(label=LABEL):
@@ -523,7 +523,7 @@ def doh_cmd(a):
             print(json.dumps(test(getattr(a, "provider", None)), ensure_ascii=False))
             return 0
         if a.act == "guard":
-            print(guard_once())
+            guard_once()  # kejadian sudah dicatat _say; mencetak hasil tiap 15 detik memenuhi log dan menyembunyikannya
             return 0
         pw = None
         if getattr(a, "password_stdin", False):

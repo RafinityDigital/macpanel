@@ -488,7 +488,7 @@ def stop_source(sid, run=None):
     if s["kind"] == "proxy":
         _mihomo().stop(sid)
         return "dihentikan"
-    bootout(sid, run, remove_plist=False)
+    bootout(sid, run, remove_plist=True)  # plist yang tertinggal (RunAtLoad) menyalakannya lagi saat login berikutnya; start menulisnya ulang
     return "dihentikan"
 
 

@@ -467,3 +467,27 @@ def test_install_agent_gives_up_with_a_clear_error_after_retries(monkeypatch, tm
     monkeypatch.setattr(D, "_launchctl", launchctl)
     with pytest.raises(D.DohError, match="gagal dipasang: Bootstrap failed: 5"):
         D._install_agent(D.LABEL, D.agent_plist())
+
+
+def test_guard_removing_itself_deletes_its_file_before_launchd_kills_it(tmp_path, monkeypatch):
+    class Killed(BaseException):
+        pass
+
+    def launchctl(*a):
+        raise Killed
+
+    monkeypatch.setattr(D, "AGENTS", tmp_path)
+    monkeypatch.setattr(D, "_launchctl", launchctl)
+    f = tmp_path / f"{D.GUARD_LABEL}.plist"
+    f.write_text("x")
+    with pytest.raises(Killed):
+        D._remove_agent(D.GUARD_LABEL)
+    assert not f.exists()
+
+
+def test_guard_command_writes_nothing_when_nothing_happened(monkeypatch, capsys):
+    import types
+
+    monkeypatch.setattr(D, "guard_once", lambda: "ok")
+    assert D.doh_cmd(types.SimpleNamespace(act="guard")) == 0
+    assert capsys.readouterr().out == ""

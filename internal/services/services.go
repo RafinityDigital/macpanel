@@ -121,7 +121,17 @@ func ServiceAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	if act != "start" && !a.RequireStepUp(w, ss) { // menghentikan/memulai ulang bisa memutus situs dan database
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "service_"+act, id, a.Mutate([]string{"service", act, id}, ""))
+	args := []string{"service", act, id}
+	if id != "docker" {
+		a.Record(w, ss, a.ClientIP(r), "service_"+act, id, a.Mutate(args, ""))
+		return
+	}
+	// VM Docker butuh sampai 5 menit untuk naik, dan mematikannya sampai 150 detik; batas biasa (120 detik) memotongnya di tengah jalan.
+	a.Mu.Lock()
+	res := a.RunLabTimeout(args, "", a.LongTimeout)
+	a.MutGen.Add(1)
+	a.Mu.Unlock()
+	a.Record(w, ss, a.ClientIP(r), "service_"+act, id, res)
 }
 
 // autostartIDs: layanan yang punya sakelar nyala-otomatis. Daftar tertutup, bukan input bebas.

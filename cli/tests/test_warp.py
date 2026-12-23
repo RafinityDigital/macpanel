@@ -356,7 +356,7 @@ def test_failed_automatic_restore_keeps_the_plan_and_the_guard(env, capsys):
     assert "gagal menyalakan lagi" in capsys.readouterr().out
     gs = _gstate(st)
     assert "auto_off" in gs and "ok_since" not in gs, "rencana nyala ulang tetap berlaku, hitungan stabil diulang"
-    assert g["installed"] == installed + 1 and W.PLIST.exists(), "rollback tidak boleh mencopot penjaga"
+    assert g["installed"] == installed and g["removed"] == 0 and W.PLIST.exists(), "rollback tidak boleh mencopot atau memuat ulang penjaga"
     f.fail_set_on = None
     assert W.guard_once(run=f, state_path=st, now=t + 100) == "waiting"
     assert W.guard_once(run=f, state_path=st, now=t + 100 + W.GUARD_RESTORE_STABLE) == "restored"
@@ -1092,3 +1092,64 @@ def test_check_ip_result_is_shared_with_the_connection_row(tor_active, monkeypat
     assert W.ip_check()["hidden"] is False
     c = proxystat.read("check", "tor")
     assert c["different"] is False and c["via"] == "203.0.*.*"
+
+
+# ----------------------------------------------------------------- penjaga tidak boleh membunuh dirinya sendiri
+
+
+class Killed(BaseException):
+    """launchd mengirim SIGTERM ke proses penjaga begitu labelnya di-bootout dari dalam."""
+
+
+@pytest.fixture()
+def inside_guard(env, monkeypatch):
+    """Penjaga berjalan sebagai job launchd: bootout atas labelnya sendiri menghentikan proses ini seketika."""
+    import importlib.util
+
+    f, st, _ = env
+    W.sysproxy_on(run=f, state_path=st)
+    spec = importlib.util.find_spec("labcli.warp")
+    fresh = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fresh)
+    for name in ("install_guard", "remove_guard"):  # fungsi asli, tetapi membaca PLIST dan _launchctl milik W yang sudah dipalsukan
+        fn = getattr(fresh, name)
+        monkeypatch.setattr(W, name, type(fn)(fn.__code__, vars(W), name))
+    monkeypatch.setattr(W, "LOG", st.parent / "guard.log")
+
+    def launchctl(*a):
+        if a[0] == "bootout":
+            raise Killed
+        return subprocess.CompletedProcess(list(a), 0, "", "")
+
+    monkeypatch.setattr(W, "_launchctl", launchctl)
+    return f, st
+
+
+def test_automatic_restore_does_not_reload_the_guard_from_inside(inside_guard, capsys):
+    f, st = inside_guard
+    _down(f, st, T0, n=4)
+    f.state = "Connected"
+    t = T0 + 100
+    W.guard_once(run=f, state_path=st, now=t)
+    assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE) == "restored"
+    assert "dinyalakan lagi otomatis" in capsys.readouterr().out
+
+
+def test_failed_restore_does_not_reload_the_guard_from_inside(inside_guard):
+    f, st = inside_guard
+    _down(f, st, T0, n=4)
+    f.state = "Connected"
+    f.fail_set_on = next(iter(f.svc))
+    t = T0 + 100
+    W.guard_once(run=f, state_path=st, now=t)
+    assert W.guard_once(run=f, state_path=st, now=t + W.GUARD_RESTORE_STABLE) == "waiting"
+    assert "auto_off" in _gstate(st)
+
+
+def test_giving_up_is_logged_and_the_agent_file_is_gone_before_the_guard_dies(inside_guard, capsys):
+    f, st = inside_guard
+    _down(f, st, T0, n=4)
+    with pytest.raises(Killed):
+        W.guard_once(run=f, state_path=st, now=T0 + W.GUARD_GRACE + W.GUARD_AUTO_MAX + 1)
+    assert "menyerah" in capsys.readouterr().out
+    assert not W.PLIST.exists(), "plist yang tertinggal memuat penjaga lagi tiap login"

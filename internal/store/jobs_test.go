@@ -172,3 +172,19 @@ func TestPruneKeepsQueuedJobs(t *testing.T) {
 }
 
 var _ = regexp.MustCompile
+
+// Webhook yang terputus karena panel berhenti dulu tertulis "berjalan" selamanya di halaman Webhook.
+func TestStaleJobsClearRunningHook(t *testing.T) {
+	st := newTestStore(t)
+	for _, s := range []string{"a", "b"} {
+		if err := st.PutHook(&Hook{Site: s, SecretEnc: []byte("x"), Branch: "main", Steps: []string{"pull"}, Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st.SetHookLast("a", 5, JobRunning)
+	st.SetHookLast("b", 5, "ok")
+	st.MarkStaleJobs(time.Unix(10, 0))
+	if a, b := st.GetHook("a").LastResult, st.GetHook("b").LastResult; a != "terputus" || b != "ok" {
+		t.Fatalf("a=%q b=%q", a, b)
+	}
+}

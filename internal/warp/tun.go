@@ -55,9 +55,11 @@ func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if act != "off" && !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	if act != "off" { // off tidak antre: pemulihan atau pembaruan yang berjalan berjam-jam tidak boleh menahan pengembalian jaringan
+		a.Mu.Lock()
+		defer a.Mu.Unlock()
+	}
 	res := a.RunLabTimeout([]string{"tun", act}, "", actionTimeout)
-	a.Mu.Unlock()
 	a.Record(w, ss, a.ClientIP(r), "tun_"+act, "-", res)
 }
 
