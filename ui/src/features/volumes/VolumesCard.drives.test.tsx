@@ -58,6 +58,27 @@ describe("model disk eksternal", () => {
 });
 
 describe("kartu Disk terpasang: pasang dan lepas", () => {
+  it("tanpa disk eksternal: dikatakan terus terang, dengan tombol Periksa lagi yang membaca ulang", async () => {
+    const saved = disks.splice(0);
+    try {
+      const reload = vi.fn();
+      render(<VolumesCard q={{ ...q, data: { volumes: volumes.slice(0, 1) }, reload }} onOpen={() => {}} />);
+      await screen.findByText("Tidak ada disk eksternal yang terbaca");
+      const before = gets.length;
+      fireEvent.click(btn(/Periksa lagi/));
+      expect(reload).toHaveBeenCalled();
+      await waitFor(() => expect(gets.length).toBeGreaterThan(before));
+    } finally {
+      disks.push(...saved);
+    }
+  });
+
+  it("ada disk eksternal: tidak ada pesan disk hilang", async () => {
+    render(<VolumesCard q={q} onOpen={() => {}} />);
+    await screen.findByRole("region", { name: "Tercolok, belum terpasang" });
+    expect(screen.queryByText("Tidak ada disk eksternal yang terbaca")).toBeNull();
+  });
+
   it("disk tercolok yang belum terpasang tampil dengan nama, ukuran, format, dan status Tidak terpasang; Pasang mengirim id volume", async () => {
     render(<VolumesCard q={q} onOpen={() => {}} />);
     const sec = await screen.findByRole("region", { name: "Tercolok, belum terpasang" });

@@ -11,7 +11,6 @@ import DiskPicker from "../volumes/DiskPicker";
 import ExtScanCard from "../volumes/ExtScanCard";
 import UsageRows from "../volumes/UsageRows";
 import VolumesCard, { loadVolumes } from "../volumes/VolumesCard";
-import { loadDrives, unmountedVols } from "../volumes/drives";
 import type { Volume } from "../volumes/model";
 import { parseScans, validSel, volsFor, type DiskSel } from "../volumes/volscan";
 
@@ -19,22 +18,20 @@ import { parseScans, validSel, volsFor, type DiskSel } from "../volumes/volscan"
 
 export default function SpaceTab() {
   const vq = useLoad(loadVolumes);
-  const dq = useLoad(loadDrives);
   const sq = useLoad(() => get<unknown>("/api/sys/vol"));
-  const [pick, setPick] = useState<DiskSel | null>(null);
+  const [pick, setPick] = useState<DiskSel>("all");
   const an = useAnalysis();
   const vols = vq.data?.volumes ?? [];
   const internal = vols.find((v) => v.kind === "internal");
-  // Hanya disk internal dan tidak ada disk lain yang tercolok: langsung ke isinya, tanpa pemilih yang pilihannya cuma satu.
-  const single = vols.length === 1 && !!internal && unmountedVols(dq.data?.disks ?? []).length === 0;
-  const sel = single ? "internal" : validSel(pick ?? "all", vols);
+  // Pemilih selalu tampil, juga bila hanya disk internal yang terbaca: disk eksternal yang hilang harus terlihat hilang, bukan ikut menyembunyikan fiturnya.
+  const sel = validSel(pick, vols);
   const shown = volsFor(sel, vols);
   const scans = parseScans(sq.data);
   // Satu pilihan = satu fokus: Semua = kapasitas tiap disk; Internal = pemakaian folder dan pembersihan; disk eksternal = kartu disk itu.
   const open = (v: Volume) => setPick(v.kind === "internal" ? "internal" : v.mount);
   return (
     <div className="stack-l">
-      {vols.length > 0 && !single && <DiskPicker vols={vols} sel={sel} onSel={setPick} />}
+      {vols.length > 0 && <DiskPicker vols={vols} sel={sel} onSel={setPick} />}
       {sel === "all" && <VolumesCard q={vq} onOpen={open} />}
       {sel === "internal" && (
         <>

@@ -5,6 +5,7 @@ import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
 import { Alert, Card, Chip, State, useLoad } from "../../ui";
+import { EmptyState } from "../ui/EmptyState";
 import DriveRelease from "./DriveRelease";
 import { driveVolAt, loadDrives, unmountedVols, type Drive, type DriveVol } from "./drives";
 import { KIND_KEY, fullness, usedPct, type Volume } from "./model";
@@ -26,6 +27,8 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
   const vols = (q.data?.volumes ?? []).filter((v) => !show || show(v));
   const disks = dq.data?.disks ?? [];
   const loose = unmountedVols(disks);
+  // Dikatakan hanya bila kedua daftar benar-benar terbaca; gagal membaca bukan berarti tidak ada disk.
+  const noExternal = !show && !!q.data && !!dq.data && !dq.error && disks.length === 0 && !vols.some((v) => v.kind === "external");
   const reload = () => {
     q.reload();
     dq.reload();
@@ -99,6 +102,16 @@ export default function VolumesCard({ q, show, onOpen }: { q: VolumesLoad; show?
               })}
             </ul>
             {dq.error && <p className="small muted">{t("drive.listFail")}</p>}
+            {noExternal && (
+              <EmptyState
+                kind="off"
+                icon={Usb}
+                compact
+                title={t("drive.none")}
+                desc={t("drive.noneHint")}
+                action={{ label: t("drive.recheck"), onClick: reload, disabled: q.loading || dq.loading }}
+              />
+            )}
             {loose.length > 0 && (
               <section className="stack" aria-labelledby="drive-loose">
                 <h3 id="drive-loose" className="h3">{t("drive.loose")}</h3>
