@@ -5,6 +5,7 @@ import { Alert, Chip, Field } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import type { WarpStatus } from "./model";
 import type { Cover, ProxyView } from "./proxyModel";
+import { turnOnAll } from "./turnOnAll";
 import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
 
 interface Props {
@@ -107,7 +108,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         <>
           <p className="small">{t("proxy.all.rule")}</p>
           <div className="row">
-            <button type="button" className="btn btn-primary" disabled={!!busy || !v.ready} onClick={() => void act("trial", () => post("/api/tun/trial", {}))}>{t("proxy.all.start")}</button>
+            <button type="button" className="btn btn-primary" disabled={!!busy || !v.ready} onClick={() => void act("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))}>{t("proxy.all.start")}</button>
           </div>
         </>
       )}

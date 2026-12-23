@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- "All apps" now turns on with one press and stays on. The panel confirms it by itself once it can still be reached through the new network; if not, the Mac goes back to its old network as before.
 - Fix: with "All apps" on, apps that try IPv6 first failed instead of falling back to IPv4, because IPv6 connections were accepted and then closed. IPv6 is now refused at once by a route. This also made the trial report "the internet does not work" while it did.
 - Fix: on a network with IPv6, "All apps" cut the WARP connection it was using, so every app lost the internet. The WARP servers, IPv6 for programs that must go out directly, and the addresses Tailscale is using now stay on their normal route.
 - The message about a failed "All apps" trial now goes away by itself after 10 minutes, or when you turn the proxy on another way. A failed trial no longer adds a bell alert; only a mode you kept that later stops does.

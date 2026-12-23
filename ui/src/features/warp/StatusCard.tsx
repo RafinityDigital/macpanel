@@ -10,6 +10,7 @@ import { sameIp, type EgressStatus } from "./egressModel";
 import { knownIp, proxyView, sourceName, type Cover } from "./proxyModel";
 import { lastWord, needsSetup, problem, type TunStatus } from "./tunModel";
 import { turnOff } from "./turnOff";
+import { turnOnAll } from "./turnOnAll";
 import { useAct } from "./useAct";
 
 // Ikon: Laptop = lalu lintas Mac ini.
@@ -43,7 +44,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   };
   const toggle = () =>
     v.on ? run("sys", () => turnOff(w, tun), t("warp.sys.turnedOff"))
-    : sel === "all" ? run("trial", () => post("/api/tun/trial", {}))
+    : sel === "all" ? run("trial", () => turnOnAll(t("proxy.all.notKept", { name })), t("proxy.all.kept"))
     : run("sys", async () => {
         await post("/api/warp/sysproxy", { enabled: true });
         if (lastWord(tun)) await post("/api/tun/off", {}).catch(() => undefined); // sudah memilih cara lain: pesan percobaan lama ikut ditutup

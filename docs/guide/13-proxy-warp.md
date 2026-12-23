@@ -157,11 +157,10 @@ Meneruskan sambungan TCP semua aplikasi di Mac ke koneksi yang dipilih. Secara t
 ### Menyiapkan dan mencoba
 
 1. Di kartu Status pilih **Semua aplikasi**, isi kata sandi login Mac, lalu tekan **Siapkan**. Kata sandi dipakai sekali lewat `sudo` dan tidak disimpan. Menyiapkan tidak menyalakan apa pun. Kalau ingin membaca skripnya dulu, buka **Lewat Terminal saja**.
-2. Nyalakan sakelar **Proxy**. Percobaan **3 menit** dimulai, dengan sisa waktunya.
-3. Buka satu situs, satu situs `.lab`, dan panel dari perangkat lain.
-4. Bila semua jalan, tekan **Semua jalan, pertahankan**. Bila Anda diam saja, semuanya kembali seperti sebelumnya.
+2. Nyalakan sakelar **Proxy**. Panel memeriksa koneksinya sekitar setengah menit, lalu mode ini tetap menyala sampai Anda matikan. Biarkan halamannya terbuka selama itu.
+3. Bila pemeriksaannya gagal, atau panel tidak terjangkau lagi dari perangkat Anda, mode ini mati sendiri dalam 3 menit dan jaringan kembali seperti sebelumnya.
 
-Baru setelah dipertahankan, mode ini menyala lagi sesudah Mac dimulai ulang. Batas waktu ditegakkan layanan di Mac, jadi tetap berlaku walau panel, Tailscale, atau internet mati.
+Baru setelah pemeriksaannya lulus, mode ini menyala lagi sesudah Mac dimulai ulang. Batas waktu ditegakkan layanan di Mac, jadi tetap berlaku walau panel, Tailscale, atau internet mati.
 
 **Hentikan darurat**, di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Hapus:** matikan proxy, buka **Batas dan cara menghentikan Semua aplikasi**, lalu tekan **Hapus dari Mac ini**. Sesudah dihentikan darurat, layanannya baru dimuat lagi bila Mac dimulai ulang atau disiapkan lagi, dan tetap mati sampai Anda memulai percobaan baru.
 

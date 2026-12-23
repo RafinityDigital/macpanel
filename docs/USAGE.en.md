@@ -1430,11 +1430,10 @@ Passes the TCP connections of every app on the Mac to the chosen connection. Tec
 ### Setting up and trying
 
 1. In the Status card choose **All apps**, type your Mac login password, then press **Set up**. The password is used once through `sudo` and is not stored. Setting up does not turn anything on. To read the script first, open **Use Terminal instead**.
-2. Turn the **Proxy** switch on. A **3-minute** trial starts and shows the time left.
-3. Open a website, a `.lab` site, and the panel from another device.
-4. If everything works, press **It all works, keep it**. If you do nothing, everything goes back to how it was.
+2. Turn the **Proxy** switch on. The panel checks the connection for about half a minute, then this mode stays on until you turn it off. Keep the page open meanwhile.
+3. If the check fails, or your device can no longer reach the panel, this mode turns itself off within 3 minutes and the network goes back to how it was.
 
-Only after you keep it does this mode turn on again when the Mac restarts. The time limit is enforced by a service on the Mac, so it holds even if the panel, Tailscale or the internet is down.
+Only after the check passes does this mode turn on again when the Mac restarts. The time limit is enforced by a service on the Mac, so it holds even if the panel, Tailscale or the internet is down.
 
 **Emergency stop**, in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Remove:** turn the proxy off, open **Limits, and how to stop All apps**, then press **Remove from this Mac**. After an emergency stop the service is loaded again only when the Mac restarts or you set it up again, and it stays off until you start a new trial.
 
