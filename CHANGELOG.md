@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Studio is now the default style and the first in the list. A style you picked earlier stays; Settings > Appearance has a button to go back to the default. The page no longer flashes another style or font while opening.
+- All seven styles, light and dark: disabled buttons, field borders, focus rings, hover states and chart colours now have enough contrast, and pages no longer overflow on 320 px phones.
+- User guide (Indonesian and English), README, DESIGN, SECURITY and CONTRIBUTING rewritten to match the current panel, with a test that checks links and `lab` commands.
 - Fix: after the proxy guard turned the system proxy back on, or gave up, it stopped itself halfway, so the proxy could be left without a guard.
 - Fix: a backup that stopped halfway counted as the newest backup. Backups now appear only once they are complete.
 - Fix: removing a worker named `api` also removed a separate worker named `api-2`; a failed worker restart was reported as a success; a stopped Tor or custom connection came back at the next login.
