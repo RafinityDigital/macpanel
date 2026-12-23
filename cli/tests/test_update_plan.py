@@ -48,6 +48,7 @@ def world(fake, monkeypatch):
     fake.pins = {PG}
     fake.started |= {"php", "php@8.2", PG}
     monkeypatch.setattr(update, "collect_brew", lambda: (incident(g), {PG}))
+    monkeypatch.setattr(update.phpmod, "prepare_fpm", lambda v: [])  # yang asli mengubah config PHP-FPM mesin ini
     return fake
 
 
