@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import { fileToLogo, LOGOS, setLogo, useLogo } from "./logo";
 import { Check, ImageUp, Palette, RotateCcw } from "lucide-react";
-import { Card } from "../../ui";
+import { Card, Chip } from "../../ui";
 import { useT } from "../../i18n";
-import { setAccent, setDevicePref, setSkin, useAccent, useSkin, useThemePref, type Pref } from "../../settings";
-import { ACCENTS, isHex, SKINS, type Mode, type Skin } from "../../skins";
+import { setAccent, setDevicePref, setSkin, useAccent, useHasDeviceSkin, useSkin, useThemePref, type Pref } from "../../settings";
+import { ACCENTS, DEFAULT_SKIN, isHex, SKINS, type Mode, type Skin } from "../../skins";
 
 // Ikon: Palette = tampilan (relevan: pemilih gaya dan warna), Check = pilihan aktif, RotateCcw = kembali ke bawaan gaya.
 
@@ -31,6 +31,7 @@ function Swatch({ skin, mode }: { skin: Skin; mode: Mode }) {
 export default function AppearanceCard() {
   const t = useT();
   const skin = useSkin();
+  const chose = useHasDeviceSkin();
   const accent = useAccent();
   const pref = useThemePref();
   const [custom, setCustom] = useState(accent ?? "#0f766e");
@@ -53,12 +54,19 @@ export default function AppearanceCard() {
                   <span className="skin-name">
                     {s.label}
                     {skin === s.id && <Check size={16} aria-hidden="true" />}
+                    {s.id === DEFAULT_SKIN && <Chip tone="mute">{t("settings.look.skinDefault")}</Chip>}
                   </span>
                   <span className="small muted">{s.desc}</span>
                 </button>
               </li>
             ))}
           </ul>
+          <div className="row">
+            <button type="button" className="btn btn-sm" disabled={!chose} onClick={() => setSkin(null)}>
+              <RotateCcw size={16} aria-hidden="true" /> {t("settings.look.skinReset", { name: SKINS.find((s) => s.id === DEFAULT_SKIN)!.label })}
+            </button>
+            {!chose && <span className="small muted">{t("settings.look.skinUnset", { name: SKINS.find((s) => s.id === DEFAULT_SKIN)!.label })}</span>}
+          </div>
         </div>
 
         <div className="stack">

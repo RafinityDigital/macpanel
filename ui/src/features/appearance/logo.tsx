@@ -100,8 +100,9 @@ export function useFavicon(deps: string) {
   useEffect(() => {
     if (l.kind === "img") return setFavicon(l.src, "image/png");
     const css = getComputedStyle(document.documentElement);
-    const bg = (css.getPropertyValue("--primary").trim() || "#0a57c8").replace(/[^#\w(),.% -]/g, "");
-    const fg = (css.getPropertyValue("--on-accent").trim() || "#ffffff").replace(/[^#\w(),.% -]/g, "");
+    // --accent berpasangan dengan --on-accent (kontras dijamin tes); --primary tidak: ikon gelap di atasnya hanya 2,9:1 di Studio terang.
+    const bg = (css.getPropertyValue("--accent").trim() || "#e8590c").replace(/[^#\w(),.% -]/g, "");
+    const fg = (css.getPropertyValue("--on-accent").trim() || "#1d1d1b").replace(/[^#\w(),.% -]/g, "");
     const svg = document.querySelector(".side .brand-ic svg");
     if (!svg) return;
     const inner = svg.innerHTML;

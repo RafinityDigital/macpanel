@@ -1,8 +1,27 @@
-// Dimuat sebagai berkas terpisah (CSP melarang skrip inline). Mencegah kilatan tema saat halaman dibuka.
+// Dimuat sebagai berkas terpisah (CSP melarang skrip inline). Mencegah kilatan tema dan gaya saat halaman dibuka.
 (function () {
+  // Latar tiap gaya [terang, gelap]; yang pertama = gaya bawaan. Harus sama dengan src/skins.ts (dijaga skins.test.ts).
+  var SKINS = {
+    studio: ["#e9e8e4", "#1a1a19"],
+    kertas: ["#f6f1e7", "#1b1813"],
+    bengkel: ["#fffdf5", "#14140f"],
+    mesin: ["#efeae0", "#15130f"],
+    kaca: ["#eef3f1", "#0c1a18"],
+    terakota: ["#f3ebe1", "#19110d"],
+    laut: ["#f1efe8", "#0a111c"]
+  };
   var pref = "system";
-  try { pref = localStorage.getItem("panel-theme") || "system"; } catch (e) {}
+  var skin = null;
+  try {
+    pref = localStorage.getItem("panel-theme") || "system";
+    skin = localStorage.getItem("panel-skin");
+  } catch (e) {}
+  if (!skin || !Object.prototype.hasOwnProperty.call(SKINS, skin)) skin = "studio";
   var dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
-  document.documentElement.setAttribute("data-pref", pref);
+  var el = document.documentElement;
+  el.setAttribute("data-theme", dark ? "dark" : "light");
+  el.setAttribute("data-pref", pref);
+  el.setAttribute("data-skin", skin);
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", SKINS[skin][dark ? 1 : 0]);
 })();

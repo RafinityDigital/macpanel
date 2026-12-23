@@ -12,8 +12,9 @@
   --r-chip: 999px;
   --accent: var(--primary);
   --on-accent: #ffffff;
+  --hover-mix: #000000; /* tombol utama saat disorot menjauh dari warna teksnya: digelapkan bila teksnya putih, dicerahkan bila teksnya gelap */
 }
-html[data-theme="dark"] { --on-accent: #06142b; }
+html[data-theme="dark"] { --on-accent: #06142b; --hover-mix: #ffffff; }
 .page-head h1, .hero-title, .login-card h1, .modal-head h2, .big { font-family: var(--font-display); }
 
 /* ================================================================
@@ -63,10 +64,11 @@ html[data-skin="bengkel"] {
   --font: "Archivo", "Helvetica Neue", Arial, system-ui, sans-serif;
   --font-display: "Archivo", "Arial Black", "Helvetica Neue", sans-serif;
   --bw: 2.5px; --r-card: 14px; --r-ctl: 8px; --r-s: 5px; --r-chip: 6px;
+  --side-line: color-mix(in srgb, var(--on-accent) 30%, transparent);
 }
 html[data-skin="bengkel"][data-theme="light"] {
   --bg: #fffdf5; --surface: #ffffff; --raised: #f1efe4; --text: #111111; --muted: #4a4a3f;
-  --primary: #3f6212; --accent: #c6f432; --on-accent: #111111; --tint: #ecfccb; --on-tint: #365314;
+  --primary: #3f6212; --accent: #c6f432; --on-accent: #111111; --hover-mix: #ffffff; --tint: #ecfccb; --on-tint: #365314;
   --hero: #9ad8ff; --on-hero: #111111; --line: #d9d7c8; --line-soft: #e8e6d8; --edge: #111111; --hard: #111111; --focus: #1d4ed8; --series2: #0369a1;
   --shadow: 5px 5px 0 #111111;
 }
@@ -85,23 +87,25 @@ html[data-skin="bengkel"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="bengkel"] .page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
 html[data-skin="bengkel"] .card-title { font-weight: 800; font-size: 17px; }
 html[data-skin="bengkel"] .btn { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); font-weight: 700; }
+html[data-skin="bengkel"] :is(.top-search, .pmenu-btn) { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); } /* serupa tombol lain di bilah atas */
 @media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--hard); } }
 html[data-skin="bengkel"] .btn:active:not(:disabled) { transform: translate(2px, 2px); box-shadow: 0 0 0 var(--hard); }
 html[data-skin="bengkel"] .btn-ghost, html[data-skin="bengkel"] .btn-danger-ghost { box-shadow: none; border-color: transparent; }
 @media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .btn-ghost:hover:not(:disabled), html[data-skin="bengkel"] .btn-danger-ghost:hover:not(:disabled) { transform: none; box-shadow: none; } }
 html[data-skin="bengkel"] input, html[data-skin="bengkel"] select, html[data-skin="bengkel"] textarea { border: 2px solid var(--edge); }
-html[data-skin="bengkel"] .side { background: var(--accent); border-right: 3px solid var(--edge); }
-html[data-skin="bengkel"] .side .side-label, html[data-skin="bengkel"] .side a[href^="#/"], html[data-skin="bengkel"] .side-collapse, html[data-skin="bengkel"] .brand { color: var(--on-accent); }
+html[data-skin="bengkel"] .side { --focus: var(--on-accent); background: var(--accent); border-right: 3px solid var(--edge); }
+html[data-skin="bengkel"] .side .side-label, html[data-skin="bengkel"] .side a[href^="#/"], html[data-skin="bengkel"] .side-collapse, html[data-skin="bengkel"] .side :is(.brand, .btn-ghost) { color: var(--on-accent); }
 @media (hover: hover) and (pointer: fine) { html[data-skin="bengkel"] .side a[href^="#/"]:hover, html[data-skin="bengkel"] .side-collapse:hover { background: color-mix(in srgb, var(--on-accent) 12%, transparent); color: var(--on-accent); } }
 html[data-skin="bengkel"] .side a.on { background: var(--surface); color: var(--text); border: 2px solid var(--edge); box-shadow: 3px 3px 0 var(--hard); }
 html[data-skin="bengkel"] .brand-ic { background: var(--on-accent); color: var(--accent); }
-html[data-skin="bengkel"] .side-bottom { border-top-color: color-mix(in srgb, var(--on-accent) 30%, transparent); }
 html[data-skin="bengkel"] .top { border-bottom: 2.5px solid var(--edge); }
 html[data-skin="bengkel"] .chip { border: 2px solid currentColor; font-weight: 800; }
 html[data-skin="bengkel"] .tabs { border-bottom: 2.5px solid var(--edge); }
 html[data-skin="bengkel"] .chip { margin-inline-end: 4px; }
+html[data-skin="bengkel"] :is(.row, .app-tags, .docker-chips, .list-row, .svc-list li, .loc-head, .sec-name) > .chip { margin-inline-end: 0; } /* wadah ini sudah punya gap */
 html[data-skin="bengkel"] .tab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
 html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
+html[data-skin="bengkel"] :is(.tab.on, .ftab.on) { --focus: var(--on-accent); }
 html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
@@ -180,8 +184,8 @@ html[data-skin="studio"] {
 }
 html[data-skin="studio"][data-theme="light"] {
   --bg: #e9e8e4; --surface: #f6f5f2; --raised: #dddcd6; --text: #1d1d1b; --muted: #55544f;
-  --primary: #b3420a; --accent: #e8590c; --on-accent: #1d1d1b; --tint: #f8e3d4; --on-tint: #8f3507;
-  --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #b3420a; --series2: #3f6e57;
+  --primary: #b3420a; --accent: #e8590c; --on-accent: #1d1d1b; --hover-mix: #ffffff; --tint: #f8e3d4; --on-tint: #8f3507;
+  --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #b3420a; --series2: #3f6e57; --series3: #2f5f9e;
   --ok: #0c6a45; /* hijau bawaan 4,36:1 di latar abu ini */
   --well: #d8d6cf; --press: inset 0 1px 2px rgba(29, 29, 27, .22), inset 0 0 0 1px rgba(29, 29, 27, .06);
   --shadow: 0 10px 28px rgba(29, 29, 27, .16);
@@ -189,7 +193,7 @@ html[data-skin="studio"][data-theme="light"] {
 html[data-skin="studio"][data-theme="dark"] {
   --bg: #1a1a19; --surface: #232322; --raised: #2e2e2c; --text: #ecebe6; --muted: #a9a8a1;
   --primary: #ff8a3d; --accent: #ff7a1a; --on-accent: #1a0d03; --tint: #3a2414; --on-tint: #ffa66b;
-  --hero: #2b2b29; --on-hero: #ecebe6; --line: #363634; --line-soft: #2b2b2a; --focus: #ff8a3d; --series2: #7fb89a;
+  --hero: #2b2b29; --on-hero: #ecebe6; --line: #363634; --line-soft: #2b2b2a; --focus: #ff8a3d; --series2: #7fb89a; --series3: #8db4e8;
   --well: #141413; --press: inset 0 1px 3px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(255, 255, 255, .04);
   --shadow: 0 10px 28px rgba(0, 0, 0, .55);
 }
@@ -203,7 +207,7 @@ html[data-skin="studio"] .hero { background: var(--hero); color: var(--on-hero);
 html[data-skin="studio"] .hero-title { font-weight: 600; letter-spacing: -.035em; }
 html[data-skin="studio"] .hero-title .mark { color: var(--accent); }
 html[data-skin="studio"] .hero-facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
-html[data-skin="studio"] .page-head h1 { font-weight: 600; letter-spacing: -.035em; }
+html[data-skin="studio"] :is(.page-head, .login-card) h1 { font-weight: 600; letter-spacing: -.035em; }
 html[data-skin="studio"] .card-title { font-weight: 600; }
 html[data-skin="studio"] .tabs { border-bottom: 0; background: var(--well); border-radius: calc(var(--r-ctl) + 4px); padding: 4px; gap: 4px; }
 html[data-skin="studio"] .tab { border-bottom: 0; border-radius: var(--r-ctl); min-height: var(--ctl); }
@@ -236,12 +240,11 @@ html[data-skin="terakota"][data-theme="dark"] {
   --side: #120c09; --side-ink: #f1e4d8; --side-muted: #b49c88; --side-hover: #24170f;
   --shadow: 0 10px 28px rgba(0, 0, 0, .55);
 }
-html[data-skin="terakota"] .side { background: var(--side); border-right: 0; }
-html[data-skin="terakota"] .side .brand, html[data-skin="terakota"] .side a[href^="#/"], html[data-skin="terakota"] .side-collapse { color: var(--side-ink); }
+html[data-skin="terakota"] .side { --focus: var(--side-ink); --side-line: var(--side-hover); background: var(--side); border-right: 0; }
+html[data-skin="terakota"] .side :is(.brand, .btn-ghost), html[data-skin="terakota"] .side a[href^="#/"], html[data-skin="terakota"] .side-collapse { color: var(--side-ink); }
 html[data-skin="terakota"] .side .side-label { color: var(--side-muted); }
 @media (hover: hover) and (pointer: fine) { html[data-skin="terakota"] .side a[href^="#/"]:hover, html[data-skin="terakota"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); } }
 html[data-skin="terakota"] .side a.on { background: var(--accent); color: var(--on-accent); }
-html[data-skin="terakota"] .side-bottom { border-top-color: var(--side-hover); }
 html[data-skin="terakota"] .brand-ic { background: var(--accent); color: var(--on-accent); }
 html[data-skin="terakota"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="terakota"] .hero-title { font-weight: 700; letter-spacing: -.03em; }
@@ -277,15 +280,16 @@ html[data-skin="laut"][data-theme="dark"] {
   --side: #070c14; --side-ink: #e6e2d6; --side-muted: #8f9aab; --side-hover: #142033; --brass: #d9a441;
   --shadow: 0 10px 28px rgba(0, 0, 0, .55);
 }
-html[data-skin="laut"] .side { background: var(--side); border-right: 0; }
-html[data-skin="laut"] .side .brand, html[data-skin="laut"] .side a[href^="#/"], html[data-skin="laut"] .side-collapse { color: var(--side-ink); }
+html[data-skin="laut"] .side { --focus: var(--brass); --side-line: var(--side-hover); background: var(--side); border-right: 0; }
+html[data-skin="laut"] .side :is(.brand, .btn-ghost), html[data-skin="laut"] .side a[href^="#/"], html[data-skin="laut"] .side-collapse { color: var(--side-ink); }
 html[data-skin="laut"] .side .side-label { color: var(--side-muted); font-family: var(--mono); letter-spacing: .06em; }
 @media (hover: hover) and (pointer: fine) { html[data-skin="laut"] .side a[href^="#/"]:hover, html[data-skin="laut"] .side-collapse:hover { background: var(--side-hover); color: var(--side-ink); } }
 /* Penanda halaman aktif: teks kuningan + garis kuningan di kiri (menandai keadaan, bukan hiasan) */
 html[data-skin="laut"] .side a.on { background: var(--side-hover); color: var(--brass); box-shadow: inset 3px 0 0 var(--brass); border-radius: 0 var(--r-ctl) var(--r-ctl) 0; }
-html[data-skin="laut"] .side-bottom { border-top-color: var(--side-hover); }
-html[data-skin="laut"] .brand-ic { background: none; border: 1.5px solid var(--brass); color: var(--brass); border-radius: 50%; }
+html[data-skin="laut"] .brand-ic { background: none; border: 1.5px solid var(--primary); color: var(--primary); border-radius: 50%; } /* halaman masuk: kuningan di kartu terang hanya 2,2:1 */
+html[data-skin="laut"] .side .brand-ic { border-color: var(--brass); color: var(--brass); }
 html[data-skin="laut"] .hero { background: var(--hero); color: var(--on-hero); border: 0; border-bottom: 2px solid var(--brass); }
+html[data-skin="laut"] .hero-bad { border-bottom-color: var(--bad); } /* satu garis, bukan merah bertumpuk kuningan */
 html[data-skin="laut"] .hero-title { font-weight: 600; letter-spacing: -.02em; }
 html[data-skin="laut"] .hero-title .mark { color: var(--brass); }
 html[data-skin="laut"] .hero-facts dd, html[data-skin="laut"] .big { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -310,5 +314,6 @@ html[data-skin="bengkel"] .tbl thead th, html[data-skin="bengkel"] .tbl tbody th
 html[data-skin="bengkel"] .tbl tr > :first-child { padding-left: var(--s3); }
 html[data-skin="bengkel"] .tbl tr > :last-child { padding-right: var(--s3); }
 html[data-skin="bengkel"] .tbl thead th:has(> .sr), html[data-skin="bengkel"] .tbl td:has(> .rowhit) { padding-left: var(--s3); padding-right: var(--s2); }
-html[data-skin="bengkel"] .docs-search, html[data-skin="bengkel"] .search-box { border: 2px solid var(--edge); }
-html[data-skin="bengkel"] .docs-search input, html[data-skin="bengkel"] .search-box input { border: 0; box-shadow: none; }
+/* Kolom isian di dalam kotak berbingkai: hanya kotaknya yang berbingkai. Daftarnya dijaga skins.test.ts. */
+html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) { border: 2px solid var(--edge); }
+html[data-skin="bengkel"] :is(.docs-search, .search-box, .langsel-box) :is(input, select) { border: 0; box-shadow: none; }

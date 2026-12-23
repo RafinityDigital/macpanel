@@ -32,7 +32,7 @@ def ensure_login(user):
         return True
     pw = open(os.path.join(TEST_DIR, "pw")).read().strip()
     sec = re.search(r"^\s*([A-Z2-7]{16,})\s*$", open(os.path.join(TEST_DIR, "setup.txt")).read(), re.M).group(1)
-    js("localStorage.setItem('panel-lang','id'); localStorage.setItem('panel-theme','dark'); localStorage.setItem('panel-skin','kertas')")
+    js("localStorage.setItem('panel-lang','id'); localStorage.setItem('panel-theme','dark'); localStorage.setItem('panel-skin','studio')")
     _setv("input:not([type=password])", user)
     _setv("input[type=password]", pw)
     js("document.querySelector('form').requestSubmit()")
