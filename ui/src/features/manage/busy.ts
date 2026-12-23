@@ -27,23 +27,3 @@ export function useJobActive() {
   const jobs = useTrackedJobs();
   return (label: string) => jobs.some((j) => j.label === label && isActive(j.status));
 }
-
-/**
- * Buang jawaban yang datang setelah pilihannya diganti. useLoad menyimpan jawaban mana pun yang tiba terakhir,
- * jadi permintaan lama yang lambat bisa menimpa isi pilihan baru.
- */
-export function useLatest(key: string) {
-  const now = useRef(key);
-  now.current = key;
-  return <T,>(p: Promise<T>): Promise<T> => {
-    const mine = key;
-    const never = new Promise<T>(() => {});
-    return p.then(
-      (v) => (now.current === mine ? v : never),
-      (e) => {
-        if (now.current !== mine) return never;
-        throw e;
-      },
-    );
-  };
-}

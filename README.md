@@ -10,12 +10,12 @@ Keywords: macOS server panel, Mac mini home server, nginx panel for Mac, aaPanel
 
 ## Screenshots
 
-Captured from a throwaway demo instance (fake sites; hostname, IP and account name replaced; no real data).
+The default Studio style in light and dark, with made-up demo data.
 
 | | |
 |---|---|
 | ![Overview](docs/screenshots/overview.png) | ![Websites](docs/screenshots/websites.png) |
-| ![Apps](docs/screenshots/apps.png) | ![PHP and runtimes](docs/screenshots/php.png) |
+| ![Apps](docs/screenshots/apps.png) | ![Runtimes](docs/screenshots/php.png) |
 | ![Monitor](docs/screenshots/monitoring.png) | ![Backups](docs/screenshots/backups.png) |
 | ![Settings and styles](docs/screenshots/settings.png) | ![Global search](docs/screenshots/search.png) |
 

@@ -102,7 +102,12 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input.mono, textarea.mono { font-family: var(--mono); }
 textarea { padding: 12px; min-height: 120px; resize: vertical; line-height: 1.5; }
 input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; min-height: 0; padding: 0; flex: none; accent-color: var(--primary); }
-select { padding-right: 8px; }
+/* Panah pilihan digambar sendiri: panah bawaan Chrome menempel ke tepi kanan dan mengabaikan padding. */
+select:not([multiple]) {
+  appearance: none; padding-right: 36px; text-overflow: ellipsis;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 17px) 50%, calc(100% - 12px) 50%; background-size: 5px 5px; background-repeat: no-repeat;
+}
 .field { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .field > label, .field-label { font-size: var(--t-s); font-weight: 600; color: var(--muted); }
 .fs { border: 0; padding: 0; margin: 0; min-width: 0; display: contents; }
@@ -149,6 +154,7 @@ select { padding-right: 8px; }
 .stack { display: flex; flex-direction: column; gap: 14px; } .stack-l { display: flex; flex-direction: column; gap: var(--s4); }
 .row { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; } .row-end { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px var(--s3); }
+.grid2:has(> .card) { gap: var(--s4); } /* kartu berdampingan: jarak sama dengan jarak antar kartu di halaman */
 .tabpanel { display: flex; flex-direction: column; gap: var(--s4); }
 
 /* ubin akses cepat dan KPI */
@@ -661,7 +667,7 @@ textarea.mono { width: 100%; }
 /* Bahasa */
 .langsel { display: grid; gap: var(--s1); }
 .langsel-box { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s2); min-height: 44px; border: 1px solid var(--field-line); border-radius: var(--r-ctl); background: var(--surface); }
-.langsel-box select { flex: 1; min-width: 0; border: 0; background: transparent; outline-offset: 4px; min-height: 40px; font: inherit; color: var(--text); box-shadow: none; }
+.langsel-box select { flex: 1; min-width: 0; border: 0; background-color: transparent; outline-offset: 4px; min-height: 40px; font: inherit; color: var(--text); box-shadow: none; }
 .pmenu-lang { padding: var(--s2); border-bottom: 1px solid var(--line-soft); margin-bottom: var(--s1); }
 .login-lang { position: fixed; top: var(--s3); right: var(--s3); z-index: 10; min-width: 190px; }
 
@@ -1449,3 +1455,8 @@ html { text-size-adjust: 100%; }
 @media (max-width: 760px) { .top-actions .proc-badge { position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 11px; } }
 /* Chip di belakang nama dalam sel judul: jarak sama dengan jarak antar chip, bukan selebar spasi. */
 .row-link + .chip { margin-inline-start: var(--s2); }
+/* Hasil pencarian global: nama panjang dipotong di barisnya, tidak melebarkan dialog melewati layar HP. */
+.search-list { contain: inline-size; }
+/* Kelola PHP: deretan tabnya menggulir sendiri, jadi tidak ikut menentukan lebar dialog (di HP tombol tutup dulu keluar layar). */
+.php-manage { contain: inline-size; }
+.php-manage .ext-row > .chip { justify-self: start; }

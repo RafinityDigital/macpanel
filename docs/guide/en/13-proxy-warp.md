@@ -4,7 +4,7 @@ The **System, Proxy** tab sets how apps on the Mac reach the internet: directly,
 
 ## Cards in the panel
 
-- **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked), one **Proxy** switch, a choice of which apps are covered, and **Check IP**.
+- **Status**: "Going out through: ..." or "Direct, no proxy", the last measured exit IP (masked; results older than 15 minutes are not shown), one **Proxy** switch, a choice of which apps are covered, and **Check IP**.
 - **Connections**: every connection you have. One is chosen. Each connection's buttons, test results and settings are under **Details**.
 - **Protection**: strict mode and WebRTC in the browser, plus one line with the state of encrypted DNS and a link to the DNS tab.
 
@@ -49,7 +49,7 @@ Each connection provides just one local port on `127.0.0.1`. Add one with **Add 
 Free public proxies are deliberately not provided: their operators can see your traffic, and many are set up to snoop on or inject content.
 
 - **Choosing:** press **Choose** on a connection that is already connected. A system proxy that is on is redirected to the new connection right away.
-- **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means the system proxy is on and going through it. **IP unchanged** means its exit IP is the same as without a proxy, so the connection does not change your IP; Status says so too. One cause can be a VPN on the router that exits through the same server. The panel only knows that the two IPs are equal, not why. The comparison uses full addresses on the Mac; only part of them is shown.
+- **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means traffic is really going through it right now. **IP unchanged** means its exit IP is the same as without a proxy, so the connection does not change your IP; Status says so too. One cause can be a VPN on the router that exits through the same server. The panel only knows that the two IPs are equal, not why. The comparison uses full addresses on the Mac; only part of them is shown.
 - **Test:** exits through that connection and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that connection does not change the visible IP.
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
 - All the panel can prove is the connection's exit IP; it cannot inspect the content of app traffic.

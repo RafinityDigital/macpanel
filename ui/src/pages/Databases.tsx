@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
 import { trackJob } from "../jobs";
+import { labOutput } from "../serverText";
 import DbConfig from "./DbConfig";
 import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
@@ -166,7 +167,7 @@ export default function Databases() {
           onClose={() => setRestoring(null)}
           onStarted={(job, file) => {
             trackJob(job, t("db.restoreJob", { name: restoring.name, file }), (j) => {
-              setNote(j.status === "ok" ? { tone: "ok", text: t("db.restored", { name: restoring.name, file }) } : { tone: "bad", text: j.output || t("db.restoreFail") });
+              setNote(j.status === "ok" ? { tone: "ok", text: t("db.restored", { name: restoring.name, file }) } : { tone: "bad", text: labOutput(j.output) || t("db.restoreFail") });
               void reload();
             });
             setRestoring(null);

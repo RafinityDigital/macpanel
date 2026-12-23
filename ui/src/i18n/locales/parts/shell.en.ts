@@ -1,4 +1,13 @@
 const shell: Record<string, string> = {
+  "boot.title": "The panel is not answering",
+  "boot.body": "You may still be signed in. This page tries again by itself every few seconds.",
+  "boot.trying": "Trying…",
+  "net.offline": "cannot reach the server; check the connection to the Mac mini (Tailscale or home network)",
+  "login.notice.expired": "Your session has ended. Sign in again to continue; the page you had open comes back.",
+  "login.notice.logoutFailed": "The server did not answer the sign-out, so the session in this browser may still be active. Reload the page and sign out again.",
+  "login.failed": "Wrong username or password.",
+  "login.locked": "Too many failed attempts. Wait up to 15 minutes, then try again.",
+  "login.stepExpired": "The code step has expired. Enter your password again.",
   "tray.aria": "Running jobs",
   "tray.done": "Done",
   "tray.hide": "Hide {label}",

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ListTodo } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { elapsedSec, failReason, fmtDur, isActive, jobLabel, lastLineText, syncActiveJobs, useTrackedJobs, type JobRowInfo } from "../../jobs";
+import { newOrder } from "../../order";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
@@ -26,17 +27,20 @@ export default function ProcessMenu() {
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const first = useRef(true);
+  const [order] = useState(newOrder);
   const tabsRow = useScrollRow(tab);
 
   const load = useCallback(async () => {
+    const n = order.next();
     try {
       const [act, rec] = await Promise.all([get<{ jobs: JobRowInfo[] }>("/api/jobs/active"), get<{ jobs: JobRowInfo[] }>(`/api/jobs?limit=${WINDOW}`)]);
+      if (!order.take(n)) return;
       setRows(mergeJobs(act.jobs ?? [], rec.jobs ?? []));
       setErr(false);
     } catch {
-      setErr(true);
+      if (order.take(n)) setErr(true);
     }
-  }, []);
+  }, [order]);
 
   useEffect(() => {
     if (!open) return;

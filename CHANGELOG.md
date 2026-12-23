@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Fix: a server error or a dropped connection no longer shows the login form. The panel says so, retries by itself, and returns to the same page after a real sign-in.
+- Fix: a slow old answer could replace newer data on screen.
+- Fix: long actions (installing tools, encrypted DNS, setup) were cut off by nginx after 5 minutes although they went on. Only the panel's own site waits longer now. `lab setup upgrade` applies this and runs on every deploy.
+- A push that arrives during a deploy is deployed once afterwards instead of being dropped. A backup missed because the Mac was off is made up once after login.
+- Fix: uninstall level 3 could accept a backup folder inside a folder it deletes. Database switches and Docker data moves are no longer stopped after 30 minutes, before their rollback could run.
+- Fix: a failed Docker data move could leave Docker off or without its data disk; a failed domain suffix change could stay half done; proxy site settings could not be saved; a failed app or database installation blocked the next try.
+- PHP 8.6 and later can be the default for the terminal. Turning off encrypted DNS or the system proxy no longer waits behind long jobs.
+- Typed confirmation words follow the panel language. Phones: search results, the PHP dialog and long site names no longer run off the screen.
 - Studio is now the default style and the first in the list. A style you picked earlier stays; Settings > Appearance has a button to go back to the default. The page no longer flashes another style or font while opening.
 - All seven styles, light and dark: disabled buttons, field borders, focus rings, hover states and chart colours now have enough contrast, and pages no longer overflow on 320 px phones.
 - User guide (Indonesian and English), README, DESIGN, SECURITY and CONTRIBUTING rewritten to match the current panel, with a test that checks links and `lab` commands.

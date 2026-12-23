@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errText, get } from "../../api";
 import type { GetPath } from "../../api.gen";
+import { newOrder } from "../../order";
 import { useRefreshable } from "../../refresh";
 import { appendPage, emptyCursor, pagePath, refreshHead, type CursorPage, type CursorState } from "./paging";
 
@@ -16,6 +17,7 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
   const gen = useRef(0);
+  const [order] = useState(newOrder); // polling yang saling menyusul: status lama tidak menimpa yang baru
 
   useEffect(() => {
     const t = setTimeout(() => setApplied(q.trim()), 300);
@@ -44,13 +46,14 @@ export function useCursorList<T extends { id: number }>(base: GetPath, limit: nu
   /** Polling: status baris yang sudah tampil ikut bergerak, tetapi daftar yang sudah dimuat lebih banyak tidak kembali ke halaman pertama. */
   const refresh = useCallback(async () => {
     const my = gen.current;
+    const n = order.next();
     try {
       const pg = await get<CursorPage<T>>(pagePath(base, { limit, q: applied }));
-      if (my === gen.current) setSt((cur) => refreshHead(cur, pg));
+      if (my === gen.current && order.take(n)) setSt((cur) => refreshHead(cur, pg));
     } catch {
       /* jaringan putus sebentar: putaran berikutnya mencoba lagi */
     }
-  }, [base, limit, applied]);
+  }, [base, limit, applied, order]);
   useRefreshable(first);
 
   const more = useCallback(async () => {

@@ -171,7 +171,7 @@ Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
 
 ## Webhook deploy (GitHub)
-Di tab Deploy, aktifkan webhook, pilih branch dan langkah deploy yang diizinkan. Panel menampilkan secret satu kali; simpan di pengaturan webhook GitHub. Setiap permintaan diverifikasi tanda tangannya, dan permintaan tidak sah dijawab 404. Penerima webhook mendengarkan hanya di loopback; mengeksposnya ke internet (misalnya lewat tunnel) adalah keputusan Anda dan tidak dilakukan otomatis.
+Di tab Deploy, aktifkan webhook, pilih branch dan langkah deploy yang diizinkan. Panel menampilkan secret satu kali; simpan di pengaturan webhook GitHub. Setiap permintaan diverifikasi tanda tangannya, dan permintaan tidak sah dijawab 404. Penerima webhook mendengarkan hanya di loopback; mengeksposnya ke internet (misalnya lewat tunnel) adalah keputusan Anda dan tidak dilakukan otomatis. Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya.
 
 # Database
 
@@ -352,7 +352,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
-- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan.
+- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan. Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
 - Dari terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip (`KEEP`) dan umur (`DAYS`). Arsip terbaru tidak pernah dihapus.
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
@@ -996,6 +996,7 @@ lab nginx test | reload
 ```
 lab setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 lab setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
+lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dipanggil otomatis saat deploy
 lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa
 lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
@@ -1324,7 +1325,7 @@ Tab **Sistem, Proxy** mengatur lewat mana aplikasi di Mac keluar ke internet: la
 
 ## Kartu di panel
 
-- **Status**: "Keluar lewat: ..." atau "Langsung, tanpa proxy", IP keluar yang terakhir diukur (disamarkan), satu sakelar **Proxy**, pilihan aplikasi mana yang ikut, dan **Cek IP**.
+- **Status**: "Keluar lewat: ..." atau "Langsung, tanpa proxy", IP keluar yang terakhir diukur (disamarkan; hasil yang lebih lama dari 15 menit tidak ditampilkan), satu sakelar **Proxy**, pilihan aplikasi mana yang ikut, dan **Cek IP**.
 - **Koneksi**: semua koneksi yang Anda punya. Satu yang dipilih. Tombol, hasil uji, dan pengaturan tiap koneksi ada di **Rincian**.
 - **Perlindungan**: mode ketat dan WebRTC di browser, serta satu baris keadaan DNS terenkripsi dengan tautan ke tab DNS.
 
@@ -1369,7 +1370,7 @@ Tiap koneksi hanya menyediakan satu port lokal di `127.0.0.1`. Tambahkan lewat *
 Proxy gratis publik sengaja tidak disediakan: operatornya bisa melihat lalu lintas Anda, dan banyak yang dipasang untuk mengintip atau menyuntik konten.
 
 - **Memilih:** tekan **Pilih** pada koneksi yang sudah tersambung. Proxy sistem yang sedang menyala langsung diarahkan ke koneksi baru.
-- **Satu keadaan per koneksi:** **Siap** berarti tersambung dan bisa dipilih. **Dipilih** berarti akan dipakai begitu proxy sistem dinyalakan. **Dipakai** berarti proxy sistem sedang menyala lewat koneksi itu. **IP tidak berubah** berarti IP keluarnya sama dengan IP tanpa proxy, jadi koneksi itu tidak mengubah IP Anda; Status menuliskannya juga. Salah satu sebabnya bisa VPN di router yang keluar lewat server yang sama. Panel hanya tahu kedua IP itu sama, bukan sebabnya. Perbandingannya memakai alamat utuh di Mac, yang tampil hanya sebagian.
+- **Satu keadaan per koneksi:** **Siap** berarti tersambung dan bisa dipilih. **Dipilih** berarti akan dipakai begitu proxy sistem dinyalakan. **Dipakai** berarti lalu lintas memang sedang lewat koneksi itu. **IP tidak berubah** berarti IP keluarnya sama dengan IP tanpa proxy, jadi koneksi itu tidak mengubah IP Anda; Status menuliskannya juga. Salah satu sebabnya bisa VPN di router yang keluar lewat server yang sama. Panel hanya tahu kedua IP itu sama, bukan sebabnya. Perbandingannya memakai alamat utuh di Mac, yang tampil hanya sebagian.
 - **Uji:** keluar lewat koneksi itu dan membandingkan dengan IP langsung (disamarkan). Untuk Tor juga diverifikasi lewat `check.torproject.org`. Bila hasilnya "sama", koneksi itu tidak mengubah IP yang terlihat.
 - **Proxy kustom dengan login:** login disimpan di berkas izin 600 dan dipakai oleh penerus lokal (`gost`, dipasang lewat Homebrew). Login tidak masuk ke argumen proses, ke registry, ke status yang dikirim ke panel, maupun ke container Docker.
 - Yang bisa dibuktikan panel hanyalah IP keluar koneksi; panel tidak bisa memeriksa isi lalu lintas aplikasi.

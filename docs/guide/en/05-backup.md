@@ -33,7 +33,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel rather than failing silently.
 
 ## Schedule and retention
-- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work.
+- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work. A backup missed because the Mac was off is made up once, about five minutes after login.
 - From the terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives (`KEEP`) and age (`DAYS`). The newest archive is never deleted.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.

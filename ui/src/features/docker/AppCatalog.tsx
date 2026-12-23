@@ -9,7 +9,7 @@ import { TabIcon } from "../../tabicons";
 import { CatalogSources } from "./CatalogSources";
 import { APP_FACETS } from "./appFacets";
 import { appSearchText, canConfirmInstall, defaultRef, installable, isInstalled, needsReview, ramLabel, removable, removeReady, runningRam, openUrl, stateTone, type AppInfo, type AppInspect, type AppVersions } from "./appModel";
-import { appDesc, appNotes } from "../../serverText";
+import { appDesc, appNotes, errMsg } from "../../serverText";
 
 const PAGE_ROWS = 8;
 
@@ -125,7 +125,7 @@ function Review({ app }: { app: AppInfo }) {
       {data && (
         <div className="stack">
           <Alert tone="warn"><Cpu size={16} aria-hidden="true" /> {t("dev.docker.app.reviewWarn", { source: data.source })}</Alert>
-          {(data.policy_errors ?? []).length > 0 && <Alert tone="bad">{(data.policy_errors ?? []).join("; ")}</Alert>}
+          {(data.policy_errors ?? []).length > 0 && <Alert tone="bad">{(data.policy_errors ?? []).map(errMsg).join("; ")}</Alert>}
           <ul className="list">
             {data.services.map((s) => (
               <li key={s.name} className="list-row">

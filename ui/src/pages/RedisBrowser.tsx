@@ -3,7 +3,6 @@ import { Eye, KeyRound, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { useT } from "../i18n";
 import { Pager, useListView } from "../features/list/ListTools";
-import { useLatest } from "../features/manage/busy";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, searchEmpty, useLoad } from "../ui";
 
 interface KeyRow {
@@ -26,8 +25,7 @@ export default function RedisBrowser() {
   const [pattern, setPattern] = useState("*");
   const [applied, setApplied] = useState("*");
   const info = useLoad(() => get<{ dbsize: number; used_memory: string; maxmemory: string }>(`/api/redis/info?db=${db}`), [db]);
-  const latest = useLatest(`${db} ${applied}`);
-  const scanQ = useLoad(() => latest(get<{ keys: KeyRow[]; more: boolean }>(`/api/redis/scan?db=${db}&pattern=${encodeURIComponent(applied)}`).then((r) => ({ ...r, db }))), [db, applied]);
+  const scanQ = useLoad(() => get<{ keys: KeyRow[]; more: boolean }>(`/api/redis/scan?db=${db}&pattern=${encodeURIComponent(applied)}`).then((r) => ({ ...r, db })), [db, applied]);
   // Kunci dari db sebelumnya tidak boleh tampil setelah db diganti: tombol Hapus mengirim db yang baru dipilih.
   const scan = { ...scanQ, data: scanQ.data?.db === db ? scanQ.data : null };
   const lv = useListView(scan.data?.keys ?? [], (k) => k.key);

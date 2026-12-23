@@ -20,7 +20,7 @@ export function SiteList() {
   const busy = useBusy();
   const sites = data?.sites ?? [];
   const mine = sites.filter((s) => !s.system);
-  const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"}`, undefined, SITE_FACETS);
+  const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${MODE_LABEL[s.mode] ?? ""} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"}`, undefined, SITE_FACETS);
 
   const resume = (s: Site) => busy.run(s.name, async () => {
     setNote(null);
@@ -39,7 +39,7 @@ export function SiteList() {
     <>
       <PageHead
         title={t("nav.websites")}
-        desc={`${t("dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : t("dev.sl.noneOwn")}`}
+        desc={`${t("dev.sl.desc")} ${mine.length ? t("dev.sl.activeOf", { on: mine.filter((s) => s.enabled).length, n: mine.length }) : data ? t("dev.sl.noneOwn") : ""}`.trim()}
         action={
           <>
             <button className="btn" onClick={() => setInstalling(true)}>{t("dev.sl.quick")}</button>

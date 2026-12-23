@@ -145,6 +145,30 @@ describe("teks server di UI dua bahasa", () => {
     expect(errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output }))).toBe(`Gagal\n${output}`);
   });
 
+  it("penolakan katalog Docker dan kebijakan compose: semua teks di CLI terdaftar dan diterjemahkan", () => {
+    const src = (f: string) => readFileSync(join(repo, "cli/labcli", f), "utf8");
+    const cat = src("catalogsrc.py");
+    const pol = src("docker.py");
+    const fill = (s: string) => s.replace(/\\"/g, '"').replace(/\{p\.get\("target"\)\}/g, "80").replace(/\{[^{}]*\}/g, "7");
+    const manifest = cat.slice(cat.indexOf("def validate_manifest"), cat.indexOf("def scan_clone"));
+    const scan = cat.slice(cat.indexOf("def scan_clone"), cat.indexOf("def external_manifests"));
+    const msgs = [
+      ...[...manifest.matchAll(/return "([^"]+)"/g)].map((m) => m[1]),
+      ...["name", "desc"].map((k) => `${k} tidak valid`), // f"{k} tidak valid"
+      ...[...scan.matchAll(/(?:f\.name, |why = )"([^"]+)"/g)].map((m) => m[1]),
+      ...[...cat.matchAll(/die\(f?"([^"]+)"/g)].map((m) => fill(m[1])).map((s) => (s.endsWith(": ") ? `${s}x` : s)),
+      ...[...pol.slice(pol.indexOf("def policy_errors"), pol.indexOf("def compose_cfg")).matchAll(/errs\.append\(f(?:"([^"]+)"|'([^']+)')\)/g)].map((m) => fill(m[1] ?? m[2])),
+    ];
+    expect(msgs.length).toBeGreaterThan(32);
+    setLang("en");
+    expect(msgs.filter((m) => errMsg(m) === m || ID_WORDS.test(errMsg(m)))).toEqual([]);
+    expect(errMsg("lab: ditolak oleh kebijakan keamanan: web: privileged tidak diizinkan; db: port 5432 harus diikat ke 127.0.0.1 (tulis \"127.0.0.1:5432:5432\")")).toBe(
+      'refused by the security policy: web: privileged is not allowed; db: port 5432 must be bound to 127.0.0.1 (write "127.0.0.1:5432:5432")',
+    );
+    setLang("id");
+    expect(errMsg("web: privileged tidak diizinkan")).toBe("web: privileged tidak diizinkan");
+  });
+
   it("detail peringatan offsite menerjemahkan galat server", () => {
     setLang("en");
     const d = alertDetail({ title: "x", detail: "mentah", code: "backup.offsite", args: { err: "disk tujuan tidak terpasang atau salinan hilang" } });

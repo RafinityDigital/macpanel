@@ -4,6 +4,7 @@ import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
+import { labOutput } from "../../serverText";
 import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
 
 export interface LocCand {
@@ -82,7 +83,7 @@ export function DataLocation() {
     setNote("");
     trackJob(r.job, t("dev.docker.loc.job", { name: target.name }), (j) => {
       setBusy(false);
-      if (j.status !== "ok") setNote(j.output || t("dev.failed"));
+      if (j.status !== "ok") setNote(labOutput(j.output).trim() || t("dev.failed"));
       setPick("");
       q.reload();
     });
@@ -246,7 +247,7 @@ export function DataLocation() {
               )}
             </div>
           }
-          word="pindah"
+          word={t("ops.bkl.moveWord")}
           verb={t("dev.docker.loc.confirmVerb")}
           onConfirm={move}
           onClose={() => setAsk(null)}
@@ -263,7 +264,7 @@ export function DataLocation() {
               })}
             </p>
           }
-          word="hapus"
+          word={t("ops.del.word")}
           verb={t("dev.docker.loc.bakDelete")}
           onConfirm={forget}
           onClose={() => setAsk(null)}

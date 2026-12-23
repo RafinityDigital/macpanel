@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
+import { labOutput } from "../serverText";
 import { Alert, Chip, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, searchEmpty, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
 import { cfgHint } from "../features/manage/text";
@@ -34,10 +35,12 @@ export default function PhpManage({ version, onClose }: { version: string; onClo
   const [tab, setTab] = useState("ext");
   return (
     <Modal title={t("dev.php.manage", { v: version })} onClose={onClose} wide>
-      <Tabs tabs={tabs()} value={tab} onChange={setTab} label={t("dev.php.sections")} />
-      <TabPanel id={tab}>
-        {tab === "ext" ? <Extensions v={version} /> : tab === "ini" ? <Settings v={version} /> : <Fpm v={version} />}
-      </TabPanel>
+      <div className="php-manage">
+        <Tabs tabs={tabs()} value={tab} onChange={setTab} label={t("dev.php.sections")} />
+        <TabPanel id={tab}>
+          {tab === "ext" ? <Extensions v={version} /> : tab === "ini" ? <Settings v={version} /> : <Fpm v={version} />}
+        </TabPanel>
+      </div>
     </Modal>
   );
 }
@@ -69,7 +72,7 @@ function Extensions({ v }: { v: string }) {
       const r = await post<{ job: number }>(`/api/php/${v}/ext/${e.name}/${a}`, {});
       trackJob(r.job, t(`dev.php.extJob.${a}`, { label: e.label, v }), (j) => {
         setPending((p) => ({ ...p, [e.name]: false }));
-        if (j.status !== "ok") setErr(j.output || t("dev.failed"));
+        if (j.status !== "ok") setErr(labOutput(j.output) || t("dev.failed"));
         q.reload();
       });
     } catch (x) {
@@ -190,7 +193,7 @@ function Settings({ v }: { v: string }) {
       const r = await post<{ job: number }>(`/api/php/${v}/ini`, { values });
       trackJob(r.job, t("dev.php.saveJob", { v }), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("dev.php.saved") } : { tone: "bad", text: j.output || t("dev.failed") });
+        setNote(j.status === "ok" ? { tone: "ok", text: t("dev.php.saved") } : { tone: "bad", text: labOutput(j.output) || t("dev.failed") });
         if (j.status === "ok") setEdit({});
         q.reload();
       });

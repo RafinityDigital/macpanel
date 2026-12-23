@@ -46,8 +46,11 @@ function Shortcuts({ items, q, setQ, label }: { items: { id: string; label: stri
   return <FacetBar label={label} value={value} onChange={(id) => setQ(id === "all" ? "" : id)} facets={[{ id: "all", label: t("list.all"), count: 0 }, ...items.map((i) => ({ ...i, label: t(i.label), count: 0 }))]} counts={false} />;
 }
 
-function Tools({ id, label, hint, q, setQ, shown, total, searching }: { id: string; label: string; hint: string; q: string; setQ: (s: string) => void; shown: number; total: number; searching: boolean }) {
+function Tools({ id, label, hint, q, setQ, list }: { id: string; label: string; hint: string; q: string; setQ: (s: string) => void; list: { rows: unknown[]; total: number; searching: boolean; loading: boolean; error: string } }) {
   const t = useT();
+  const { total, searching } = list;
+  const shown = list.rows.length;
+  const known = shown > 0 || (!list.loading && !list.error); // selama memuat (atau gagal) jumlahnya belum diketahui, jadi jangan sebut "Kosong"
   return (
     <div className="list-tools">
       <div className="field list-search">
@@ -58,7 +61,7 @@ function Tools({ id, label, hint, q, setQ, shown, total, searching }: { id: stri
         </div>
       </div>
       <p className="small muted" role="status" aria-live="polite">
-        {total === 0 ? (searching ? t("ops.noMatch") : t("list.empty")) : shown >= total ? t(searching ? "ops.act.countMatch" : "ops.act.countRec", { n: total }) : t(searching ? "ops.act.showingMatch" : "ops.act.showing", { shown, total })}
+        {!known ? "" : total === 0 ? (searching ? t("ops.noMatch") : t("list.empty")) : shown >= total ? t(searching ? "ops.act.countMatch" : "ops.act.countRec", { n: total }) : t(searching ? "ops.act.showingMatch" : "ops.act.showing", { shown, total })}
       </p>
     </div>
   );
@@ -104,7 +107,7 @@ export default function Activity() {
       {msg && <Alert tone="ok">{msg}</Alert>}
       <Card title={t("ops.act.audit")}>
         <Shortcuts items={AUDIT_SHORTCUTS} q={audit.q} setQ={audit.setQ} label={t("ops.act.auditShortcuts")} />
-        <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} shown={audit.rows.length} total={audit.total} searching={audit.searching} />
+        <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} list={audit} />
         <State loading={audit.loading && audit.rows.length === 0} error={audit.error} stale={audit.rows.length > 0} empty={!audit.loading && audit.rows.length === 0} emptyState={audit.searching ? searchEmpty(t, audit.q, () => audit.setQ("")) : { kind: "start", icon: ScrollText, title: t("empty.audit.t"), desc: t("empty.audit.d") }} onRetry={audit.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack audit-tbl">
@@ -141,7 +144,7 @@ export default function Activity() {
       </Card>
       <Card title={t("ops.act.jobs")} action={admin ? <JobsCleanup onDone={done} /> : undefined}>
         <Shortcuts items={JOB_SHORTCUTS} q={jobs.q} setQ={jobs.setQ} label={t("ops.act.jobShortcuts")} />
-        <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} shown={jobs.rows.length} total={jobs.total} searching={jobs.searching} />
+        <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} list={jobs} />
         <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} stale={jobs.rows.length > 0} empty={!jobs.loading && jobs.rows.length === 0} emptyState={jobs.searching ? searchEmpty(t, jobs.q, () => jobs.setQ("")) : { kind: "start", icon: ListChecks, title: t("empty.jobs.t"), desc: t("empty.jobs.d") }} onRetry={jobs.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack job-table">

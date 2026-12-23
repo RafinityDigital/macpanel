@@ -75,12 +75,16 @@ export function matchServerText(prefix: string, text: string): { key: string; ar
   return null;
 }
 
+/** Galat dari katalog Go (err.*) atau penolakan katalog dan kebijakan Docker dari CLI (policy.*). */
+const matchErr = (text: string) => matchServerText("err.", text) ?? matchServerText("policy.", text);
+
 /** Argumen yang sendiri berupa pesan server (mis. "ditolak kebijakan: {err}") ikut diterjemahkan, paling dalam dua tingkat.
- *  Argumen bernama status adalah status job ("job masih {status}"). */
+ *  Argumen bernama status adalah status job ("job masih {status}"); list = beberapa pesan yang dipisah "; ". */
 function trArgs(args: Record<string, string | number> | undefined, depth: number): Record<string, string | number> {
   const out: Record<string, string | number> = {};
   for (const [k, v] of Object.entries(args ?? {})) {
     if (k === "status" && typeof v === "string" && has(`job.status.${v}`)) out[k] = t(`job.status.${v}`).toLowerCase();
+    else if (k === "list" && typeof v === "string" && depth < 2) out[k] = v.split("; ").map((x) => errMsgAt(x, depth + 1)).join("; ");
     else out[k] = typeof v === "string" && depth < 2 ? errMsgAt(v, depth + 1) : v;
   }
   return out;
@@ -90,7 +94,7 @@ function trArgs(args: Record<string, string | number> | undefined, depth: number
 const LAB = "lab: ";
 
 function errMsgAt(msg: string, depth: number): string {
-  const m = matchServerText("err.", msg) ?? (msg.startsWith(LAB) ? matchServerText("err.", msg.slice(LAB.length)) : null);
+  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null);
   return m && has(m.key) ? t(m.key, trArgs(m.args, depth)) : msg;
 }
 
@@ -102,7 +106,7 @@ export const errMsg = (msg: string) => errMsgAt(msg, 0);
 export function labErrLine(line: string): string | null {
   const raw = line.trim();
   if (!raw.startsWith(LAB)) return null;
-  const m = matchServerText("err.", raw.slice(LAB.length));
+  const m = matchErr(raw.slice(LAB.length));
   return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
 }
 

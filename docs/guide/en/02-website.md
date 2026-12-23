@@ -93,4 +93,4 @@ To test with people outside the private network, the **Public** tab opens a sing
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ## Deploy webhook (GitHub)
-In the Deploy tab, enable the webhook and choose the branch and the deploy steps that are allowed. The panel shows the secret once; save it in the GitHub webhook settings. Every request's signature is verified, and invalid requests are answered with 404. The webhook receiver listens only on loopback; exposing it to the internet (for example through a tunnel) is your decision and is not done automatically.
+In the Deploy tab, enable the webhook and choose the branch and the deploy steps that are allowed. The panel shows the secret once; save it in the GitHub webhook settings. Every request's signature is verified, and invalid requests are answered with 404. The webhook receiver listens only on loopback; exposing it to the internet (for example through a tunnel) is your decision and is not done automatically. A push that arrives while a deploy is running is deployed once afterwards.

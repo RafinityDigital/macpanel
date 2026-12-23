@@ -217,6 +217,7 @@ lab nginx test | reload
 ```
 lab setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 lab setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
+lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dipanggil otomatis saat deploy
 lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa
 lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)

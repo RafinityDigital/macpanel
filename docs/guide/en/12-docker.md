@@ -31,8 +31,8 @@ The **Images** tab: pull images (lowercase name, e.g. `nginx:1.27`), delete imag
 The **Docker data location** card shows which disk holds images, containers, and volumes (the Colima VM data disk) and can move it to **Internal** or to an external disk that is mounted now. The VM boot disk and Colima config stay on the internal disk; Homebrew programs and native databases are never moved.
 
 - Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
-- **Move** (type `pindah`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
-- The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `hapus`) once Docker works. While a backup exists, the next move is refused.
+- **Move** (type `move`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
+- The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `delete`) once Docker works. While a backup exists, the next move is refused.
 - Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
 - From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
 

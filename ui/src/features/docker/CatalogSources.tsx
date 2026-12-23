@@ -3,6 +3,7 @@ import { GitBranch, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
+import { errMsg } from "../../serverText";
 import { validSourceUrl, type CatalogSource } from "./appModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -50,7 +51,7 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
                   <strong>{s.id}</strong>
                   <span className="small muted mono">{s.url}</span>
                   <span className="small muted">{t("dev.docker.src.apps", { n: s.apps.length })}{s.rejected.length > 0 && ` · ${t("dev.docker.src.rejected", { n: s.rejected.length })}`}</span>
-                  {s.rejected.map((r) => <span key={r.file} className="small muted">{r.file}: {r.why}</span>)}
+                  {s.rejected.map((r) => <span key={r.file} className="small muted">{r.file}: {errMsg(r.why)}</span>)}
                 </span>
                 <span className="row">
                   <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => void run(`sync-${s.id}`, () => post(`/api/docker/catalog/sources/${s.id}/sync`, {}), t("dev.docker.src.synced"))}>

@@ -1,4 +1,5 @@
 import { t, currentTld } from "../../i18n";
+import { errMsg } from "../../serverText";
 
 // Logika murni untuk pengaturan notifikasi ponsel (ntfy). Aturan topik dan server sama dengan server.
 
@@ -43,5 +44,5 @@ export function lastText(l: NotifyCfg["last"] | undefined, nowSec: number): stri
   if (!l || !l.at) return t("settings.notify.never");
   const ago = Math.max(0, nowSec - l.at);
   const when = ago < 60 ? t("fmt.ago", { span: t("fmt.sec", { n: Math.floor(ago) }) }) : ago < 3600 ? t("fmt.ago", { span: t("fmt.min", { n: Math.floor(ago / 60) }) }) : t("fmt.ago", { span: t("fmt.hour", { n: Math.floor(ago / 3600) }) });
-  return l.ok ? t("settings.notify.lastOk", { when }) : t("settings.notify.lastFail", { when, reason: l.error || t("settings.notify.unknown") });
+  return l.ok ? t("settings.notify.lastOk", { when }) : t("settings.notify.lastFail", { when, reason: l.error ? errMsg(l.error) : t("settings.notify.unknown") });
 }
