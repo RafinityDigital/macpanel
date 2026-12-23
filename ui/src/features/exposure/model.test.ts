@@ -97,7 +97,7 @@ describe("summary", () => {
     expect(s).not.toContain("Tidak ada layanan");
   });
   it("menghitung yang perlu perhatian", () => expect(say(view({ items: [it_({}), it_({ key: "y:2" })] }))).toBe("2 layanan terbuka tanpa tanda wajar."));
-  it("aturan yang tidak berlaku disebut lebih dulu", () => expect(say(view({ items: [it_({ port: 9 }), it_({ key: "y:2" })] }), fw([9], { active: [] }))).toContain("1 aturan blokir tidak berlaku"));
+  it("aturan yang tidak berlaku disebut lebih dulu, tanpa menutupi layanan lain yang terbuka", () => expect(say(view({ items: [it_({ port: 9 }), it_({ key: "y:2" })] }), fw([9], { active: [] }))).toBe("1 layanan terbuka karena aturan blokirnya tidak berlaku. 1 layanan terbuka tanpa tanda wajar."));
   it("aman: hanya bila benar-benar tidak ada", () => expect(say(view({ items: [it_({ status: "allowed" })] }))).toBe("Tidak ada layanan tak terduga yang terbuka."));
 });
 

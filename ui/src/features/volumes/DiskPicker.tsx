@@ -11,10 +11,13 @@ import { pickable, type DiskSel } from "./volscan";
  */
 export default function DiskPicker({
   vols,
+  failed = false,
   sel,
   onSel,
 }: {
   vols: Volume[];
+  /** Kapasitas disk gagal dibaca: pilihannya tetap ada, angkanya dikatakan tidak terbaca. */
+  failed?: boolean;
   sel: DiskSel;
   onSel: (s: DiskSel) => void;
 }) {
@@ -25,19 +28,15 @@ export default function DiskPicker({
     {
       id: "all",
       label: t("vol.pick.all"),
-      sub: t("vol.pick.allSub", { n: p.length }),
+      sub: failed && p.length === 0 ? t("vol.pick.unread") : t("vol.pick.allSub", { n: p.length }),
       ext: false,
     },
-    ...(internal
-      ? [
-          {
-            id: "internal" as DiskSel,
-            label: t("vol.pick.internal"),
-            sub: t("vol.pick.free", { v: fmtBytes(internal.free) }),
-            ext: false,
-          },
-        ]
-      : []),
+    {
+      id: "internal",
+      label: t("vol.pick.internal"),
+      sub: internal ? t("vol.pick.free", { v: fmtBytes(internal.free) }) : t("vol.pick.unread"),
+      ext: false,
+    },
     ...p
       .filter((v) => v.kind === "external")
       .map((v) => ({

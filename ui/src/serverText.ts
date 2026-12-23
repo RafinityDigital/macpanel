@@ -163,6 +163,15 @@ export function summaryLine(line: string): SumLine | null {
   return lab === null ? null : { kind: "fail", label: t("job.sum.fail"), text: lab, raw };
 }
 
+/** Alasan satu baris job gagal (dari daftar job) dalam bahasa UI: penolakan lab, baris GAGAL, atau butir masalah; selain itu apa adanya. */
+export function failReason(raw: string): string {
+  const s = summaryLine(raw);
+  if (s) return s.text;
+  const m = matchServerText("jobsum.", raw);
+  if (m && has(m.key)) return t(m.key, m.args);
+  return raw.startsWith(LAB) ? raw.slice(LAB.length) : raw;
+}
+
 export interface AppText { id: string; desc: string; notes?: string }
 /** Aplikasi katalog bawaan: deskripsi dan catatan lewat id; aplikasi dari sumber katalog lain memakai teks aslinya. */
 export const appDesc = (a: AppText) => (has(`docker.app.${a.id}.d`) ? t(`docker.app.${a.id}.d`) : a.desc);

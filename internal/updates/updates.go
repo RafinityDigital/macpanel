@@ -34,6 +34,14 @@ type UpdateRow struct {
 	BlockedBy        []string `json:"blocked_by,omitempty"`
 	// Skip: alasan pustaka dilewati dari "perbarui semua" (major, pinned, blocked).
 	Skip string `json:"skip,omitempty"`
+	// BlockedLibs + BlockedBy: upgrade baris ini ikut menaikkan pustaka yang ditahan pin, jadi tidak ditawarkan. Needs: paket yang
+	// harus diperbarui dulu.
+	BlockedLibs []string `json:"blocked_libs,omitempty"`
+	Needs       []string `json:"needs,omitempty"`
+	// Auto: akan dipasang pembaruan otomatis; AutoReason + AutoNames: alasannya bila tidak.
+	Auto       bool     `json:"auto"`
+	AutoReason string   `json:"auto_reason,omitempty"`
+	AutoNames  []string `json:"auto_names,omitempty"`
 	// Homepage: tautan catatan rilis (hanya http/https). ActionPage: halaman panel untuk versi mayor (runtime, database, aplikasi).
 	Homepage   string `json:"homepage,omitempty"`
 	ActionPage string `json:"action_page,omitempty"`
@@ -56,7 +64,7 @@ var (
 	verRE      = regexp.MustCompile(`^[A-Za-z0-9._+~-]{1,40}$`)
 	// homeRE: hanya http(s) dengan host dan path sederhana; UI menampilkannya sebagai tautan, jadi skema lain (javascript:) dibuang.
 	homeRE  = regexp.MustCompile(`^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()*,;=?#-]{0,200})?$`)
-	skipOK  = map[string]bool{"": true, "major": true, "pinned": true, "blocked": true}
+	skipOK  = map[string]bool{"": true, "major": true, "pinned": true, "blocked": true, "needs": true}
 	pageOK  = map[string]bool{"": true, "runtime": true, "database": true, "aplikasi": true}
 	maxList = 20
 )
@@ -92,6 +100,8 @@ func ParseCheck(out string) (Check, error) {
 			r.Note = ""
 		}
 		r.UsedBy, r.PinnedDependents, r.WithPinned, r.BlockedBy = names(r.UsedBy), names(r.PinnedDependents), names(r.WithPinned), names(r.BlockedBy)
+		r.BlockedLibs, r.Needs = names(r.BlockedLibs), names(r.Needs)
+		r.Auto, r.AutoReason, r.AutoNames = autoVerdict(r)
 		if !skipOK[r.Skip] {
 			r.Skip = "blocked"
 		}
@@ -200,6 +210,8 @@ func majorAllowed(t string) bool {
 	return strings.HasPrefix(t, "npm:") || (formulaRE.MatchString(t) && !strings.Contains(t, ":"))
 }
 
+type applyGuard struct{ mu sync.Mutex }
+
 func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		Target, Confirm string
@@ -207,6 +219,9 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		// AllowMajor: aplikasi npm (CLI mencadangkan data dan rollback), alat CLI Homebrew, atau pustaka yang
 		// dilewati karena versi mayor (CLI menolak jenis lain).
 		AllowMajor bool `json:"allow_major"`
+		// NoBackup: persetujuan tegas untuk berjalan tanpa backup saat disk backup tidak terpasang. lab tetap menolak bila
+		// rencananya menyentuh database.
+		NoBackup bool `json:"no_backup"`
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -220,6 +235,10 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		core.WriteError(w, 400, "upgrade versi mayor hanya untuk aplikasi npm, alat CLI, dan pustaka yang dilewati karena versi mayor")
 		return
 	}
+	if in.NoBackup && (strings.HasPrefix(t, "npm:") || strings.HasPrefix(t, "mise:") || strings.HasPrefix(t, "newver:mise:")) {
+		core.WriteError(w, 400, "persetujuan tanpa backup hanya untuk paket Homebrew")
+		return
+	}
 	if in.Confirm != t {
 		core.WriteError(w, 400, "ketik ulang nama target untuk konfirmasi")
 		return
@@ -228,14 +247,27 @@ func UpdatesApply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	args := []string{"update", "apply", t}
+	if in.NoBackup {
+		args = append(args, "--no-backup")
+	}
 	if in.AllowPinned {
 		args = append(args, "--allow-pinned")
 	}
 	if in.AllowMajor {
 		args = append(args, "--allow-major")
 	}
+	// Dua klik (atau dua tab) tidak boleh mengantrekan target yang sama: cek dan pendaftaran job di bawah satu kunci.
+	g := core.Local[applyGuard](a, "updates-apply")
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, j := range a.Store.ActiveJobs() {
+		if j.Action == "update_apply "+t {
+			core.WriteError(w, 409, "pembaruan "+t+" sudah antre atau sedang berjalan")
+			return
+		}
+	}
 	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "update_apply", t, args, ""))
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_apply", t, args, "", func() { ForgetCheck(a) }))
 }
 
 // PlanRow: satu paket dalam rencana.
@@ -251,6 +283,16 @@ type SkipRow struct {
 	Reason    string   `json:"reason"`
 	BlockedBy []string `json:"blocked_by"`
 	UsedBy    []string `json:"used_by"`
+	// BlockedLibs: pustaka tertahan yang ikut naik; Needs: paket yang harus diperbarui dulu.
+	BlockedLibs []string `json:"blocked_libs,omitempty"`
+	Needs       []string `json:"needs,omitempty"`
+}
+
+// PlanBackup: bisakah backup dibuat sebelum pembaruan ini. Loc = nama disk backup ("" = disk internal).
+type PlanBackup struct {
+	OK   bool   `json:"ok"`
+	Loc  string `json:"loc"`
+	Last int64  `json:"last"`
 }
 
 // Plan: hasil `lab update plan <target> --json`, sudah disaring.
@@ -262,6 +304,9 @@ type Plan struct {
 	Restart    []string  `json:"restart"`
 	Skipped    []SkipRow `json:"skipped"`
 	Notes      []string  `json:"notes"`
+	// Databases: database yang disentuh rencana (tanpa backup ditolak). Backup nil = alur ini tidak memakai backup penuh.
+	Databases []string    `json:"databases"`
+	Backup    *PlanBackup `json:"backup,omitempty"`
 }
 
 var noteRE = regexp.MustCompile(`^[a-z-]{1,24}(:[a-z0-9@._+,-]{1,200})?$`)
@@ -282,7 +327,10 @@ func ParsePlan(out string) (Plan, error) {
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
 		return Plan{}, err
 	}
-	p := Plan{Target: raw.Target, Requested: planRows(raw.Requested), Dependents: planRows(raw.Dependents), Pinned: planRows(raw.Pinned), Restart: []string{}, Skipped: []SkipRow{}, Notes: []string{}}
+	p := Plan{Target: raw.Target, Requested: planRows(raw.Requested), Dependents: planRows(raw.Dependents), Pinned: planRows(raw.Pinned), Restart: []string{}, Skipped: []SkipRow{}, Notes: []string{}, Databases: append([]string{}, names(raw.Databases)...)}
+	if raw.Backup != nil {
+		p.Backup = &PlanBackup{OK: raw.Backup.OK, Loc: store.Clean(raw.Backup.Loc, 80), Last: raw.Backup.Last}
+	}
 	for _, n := range raw.Restart {
 		if formulaRE.MatchString(n) {
 			p.Restart = append(p.Restart, n)
@@ -290,7 +338,7 @@ func ParsePlan(out string) (Plan, error) {
 	}
 	for _, s := range raw.Skipped {
 		if formulaRE.MatchString(s.Name) && skipOK[s.Reason] && s.Reason != "" {
-			p.Skipped = append(p.Skipped, SkipRow{Name: s.Name, Reason: s.Reason, BlockedBy: append([]string{}, names(s.BlockedBy)...), UsedBy: append([]string{}, names(s.UsedBy)...)})
+			p.Skipped = append(p.Skipped, SkipRow{Name: s.Name, Reason: s.Reason, BlockedBy: append([]string{}, names(s.BlockedBy)...), UsedBy: append([]string{}, names(s.UsedBy)...), BlockedLibs: names(s.BlockedLibs), Needs: names(s.Needs)})
 		}
 	}
 	for _, n := range raw.Notes {
@@ -445,5 +493,5 @@ func UpdatesPin(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		args = append(args, "--off")
 	}
 	ForgetCheck(a)
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "update_pin", in.Name, args, ""))
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "update_pin", in.Name, args, "", func() { ForgetCheck(a) }))
 }

@@ -112,13 +112,16 @@ export default function CleanSection({ an }: { an: Analysis }) {
 
   const filled = g.safe.filter((r) => r.bytes > 0).sort((x, y) => y.bytes - x.bytes);
   const empty = g.safe.filter((r) => r.bytes === 0);
-  const total = tierBytes(scan, "safe", wl);
+  // Yang aplikasinya sedang berjalan tidak bisa dipilih, jadi tidak ikut dijanjikan.
+  const waiting = g.safe.filter((r) => isBusy(r) && !wl.has(r.id)).reduce((a, r) => a + r.bytes, 0);
+  const total = Math.max(0, tierBytes(scan, "safe", wl) - waiting);
   return (
     <>
       <Card title={t("system.cl.can")} icon={Eraser}>
         <State loading={false} error={q.error} stale onRetry={q.reload}>
           <div className="stack">
-            <p className="px-line">{total > 0 ? t("system.cl.canLine", { size: fmtBytes(total) }) : t("system.cl.allEmpty")}</p>
+            <p className="px-line">{total > 0 ? t("system.cl.canLine", { size: fmtBytes(total) }) : t(waiting > 0 ? "system.cl.allBusy" : "system.cl.allEmpty")}</p>
+            {waiting > 0 && <p className="small">{t("system.cl.waiting", { size: fmtBytes(waiting) })}</p>}
             <p className="small muted">{t("system.cl.analyzed", { age: scanAge(scan.at, now) })} {t("system.cl.safeHint")}</p>
             {isStale(scan.at, now) && <Alert tone="warn">{t("system.cl.stale")}</Alert>}
             {wlBad && <Alert tone="bad">{t("system.cl.wlError")}</Alert>}

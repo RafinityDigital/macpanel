@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PackageX } from "lucide-react";
 import { useT } from "../../i18n";
 import { Alert, Card } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
+import { useLanding } from "../ui/useLanding";
 import { applyCommand, LEVELS, planCommand, type LevelId } from "./model";
 
 /** Kartu terakhir di Pengaturan. Satu pilihan dibuka sekaligus; `focus` = datang dari tautan #/pengaturan/uninstall. */
@@ -10,24 +11,7 @@ export default function UninstallCard({ focus }: { focus: boolean }) {
   const t = useT();
   const [id, setId] = useState<LevelId>(1);
   const l = LEVELS.find((x) => x.id === id)!;
-  useEffect(() => {
-    if (!focus) return;
-    const go = () => document.getElementById("uninstall")?.scrollIntoView?.({ block: "start" });
-    go();
-    // Kartu di atasnya masih memuat dan mendorong kartu ini turun: ikuti sebentar, dan berhenti begitu pengguna menggulir sendiri.
-    if (typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(go);
-    ro.observe(document.body);
-    const stop = () => ro.disconnect();
-    const timer = window.setTimeout(stop, 2000);
-    const evs = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
-    evs.forEach((e) => addEventListener(e, stop, { once: true, passive: true }));
-    return () => {
-      stop();
-      window.clearTimeout(timer);
-      evs.forEach((e) => removeEventListener(e, stop));
-    };
-  }, [focus]);
+  useLanding("uninstall", focus);
   return (
     <div id="uninstall" className="swap-anchor">
       <Card title={t("system.un.title")} icon={PackageX}>

@@ -4028,6 +4028,40 @@
         "x-token": true
       }
     },
+    "/api/updates/auto": {
+      "get": {
+        "operationId": "get_api_updates_auto",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      },
+      "post": {
+        "operationId": "post_api_updates_auto",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/updates/auto/ack": {
+      "post": {
+        "operationId": "post_api_updates_auto_ack",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/updates/inventory": {
       "get": {
         "operationId": "get_api_updates_inventory",

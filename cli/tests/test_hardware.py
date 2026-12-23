@@ -106,7 +106,11 @@ def test_netdata_temps_collects_and_survives_failures():
 
 def test_snapshot_prefers_macmon_and_adds_missing_sensors_from_netdata():
     s = hw.hw_snapshot(
-        macmon=lambda: (hw.parse_macmon(line(MACMON)), None), netdata=lambda: {"cpu": 99.0, "ssd": 48.1, "ambient": 39.0}, therm={"speed_limit": 100, "throttled": False}, now=lambda: 1700000000
+        smart=lambda: None,
+        macmon=lambda: (hw.parse_macmon(line(MACMON)), None),
+        netdata=lambda: {"cpu": 99.0, "ssd": 48.1, "ambient": 39.0},
+        therm={"speed_limit": 100, "throttled": False},
+        now=lambda: 1700000000,
     )
     assert s["source"] == "macmon" and s["errors"] == []
     assert s["temps"]["cpu"] == 42.7  # bukan 99 dari Netdata: skala sensor berbeda tidak dicampur
@@ -115,7 +119,7 @@ def test_snapshot_prefers_macmon_and_adds_missing_sensors_from_netdata():
 
 
 def test_snapshot_falls_back_to_netdata_and_says_so():
-    s = hw.hw_snapshot(macmon=lambda: (None, "macmon tidak terpasang"), netdata=lambda: {"cpu": 55.0}, therm=None)
+    s = hw.hw_snapshot(smart=lambda: None, macmon=lambda: (None, "macmon tidak terpasang"), netdata=lambda: {"cpu": 55.0}, therm=None)
     assert s["source"] == "netdata" and s["temps"] == {"cpu": 55.0}
     assert s["fan"] is None and s["power"] is None  # daya Netdata terbukti salah: tidak dipakai
     assert any("macmon tidak terpasang" in e for e in s["errors"])
@@ -123,7 +127,7 @@ def test_snapshot_falls_back_to_netdata_and_says_so():
 
 
 def test_snapshot_with_no_source_reports_none_honestly():
-    s = hw.hw_snapshot(macmon=lambda: (None, "macmon gagal"), netdata=lambda: {}, therm=None)
+    s = hw.hw_snapshot(smart=lambda: None, macmon=lambda: (None, "macmon gagal"), netdata=lambda: {}, therm=None)
     assert s["source"] == "none" and s["temps"] == {}
     assert any("brew install macmon" in e for e in s["errors"])
 
@@ -174,3 +178,25 @@ def test_parse_macmon_without_load_or_disk_fields_reports_none_not_zero():
     assert r["io"] is None
     r = hw.parse_macmon(line(dict(base, disk_read=0, disk_write=True)))
     assert r["io"] == {"read": 0, "write": None}
+
+
+def test_ssd_temperature_comes_from_smart_and_wins_over_netdata():
+    assert hw.parse_smart_temp('{"temperature": {"current": 52}}') == 52
+    assert hw.parse_smart_temp('{"temperature": {"current": 0}}') is None
+    assert hw.parse_smart_temp("{}") is None and hw.parse_smart_temp("bukan json") is None and hw.parse_smart_temp("[]") is None
+    ok = {"speed_limit": 100, "throttled": False}
+    s = hw.hw_snapshot(macmon=lambda: (hw.parse_macmon(line(MACMON)), None), netdata=lambda: {}, smart=lambda: 52, therm=ok)
+    assert s["temps"]["ssd"] == 52 and s["source"] == "macmon" and s["errors"] == []
+    s = hw.hw_snapshot(macmon=lambda: (hw.parse_macmon(line(MACMON)), None), netdata=lambda: {"ssd": 48.1}, smart=lambda: 52, therm=ok)
+    assert s["temps"]["ssd"] == 52
+
+
+def test_smart_temp_survives_missing_tool_and_timeout(monkeypatch):
+    monkeypatch.setattr(hw.shutil, "which", lambda *a, **k: None)
+    assert hw.smart_temp() is None
+    monkeypatch.setattr(hw.shutil, "which", lambda *a, **k: "/x/smartctl")
+
+    def slow(*a, **k):
+        raise hw.subprocess.TimeoutExpired("smartctl", 8)
+
+    assert hw.smart_temp(run=slow) is None

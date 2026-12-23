@@ -23,7 +23,14 @@ export interface U {
   with_pinned?: string[];
   blocked_by?: string[];
   /** Alasan pustaka dilewati dari "perbarui semua". */
-  skip?: "major" | "pinned" | "blocked";
+  skip?: "major" | "pinned" | "blocked" | "needs";
+  /** Upgrade ini ikut menaikkan pustaka yang ditahan pin (blocked_by), jadi tidak ditawarkan; needs = paket yang harus diperbarui dulu. */
+  blocked_libs?: string[];
+  needs?: string[];
+  /** Penilaian pembaruan otomatis. */
+  auto?: boolean;
+  auto_reason?: string;
+  auto_names?: string[];
   /** Tautan catatan rilis (http/https). */
   homepage?: string;
   /** Halaman panel untuk versi mayor runtime/database/layanan (id rute). */
@@ -84,7 +91,7 @@ export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: 
   return { tab: "lib", q: bulkLibs(items).ok.includes(u) ? u.name : "" };
 }
 
-export type SkipReason = "major" | "pinned" | "blocked";
+export type SkipReason = "major" | "pinned" | "blocked" | "needs";
 /** Pustaka mayor yang juga dipakai formula ter-pin tanpa versi pengganti tampil sebagai "blocked" (alasan yang menahannya). */
 export const skipReason = (u: U): SkipReason => (u.blocked_by?.length ? "blocked" : (u.skip ?? (u.major ? "major" : u.pinned ? "pinned" : "blocked")));
 

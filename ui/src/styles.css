@@ -664,7 +664,7 @@ textarea.mono { width: 100%; }
 .plan-list { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); overflow-wrap: anywhere; }
 .plan-list li { min-width: 0; }
 .uprow .row-link, .list-row .row-link { display: inline-flex; align-items: center; gap: 4px; }
-@media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr) auto; } .up-act { grid-column: 1 / -1; } .up-act .btn { width: 100%; } .up-act:empty { display: none; } }
+@media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr); } .up-ver { max-width: none; } .up-act { grid-column: 1 / -1; } .up-act .btn { width: 100%; } .up-act:empty { display: none; } }
 /* Lebar tengah: versi pindah ke bawah nama, supaya nama dan tautannya tidak terjepit di antara versi dan tombol. */
 @media (min-width: 641px) and (max-width: 1000px) { .uprow { grid-template-columns: minmax(0, 1fr) fit-content(260px); row-gap: var(--s1); } .up-ver { grid-area: 2 / 1; max-width: none; } .up-act { grid-area: 1 / 2 / span 2; } .up-act .btn { min-width: 44px; } }
 
@@ -728,6 +728,14 @@ textarea.mono { width: 100%; }
 .tray-all { align-self: flex-end; padding: var(--s1) var(--s2); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-s); }
 /* Riwayat proses */
 .job-name { display: block; font-weight: 600; }
+.proc-why, .job-why { overflow-wrap: anywhere; color: var(--muted); }
+.proc-reason { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.proc-why .link { color: var(--primary); text-decoration: underline; white-space: nowrap; }
+.au-facts dd, .au-run dd { margin: 0; overflow-wrap: anywhere; }
+.au-run { margin-top: var(--s3); }
+.au-edit { min-height: 24px; }
+.au-path { overflow-wrap: anywhere; }
+@media (pointer: coarse) { .au-edit { min-height: 44px; min-width: 44px; } }
 .job-raw { display: block; font-weight: 400; margin-top: var(--s1); overflow-wrap: anywhere; }
 .job-out { margin: 0; max-height: 50vh; overflow: auto; background: var(--bg); padding: var(--s3); border-radius: var(--r-s); font: var(--t-xs)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .job-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
@@ -781,7 +789,7 @@ textarea.mono { width: 100%; }
 .proc-live { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proc-row .chip { flex: none; }
 .proc-foot { margin: 0; }
-@media (max-width: 760px) { .proc-pop { position: fixed; left: 12px; right: 12px; top: 60px; width: auto; } }
+@media (max-width: 860px) { .proc-pop { position: fixed; left: 12px; right: 12px; top: 60px; width: auto; } }
 
 /* Dialog log: jarak antara kotak log dan tombol */
 .log-actions { margin-top: var(--s3); }

@@ -104,6 +104,7 @@ export type GetPath =
   | `/api/tasks/${string}/${string}/logs`
   | "/api/tun"
   | "/api/updates"
+  | "/api/updates/auto"
   | "/api/updates/inventory"
   | "/api/updates/plan"
   | "/api/users"
@@ -256,6 +257,8 @@ export type PostPath =
   | `/api/tasks/${string}/${string}/restart`
   | `/api/tun/${string}`
   | "/api/updates/apply"
+  | "/api/updates/auto"
+  | "/api/updates/auto/ack"
   | "/api/updates/pin"
   | "/api/warp/apps"
   | "/api/warp/connect"

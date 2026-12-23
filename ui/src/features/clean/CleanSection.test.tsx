@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { setLang } from "../../i18n";
 
 const row = (id: string, tier: string, bytes: number, extra: object = {}) => ({ id, label: id, tier, bytes, complete: true, why: "w", cost: "", paths: [], ...extra });
 let scan: unknown;
@@ -58,6 +59,14 @@ describe("CleanSection: daftar perlindungan", () => {
     scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 140, careful_bytes: 0, rows: [row("go-build", "safe", 100), row("npm-cache", "safe", 40)] };
   });
   afterEach(cleanup);
+
+  it("yang aplikasinya sedang berjalan tidak dijanjikan bisa dibersihkan sekarang", async () => {
+    setLang("id");
+    scan = { ...(scan as object), rows: [row("go-build", "safe", 3e9, { busy: ["go"] }), row("npm-cache", "safe", 4e6)] };
+    render(<CleanSection />);
+    expect(await screen.findByText(/^4 MB aman dibersihkan sekarang/)).toBeTruthy();
+    expect(screen.getByText(/^3 GB lagi menunggu aplikasinya ditutup/)).toBeTruthy();
+  });
 
   it("entri terlindungi: kotak dikunci, tidak ikut Pilih semua, total tidak memuatnya, status berupa teks", async () => {
     wl = { ids: ["go-build"] };

@@ -41,7 +41,7 @@ export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: s
         <code className="mono">{w.proxy_url}</code>
         <button type="button" className="btn btn-sm" onClick={() => void copy()}>
           {copied === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-          {t(copied === "ok" ? "fw.copied" : "fw.copy")}
+          {t(copied === "ok" ? "cmd.copied" : "cmd.copy")}
         </button>
         {copied === "fail" && <span className="small" role="alert">{t("system.clipFail")}</span>}
       </div>

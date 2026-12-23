@@ -25,6 +25,7 @@ export default function BlockedPortsCard({ q }: Props) {
   const [uninst, setUninst] = useState(false);
   const ready = !!fw && helperReady(fw);
   const pfOff = ready && fw.helper.pf_enabled === false;
+  const broken = pfOff || (ready && fw.ports.some((r) => ruleState(r.port, fw.helper.reachable, fw.helper.active) === "down"));
 
   /** Satu jalur untuk semua perubahan: kirim, baca ulang status, lalu laporkan. true = berhasil. */
   const run = async (path: Parameters<typeof post>[0], body: object, okText: string) => {
@@ -51,8 +52,12 @@ export default function BlockedPortsCard({ q }: Props) {
           <div className="stack">
             {!ready && <Setup fw={fw} busy={busy} onInstall={(password) => void run("/api/firewall/install", { password }, t("fw.installed"))} />}
             {fw.rustdesk_legacy && <Alert tone="warn">{t("fw.legacy")}</Alert>}
-            {pfOff && <Alert tone="bad">{t("fw.pfoff")}</Alert>}
-            {ready && !pfOff && fw.ports.some((r) => ruleState(r.port, fw.helper.reachable, fw.helper.active) === "down") && <Alert tone="bad">{t("fw.down")}</Alert>}
+            {broken && (
+              <div className="stack">
+                <Alert tone="bad">{t(pfOff ? "fw.pfoff" : "fw.down")}</Alert>
+                <CommandRow cmd={fw.install_cmd} />
+              </div>
+            )}
             {fw.ports.length === 0 ? (
               <EmptyState kind="start" compact icon={ShieldBan} title={t("empty.fw.t")} desc={ready ? t("empty.fw.d") : undefined} />
             ) : (

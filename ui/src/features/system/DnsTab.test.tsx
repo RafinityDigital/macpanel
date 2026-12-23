@@ -26,10 +26,10 @@ describe("tab DNS", () => {
 
   it("semua beres: jawaban dulu, dua jalur dengan alamatnya, satu baris untuk situs, tanpa perintah", async () => {
     await show();
-    expect(line()).toBe("Alamat situs .lab dikenali di Mac ini dan di perangkat tailnet.");
+    expect(line()).toBe("Alamat situs .lab dikenali di Mac ini dan di perangkat Tailscale.");
     expect(row("Di Mac ini").getByText("127.0.0.1")).toBeTruthy();
     expect(row("Di Mac ini").getByText(/resolver lokal di Mac ini, port 5354.*tanpa internet/)).toBeTruthy();
-    expect(row("Di perangkat tailnet").getByText(ME)).toBeTruthy();
+    expect(row("Di perangkat Tailscale").getByText(ME)).toBeTruthy();
     expect(screen.getByText("10 situs diperiksa, semuanya mengarah ke Mac ini.")).toBeTruthy();
     expect(screen.queryAllByRole("button")).toEqual([]);
     // isi berkas mentah hanya di dalam rincian yang tertutup
@@ -42,20 +42,20 @@ describe("tab DNS", () => {
     expect(line()).toBe("Mac ini tidak bisa membuka situs .lab.");
     expect(row("Di Mac ini").getByText("Resolver lokal di 127.0.0.1 port 5354 tidak menjawab.")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Perbaiki di Mac ini" })).getByText("launchctl kickstart -k x")).toBeTruthy();
-    expect(screen.queryByRole("region", { name: "Perbaiki untuk perangkat tailnet" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Perbaiki untuk perangkat Tailscale" })).toBeNull();
   });
 
   it("tanpa Tailscale dan tanpa resolver lokal bukan kerusakan", async () => {
     await show({ tld: "test", tailscale_ip: null, mac: { ...MAC, server: null, port: null }, tailnet: { ...NET, state: "off", ip: null, server: null, port: null, cause: "absent", route: "unknown" }, resolver: null, config: [] });
     expect(line()).toBe("Alamat situs .test dikenali di Mac ini.");
-    expect(row("Di perangkat tailnet").getByText("Tidak terpasang")).toBeTruthy();
+    expect(row("Di perangkat Tailscale").getByText("Tidak terpasang")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\.lab|5354|tanpa internet/);
   });
 
   it("split DNS belum diisi: gagal walau dnsmasq menjawab, dengan nilai yang harus diisi", async () => {
     await show({ tailnet: { ...NET, state: "down", cause: "noroute", route: "none", steps: [{ code: "route", ip: ME, zone: "lab" }] } });
-    expect(line()).toBe("Perangkat tailnet tidak bisa membuka situs .lab.");
-    expect(row("Di perangkat tailnet").getByText("Belum diarahkan")).toBeTruthy();
+    expect(line()).toBe("Perangkat Tailscale tidak bisa membuka situs .lab.");
+    expect(row("Di perangkat Tailscale").getByText("Belum diarahkan")).toBeTruthy();
     expect(screen.getByText(new RegExp(`domain lab, nameserver ${ME}`))).toBeTruthy();
     expect(screen.getByRole("link", { name: /konsol|DNS Tailscale/ }).getAttribute("href")).toMatch(/^https:\/\/login\.tailscale\.com\//);
   });

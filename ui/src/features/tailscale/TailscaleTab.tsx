@@ -2,7 +2,8 @@ import { useState } from "react";
 import { MonitorSmartphone, SquareTerminal, Waypoints } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
-import { Alert, Card, State, useLoad } from "../../ui";
+import { errMsg } from "../../serverText";
+import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import { actionsFor, osName, phase, shortName, sortDevices, type Action, type Phase, type TsDevice, type TsInfo } from "./model";
@@ -10,6 +11,7 @@ import { actionsFor, osName, phase, shortName, sortDevices, type Action, type Ph
 // Ikon: Waypoints = jalur tailnet, MonitorSmartphone = perangkat, SquareTerminal = perintah untuk dijalankan sendiri.
 
 export default function TailscaleTab() {
+  const t = useT();
   const q = useLoad(() => get<TsInfo>("/api/tailscale"));
   const d = q.data;
   const p = d ? phase(d) : null;
@@ -21,6 +23,11 @@ export default function TailscaleTab() {
         </State>
       </Card>
       {d && p === "running" && <Devices d={d} />}
+      {d && p && p !== "running" && p !== "missing" && (
+        <Card title={t("system.ts.dev.title")} icon={MonitorSmartphone}>
+          <EmptyState kind="off" compact icon={MonitorSmartphone} title={t("empty.tsdev.t")} desc={t("empty.tsdev.d")} />
+        </Card>
+      )}
       {/* Tanpa data tidak ada perintah: "jalankan Tailscale" untuk layanan yang mungkin sedang berjalan hanya menyesatkan. */}
       {p && <Manage p={p} />}
     </div>
@@ -35,6 +42,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
     <div className="stack">
       <p className="px-line" role="status">{offline ? t("system.ts.st.offline") : t(`system.ts.st.${p}`, { name: shortName(n?.name) || "Mac mini" })}</p>
       <p>{offline ? t("system.ts.next.offline") : t(`system.ts.next.${p}`)}</p>
+      {p === "unknown" && d.error && <Alert tone="warn">{errMsg(d.error)}</Alert>}
       {n && n.health.length > 0 && <Alert tone="warn">{t("system.ts.health", { list: n.health.join("; ") })}</Alert>}
       {/* Hanya saat sudah tersambung: selain itu ada satu hal yang harus dibereskan lebih dulu, dan dua saran sekaligus membingungkan. */}
       {p === "running" && !offline && !d.daemon_plist && (
@@ -52,7 +60,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
           <ul className="list">
             {n.name && <li className="list-row"><span>{t("system.ts.name")}</span><span className="mono wrap-any">{n.name}</span></li>}
             {n.version && <li className="list-row"><span>{t("apps.col.version")}</span><span className="mono wrap-any">{n.version}</span></li>}
-            {d.daemon_plist && <li className="list-row"><span>{t("system.ts.boot")}</span><span>{t("system.ts.yes")}</span></li>}
+            <li className="list-row"><span>{t("system.ts.boot")}</span><span>{t(d.daemon_plist ? "system.ts.yes" : "system.ts.no")}</span></li>
           </ul>
         </details>
       )}

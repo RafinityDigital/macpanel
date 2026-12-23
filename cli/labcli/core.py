@@ -154,4 +154,5 @@ def sh(cmd, check=False, **kw):
 
 def stream(cmd, cwd=None, env=None, stdin=None):
     """Jalankan perintah dengan keluaran langsung ke terminal; mengembalikan kode keluar."""
+    sys.stdout.flush()  # di job panel stdout berupa pipa: tanpa ini teks kita muncul SESUDAH keluaran perintahnya
     return subprocess.run(cmd, env=env or ENV, cwd=cwd, stdin=stdin).returncode

@@ -10,6 +10,8 @@ import { clock, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from ".
 interface Props {
   w: WarpStatus;
   tun: TunStatus | null;
+  /** Keadaan Semua aplikasi gagal dibaca: pilihannya terkunci, dan sebabnya harus tertulis. */
+  failed?: boolean;
   v: ProxyView;
   name: string;
   sel: Cover;
@@ -41,6 +43,7 @@ export default function Coverage(p: Props) {
           </label>
         ))}
       </div>
+      {p.failed && <p className="small">{t("proxy.cover.unread")}</p>}
       {sel === "system" && v.cover === "all" && (
         <div className="stack">
           <p className="small">{t("proxy.cover.toSystemWhy")}</p>

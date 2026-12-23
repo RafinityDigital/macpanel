@@ -100,7 +100,20 @@ describe("tab Firewall & port", () => {
   it("aturan yang tidak berlaku menyebut langkah berikutnya", async () => {
     data["/api/firewall"] = fw({ active: [] }, [{ port: 21118, mode: "tailnet" }]);
     render(<SecurityTab />);
-    expect((await screen.findByText(/^Aturan bertanda Tidak berlaku/)).textContent).toContain("lab firewall install");
+    await screen.findByText(/^Aturan bertanda Tidak berlaku/);
+    expect(within(card("Port yang diblokir")).getByText("lab firewall install", { selector: "code" })).toBeTruthy(); // bisa disalin, bukan di tengah kalimat
+  });
+
+  it.each([
+    ["helper belum terpasang", { installed: false, reachable: false, active: [] }, /aktif setelah helper firewall terpasang/],
+    ["pf mati", { pf_enabled: false }, /firewall paket macOS \(pf\) mati/],
+  ])("tombol Blokir tidak hilang saat %s: mati, dengan sebabnya", async (_n, h, why) => {
+    data["/api/firewall"] = fw(h, []);
+    render(<SecurityTab />);
+    const btn = await screen.findByRole<HTMLButtonElement>("button", { name: "Blokir port 8025 dari jaringan rumah" });
+    expect(btn.disabled).toBe(true);
+    expect(document.getElementById(btn.getAttribute("aria-describedby")!)!.textContent).toMatch(why);
+    expect(within(row("SSH")).queryByRole("button")).toBeNull();
   });
 
   it("blokir semua perangkat selalu dikirim dengan pembatalan otomatis 60 detik", async () => {

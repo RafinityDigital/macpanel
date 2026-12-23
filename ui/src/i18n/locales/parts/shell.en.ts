@@ -21,6 +21,7 @@ const shell: Record<string, string> = {
   "proc.empty.timeout": "No process ran out of time in the latest list.",
   "proc.error": "Could not load the process list.",
   "proc.foot": "Showing the latest {n}. Open All activity for the full history and search.",
+  "proc.why": "Full log",
   "tray.queued": "Queued",
   "tray.queuedNote": "Waiting for the previous action to finish. Long actions run one at a time.",
   "tray.all": "All activity",

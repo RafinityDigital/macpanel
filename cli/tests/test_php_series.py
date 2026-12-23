@@ -150,7 +150,10 @@ def test_newver_php_only_for_a_series_that_is_really_offered(ap, monkeypatch):
 
 
 def test_newver_php_backs_up_upgrades_then_rotates(ap, monkeypatch):
-    row = dict(target="newver:php:8.7", **{"from": "8.6.0", "to": "8.7.0"})
+    row = dict(kind="newver", source="homebrew", name="PHP 8.7", formula="php", target="newver:php:8.7", **{"from": "8.6.0", "to": "8.7.0"})
+    monkeypatch.setattr(update, "brew_graph", dict)
+    monkeypatch.setattr(update, "dry_run_read", lambda n: (dict(requested=[dict(name="php")], dependents=[], pinned_skipped=[], current=[], installs=[]), ""))
+    monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=2**40))
     monkeypatch.setattr(update, "collect_brew", lambda: ([row], set()))
     seen = []
     monkeypatch.setattr(update.phpmod, "rotate", lambda a: seen.append(a.dry_run))

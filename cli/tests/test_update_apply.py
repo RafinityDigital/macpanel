@@ -1,12 +1,13 @@
 import sqlite3
+import time
 from types import SimpleNamespace
 
 import pytest
 from labcli import update
 
 
-def args(target, dry=False, pinned=False, major=False):
-    return SimpleNamespace(target=target, dry_run=dry, allow_pinned=pinned, allow_major=major)
+def args(target, dry=False, pinned=False, major=False, no_backup=False):
+    return SimpleNamespace(target=target, dry_run=dry, allow_pinned=pinned, allow_major=major, no_backup=no_backup)
 
 
 @pytest.fixture
@@ -58,6 +59,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(update, "sh", sh)
     monkeypatch.setattr(update.uc, "read_npm_outdated", lambda npm, folder: state["outdated"])
     monkeypatch.setattr(update, "_alive", lambda port, wait=45: state["alive"])
+    monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=int(time.time()) + 5))
     return SimpleNamespace(app=app, calls=calls, state=state, root=root, data=data)
 
 
@@ -119,11 +121,10 @@ def test_npm_major_unhealthy_restores_migrated_data_with_service_stopped(env):
     assert seq == ["kickstart", "bootout", "bootstrap"], "layanan dihentikan sebelum data dipulihkan, lalu dinyalakan lagi"
 
 
-def test_npm_not_outdated_refused(env):
+def test_npm_already_current_is_success(env, capsys):
     env.state["outdated"] = {}
-    with pytest.raises(SystemExit):
-        update.apply(args("npm:9router"))
-    assert installs(env) == []
+    update.apply(args("npm:9router"))
+    assert installs(env) == [] and "OK: 9router sudah versi terbaru" in capsys.readouterr().out
 
 
 def test_npm_dry_run_changes_nothing(env):
@@ -183,7 +184,28 @@ class FakeBrew:
         self.cleanups = []
         self.env_seen = []
         self.also = {}
+        self.needs = {}  # formula -> dependensinya: brew menaikkan yang usang bersama formula itu
+        self.surprise = []  # nama yang disebut dry-run di luar dugaan
         self.raise_on_upgrade = False
+
+    def bump(self, n):
+        for d in self.needs.get(n, ()):
+            if d in self.to and d not in self.pins:
+                self.versions[d] = self.to.pop(d)
+        self.versions[n] = self.to.pop(n)
+
+    def dry_run(self, names):
+        """Seperti brew sungguhan: dependensi usang dari yang DIMINTA disebut, dependensi milik dependent tidak."""
+        old = [n for n in names if n in self.to]
+        deps = sorted({d for n in old for d in self.needs.get(n, ()) if d in self.to} - set(old))
+        out = [f"Warning: {n} {self.versions.get(n, '1')} already installed" for n in names if n not in self.to]
+        if deps:
+            out += [f"==> Would upgrade {len(deps)} dependencies:", *(f"{d} {self.versions[d]} -> {self.to[d]}" for d in deps)]
+        if old:
+            out += [f"==> Would upgrade {len(old)} requested outdated packages", *(f"{n} {self.versions[n]} -> {self.to[n]} (1MB)" for n in old)]
+        if self.surprise:
+            out += [f"==> Would upgrade {len(self.surprise)} dependents", *(f"{n} 1 -> 2" for n in self.surprise)]
+        return "\n".join(out)
 
     def upgrade(self, names, env=None):
         self.env_seen.append(dict(env or {}))
@@ -191,10 +213,11 @@ class FakeBrew:
             if n in self.pins:
                 continue  # brew tidak menaikkan formula ter-pin
             if n in self.to and n not in self.ignore:
-                self.versions[n] = self.to.pop(n)
-                for d in self.also.get(n, ()):  # dependent yang ikut dinaikkan brew
-                    if d in self.to and d not in self.pins:
-                        self.versions[d] = self.to.pop(d)
+                self.bump(n)
+                if (env or {}).get("HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK") != "1":
+                    for d in self.also.get(n, ()):  # dependent yang dinaikkan brew atas kemauannya sendiri, beserta dependensinya
+                        if d in self.to and d not in self.pins:
+                            self.bump(d)
         if self.raise_on_upgrade:
             raise KeyboardInterrupt
         return self.upgrade_rc
@@ -215,6 +238,8 @@ def fake(env, monkeypatch):
             fb.pins.add(c[2])
         elif c[1:3] == ["list", "--pinned"]:
             return SimpleNamespace(stdout="\n".join(sorted(fb.pins)), stderr="", returncode=0)
+        elif c[1:3] == ["upgrade", "--dry-run"]:
+            return SimpleNamespace(stdout=fb.dry_run(c[3:]), stderr="", returncode=0)
         elif c[1:2] == ["cleanup"]:
             fb.cleanups.append(c[2:])
         elif c[1:3] == ["services", "stop"]:
@@ -248,7 +273,9 @@ def fake(env, monkeypatch):
     monkeypatch.setattr(update, "outdated_names", lambda: set(fb.to) | {n for n in fb.ignore})
     monkeypatch.setattr(update, "listeners", lambda n: set(fb.binds.get(n + ":now", fb.binds.get(n, set()))))
     monkeypatch.setattr(update, "linkage_broken", lambda names: set(fb.broken) & set(names))
-    monkeypatch.setattr(update, "brew_graph", lambda: {"used_by_all": fb.used_by_all, "deps_all": {}})
+    fb.graph = {}
+    monkeypatch.setattr(update, "brew_graph", lambda: {"used_by_all": fb.used_by_all, "deps_all": fb.needs, **fb.graph})
+    monkeypatch.setattr(update, "collect_brew", lambda: ([], set()))
     monkeypatch.setattr(update.svcmod, "restart_brew", restart)
     monkeypatch.setattr(update.time, "sleep", lambda s: None)
     fb.calls = env.calls

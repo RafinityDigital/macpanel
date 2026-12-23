@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FlaskConical, ShieldCheck, ShieldOff } from "lucide-react";
 import { get, post } from "../../api";
 import { useT } from "../../i18n";
@@ -8,6 +8,7 @@ import type { WarpStatus } from "./model";
 import StrictMode from "./StrictMode";
 import { tunActive, type TunStatus } from "./tunModel";
 import { useAct } from "./useAct";
+import { useLanding } from "../ui/useLanding";
 import WebrtcGuard from "./WebrtcGuard";
 
 // Ikon: ShieldCheck = perlindungan / menyalakan, ShieldOff = mematikan, FlaskConical = uji pencegatan.
@@ -15,12 +16,18 @@ import WebrtcGuard from "./WebrtcGuard";
 const PHASE_TONE = { off: "mute", on: "ok", broken: "bad" } as const;
 
 /** Perlindungan yang tidak bergantung pada koneksi yang dipilih. Tiap perlindungan satu bagian <section>. */
-export default function ProtectionCard({ w, tun, reload }: { w: WarpStatus | null | undefined; tun: TunStatus | null; reload: () => Promise<unknown> }) {
+export default function ProtectionCard({ w, failed = false, tun, reload }: { w: WarpStatus | null | undefined; failed?: boolean; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
   return (
     <Card title={<span className="with-icon"><ShieldCheck size={18} aria-hidden="true" /> {t("proxy.protection")}</span>}>
       <div className="px-protect">
         {w && <StrictMode w={w} tun={tun} reload={reload} />}
+        {failed && (
+          <section className="stack" aria-labelledby="px-strict">
+            <h3 className="h3" id="px-strict">{t("proxy.strict")}</h3>
+            <p className="small">{t("proxy.strict.unread")}</p>
+          </section>
+        )}
         <WebrtcGuard covered={tunActive(tun)} />
         <EncryptedDns />
       </div>
@@ -37,6 +44,13 @@ function EncryptedDns() {
   const [prov, setProv] = useState("");
   const [test, setTest] = useState<DohTest | null>(null);
   const d = q.data;
+  const loaded = !!d;
+  // Tombol di tab DNS membuka tab ini di bagian DNS terenkripsi, bukan di kartu Status.
+  const linked = loaded && location.hash.split("/")[3] === "dns";
+  useLanding("px-doh", linked);
+  useEffect(() => {
+    if (linked) document.getElementById("px-doh")?.focus({ preventScroll: true });
+  }, [linked]);
   const phase = d ? dohPhase(d) : "off";
   const verdict = test ? testVerdict(test) : null;
 
@@ -52,7 +66,7 @@ function EncryptedDns() {
         {d && (
           <section className="stack" aria-labelledby="px-doh">
             <div className="row">
-              <h3 className="h3" id="px-doh">{t("doh.title")}</h3>
+              <h3 className="h3 swap-anchor" id="px-doh" tabIndex={-1}>{t("doh.title")}</h3>
               <Chip tone={PHASE_TONE[phase]}>{t(`doh.phase.${phase}`)}</Chip>
               {d.enabled && <span className="small muted">{t(`doh.prov.${d.provider}`)}</span>}
             </div>
