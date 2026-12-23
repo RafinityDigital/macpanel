@@ -10,8 +10,9 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 
 ## Cara mengakses
 - Buka `https://panel.lab` dari perangkat yang tersambung ke jaringan privat (Tailscale). Dari jaringan lain alamat ini ditolak (403).
-- Masuk dengan nama pengguna dan kata sandi, lalu kode 6 digit dari aplikasi autentikator (atau satu recovery code).
+- Masuk dengan nama pengguna dan kata sandi, lalu kode 6 digit dari aplikasi autentikator (atau satu recovery code) bila 2FA akun Anda menyala.
 - Centang **Percayai perangkat ini** bila ingin perangkat tersebut cukup memakai nama pengguna dan kata sandi selama 30 hari.
+- HP atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
 
 ## Peta menu
 | Grup | Menu | Fungsi |
@@ -22,13 +23,13 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 | Kelola | Aplikasi | Layanan dan aplikasi opsional |
 | Kelola | Database | MariaDB, MySQL, PostgreSQL, Redis |
 | Kelola | Runtime | Versi PHP, ekstensi, Node, Go, Python |
+| Kelola | Docker | Aplikasi siap pasang, container, proyek Compose, dan image (opsional, dipasang dari Aplikasi) |
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
 | Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
-| Sistem | Backup | Jadwal, daftar arsip, pemulihan, pembersihan |
-| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka (bertab), dengan rencana sebelum konfirmasi |
+| Sistem | Backup | Jadwal, lokasi, daftar arsip, pembersihan, dan pulihkan dari backup (juga dari Mac lama) |
+| Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
 | Sistem | Aktivitas | Riwayat aksi |
-| Kelola | Docker | Container, image, dan proyek Compose (opsional, dipasang dari Aplikasi) |
-| Sistem | Pengaturan | Nama dan tema panel, kata sandi, 2FA, token API, cara melepas MacPanel |
+| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
@@ -40,8 +41,8 @@ Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Peringatan** (lonceng): badge jumlah peringatan aktif, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. Tanpa peringatan, daftar menampilkan "Semua normal".
 - **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa me-refresh browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
 - **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
-- **Tema**: terang, gelap, atau mengikuti sistem.
-- **Profil**: nama, avatar, bahasa, dan keluar.
+- **Tema**: terang, gelap, atau mengikuti sistem. Di layar yang sangat sempit tombol ini pindah ke menu profil.
+- **Profil**: bahasa, **Profil saya** (nama, avatar, kata sandi, 2FA), Pengaturan, dan keluar.
 
 ## Halaman Dokumentasi
 
@@ -71,7 +72,9 @@ Semua berada di bawah satu folder akar (bawaan `~/MacPanel`, dapat diganti denga
 | `docs/` | Dokumentasi yang tampil di menu ini |
 
 ## Yang sengaja tidak ada
-Terminal web, pengelola berkas, dan aksi yang butuh `sudo`. Untuk hal-hal itu panel menampilkan perintahnya dan Anda menjalankannya sendiri di Terminal.
+Terminal web dan pengelola berkas.
+
+Panel tidak berjalan sebagai root. Beberapa fitur meminta kata sandi login Mac untuk satu langkah `sudo`: domain lokal, pengelola blokir port, Cloudflare WARP, DNS terenkripsi, dan proxy untuk semua aplikasi. Kata sandi itu dipakai sekali dan tidak disimpan. Untuk hal lain yang butuh `sudo`, panel menampilkan perintahnya dan Anda menjalankannya sendiri di Terminal.
 
 # Website
 
@@ -124,20 +127,33 @@ Yang tidak diubah otomatis, dan akan dilaporkan di akhir:
 
 Sesi login tidak berpindah antar domain, jadi masuk lagi di alamat baru.
 
+## Membuka situs dari iPhone atau iPad
+Sertifikat situs dibuat oleh CA lokal (mkcert) di Mac, jadi perangkat lain menampilkan peringatan sampai CA itu dipercaya. Cukup sekali per perangkat:
+
+1. Sambungkan perangkat ke jaringan privat (Tailscale) dan pastikan Split DNS untuk `.lab` sudah diatur.
+2. Di Terminal Mac, jalankan `mkcert -CAROOT` untuk melihat foldernya, lalu kirim berkas `rootCA.pem` ke perangkat, misalnya lewat AirDrop.
+3. Di iPhone atau iPad, buka berkasnya, lalu pasang di **Settings > General > VPN & Device Management**.
+4. Nyalakan kepercayaannya di **Settings > General > About > Certificate Trust Settings**. Tanpa langkah ini peringatan tetap muncul.
+
+Jangan pernah membagikan `rootCA-key.pem` dari folder yang sama. Siapa pun yang memegangnya bisa membuat sertifikat palsu yang dipercaya semua perangkat Anda. Pasang hanya di perangkat milik Anda.
+
 ## Pengaturan per situs
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
 |---|---|
-| Umum | Versi PHP, jeda atau aktifkan, kloning |
-| Domain | Extra domains: `name.lab` names get a local certificate; any other host name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs an explicit public-exposure confirmation, because the tailnet-only rule does not stop Funnel traffic |
+| Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
+| Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
-| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang) |
-| Trafik | Ringkasan log akses: status, halaman, dan IP teratas |
+| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
+| Trafik | Ringkasan log akses: permintaan, data terkirim, halaman dan IP teratas |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi; juga webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
-| SSL | Status dan perpanjangan sertifikat |
+| SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
+| Publik | Akses publik sementara (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
 | Log | Log akses dan error |
+
+Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
 Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 
@@ -168,6 +184,8 @@ Semua server database mendengarkan hanya di `127.0.0.1`; tidak ada yang terbuka 
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Hanya loopback; kata sandi opsional (lihat bagian Redis) |
 
+Mesin yang belum terpasang bisa dipasang dengan `lab setup db mariadb` (juga `mysql`, `pgsql`); data yang sudah ada tidak ditimpa.
+
 Klien yang terhubung lewat `localhost` memakai socket `/tmp/mysql.sock` yang menunjuk ke MariaDB. Untuk MySQL gunakan `127.0.0.1` dengan port 3307.
 
 ## Ganti versi mesin database
@@ -192,7 +210,7 @@ Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover
 Perintah terminalnya ada di bab Perintah lab (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
 
 ## Membuat database
-Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan tidak pernah ditampilkan di layar; opsional ditulis ke kunci `DB_*` di `.env` proyek.
+Menu **Database** lalu **Buat database**. Panel membuat database dan satu pengguna dengan nama sama, serta kata sandi acak. Kata sandi disimpan di berkas kredensial proyek dan hanya bisa dilihat lewat tombol **Akses** setelah verifikasi ulang; opsional ditulis ke kunci `DB_*` di `.env` proyek.
 
 Pada Laravel isi `.env` seperti berikut (ganti `DB_PORT` sesuai mesin):
 ```
@@ -205,7 +223,7 @@ Driver `mysql` dipakai untuk MariaDB maupun MySQL.
 ## Aksi per database
 - **Ukuran** tiap database tampil di sebelah namanya (data + indeks, dibaca langsung dari mesin; bila gagal dibaca, daftar tetap tampil tanpa ukuran).
 - **Dump**: menyimpan `<nama>-<mesin>-<waktu>.sql.gz` di `backup/db`.
-- **Pulihkan**: memulihkan dari dump database itu atau dari berkas yang Anda unggah. Perintah klien berbahaya di dalam dump ditolak.
+- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Perintah klien berbahaya di dalam dump ditolak.
 - **Akses**: melihat kredensial (membutuhkan verifikasi ulang), mengganti kata sandi user proyek (acak, atau pilihan sendiri), dan mengelola user database tambahan (lihat di bawah).
 - **Hapus**: menghapus database dan penggunanya; dump terakhir dibuat dulu. Anda harus mengetik ulang nama.
 
@@ -229,7 +247,7 @@ Kartu *Kata sandi root server database* mengganti akun administrator MariaDB, My
 Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis.
 
 ## Adminer
-`https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Pilih sistem yang sesuai dan isi server serta port:
+Bila Adminer terpasang, `https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Installer MacPanel tidak memasangnya; penggantinya, pgAdmin dan phpMyAdmin, ada di katalog aplikasi Docker. Pilih sistem yang sesuai dan isi server serta port:
 | Sistem | Server |
 |---|---|
 | MySQL / MariaDB | `127.0.0.1:3306` (MariaDB) atau `127.0.0.1:3307` (MySQL) |
@@ -259,30 +277,34 @@ Aplikasi seperti DBeaver dapat terhubung langsung ke `127.0.0.1` pada port di at
 # Runtime
 
 ## PHP
-Beberapa versi PHP (8.2 sampai 8.5) dapat dipasang berdampingan. Setiap situs memilih versinya sendiri, dan tiap versi memiliki pool PHP-FPM sendiri.
+Beberapa versi PHP (8.2 dan yang lebih baru) dapat dipasang berdampingan. Setiap situs memilih versinya sendiri, dan tiap versi memiliki pool PHP-FPM sendiri. Seri baru muncul di **Pembaruan**, tab Versi baru, begitu tersedia di Homebrew.
 
 ### Versi PHP untuk web dan terminal
 - **Web**: ditentukan per situs (soket FPM di konfigurasinya). Ringkasannya tampil di kartu **Versi PHP default**.
 - **Terminal (CLI)**: perintah `php` memilih versi lewat shim, dengan urutan: berkas `.php-version` di folder itu atau di atasnya, lalu situs MacPanel yang foldernya mencakup folder itu (jadi sama dengan web), lalu **default global** yang diatur di kartu tadi.
-- Beberapa versi tetap terpasang berdampingan; hanya perintah `php` yang memilih satu. Perintah `php8.2`, `php8.3`, `php8.4`, `php8.5` selalu memakai versi itu.
+- Beberapa versi tetap terpasang berdampingan; hanya perintah `php` yang memilih satu. Perintah dengan nomor, misalnya `php8.4`, selalu memakai versi itu.
 - Aktifkan sekali di Terminal: `lab php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `lab php shims --remove`). Lalu buka terminal baru. Cek dengan `lab php which`.
 - Hanya terminal interaktif zsh yang memakai shim. Proses latar (cron, worker) memakai versi yang Anda pilih eksplisit, dan skrip non-interaktif memakai `php` bawaan Homebrew.
 
-Menu **Runtime** menyediakan:
-- Pasang atau hapus versi PHP.
+### Mengatur satu versi PHP
+Di menu **Runtime**, pasang atau hapus versi PHP, lalu tekan **Kelola** pada versinya:
 - **Ekstensi**: saklar untuk ekstensi PECL (redis, apcu, xdebug, imagick, dan lain-lain). Ekstensi bawaan PHP Homebrew sudah terkompilasi dan tidak dapat dimatikan.
-- **php.ini**: ubah nilai umum seperti `memory_limit`, `upload_max_filesize`, `max_execution_time`.
-- **php.ini CLI**: `lab ini` hanya mengubah pool FPM. Untuk batas CLI (mis. `memory_limit` bagi test suite besar), buat file `.ini` di `/opt/homebrew/etc/php/<versi>/conf.d/` (mis. `zz-lab-memory.ini`). Nilai `php_admin_value` pada pool FPM tetap mengalahkannya.
-- **Pool FPM**: mode proses dan `pm.max_children` dengan validasi konsistensi.
-- **Composer**: lihat dan perbarui.
+- **Pengaturan**: nilai umum seperti `memory_limit`, `upload_max_filesize`, `max_execution_time`, serta pool FPM (mode proses dan `pm.max_children`, dengan pemeriksaan konsistensi). Berlaku untuk website, bukan untuk terminal.
+- **FPM dan log**: mulai ulang FPM versi itu dan baca lognya.
+
+Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan berkas `.ini` di `/opt/homebrew/etc/php/<versi>/conf.d/`, misalnya `zz-lab-memory.ini`. Nilai pool FPM tetap mengalahkannya untuk website.
+
+**Composer** dipasang dan diperbarui dari halaman yang sama. Perintah composer per proyek ada di tab Deploy situsnya.
 
 ## Runtime
 Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi bawaan. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
 
 ## Worker dan cron
 Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di atas launchd.
-- **Worker**: proses yang selalu hidup dan dihidupkan ulang otomatis (queue Laravel, bot, dan sejenisnya). Tentukan folder, perintah, versi PHP, dan jumlah proses.
-- **Cron**: tugas terjadwal, per interval (misalnya tiap 1 menit) atau pada jam tertentu.
+- **Worker**: proses yang selalu hidup dan dihidupkan ulang otomatis (queue Laravel, bot, dan sejenisnya). Tentukan folder kerja, perintah, versi PHP, dan jumlah proses.
+- **Cron**: tugas terjadwal: tiap N menit atau jam, harian, mingguan, bulanan, saat Mac menyala (setelah login), atau ekspresi cron 5 kolom.
+- **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
+- Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**).
 - Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat path lengkapnya.
 
@@ -293,7 +315,7 @@ Kartu **Proyek Laravel** di bawah daftar memeriksa situs Laravel Anda dan member
 - **Scheduler (cron)** dibutuhkan hanya bila kode punya tugas terjadwal. Status **Disarankan** berarti ada tugas tetapi belum ada cron `schedule:run` setiap menit; tombol utama membuatnya.
 - **Worker queue** dibutuhkan hanya bila `QUEUE_CONNECTION` bukan `sync` dan ada kode yang mengirim job. Dengan `sync` atau tanpa job, statusnya **Tidak perlu**.
 - Untuk yang **Tidak perlu**, tersedia tombol pelan **Buat manual** bila Anda tetap ingin membuatnya. **Sudah ada** berarti tugas sejenis sudah terdaftar.
-- Setiap tombol membuka dialog konfirmasi berisi nama, folder, perintah, dan jadwal; pembuatan butuh verifikasi ulang. Tugas berjalan lewat launchd setelah Anda login di Mac mini.
+- Setiap tombol membuka dialog konfirmasi berisi nama, folder, perintah, dan jadwal; pembuatan butuh verifikasi ulang. Tugas berjalan lewat launchd setelah Anda login di Mac.
 
 # Backup
 
@@ -303,7 +325,7 @@ Setiap backup berisi: berkas semua situs (`wwwroot`), dump seluruh database (Mar
 ## Rahasia terenkripsi (opsional, sangat disarankan)
 Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
 
-1. Di perangkat yang Anda percaya (bukan Mac mini): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
+1. Di perangkat yang Anda percaya (bukan Mac): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
 2. Ambil baris `Public key: age1...` (kunci publik aman dibagikan), lalu: `lab backup dest set --age-recipient age1...`.
 3. Memulihkan: `age -d -i kunci-age.txt secrets.tar.gz.age | tar -xzf - -C ~`.
 4. Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
@@ -313,7 +335,7 @@ Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada ra
 ## Lokasi backup (satu lokasi, bisa dipilih)
 Backup ditulis ke **satu lokasi** dalam satu waktu. Di kartu **Lokasi backup** (halaman Backup) Anda memilih antara disk internal dan disk eksternal apa pun yang sedang terpasang. Daftar diambil dari sistem (bukan daftar tetap), lengkap dengan format dan sisa ruangnya, jadi disk baru muncul sendiri.
 
-- **Disk internal bukan backup sungguhan**: bila Mac mini rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
+- **Disk internal bukan backup sungguhan**: bila Mac rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
 - Disk eksternal menyimpan backup di folder `macmini-backup/<tanggal-jam>/`. Panel menyusun backup di disk internal, menyalinnya ke disk, **memverifikasi checksum**, baru menganggapnya selesai.
 - **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `lab backup run` manual gagal dengan pesan jelas.
@@ -338,7 +360,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 ## Halaman Backup
 - Lihat daftar arsip dan ukurannya.
 - **Jelajahi** isi arsip dan ekstrak berkas atau folder ke `backup/restore/`; berkas aslinya tidak ditimpa. Bagian atas jendela menyebut **di disk mana** arsip berada, **jalur lengkapnya** (dengan tombol salin), ukuran, dan jumlah berkas. Tiap baris menampilkan ukuran dan tanggal ubah (ukuran folder = jumlah semua isinya), remah jalur di atas daftar bisa diklik untuk naik tingkat, dan daftar panjang dibagi per halaman dengan kotak cari. Pembacaan pertama sebuah arsip besar butuh beberapa detik (isinya diindeks); sesudahnya setiap folder terbuka seketika.
-  - Hasil ekstrak ada di **Mac mini**, bukan di komputer yang Anda pakai untuk membuka panel. Jalurnya ditampilkan setelah selesai.
+  - Hasil ekstrak ada di **Mac**, bukan di komputer yang Anda pakai untuk membuka panel. Jalurnya ditampilkan setelah selesai.
   - Nama berisi tanda kurung, kurung siku, atau `%` (mis. folder `(main)` atau `[id]`) bisa dibuka dan diekstrak. Nama yang memuat titik koma, tanda dolar, backtick, pipa, kurung sudut, garis miring terbalik, tanda kutip ganda, bintang, atau tanda tanya ditampilkan tetapi tidak bisa diekstrak, dan baris itu diberi penjelasan.
   - Berkas `._nama` (metadata macOS) disembunyikan dari daftar; tetap ikut saat folder induknya diekstrak.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Hanya berkas berpola dump atau ekstrak yang dihapus.
@@ -370,22 +392,24 @@ lab proxy purge      # hapus cache
 ## Layanan inti
 nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; kendalinya lewat `sudo` di Terminal.
 
-## Aplikasi bawaan
-Dipasang saat penyiapan mesin dan dikelola dari tombol mulai/hentikan; semuanya hanya mendengarkan `127.0.0.1` dan disajikan lewat nginx pada jaringan privat:
+## Aplikasi yang dipasang sendiri
+Tiga aplikasi ini didukung panel, tetapi installer MacPanel tidak memasangnya. Setelah ada, Uptime Kuma dan Netdata bisa dimulai dan dihentikan dari halaman ini.
 | Aplikasi | Alamat | Fungsi |
 |---|---|---|
 | Adminer | `db.lab` | Antarmuka web database |
-| Uptime Kuma | `kuma.lab` | Pemantau uptime |
-| Netdata | - | Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard, pakai halaman Pantau |
+| Uptime Kuma | `kuma.lab` | Pemantau uptime; juga tersedia di katalog aplikasi Docker |
+| Netdata | - | Sumber cadangan untuk suhu. Paket Homebrew-nya tidak punya dashboard; grafik ada di halaman Pantau |
 
 ## Aplikasi opsional
-Tombol **Pasang** memasang aplikasi dan membuat alamat `<nama>.lab`:
+Tombol **Pasang** memasang aplikasinya. Yang punya halaman web dibuka lewat nginx di alamat `<nama>.lab`:
 | Aplikasi | Fungsi |
 |---|---|
-| Mailpit | Menangkap email uji coba (SMTP lokal) |
+| Mailpit | Menangkap email uji coba (SMTP `127.0.0.1:1025`) |
 | Memcached | Cache memori |
 | 9Router | Router dan proxy model AI |
 | Apache | Web server untuk situs yang butuh `.htaccess` (lihat di bawah) |
+| Cloudflare Tunnel | Akses publik sementara per situs (lihat di bawah) |
+| Docker (Colima) | Container dan katalog aplikasi (lihat bab Docker) |
 
 ### Apache untuk situs yang butuh .htaccess
 Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (Website > Tambah situs). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
@@ -401,7 +425,7 @@ Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router me
 Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus.
 
 ## Domain `.lab`
-dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai mesin ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS).
+dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai mesin ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.
 
 # Pemantauan dan sistem
 
@@ -579,13 +603,13 @@ Setelah pembaruan:
 - linkage semua paket yang memakai paket yang naik diperiksa (`brew linkage --test`); yang rusak diperbaiki otomatis (paket yang di-pin hanya dilaporkan);
 - keg lama baru dibersihkan setelah semua sehat, jadi program yang masih memakai versi lama tidak rusak di tengah jalan;
 - layanan yang sedang berjalan dan ikut berubah direstart lewat jalur yang sama dengan halaman Aplikasi (config dengan alamat loopback, misalnya Mailpit dan Apache, tetap dipakai), lalu alamat dengarnya dibandingkan dengan sebelum upgrade. Bila melebar (misalnya dari 127.0.0.1 ke semua antarmuka), panel memulihkannya; bila tetap terbuka, layanan dihentikan;
-- status proses menjadi **ok**, **sebagian** (ada yang naik tetapi ada yang tertinggal, rusak, atau perlu dicek), atau **gagal** (tidak ada yang naik). Penilaian berdasarkan versi terpasang, bukan hanya kode keluar Homebrew.
+- status pekerjaannya **Selesai**, **Sebagian berhasil** (sebagian paket naik, tetapi ada yang tertinggal, rusak, atau perlu dilihat), atau **Gagal** (tidak ada yang naik). Ini dinilai dari versi yang terpasang, bukan hanya dari kode keluar Homebrew.
 
 Config yang tidak ditimpa oleh upgrade: `nginx.conf`, `redis.conf`, `my.cnf`, dan config Netdata di `/opt/homebrew/etc` tetap milik Anda (Homebrew menulis contoh `.default`). `www.conf` bawaan PHP-FPM yang dikembalikan Homebrew dinonaktifkan otomatis; Apache memakai config sendiri di luar folder Homebrew.
 
 Dari terminal: `lab update check`, `lab update plan <target>` (rencana, hanya baca), `lab update apply <target>` (`--no-backup` bila disk backup tidak terpasang dan Anda setuju).
 
-Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password. Bila gagal, alasannya tampil satu baris di **Proses**; klik barisnya untuk log lengkap.
+Pembaruan berjalan di latar belakang dan progresnya tampil di pojok kanan bawah. Setiap pembaruan meminta Anda mengetik ulang nama targetnya dan memverifikasi ulang password. Bila gagal, alasannya tampil satu baris di **Pekerjaan**; klik barisnya untuk log lengkap.
 
 ### Pembaruan otomatis
 Kartu **Pembaruan otomatis** di atas daftar mati secara bawaan. Saat menyala, Mac ini memeriksa pembaruan tiap minggu (bawaan Minggu 04:00) atau tiap hari, lalu memasang yang aman saja. Pilihan **Beri tahu saja** memeriksa tanpa memasang apa pun.
@@ -607,25 +631,38 @@ Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya
 Menu **Pengaturan** (grup Sistem) memuat:
 - **Nama panel**: tampil di halaman masuk, menu samping, dan judul tab. Hanya admin yang dapat mengganti.
 - **Tema**: Ikuti sistem, Terang, atau Gelap untuk perangkat yang dipakai (disimpan di browser). Admin juga dapat menetapkan tema bawaan untuk perangkat yang belum memilih.
-- **Gaya**: tujuh tampilan siap pakai di Pengaturan > Tampilan: Studio (abu hangat ala perkakas, satu sinyal jingga), Terakota (sidebar cokelat, aksen tanah liat), Laut Malam (biru tua dan kuningan, angka mono), Kertas Teknis (bawaan, editorial), Bengkel (berani, garis tebal), Ruang Mesin (bernuansa instrumen), dan Kaca Dingin (modern, lembut). Setiap gaya punya versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah.
+- **Gaya** (kartu Tampilan): tujuh tampilan siap pakai, masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
+  - **Studio** (bawaan): abu hangat ala perkakas, satu sinyal jingga.
+  - **Terakota**: sidebar cokelat, aksen tanah liat.
+  - **Laut Malam**: biru tua dan kuningan, angka mono.
+  - **Kertas Teknis**: editorial, huruf serif, garis tipis.
+  - **Bengkel**: berani, garis tebal.
+  - **Ruang Mesin**: bernuansa instrumen.
+  - **Kaca Dingin**: modern, lembut.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
 - **Logo dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
-- **Kata sandi**, **2FA**, dan **Token API** (lihat di bawah). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
+- **Domain lokal**: akhiran alamat situs (lihat bab Website).
+- **Notifikasi ke ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
+- **Token API** (lihat bab API dan agen AI) dan cara melepas MacPanel (paling bawah).
 
-Semuanya juga dapat dikendalikan dari Terminal mesin ini:
+Nama tampilan, avatar, kata sandi, dan 2FA ada di **Profil saya** (menu profil di pojok kanan atas). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
+
+Nama dan tema bawaan juga dapat diatur dari Terminal Mac ini. Program `panel` tidak ada di PATH, jadi buat dulu aliasnya (berlaku untuk semua perintah `panel` di panduan ini):
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel settings get
 panel settings set name "Nama Panel"
 panel settings set theme system|light|dark
 ```
 
 ## Login
-- Kata sandi disimpan dengan argon2id. Percobaan salah berulang mengunci akun dan alamat IP sementara.
-- Kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
+- Kata sandi disimpan dengan argon2id. Dalam 15 menit, 5 percobaan salah untuk satu akun atau 10 dari satu alamat IP menguncinya sementara.
+- Sesi berakhir sendiri setelah 30 menit tidak dipakai, atau 12 jam sejak masuk.
+- Bila 2FA menyala, kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
 - Saat pengaturan awal, kunci TOTP dan 10 recovery code ditampilkan **sekali**. Simpan di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
 
 ## Menyalakan dan mematikan 2FA
-Di **Pengaturan**, kartu *Verifikasi dua langkah*:
+Di **Profil saya**, kartu *Verifikasi dua langkah (2FA)*:
 - **Mematikan** membutuhkan kata sandi dan kode 6 digit (atau satu recovery code) saat ini. Semua sesi lain dikeluarkan dan semua perangkat tepercaya dicabut. Setelah itu akun masuk hanya dengan nama pengguna dan kata sandi.
 - **Menyalakan** meminta kata sandi ulang, membuat kunci TOTP baru, lalu meminta satu kode untuk memastikan aplikasi autentikator sudah benar. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
 - Mematikan 2FA menurunkan keamanan. Disarankan hanya bila akses panel sudah dibatasi jaringan privat dan Anda menerima risikonya.
@@ -653,7 +690,7 @@ Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke si
 
 **Perangkat tepercaya.** Sama seperti di atas: cabut satu atau semua.
 
-**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac mini ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
+**Perangkat yang boleh membuka panel** (khusus admin). Membatasi panel ke perangkat tailnet yang dicentang; perangkat lain di tailnet mendapat 403 dari nginx. Mac ini dan akses lokal (127.0.0.1, ::1) selalu diizinkan. Penjagaan:
 - Perangkat yang sedang Anda pakai tidak bisa dicabut dari daftar (supaya tidak terkunci), dan daftar tidak boleh kosong.
 - Menyimpan meminta kata sandi ulang. Berkas lama disimpan sebagai cadangan bertanggal di folder nginx (10 terbaru), daftar baru ditulis atomik, lalu `nginx -t` dan reload dijalankan. Bila salah satunya gagal, berkas lama dipulihkan otomatis.
 - Perubahan tercatat di Aktivitas (`panel_access_set`, atau `panel_access_enable` saat pertama diaktifkan).
@@ -675,9 +712,9 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
-- **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali). Berikan lewat jalur aman.
+- **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali), atau Anda mengisinya sendiri (minimal 12 karakter). Berikan lewat jalur aman.
 - Tiap akun menampilkan **login terakhir** dan jumlah **sesi aktif** (sesi yang belum kedaluwarsa dan belum menganggur lebih dari 30 menit).
-- Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Pengaturan.
+- Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Profil saya.
 - **Kelola** akun: ubah peran, nonaktifkan atau aktifkan, reset kata sandi (sementara, wajib diganti), matikan 2FA (mis. ponsel hilang), dan hapus (ketik ulang nama).
 - Mengubah peran, mereset, atau menonaktifkan mengeluarkan semua sesi dan mencabut token dan perangkat tepercaya akun itu.
 - Penjagaan: tidak dapat dilakukan pada akun sendiri, dan harus selalu tersisa minimal satu admin aktif.
@@ -694,7 +731,7 @@ panel user reset <nama>        # kata sandi sementara, tampil sekali
 panel user remove <nama>
 panel audit verify
 ```
-Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi sendiri dari menu akun di panel.
+Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.
@@ -722,7 +759,9 @@ Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, back
 
 ## Model keamanan singkat
 - Panel hanya mendengarkan loopback dan hanya terbuka lewat nginx untuk jaringan privat.
-- Panel tidak memakai shell dan tidak menjalankan `sudo`; ia hanya memanggil perintah `lab` dengan argumen yang divalidasi.
+- Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `lab` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
+- Fitur yang butuh `sudo` meminta kata sandi login Mac, memakainya sekali lewat stdin, dan tidak menyimpannya. Setelah 5 kata sandi salah dalam 10 menit, percobaan ditolak sementara.
+- Yang berjalan sebagai root hanya bagian kecil yang Anda pasang sendiri: pengelola blokir port dan layanan proxy untuk semua aplikasi.
 - Tidak ada terminal web maupun pengelola berkas.
 - Kata sandi database tidak pernah dikirim ke layar kecuali Anda meminta lewat aksi yang diverifikasi.
 
@@ -732,11 +771,11 @@ Kotak **Cari** di bilah atas membuka pencarian untuk halaman dan tab (mis. "tail
 
 ## Bahasa
 
-Panel tersedia dalam Bahasa Indonesia dan English. Pilih bahasa dari menu profil (pojok kanan atas), halaman Profil, atau layar login. Pilihan disimpan di akun Anda sehingga ikut ke perangkat lain; di layar login hanya diingat di browser ini.
+Panel tersedia dalam Bahasa Indonesia dan English. Pilih bahasa dari menu profil (pojok kanan atas), halaman Profil saya, atau layar login. Pilihan disimpan di akun Anda sehingga ikut ke perangkat lain; di layar login hanya diingat di browser ini.
 
-Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, dan katalog pembersihan disk mengikuti bahasa pilihan. Yang masih berbahasa Indonesia: pesan galat dan keluaran yang dibuat server (termasuk isi log pemasangan dan hasil perintah `lab`) serta pesan notifikasi ke ponsel. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
+Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, katalog pembersihan disk, judul pekerjaan, dan pesan galat mengikuti bahasa pilihan. Yang masih berbahasa Indonesia: isi log pekerjaan (keluaran mentah perintah `lab`) dan pesan notifikasi ke ponsel. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
 
-Menambah bahasa (untuk kontributor): salin `ui/src/i18n/locales/id.ts` menjadi `locales/<kode>.ts`, terjemahkan nilainya (jangan ubah kunci atau `{placeholder}`), lalu daftarkan satu baris di `LOCALES` pada `ui/src/i18n/index.ts`. Kunci berakhiran `.one` dipakai untuk bentuk tunggal bila bahasa membedakannya. Tes `i18n.test.ts` memastikan setiap bahasa memiliki kunci dan placeholder yang sama dengan bahasa dasar.
+Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.
 
 # Perintah lab
 
@@ -755,11 +794,11 @@ lab uninstall --level 1 --apply              # jalankan
 
 - Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan. Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
 - Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
-- **Tingkat 1**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port, termasuk RustDesk, tetap berlaku.** Database, aplikasi, worker, cron, dan logrotate tetap berjalan. **Situs lain tetap dilayani, juga setelah nginx atau Mac dimulai ulang**: konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti sebelum agen panel dilepas. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`. Untuk memasang panel lagi, jalankan `./install.sh` dari `~/MacPanel/server/panel`; konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Akun yang memakai 2FA perlu `panel user 2fa off <nama>` lalu `panel user 2fa on <nama>`, karena kunci enkripsinya ikut dihapus di tingkat 1.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate. Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port RustDesk dan port lain yang diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
+- **Tingkat 1**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port tetap berlaku.** Database, aplikasi, worker, cron, dan logrotate tetap berjalan. **Situs lain tetap dilayani, juga setelah nginx atau Mac dimulai ulang**: konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti sebelum agen panel dilepas. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`. Untuk memasang panel lagi, jalankan `./install.sh` dari `~/MacPanel/server/panel`; konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Akun yang memakai 2FA perlu `panel user 2fa off <nama>` lalu `panel user 2fa on <nama>`, karena kunci enkripsinya ikut dihapus di tingkat 1.
+- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate. Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port yang tadinya diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
 - **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
-- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), aplikasi RustDesk, Hermes, Homebrew sendiri, dan toolchain (mise, go, node, composer).
+- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
 - Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta kata sandi Anda. Panel hanya menampilkan perintahnya (bagian bawah Pengaturan) dan tidak menjalankannya.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 
@@ -784,16 +823,20 @@ lab firewall confirm                # tahan perubahan yang menunggu pengembalian
 - **Perlindungan**: port 22 (SSH) tidak bisa diblokir. Port penting (53, 80, 443, 9100, 9101, 41641) hanya boleh diblokir dari LAN, bukan total. Blokir total lewat panel otomatis dibatalkan setelah 60 detik kecuali dikonfirmasi, supaya Anda tidak terkunci.
 - Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin tailnet dipasang otomatis. Perubahan daftar port juga dimuat ulang tanpa restart.
 - Konfigurasi pf yang ada dicadangkan (`.bak.<waktu>`) dan sintaks aturan diuji sebelum diganti.
-- Port 22 (SSH) ditolak karena memblokirnya bisa mengunci Anda dari mesin sendiri.
 - Menguji dari mesin ini lewat IP LAN tidak membuktikan port tertutup (sambungan lokal lewat loopback). Ujilah dari perangkat lain di jaringan yang sama.
 
 ## Website
 ```
-lab site add <nama> <folder> [--php 8.4] [--wordpress] [--apache]
+lab site add <nama> <folder|port> [--php 8.4] [--wordpress] [--apache]
 lab site list | remove <nama>
 lab site enable|disable <nama>               # aktifkan / jeda
-lab site cert <nama>                         # perbarui sertifikat
+lab site cert <nama>                         # terbitkan ulang sertifikat
 lab siteclone <asal> <tujuan> [--with-db]
+lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
+lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
+lab deploy info <nama>                       # langkah deploy yang tersedia untuk situs ini
+lab deploy run <nama> <langkah,langkah>
+```
 
 ### Apache (opsional, untuk `.htaccess`)
 
@@ -807,13 +850,7 @@ lab apache sites                   # daftar vhost Apache
 lab apache config                  # bangkitkan ulang config dan uji sintaks
 ```
 
-## Versi PHP CLI
-```
-lab php shims                       # pasang pemilih versi php (blok PATH di ~/.zshrc, dengan cadangan)
-lab php default [8.3]               # tampilkan atau atur default global CLI
-lab php which [folder]              # versi yang terpakai di folder dan alasannya
-lab php status [--json]             # default, shim, dan versi web per situs
-```
+Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: Website, Tambah situs, centang "Layani dengan Apache".
 
 ## Akses publik sementara
 ```
@@ -824,51 +861,43 @@ lab public off blog                # tutup satu situs (atau: lab public off --al
 ```
 Listener loopback per situs dibuat di `nginx/public/public-NAMA.conf` (di luar `sites/`, jadi tidak tampil sebagai situs; `nginx.conf` ditambah satu baris include dengan cadangan) dan dihapus otomatis saat tunnel berhenti. Situs sistem, proxy ke layanan internal, dan situs Apache ditolak.
 
-Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: Website, Tambah situs, centang "Layani dengan Apache".
-lab appinstall laravel|wordpress <nama> [--php 8.4] [--db mariadb|mysql]
-```
-
 ## Database
 ```
-lab db create <nama> [--engine mariadb|mysql|pgsql]
 lab db list
-lab db sizes                                   # ukuran tiap database per mesin (JSON, byte)
-lab db active [mesin] [bin|formula|version]   # versi aktif tiap mesin database
-lab db rehearse <mesin> <versi> [--json]      # latihan pindah versi mayor pada data live: HANYA MEMBACA, dump dihapus setelahnya
-lab docker app list                           # katalog aplikasi Docker dan statusnya (JSON)
-lab docker app versions <id>                  # versi yang bisa dipilih (rilis dan cabang)
-lab docker app inspect <id>                  # tinjau image, port, volume, nama variabel .env sebelum memasang
-lab docker app install <id> --ref <versi> [--accept-unverified]   # pasang; bendera wajib untuk aplikasi dari sumber luar
-lab docker app source list|add <url>|sync <id>|remove <id>   # sumber katalog tambahan dari repo Git
-lab docker app remove <id> [--delete-data --yes]   # hapus; data disimpan kecuali --delete-data
-lab service autostart docker on|off|status   # Docker (Colima) naik sendiri saat login/reboot; tidak menyalakan/mematikan VM
-lab docker location status|move <internal|/Volumes/nama>|forget-backup   # lokasi data Docker; move = hentikan, salin, cmp, alihkan, nyalakan; lokasi lama jadi cadangan
-lab db versions <mesin>                       # versi tersedia dan terpasang (JSON)
-lab db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
-lab db recover [mesin] [--yes]                # diagnosis (tanpa --yes) atau pemulihan sisa pindah versi yang terhenti di tengah jalan
-lab db upgrade <mesin> <versi> [--rehearse-only] --yes   # alur terpandu panel: pasang, latih, lalu ganti
-lab db switch <mesin> <versi> [--dry-run] [--yes]   # pindah versi mayor: bekukan tulis, salin, verifikasi, tukar layanan; gagal = kembali otomatis
+lab db sizes                                  # ukuran tiap database per mesin (JSON, byte)
+lab db create <nama> [--engine mariadb|mysql|pgsql]
 lab db dump <nama> [--engine ...]
-lab db restore <nama> [--engine ...] [--file <dump>]
-lab db users <nama> [--engine ...]
-lab db passwd <nama> [--engine ...]
+lab db restore <nama> [--engine ...] [--file <dump>]   # hanya ke database yang kosong
 lab db drop <nama> [--engine ...]
-lab db passwd <nama> [--engine ...] [--password-stdin]   # sandi user proyek
+lab db passwd <nama> [--engine ...] [--password-stdin]   # kata sandi user proyek
 lab db user list <db> [--engine ...]
 lab db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
-lab db user passwd|privs|remove <db> <user> [--engine ...]
+lab db user passwd|remove <db> <user> [--engine ...]
+lab db user privs <db> <user> --privs ro|rw|all [--engine ...]
 lab db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 lab dbcfg get|set|slow mariadb|mysql|redis ...
 lab redis password status|enable|disable
-lab sys exposure
-lab proxy status|enable|disable|purge
-lab firewall status
-lab firewall block <port> [--allow tailnet|none] [--dry-run]
-lab firewall unblock <port>
-lab firewall verify
-lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--lang id|en] [--apply]
 ```
 Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
+
+### Pindah versi mesin
+```
+lab db active [<mesin>] [bin|formula|version]   # versi aktif tiap mesin database
+lab db versions <mesin>                       # versi tersedia dan terpasang (JSON)
+lab db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
+lab db rehearse <mesin> <versi> [--json]      # latihan pada salinan data; data asli hanya dibaca
+lab db upgrade <mesin> <versi> [--rehearse-only] [--yes]   # alur yang dipakai panel: pasang, latih, lalu ganti
+lab db switch <mesin> <versi> [--dry-run] [--yes]   # bekukan tulis, salin, verifikasi, tukar layanan; gagal = kembali otomatis
+lab db recover [<mesin>] [--yes]              # diagnosis, atau pemulihan (--yes) bila pindah versi terhenti di tengah jalan
+```
+
+## Versi PHP CLI
+```
+lab php shims                       # pasang pemilih versi php (blok PATH di ~/.zshrc, dengan cadangan)
+lab php default [8.3]               # tampilkan atau atur default global CLI
+lab php which [folder]              # versi yang terpakai di folder dan alasannya
+lab php status [--json]             # default, shim, dan versi web per situs
+```
 
 ## Runtime (PHP, Node, Go, Python)
 ```
@@ -895,7 +924,7 @@ Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama l
 
 ## Worker dan cron
 
-Pengganti Supervisor dan crontab, dijalankan launchd (berjalan setelah Anda login di Mac mini).
+Pengganti Supervisor dan crontab, dijalankan launchd (berjalan setelah Anda login di Mac).
 
 ```
 lab worker add <nama> --type php|node|python|cmd --dir <folder> --cmd "<perintah>" [--php 8.4] [--procs 2] [--env KUNCI=nilai]
@@ -922,7 +951,7 @@ Dua batas yang sengaja ditolak, bukan diterjemahkan diam-diam, karena launchd be
 - Tanggal **dan** hari-dalam-minggu tidak boleh sama-sama dibatasi (cron memakai OR, launchd memakai AND).
 - Ekspresi yang meluas lebih dari 500 entri jadwal ditolak; perjarang menit atau jam.
 
-Zona waktu mengikuti Mac mini. Daftar `lab job list` memisahkan jadwal dan perintah dengan tab.
+Zona waktu mengikuti Mac. Daftar `lab job list` memisahkan jadwal dan perintah dengan tab.
 
 **Saran untuk proyek Laravel**
 
@@ -937,16 +966,22 @@ Di menu **Worker dan cron**, kartu **Proyek Laravel** memakai hasil perintah ini
 | Scheduler (cron `php artisan schedule:run` tiap menit) | Kode punya tugas terjadwal (`$schedule->command(...)` di `app/Console/Kernel.php` atau `Schedule::command(...)` di `routes/console.php`; baris yang dikomentari tidak dihitung) dan belum ada cron job-nya | Tidak ada tugas terjadwal |
 | Worker queue (`php artisan queue:work`, atau `horizon` bila `laravel/horizon` terpasang) | `QUEUE_CONNECTION` bukan `sync`/`null` **dan** ada kode yang mengirim job (`ShouldQueue`, `dispatch`) | `QUEUE_CONNECTION=sync` (job jalan langsung di request), atau tidak ada kode yang mengirim job |
 
-Bila kode mengirim job tetapi `.env` tidak punya `QUEUE_CONNECTION`, statusnya **Periksa**. Dari `.env` hanya nilai `QUEUE_CONNECTION` yang dibaca. Tombol **Buat scheduler** / **Buat worker** membuka dialog yang menampilkan nama, folder, perintah, dan jadwal sebelum dibuat (memakai `lab job add` / `lab worker add` yang sama); **Tetap buat** tersedia juga untuk yang tidak disarankan. Tidak ada yang dibuat otomatis.
+Bila kode mengirim job tetapi `.env` tidak punya `QUEUE_CONNECTION`, statusnya **Periksa**. Dari `.env` hanya nilai `QUEUE_CONNECTION` yang dibaca. Tombol **Buat scheduler** / **Buat worker** membuka dialog yang menampilkan nama, folder, perintah, dan jadwal sebelum dibuat (memakai `lab job add` / `lab worker add` yang sama); **Buat manual** tersedia juga untuk yang tidak disarankan. Tidak ada yang dibuat otomatis.
 
-## Aplikasi dan Docker
-
+## Docker
 ```
-lab appinstall go|python|nextjs <nama> [--runtime <versi>] [--port <port>]
 lab docker status|overview|stats
 lab docker container start|stop|restart|remove|logs <nama>
 lab docker image pull|remove <ref> | prune
 lab docker compose list | up|down|ps|logs <proyek>
+lab docker app list                           # katalog aplikasi dan statusnya (JSON)
+lab docker app versions <id>                  # versi yang bisa dipilih
+lab docker app inspect <id>                   # tinjau image, port, volume, nama variabel .env sebelum memasang
+lab docker app install <id> --ref <versi> [--accept-unverified]   # bendera wajib untuk aplikasi dari sumber luar
+lab docker app remove <id> [--delete-data --yes]   # data disimpan kecuali --delete-data
+lab docker app source list|add <url>|sync <id>|remove <id>   # sumber katalog tambahan dari repo Git
+lab docker location status|move <internal|/Volumes/nama>|forget-backup   # lokasi data Docker; lokasi lama jadi cadangan
+lab service autostart docker on|off|status    # naik sendiri saat login; tidak menyalakan atau mematikan sekarang
 ```
 
 ## Layanan dan aplikasi
@@ -1012,7 +1047,7 @@ Tersedia juga di panel: **Sistem → Ruang disk** dan **Sistem → Memori**.
 - `lab clean history [--limit N]`: riwayat pembersihan nyata (pratinjau tidak dicatat) beserta total ruang yang dibebaskan. Hanya id entri, ukuran, dan alasan dilewati yang disimpan, tidak pernah jalur berkas; 200 catatan terakhir. Di panel: kartu **Riwayat pembersihan**.
 - Pengaman penghapusan: folder entri yang terlalu dekat ke akar disk atau sama dengan folder rumah ditolak sebelum ukurannya dihitung, dan tiap anak dicek ulang tepat sebelum dihapus. Symlink hanya dihapus tautannya, tidak targetnya.
 - `lab clean installers scan` dan `lab clean installers trash <id> [<id> ...] [--apply]`: mencari installer lama (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) di `~/Downloads` dan `~/Desktop` (satu tingkat subfolder), lalu **memindahkannya ke Tempat Sampah** (bukan menghapus permanen; pulihkan manual dari Tempat Sampah, "Put Back" Finder tidak tersedia). Symlink, file tersembunyi, dan file yang diubah kurang dari 10 menit lalu tidak ikut. Perintah hanya menerima **id** dari `scan`, tidak pernah jalur; `trash` memindai ulang dan mengecek ulang tepat sebelum memindahkan. Folder yang tidak diizinkan dibaca macOS dilaporkan, bukan dianggap kosong. Di panel: kartu **Installer lama**.
-- `lab clean apps scan|last` dan `lab clean apps remove <id> [<id> ...] [--apply]`: memindahkan aplikasi macOS milik Anda ke **Tempat Sampah** (rename, bukan hapus permanen) beserta sisa yang aman dibuat ulang, **tanpa `sudo`**. Pemindaian membaca `*.app` tingkat atas di `/Applications` dan `~/Applications` (bundle id dari `Info.plist`) dan menyimpan hasilnya di `~/.config/macminiops/clean-apps.json` (0600). Status tiap aplikasi: **bisa dihapus**, **butuh admin** (bukan milik Anda atau folder induk tak bisa ditulis, mis. aplikasi App Store), **dilindungi** (`com.apple.*` serta aplikasi yang dipakai mesin ini: Hermes, RustDesk, Tailscale, Cloudflare), **sedang berjalan**, **proses belum diperiksa** (daftar proses tak terbaca, semua dianggap tidak aman), atau **tidak terbaca** (`Info.plist` rusak). Hanya yang bisa dihapus yang dapat dipilih, maksimal 10 sekaligus. Yang dipindah: aplikasinya dan sisa milik bundle id itu di `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, dan `Library/WebKit`. **Dipertahankan dan hanya dilaporkan** (data dan pengaturan pribadi): `Application Support`, `Preferences`, `Containers`, dan LaunchAgent berlabel sama. Klien hanya mengirim id (`ap:` + 12 heksadesimal dari hash jalur); `remove` memindai ulang dan mengecek ulang tepat sebelum bertindak (bukan symlink, bundle id masih sama, tidak berjalan). Ukuran yang dilaporkan hanya yang benar-benar berhasil dipindah. "Put Back" Finder tidak tersedia; kembalikan dengan memindahkan dari Tempat Sampah ke folder Aplikasi. Di panel: kartu **Aplikasi**; memindahkan meminta ketik kata konfirmasi dan verifikasi ulang password.
+- `lab clean apps scan|last` dan `lab clean apps remove <id> [<id> ...] [--apply]`: memindahkan aplikasi macOS milik Anda ke **Tempat Sampah** (rename, bukan hapus permanen) beserta sisa yang aman dibuat ulang, **tanpa `sudo`**. Pemindaian membaca `*.app` tingkat atas di `/Applications` dan `~/Applications` (bundle id dari `Info.plist`) dan menyimpan hasilnya di `~/.config/macminiops/clean-apps.json` (0600). Status tiap aplikasi: **bisa dihapus**, **butuh admin** (bukan milik Anda atau folder induk tak bisa ditulis, mis. aplikasi App Store), **dilindungi** (`com.apple.*` serta aplikasi akses jarak jauh dan jaringan, mis. Tailscale dan Cloudflare), **sedang berjalan**, **proses belum diperiksa** (daftar proses tak terbaca, semua dianggap tidak aman), atau **tidak terbaca** (`Info.plist` rusak). Hanya yang bisa dihapus yang dapat dipilih, maksimal 10 sekaligus. Yang dipindah: aplikasinya dan sisa milik bundle id itu di `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, dan `Library/WebKit`. **Dipertahankan dan hanya dilaporkan** (data dan pengaturan pribadi): `Application Support`, `Preferences`, `Containers`, dan LaunchAgent berlabel sama. Klien hanya mengirim id (`ap:` + 12 heksadesimal dari hash jalur); `remove` memindai ulang dan mengecek ulang tepat sebelum bertindak (bukan symlink, bundle id masih sama, tidak berjalan). Ukuran yang dilaporkan hanya yang benar-benar berhasil dipindah. "Put Back" Finder tidak tersedia; kembalikan dengan memindahkan dari Tempat Sampah ke folder Aplikasi. Di panel: kartu **Aplikasi**; memindahkan meminta ketik kata konfirmasi dan verifikasi ulang password.
 - `lab clean agents scan` dan `lab clean agents disable|trash <id> [<id> ...] [--apply]`: jadwal otomatis (LaunchAgent) milik Anda di `~/Library/LaunchAgents` yang **programnya sudah tidak ada** ("yatim"), sehingga gagal setiap kali waktunya tiba. Yatim hanya bila program berupa jalur absolut yang benar-benar hilang; plist tanpa `Program`/`ProgramArguments`, berjalur relatif, atau tak terbaca ditandai **tidak bisa dipastikan** dan tidak pernah diproses. Label `com.macminiops.*` (infrastruktur sendiri) dan `com.apple.*` **dilindungi**. `disable` menghentikan jadwal (`launchctl bootout`) lalu mengganti nama berkas menjadi `.plist.disabled` (launchd mengabaikannya; kembalikan namanya lalu login ulang untuk mengaktifkan lagi). `trash` menghentikan lalu memindahkan berkas ke Tempat Sampah. Klien hanya mengirim id (`la:` + 12 heksadesimal dari hash label), dan aksi mengecek ulang tepat sebelum bertindak (bukan symlink, program masih hilang). Tanpa `--apply` hanya pratinjau. Tanpa `sudo`.
 - `lab clean optimize scan` dan `lab clean optimize run <id> [<id> ...] [--apply]`: tugas pemeliharaan tingkat pengguna, semuanya opt-in dan tanpa `sudo` atau akses jaringan. Ada dua: `op:saved-state` (hapus folder `*.savedState` di `~/Library/Saved Application State` yang tidak berubah 30 hari atau lebih; dilewati bila aplikasinya tampak berjalan atau daftar proses tak terbaca) dan `op:ql-cache` (reset cache thumbnail Quick Look lewat `qlmanage -r cache`; ukuran yang dilaporkan adalah selisih nyata sebelum dan sesudah, termasuk 0). Tugas yang butuh `sudo` atau memutus jaringan (flush DNS atau routing, reindex Spotlight, font cache) sengaja tidak ada. Di panel: kartu **Pemeliharaan** dan **Jadwal otomatis (LaunchAgent)**; setiap aksi meminta ketik kata konfirmasi dan verifikasi ulang password.
 - `lab clean purge scan|last` dan `lab clean purge run <id> [<id> ...] [--apply]`: menghapus **`node_modules`** (induknya punya `package.json`) dan **`vendor`** (induknya punya `composer.json`) milik proyek yang **tidak aktif**, yang bisa dipasang ulang dari lockfile (`npm install`, `composer install`). Pencarian maksimal 60 detik dari folder rumah (kedalaman 6; `~/Library`, folder tersembunyi, `~/MacPanel`, symlink, dan perangkat lain dilewati), hasilnya disimpan di `~/.config/macminiops/clean-purge.json` (0600). Sebuah folder hanya bisa dihapus bila **semua** syarat terpenuhi, dan bila tidak yakin dianggap tidak memenuhi:
@@ -1033,8 +1068,8 @@ Tiga tingkat, ditetapkan oleh katalog di kode (bukan jalur bebas dari masukan):
 | Tingkat | Isi | Perlakuan |
 |---|---|---|
 | Aman | cache yang dibuat ulang otomatis (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, cache proxy npm, Tempat Sampah, log lama berputar) | bisa dipilih langsung; yang dihapus isinya, foldernya tetap ada |
-| Hati-hati | folder sekali pakai di `backup/` (`migrasi-*`, `unduh-mac`, `pre-macpanel-*`); cache image Colima (dipakai untuk membuat ulang disk boot VM; Colima tidak mengunduhnya ulang sendiri) | satu per satu; di panel nama folder harus diketik ulang |
-| Hanya ditampilkan | data Hermes, Dokumen, situs, data database, backup rutin, data Docker, Aplikasi | tidak pernah dihapus |
+| Hati-hati | folder sekali pakai di `backup/`; cache image Colima (dipakai untuk membuat ulang disk boot VM; Colima tidak mengunduhnya ulang sendiri) | satu per satu; di panel nama folder harus diketik ulang |
+| Hanya ditampilkan | Dokumen, situs, data database, backup rutin, data Docker, Aplikasi | tidak pernah dihapus |
 
 Aturan keamanan:
 - Entri dilewati bila proses terkait sedang berjalan (mis. `go`, `brew`, `npm`).
@@ -1054,7 +1089,6 @@ Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperla
 - `lab tailscale devices`: perangkat di tailnet (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
 - `lab tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke tailnet (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
 - `lab tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `lab tailscale down --apply`: keluar dari tailnet tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat tailnet kecuali dengan `--allow-remote-cut`.
-- Login ke tailnet (`tailscale up`) membuka browser dan tidak pernah dijalankan otomatis.
 - `lab uninstall --level 4`: melepas **hanya** Tailscale (hentikan daemon, hapus paket). Panel, situs, database, backup, dan `/etc/resolver` tidak diubah. Tanpa `--apply` hanya rencana.
 
 Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak berjalan dari sesi SSH yang masuk lewat tailnet (sesi akan putus di tengah jalan) kecuali `--allow-remote-cut`, dan meminta Anda mengetik ulang nama mesin. Perangkat tetap tercatat di admin console Tailscale sampai Anda menghapusnya di sana. Versi aplikasi (bukan Homebrew) dilepas lewat Finder.
@@ -1068,12 +1102,12 @@ Halaman dengan daftar punya tab filter di atas daftar dengan jumlah di tiap tab;
 ## `https://panel.lab` tidak terbuka
 1. Pastikan perangkat Anda tersambung ke jaringan privat (Tailscale aktif).
 2. Pastikan DNS untuk domain `.lab` mengarah ke mesin ini (Split DNS). Cek dengan `dig panel.lab`.
-3. Peringatan sertifikat: pasang CA lokal (mkcert) di perangkat Anda.
-4. Respons **403** berarti Anda mengakses dari luar jaringan privat; itu disengaja.
-5. Respons **502** berarti panel atau aplikasi di belakang nginx tidak berjalan. Lihat menu Aplikasi.
+3. Peringatan sertifikat: pasang dan percayai CA lokal (mkcert) di perangkat Anda. Langkah untuk iPhone dan iPad ada di bab Website.
+4. Respons **403** berarti Anda mengakses dari luar jaringan privat, atau perangkat Anda tidak ada di daftar **Perangkat yang boleh membuka panel** (halaman Keamanan).
+5. Respons **502** berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah.
 
 ## Panel tidak naik setelah dibangun ulang
-Muat ulang LaunchAgent dengan `launchctl bootout` lalu `launchctl bootstrap`, kemudian tunggu hingga 75 detik. Jangan memakai `kickstart -k`; ia mematikan paksa proses.
+Muat ulang LaunchAgent `com.macminiops.panel` dengan `launchctl bootout` lalu `launchctl bootstrap`, kemudian tunggu hingga 75 detik. Jangan memakai `kickstart -k`; ia mematikan paksa proses.
 
 ## Situs menampilkan 502
 Layanan PHP-FPM atau aplikasi yang diproksi tidak berjalan atau versinya tidak terpasang. Periksa menu Aplikasi dan tab Log situs.
@@ -1085,7 +1119,7 @@ Pilih sistem yang tepat (MySQL untuk MariaDB dan MySQL, PostgreSQL untuk Postgre
 Cocokkan `DB_PORT` di `.env` dengan mesinnya: 3306 untuk MariaDB, 3307 untuk MySQL. Setelah mengubah `.env`, jalankan `php artisan config:clear`.
 
 ## Lupa kata sandi atau kehilangan perangkat 2FA
-Gunakan satu recovery code saat login. Bila tidak ada, di Terminal mesin ini jalankan `panel user 2fa off <nama>` lalu masuk dengan kata sandi dan nyalakan 2FA lagi di Pengaturan. Kata sandi dapat diganti dengan `panel user passwd <nama>`.
+Gunakan satu recovery code saat login. Bila tidak ada, di Terminal Mac jalankan `~/MacPanel/server/panel/panel user 2fa off <nama>`, masuk dengan kata sandi, lalu nyalakan 2FA lagi di **Profil saya**. Kata sandi dapat diganti dengan `~/MacPanel/server/panel/panel user passwd <nama>`.
 
 ## Akun baru tidak bisa membuka menu
 Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah diganti, semua menu terbuka. Bila kata sandi sementara hilang, admin dapat mereset dari menu Pengguna.
@@ -1094,7 +1128,10 @@ Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah 
 Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien tersebut. Proyek memakai user sendiri dan tidak berubah.
 
 ## Disk penuh
-Menu Sistem, tab Ruang disk menunjukkan folder terbesar, termasuk data Hermes dan VM Docker. Bersihkan backup lama dari halaman Backup, dan cache paket dengan `brew cleanup`. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
+Menu Sistem, tab Ruang disk menunjukkan folder terbesar, termasuk VM Docker, dan yang aman dibersihkan lewat **Tinjau pembersihan**. Backup lama dibersihkan dari halaman Backup. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
+
+## Aplikasi kehilangan internet saat proxy menyala
+Buka **Sistem > Proxy**. Bila tertulis internet ditahan, mode ketat sedang menahan lalu lintas karena koneksinya tidak menjawab: sambungkan ulang, pilih koneksi lain, atau matikan sakelar **Proxy**. Bila panel tidak bisa dibuka dan cakupan **Semua aplikasi** menyala, jalankan di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`.
 
 ## Mac tidak terjangkau setelah restart
 Setelah restart pada disk terenkripsi, layanan penuh hanya naik setelah seseorang masuk di layar. Hindari restart saat jauh dari mesin, kecuali Anda yakin sambungan jaringan privat naik sebelum login.
@@ -1104,11 +1141,12 @@ Periksa token di `panelctl whoami`. 401: token salah, kedaluwarsa, atau dicabut 
 
 # API dan agen AI
 
-Semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Ada dua jalur: perintah `panelctl` dan HTTP langsung.
+Hampir semua yang dapat dilakukan di panel juga tersedia lewat API, sehingga skrip atau agen AI dapat mengendalikan panel. Yang sengaja tertutup disebut di bawah. Ada dua jalur: perintah `panelctl` dan HTTP langsung.
 
 ## Token API
-Buat di **Pengaturan > Token API** (butuh kata sandi ulang), atau di Terminal mesin ini:
+Buat di **Pengaturan > Token API** (butuh kata sandi ulang), atau di Terminal Mac ini:
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel token create <pengguna> --name <nama> --scope read|operate|full [--days 90]
 panel token list
 panel token revoke <id>
@@ -1121,7 +1159,14 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 | `operate` | Membaca, menambah, dan mengubah: situs, database, deploy, pengaturan. Tidak termasuk aksi yang butuh verifikasi ulang |
 | `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: hapus, ubah config, pasang aplikasi, jalankan backup. Penghapusan wajib menyertakan `confirm` berisi nama target |
 
-Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat token**, apa pun tingkatnya: login dan 2FA, ganti kata sandi, perangkat tepercaya, manajemen token, kredensial database (`creds`), isi `.env` situs, manajemen pengguna panel (`/api/accounts`), kata sandi root database (`/api/dbroot`), serta membuat, mengubah, atau menghapus user database (token hanya boleh membaca daftarnya).
+Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat token**, apa pun tingkatnya:
+- login, 2FA, kata sandi, profil, sesi, perangkat tepercaya, dan manajemen token (`/api/auth`, `/api/me`);
+- riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta akun panel (`/api/accounts`);
+- kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
+- notifikasi ponsel (`/api/notify`);
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, dan pemulihan dari backup.
+
+Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 
 Perlakukan token seperti kata sandi: jangan ditempel ke chat atau repo, simpan di pengelola rahasia, dan cabut bila bocor.
 
@@ -1143,9 +1188,10 @@ panelctl service <id> start|stop|restart
 panelctl backup-run                                  # token full
 panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"kunci":"nilai"}'
+panelctl job <id>                    # status satu pekerjaan
 panelctl --wait ...         # tunggu aksi latar belakang selesai
 ```
-Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal. Konfigurasi:
+Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bila salah pakai. Konfigurasi:
 - `PANEL_URL` (bawaan `https://panel.lab`)
 - `PANEL_TOKEN`, atau simpan token di `~/.config/macpanel/token` dengan izin 0600 (izin lebih longgar ditolak)
 - `PANEL_CA`: berkas CA lokal bila perangkat belum memercayainya (mkcert terdeteksi otomatis)
@@ -1174,7 +1220,7 @@ Docker bersifat opsional dan tidak memakai sumber daya sampai dipasang dan dijal
 ## Memasang dan menjalankan
 1. Menu **Aplikasi**, cari **Docker (Colima)**, lalu **Pasang**. Panel memasang Colima, Docker CLI, dan plugin Compose lewat Homebrew (butuh internet).
 2. Klik **Mulai**. Start pertama mengunduh image VM dan bisa beberapa menit.
-3. Menu **Docker** menampilkan container, proyek Compose, dan image.
+3. Menu **Docker** membuka tab Aplikasi (katalog), Container, Proyek Compose, dan Image.
 
 Mesin virtual dibatasi 2 CPU, 4 GB RAM, dan 40 GB disk. Dari komputer Anda, **hanya folder wwwroot** yang dibagikan ke VM, bukan seluruh folder rumah. Mencopot Docker menghapus VM beserta semua container, image, dan volume di dalamnya.
 
@@ -1217,7 +1263,6 @@ Setelah Docker berhenti, situs yang berjalan di dalamnya menjawab error (502) sa
 - Menjalankan `docker run` dengan argumen bebas, dan shell di dalam container. Akses ke Docker setara akses administrator di VM, jadi panel hanya menyediakan aksi yang sudah dibatasi di atas.
 - Memasang, membuat, atau menghapus volume dan network dari panel.
 
-## Pemecahan masalah
 ## Aplikasi (katalog)
 
 Tab **Aplikasi** adalah katalog aplikasi Docker siap pasang, mirip toko aplikasi di panel hosting. Daftarnya berupa tabel dengan kolom cari, tab kategori satu baris (pemantauan, database, developer, produktivitas, jaringan, penyimpanan, dan tab **Terpasang**; tab bisa digeser ke samping), serta halaman (8 aplikasi per halaman). Pencarian ikut mencari kategori. Tiap baris menampilkan estimasi RAM dari manifest (perkiraan, bukan ukuran nyata) supaya Anda tahu sebelum memasang; di Mac dengan RAM terbatas, tidak semua aplikasi sebaiknya berjalan bersamaan.
@@ -1235,7 +1280,9 @@ Tab **Aplikasi** adalah katalog aplikasi Docker siap pasang, mirip toko aplikasi
 | Produktivitas | Vaultwarden, n8n |
 | Jaringan | AdGuard Home |
 
-Semua memakai image jadi, port hanya di `127.0.0.1`, dan situs `https://<nama>.lab` yang hanya terbuka lewat tailnet. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
+ScopeWeaver juga ada di katalog. Ia dibangun dari kode sumber, bukan image jadi.
+
+Aplikasi di tabel memakai image jadi. Port semua aplikasi hanya di `127.0.0.1`, dan situsnya `https://<nama>.lab` hanya terbuka lewat tailnet. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
 
 Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portainer, Dozzle) karena setara akses root; kebijakan keamanan panel menolak mount `docker.sock`. Daftar dan log container sudah ada di tab Container. MinIO juga tidak ada karena image resminya sudah dihentikan pembuatnya; RustFS dipakai sebagai penggantinya.
 
@@ -1290,7 +1337,7 @@ Di bawah sakelar ada satu pilihan, **Aplikasi yang lewat proxy**. Memilih saja b
 | Yang ikut | Umumnya Chrome, Safari, dan aplikasi Mac | Juga alat terminal, Go/Node, dan aplikasi dengan pengaturan sendiri |
 | Yang tidak ikut | Alat terminal, UDP, panggilan video | Tailscale, jaringan rumah, situs `.lab` (sengaja langsung) |
 | UDP ke internet | Tetap langsung | Ditutup |
-| Persiapan | Tidak ada | Satu skrip dengan `sudo` |
+| Persiapan | Tidak ada | Sekali, dengan kata sandi login Mac |
 
 Hanya satu cakupan yang berlaku. Bila **Semua aplikasi** menyala, ia yang menentukan. Mematikan sakelar **Proxy** mematikan keduanya. Lihat "Semua aplikasi" di bawah.
 
@@ -1374,7 +1421,7 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 
 **Rahasia.** Akun dan URL langganan disimpan di berkas izin 600, tidak ditampilkan lagi, dan tidak masuk argumen proses, log, atau catatan aktivitas. Panel hanya menampilkan nama server, jenis, dan alamat tersamar.
 
-**Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya.
+**Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya. Uji yang gagal dan sudah lewat 30 detik diulang sendiri saat statusnya dibaca, jadi satu gangguan sesaat (misalnya tepat sesudah Mac dimulai ulang) tidak menempel.
 
 Penyedia akun bisa melihat situs mana yang Anda tuju. Hanya lalu lintas web (TCP) yang lewat; UDP tidak.
 
@@ -1427,7 +1474,7 @@ Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungka
 
 Meneruskan sambungan TCP semua aplikasi di Mac ke koneksi yang dipilih. Secara teknis ini antarmuka TUN yang dijalankan `mihomo`.
 
-### Menyiapkan dan mencoba
+### Menyiapkan dan menyalakan
 
 1. Di kartu Status pilih **Semua aplikasi**, isi kata sandi login Mac, lalu tekan **Siapkan**. Kata sandi dipakai sekali lewat `sudo` dan tidak disimpan. Menyiapkan tidak menyalakan apa pun. Kalau ingin membaca skripnya dulu, buka **Lewat Terminal saja**.
 2. Nyalakan sakelar **Proxy**. Panel memeriksa koneksinya sekitar setengah menit, lalu mode ini tetap menyala sampai Anda matikan. Biarkan halamannya terbuka selama itu.
@@ -1435,7 +1482,7 @@ Meneruskan sambungan TCP semua aplikasi di Mac ke koneksi yang dipilih. Secara t
 
 Baru setelah pemeriksaannya lulus, mode ini menyala lagi sesudah Mac dimulai ulang. Batas waktu ditegakkan layanan di Mac, jadi tetap berlaku walau panel, Tailscale, atau internet mati.
 
-**Hentikan darurat**, di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Hapus:** matikan proxy, buka **Batas dan cara menghentikan Semua aplikasi**, lalu tekan **Hapus dari Mac ini**. Sesudah dihentikan darurat, layanannya baru dimuat lagi bila Mac dimulai ulang atau disiapkan lagi, dan tetap mati sampai Anda memulai percobaan baru.
+**Hentikan darurat**, di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Hapus:** matikan proxy, buka **Batas dan cara menghentikan Semua aplikasi**, lalu tekan **Hapus dari Mac ini** (kata sandi login Mac diminta sekali). Sesudah dihentikan darurat, layanannya baru dimuat lagi bila Mac dimulai ulang atau disiapkan lagi, dan mode ini tetap mati sampai Anda menyalakannya lagi.
 
 ### Berlapis dengan VPN di router
 
@@ -1452,7 +1499,7 @@ VPN di router (misalnya OpenClash) dan Semua aplikasi adalah dua lapisan yang bi
 |---|---|---|
 | Koneksi tidak menjawab | Semua aplikasi ditahan sampai pulih | Sesudah 45 detik aplikasi keluar tanpa proxy; menyala lagi setelah pulih |
 | Program TUN berhenti sendiri | Rute penahan yang sudah terpasang menolak lalu lintas; dicoba lagi sendiri | Aplikasi langsung keluar tanpa proxy; dicoba lagi, menyerah sesudah tiga kali gagal |
-| Percobaan habis waktunya | Jaringan kembali biasa | Jaringan kembali biasa |
+| Pemeriksaan saat menyalakan tidak selesai dalam 3 menit | Jaringan kembali biasa | Jaringan kembali biasa |
 | Hentikan darurat atau mematikan proxy | Jaringan kembali biasa | Jaringan kembali biasa |
 
 Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
@@ -1466,8 +1513,8 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 
 ### Batas lain
 
-- **UDP dan IPv6** ke internet ditutup, bukan dibocorkan. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
-- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
+- **UDP dan IPv6** ke internet ditolak, bukan dibocorkan. Aplikasi yang mencoba IPv6 lebih dulu beralih ke IPv4. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
+- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), mode ini menolak menyala dengan alasan itu.
 - **WARP** harus dalam mode Proxy.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
@@ -1523,8 +1570,10 @@ Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak lagi punya kartu 
 lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
 lab warp strict on | off | status       # mode ketat
 lab tun status                          # cakupan Semua aplikasi
-lab tun script install | remove         # cetak skrip untuk dijalankan dengan sudo
-lab tun trial | keep | off              # percobaan 3 menit, pertahankan, matikan
+lab tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
+lab tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
+lab tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
+lab tun keep | off                      # pertahankan, atau matikan
 lab webrtc status                       # browser terpasang dan yang bisa diatur
 lab webrtc on | off firefox
 lab warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)
@@ -1636,5 +1685,5 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.
 - Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
-## Yang belum terbukti
-Pemasangan dari nol lulus di Mac bersih milik GitHub (pekerjaan `install`) pada 23 Desember 2026 dengan profil minimal. Profil recommended belum dicoba di sana. Pemulihan diuji otomatis di folder terpisah dengan `backup.sh`, `age`, MariaDB, nginx, dan PHP asli: folder rumah dan akhiran domain berbeda, satu situs PHP, satu aplikasi Node, database, worker, dan cron. Memuat satu database ke mesin yang sudah berisi diuji untuk MariaDB, MySQL, dan PostgreSQL. Belum pernah dicoba: pindah ke Mac fisik lain, dan situs yang dilayani Apache. Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan.
+## Uji backup sebelum dibutuhkan
+Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan situs yang dilayani Apache belum pernah diuji; periksa situs seperti itu dengan teliti setelah dipulihkan.

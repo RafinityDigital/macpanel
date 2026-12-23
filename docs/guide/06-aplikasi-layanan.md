@@ -21,22 +21,24 @@ lab proxy purge      # hapus cache
 ## Layanan inti
 nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; kendalinya lewat `sudo` di Terminal.
 
-## Aplikasi bawaan
-Dipasang saat penyiapan mesin dan dikelola dari tombol mulai/hentikan; semuanya hanya mendengarkan `127.0.0.1` dan disajikan lewat nginx pada jaringan privat:
+## Aplikasi yang dipasang sendiri
+Tiga aplikasi ini didukung panel, tetapi installer MacPanel tidak memasangnya. Setelah ada, Uptime Kuma dan Netdata bisa dimulai dan dihentikan dari halaman ini.
 | Aplikasi | Alamat | Fungsi |
 |---|---|---|
 | Adminer | `db.lab` | Antarmuka web database |
-| Uptime Kuma | `kuma.lab` | Pemantau uptime |
-| Netdata | - | Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard, pakai halaman Pantau |
+| Uptime Kuma | `kuma.lab` | Pemantau uptime; juga tersedia di katalog aplikasi Docker |
+| Netdata | - | Sumber cadangan untuk suhu. Paket Homebrew-nya tidak punya dashboard; grafik ada di halaman Pantau |
 
 ## Aplikasi opsional
-Tombol **Pasang** memasang aplikasi dan membuat alamat `<nama>.lab`:
+Tombol **Pasang** memasang aplikasinya. Yang punya halaman web dibuka lewat nginx di alamat `<nama>.lab`:
 | Aplikasi | Fungsi |
 |---|---|
-| Mailpit | Menangkap email uji coba (SMTP lokal) |
+| Mailpit | Menangkap email uji coba (SMTP `127.0.0.1:1025`) |
 | Memcached | Cache memori |
 | 9Router | Router dan proxy model AI |
 | Apache | Web server untuk situs yang butuh `.htaccess` (lihat di bawah) |
+| Cloudflare Tunnel | Akses publik sementara per situs (lihat di bawah) |
+| Docker (Colima) | Container dan katalog aplikasi (lihat bab Docker) |
 
 ### Apache untuk situs yang butuh .htaccess
 Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (Website > Tambah situs). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
@@ -52,4 +54,4 @@ Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router me
 Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus.
 
 ## Domain `.lab`
-dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai mesin ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS).
+dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai mesin ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.

@@ -17,7 +17,7 @@ Below the switch there is one choice, **Apps that go through the proxy**. Choosi
 | Covered | Usually Chrome, Safari and Mac apps | Also terminal tools, Go/Node, and apps with their own settings |
 | Not covered | Terminal tools, UDP, video calls | Tailscale, the home network, `.lab` sites (direct on purpose) |
 | UDP to the internet | Stays direct | Closed |
-| Setup | None | One script with `sudo` |
+| Setup | None | Once, with the Mac login password |
 
 Only one coverage applies. When **All apps** is on, it decides. Turning the **Proxy** switch off turns both off. See "All apps" below.
 
@@ -101,7 +101,7 @@ The panel saves it, starts it and tests the servers. One paste becomes **one con
 
 **Secrets.** Accounts and subscription URLs are stored in files with permission 600, are not shown again, and do not appear in process arguments, logs or the activity record. The panel only shows the server name, type and masked address.
 
-**If it cannot connect**, the reason is shown on the connection. Some protocols do not say that the password is wrong: the server just drops the connection, and the panel reports exactly that.
+**If it cannot connect**, the reason is shown on the connection. Some protocols do not say that the password is wrong: the server just drops the connection, and the panel reports exactly that. A failed test older than 30 seconds is repeated by itself when the status is read, so one brief hiccup (for example right after the Mac restarts) does not stick.
 
 The account provider can see which sites you visit. Only web traffic (TCP) goes through; UDP does not.
 
@@ -154,7 +154,7 @@ While it is holding traffic, Status says "Internet on hold" with three choices: 
 
 Passes the TCP connections of every app on the Mac to the chosen connection. Technically this is a TUN interface run by `mihomo`.
 
-### Setting up and trying
+### Setting up and turning on
 
 1. In the Status card choose **All apps**, type your Mac login password, then press **Set up**. The password is used once through `sudo` and is not stored. Setting up does not turn anything on. To read the script first, open **Use Terminal instead**.
 2. Turn the **Proxy** switch on. The panel checks the connection for about half a minute, then this mode stays on until you turn it off. Keep the page open meanwhile.
@@ -162,7 +162,7 @@ Passes the TCP connections of every app on the Mac to the chosen connection. Tec
 
 Only after the check passes does this mode turn on again when the Mac restarts. The time limit is enforced by a service on the Mac, so it holds even if the panel, Tailscale or the internet is down.
 
-**Emergency stop**, in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Remove:** turn the proxy off, open **Limits, and how to stop All apps**, then press **Remove from this Mac**. After an emergency stop the service is loaded again only when the Mac restarts or you set it up again, and it stays off until you start a new trial.
+**Emergency stop**, in Terminal on the Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Remove:** turn the proxy off, open **Limits, and how to stop All apps**, then press **Remove from this Mac** (it asks for the Mac login password once). After an emergency stop the service is loaded again only when the Mac restarts or you set it up again, and this mode stays off until you turn it on again.
 
 ### Layered with a VPN on the router
 
@@ -179,7 +179,7 @@ A VPN on the router (for example OpenClash) and All apps are two layers that can
 |---|---|---|
 | The connection does not answer | All apps are held until it recovers | After 45 seconds apps go out without a proxy; it turns back on after recovery |
 | The TUN program stops by itself | Blocking routes that are already in place refuse the traffic; it tries again by itself | Apps go out without a proxy right away; it tries again and gives up after three failures |
-| The trial runs out | The network goes back to normal | The network goes back to normal |
+| The check at turn-on does not finish within 3 minutes | The network goes back to normal | The network goes back to normal |
 | Emergency stop, or turning the proxy off | The network goes back to normal | The network goes back to normal |
 
 While traffic is held, Tailscale, the home network and `.lab` are designed to keep working.
@@ -193,8 +193,8 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 
 ### Other limits
 
-- **UDP and IPv6** to the internet are closed, not leaked. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
-- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS** in the DNS tab. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), the trial is refused with that reason.
+- **UDP and IPv6** to the internet are refused, not leaked. Apps that try IPv6 first fall back to IPv4. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
+- **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS** in the DNS tab. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), this mode refuses to turn on with that reason.
 - **WARP** must be in Proxy mode.
 - **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.
 - **Check IP** cannot measure the IP without a proxy while this mode is on.
@@ -239,7 +239,7 @@ Limits to be aware of: the operator can still see that you are using encrypted D
 Docker containers do not follow the system proxy. The Proxy tab no longer has a card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `lab warp app status | on | off`, which uses the chosen connection.
 
 - **Catalog apps that support a proxy** (currently ScopeWeaver): `lab` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
-- **Other Docker Compose projects:** your compose file is **not modified**. `lab` creates an extra file at `~/.config/macminiops/warp-compose/<proyek>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
+- **Other Docker Compose projects:** your compose file is **not modified**. `lab` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.
 - Turning it on only works if the chosen connection is serving and **reachable from inside the container**; `lab` tests this first.
 - After you choose another connection, apps that are already on keep using the old one; turn them off and on again.
 - All that is proven is that the setting is in place and the proxy is reachable. Some apps ignore proxy variables.
@@ -250,8 +250,10 @@ Docker containers do not follow the system proxy. The Proxy tab no longer has a 
 lab warp sysproxy on | off | status     # system proxy through the chosen connection
 lab warp strict on | off | status       # strict mode
 lab tun status                          # All apps coverage
-lab tun script install | remove         # print the script to run with sudo
-lab tun trial | keep | off              # 3-minute trial, keep, turn off
+lab tun setup | remove                  # set up or remove (Mac login password)
+lab tun script install | remove         # only print the script, to read and then run with sudo
+lab tun trial                           # turn on for 3 minutes; turns itself off unless kept
+lab tun keep | off                      # keep it on, or turn it off
 lab webrtc status                       # installed browsers and what can be set
 lab webrtc on | off firefox
 lab warp ip                             # direct IP vs through the chosen connection (masked)

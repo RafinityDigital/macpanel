@@ -17,7 +17,7 @@ Di bawah sakelar ada satu pilihan, **Aplikasi yang lewat proxy**. Memilih saja b
 | Yang ikut | Umumnya Chrome, Safari, dan aplikasi Mac | Juga alat terminal, Go/Node, dan aplikasi dengan pengaturan sendiri |
 | Yang tidak ikut | Alat terminal, UDP, panggilan video | Tailscale, jaringan rumah, situs `.lab` (sengaja langsung) |
 | UDP ke internet | Tetap langsung | Ditutup |
-| Persiapan | Tidak ada | Satu skrip dengan `sudo` |
+| Persiapan | Tidak ada | Sekali, dengan kata sandi login Mac |
 
 Hanya satu cakupan yang berlaku. Bila **Semua aplikasi** menyala, ia yang menentukan. Mematikan sakelar **Proxy** mematikan keduanya. Lihat "Semua aplikasi" di bawah.
 
@@ -101,7 +101,7 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 
 **Rahasia.** Akun dan URL langganan disimpan di berkas izin 600, tidak ditampilkan lagi, dan tidak masuk argumen proses, log, atau catatan aktivitas. Panel hanya menampilkan nama server, jenis, dan alamat tersamar.
 
-**Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya.
+**Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya. Uji yang gagal dan sudah lewat 30 detik diulang sendiri saat statusnya dibaca, jadi satu gangguan sesaat (misalnya tepat sesudah Mac dimulai ulang) tidak menempel.
 
 Penyedia akun bisa melihat situs mana yang Anda tuju. Hanya lalu lintas web (TCP) yang lewat; UDP tidak.
 
@@ -154,7 +154,7 @@ Saat menahan, Status menulis "Internet ditahan" dengan tiga pilihan: **Sambungka
 
 Meneruskan sambungan TCP semua aplikasi di Mac ke koneksi yang dipilih. Secara teknis ini antarmuka TUN yang dijalankan `mihomo`.
 
-### Menyiapkan dan mencoba
+### Menyiapkan dan menyalakan
 
 1. Di kartu Status pilih **Semua aplikasi**, isi kata sandi login Mac, lalu tekan **Siapkan**. Kata sandi dipakai sekali lewat `sudo` dan tidak disimpan. Menyiapkan tidak menyalakan apa pun. Kalau ingin membaca skripnya dulu, buka **Lewat Terminal saja**.
 2. Nyalakan sakelar **Proxy**. Panel memeriksa koneksinya sekitar setengah menit, lalu mode ini tetap menyala sampai Anda matikan. Biarkan halamannya terbuka selama itu.
@@ -162,7 +162,7 @@ Meneruskan sambungan TCP semua aplikasi di Mac ke koneksi yang dipilih. Secara t
 
 Baru setelah pemeriksaannya lulus, mode ini menyala lagi sesudah Mac dimulai ulang. Batas waktu ditegakkan layanan di Mac, jadi tetap berlaku walau panel, Tailscale, atau internet mati.
 
-**Hentikan darurat**, di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Hapus:** matikan proxy, buka **Batas dan cara menghentikan Semua aplikasi**, lalu tekan **Hapus dari Mac ini**. Sesudah dihentikan darurat, layanannya baru dimuat lagi bila Mac dimulai ulang atau disiapkan lagi, dan tetap mati sampai Anda memulai percobaan baru.
+**Hentikan darurat**, di Terminal Mac: `sudo /bin/bash /Library/MacPanelTun/stop.sh`. **Hapus:** matikan proxy, buka **Batas dan cara menghentikan Semua aplikasi**, lalu tekan **Hapus dari Mac ini** (kata sandi login Mac diminta sekali). Sesudah dihentikan darurat, layanannya baru dimuat lagi bila Mac dimulai ulang atau disiapkan lagi, dan mode ini tetap mati sampai Anda menyalakannya lagi.
 
 ### Berlapis dengan VPN di router
 
@@ -179,7 +179,7 @@ VPN di router (misalnya OpenClash) dan Semua aplikasi adalah dua lapisan yang bi
 |---|---|---|
 | Koneksi tidak menjawab | Semua aplikasi ditahan sampai pulih | Sesudah 45 detik aplikasi keluar tanpa proxy; menyala lagi setelah pulih |
 | Program TUN berhenti sendiri | Rute penahan yang sudah terpasang menolak lalu lintas; dicoba lagi sendiri | Aplikasi langsung keluar tanpa proxy; dicoba lagi, menyerah sesudah tiga kali gagal |
-| Percobaan habis waktunya | Jaringan kembali biasa | Jaringan kembali biasa |
+| Pemeriksaan saat menyalakan tidak selesai dalam 3 menit | Jaringan kembali biasa | Jaringan kembali biasa |
 | Hentikan darurat atau mematikan proxy | Jaringan kembali biasa | Jaringan kembali biasa |
 
 Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
@@ -193,8 +193,8 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 
 ### Batas lain
 
-- **UDP dan IPv6** ke internet ditutup, bukan dibocorkan. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
-- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), percobaan ditolak dengan alasan itu.
+- **UDP dan IPv6** ke internet ditolak, bukan dibocorkan. Aplikasi yang mencoba IPv6 lebih dulu beralih ke IPv4. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
+- **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), mode ini menolak menyala dengan alasan itu.
 - **WARP** harus dalam mode Proxy.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.
 - **Cek IP** tidak bisa mengukur IP tanpa proxy selama mode ini menyala.
@@ -250,8 +250,10 @@ Container Docker tidak mengikuti proxy sistem. Tab Proxy tidak lagi punya kartu 
 lab warp sysproxy on | off | status     # proxy sistem lewat koneksi yang dipilih
 lab warp strict on | off | status       # mode ketat
 lab tun status                          # cakupan Semua aplikasi
-lab tun script install | remove         # cetak skrip untuk dijalankan dengan sudo
-lab tun trial | keep | off              # percobaan 3 menit, pertahankan, matikan
+lab tun setup | remove                  # siapkan atau hapus (kata sandi login Mac)
+lab tun script install | remove         # cetak skripnya saja, untuk dibaca lalu dijalankan dengan sudo
+lab tun trial                           # nyalakan 3 menit; mati sendiri bila tidak dipertahankan
+lab tun keep | off                      # pertahankan, atau matikan
 lab webrtc status                       # browser terpasang dan yang bisa diatur
 lab webrtc on | off firefox
 lab warp ip                             # IP tanpa proxy vs lewat koneksi yang dipilih (disamarkan)

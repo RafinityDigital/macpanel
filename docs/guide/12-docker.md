@@ -5,7 +5,7 @@ Docker bersifat opsional dan tidak memakai sumber daya sampai dipasang dan dijal
 ## Memasang dan menjalankan
 1. Menu **Aplikasi**, cari **Docker (Colima)**, lalu **Pasang**. Panel memasang Colima, Docker CLI, dan plugin Compose lewat Homebrew (butuh internet).
 2. Klik **Mulai**. Start pertama mengunduh image VM dan bisa beberapa menit.
-3. Menu **Docker** menampilkan container, proyek Compose, dan image.
+3. Menu **Docker** membuka tab Aplikasi (katalog), Container, Proyek Compose, dan Image.
 
 Mesin virtual dibatasi 2 CPU, 4 GB RAM, dan 40 GB disk. Dari komputer Anda, **hanya folder wwwroot** yang dibagikan ke VM, bukan seluruh folder rumah. Mencopot Docker menghapus VM beserta semua container, image, dan volume di dalamnya.
 
@@ -48,7 +48,6 @@ Setelah Docker berhenti, situs yang berjalan di dalamnya menjawab error (502) sa
 - Menjalankan `docker run` dengan argumen bebas, dan shell di dalam container. Akses ke Docker setara akses administrator di VM, jadi panel hanya menyediakan aksi yang sudah dibatasi di atas.
 - Memasang, membuat, atau menghapus volume dan network dari panel.
 
-## Pemecahan masalah
 ## Aplikasi (katalog)
 
 Tab **Aplikasi** adalah katalog aplikasi Docker siap pasang, mirip toko aplikasi di panel hosting. Daftarnya berupa tabel dengan kolom cari, tab kategori satu baris (pemantauan, database, developer, produktivitas, jaringan, penyimpanan, dan tab **Terpasang**; tab bisa digeser ke samping), serta halaman (8 aplikasi per halaman). Pencarian ikut mencari kategori. Tiap baris menampilkan estimasi RAM dari manifest (perkiraan, bukan ukuran nyata) supaya Anda tahu sebelum memasang; di Mac dengan RAM terbatas, tidak semua aplikasi sebaiknya berjalan bersamaan.
@@ -66,7 +65,9 @@ Tab **Aplikasi** adalah katalog aplikasi Docker siap pasang, mirip toko aplikasi
 | Produktivitas | Vaultwarden, n8n |
 | Jaringan | AdGuard Home |
 
-Semua memakai image jadi, port hanya di `127.0.0.1`, dan situs `https://<nama>.lab` yang hanya terbuka lewat tailnet. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
+ScopeWeaver juga ada di katalog. Ia dibangun dari kode sumber, bukan image jadi.
+
+Aplikasi di tabel memakai image jadi. Port semua aplikasi hanya di `127.0.0.1`, dan situsnya `https://<nama>.lab` hanya terbuka lewat tailnet. Kata sandi dan kunci dibuat acak saat pemasangan dan ditulis ke `.env` aplikasi (mode 600). Catatan khusus tiap aplikasi (login pertama, port tambahan) tampil di dialog Pasang dan di kartu setelah berjalan.
 
 Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portainer, Dozzle) karena setara akses root; kebijakan keamanan panel menolak mount `docker.sock`. Daftar dan log container sudah ada di tab Container. MinIO juga tidak ada karena image resminya sudah dihentikan pembuatnya; RustFS dipakai sebagai penggantinya.
 

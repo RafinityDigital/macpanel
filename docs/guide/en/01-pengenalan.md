@@ -4,8 +4,9 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 
 ## How to access
 - Open `https://panel.lab` from a device connected to the private network (Tailscale). From any other network this address is rejected (403).
-- Sign in with your username and password, then the 6-digit code from your authenticator app (or one recovery code).
+- Sign in with your username and password, then the 6-digit code from your authenticator app (or one recovery code) if 2FA is on for your account.
 - Tick **Trust this device** if you want that device to need only a username and password for 30 days.
+- A new phone or laptop shows a certificate warning? See "Opening sites from an iPhone or iPad" in the Websites chapter.
 
 ## Menu map
 | Group | Menu | Purpose |
@@ -16,13 +17,13 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 | Manage | Apps | Services and optional apps |
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
 | Manage | Runtimes | PHP versions, extensions, Node, Go, Python |
+| Manage | Docker | Ready-to-install apps, containers, Compose projects, and images (optional, installed from Apps) |
 | Manage | Workers and cron | Background processes and scheduled tasks |
 | System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
-| System | Backups | Schedules, archive list, restore, cleanup |
-| System | Updates | Updates for new versions, runtimes, apps, tools, and libraries (tabbed), with a plan before you confirm |
+| System | Backups | Schedule, location, archive list, cleanup, and restore from backup (also from an old Mac) |
+| System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default) |
 | System | Activity | Action history |
-| Manage | Docker | Containers, images, and Compose projects (optional, installed from Apps) |
-| System | Settings | Panel name and theme, password, 2FA, API tokens, how to uninstall MacPanel |
+| System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
 | System | Users | Panel accounts: add, role, deactivate, reset, delete (admin) |
 | System | Documentation | This page |
@@ -34,8 +35,8 @@ At the top of every page there are, from left to right:
 - **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
 - **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as recounting disk usage or scans keep their own buttons.
 - **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
-- **Theme**: light, dark, or follow the system.
-- **Profile**: name, avatar, language, and sign out.
+- **Theme**: light, dark, or follow the system. On very narrow screens this button moves into the profile menu.
+- **Profile**: language, **My profile** (name, avatar, password, 2FA), Settings, and sign out.
 
 ## Documentation page
 
@@ -59,10 +60,12 @@ Everything lives under one root folder (default `~/MacPanel`, which can be chang
 
 | Folder | Contents |
 |---|---|
-| `wwwroot/<situs>` | Files of each site |
+| `wwwroot/<site>` | Files of each site |
 | `server/` | nginx configuration, the panel, the `lab` script, supporting apps |
 | `backup/` | Database dumps and backup archives |
 | `docs/` | The documentation shown in this menu |
 
 ## What is deliberately missing
-A web terminal, a file manager, and actions that need `sudo`. For these the panel shows the command and you run it yourself in Terminal.
+A web terminal and a file manager.
+
+The panel does not run as root. A few features ask for the Mac login password for one `sudo` step: the local domain, the port-blocking helper, Cloudflare WARP, encrypted DNS, and the proxy for all apps. That password is used once and not stored. For anything else that needs `sudo`, the panel shows the command and you run it yourself in Terminal.

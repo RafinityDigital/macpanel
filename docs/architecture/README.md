@@ -6,47 +6,59 @@ Dokumen ini adalah peta untuk siapa pun yang mau menambah atau mengubah fitur. K
 
 ```
 cmd/panel            titik masuk: serve, user, token, settings, init-key        (lapisan 6)
+cmd/genapi           generator OpenAPI, tipe path UI, dan kamus galat           (lapisan 6)
+cmd/fwhelper         helper root firewall, proses terpisah dari panel            (lapisan 6)
 internal/testenv     utilitas tes (aplikasi uji + fake `lab`)                   (lapisan 6)
 internal/server      akar komposisi: tabel rute, NewApp, Handler                (lapisan 5)
-internal/overview    agregator: peringatan dari sites + services + system       (lapisan 4)
+internal/overview    agregator: peringatan dari beberapa domain                 (lapisan 4)
 internal/<domain>    handler dan logika satu domain                              (lapisan 3)
 internal/core        App, middleware, sesi, runner `lab`, validator bersama      (lapisan 2)
 internal/store       SATU-SATUNYA tempat SQL (SQLite): skema, migrasi, query    (lapisan 1)
 internal/crypto      hash kata sandi, TOTP, enkripsi, token acak                (lapisan 0)
 ```
 
-Aturan, dijaga otomatis oleh `internal/archtest` (gagal di `make check` bila dilanggar):
+Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check` bila dilanggar); aturan 4 dijaga saat review:
 
 1. Lapisan bawah tidak mengimpor lapisan atas.
 2. **Paket domain tidak saling mengimpor.** Kode yang dipakai dua domain dipindah ke `core`.
 3. SQL (`database/sql`, driver SQLite) hanya di `internal/store`.
-4. Semua perintah ke mesin lewat `core.App.RunLab` / `RunLabTimeout` / `Mutate` (argumen berupa list, tanpa shell). Tidak ada `exec.Command` di domain.
+4. Semua perintah ke mesin lewat `core.App.RunLab` / `RunLabTimeout` / `Mutate` (argumen berupa list, tanpa shell). Tidak ada `exec.Command` di domain, kecuali pengumpul metrik (`internal/system/metrics.go`) yang hanya membaca. Langkah `sudo` lewat `core.App.RunSudo`.
 
 ## Paket
 
 | Paket | Isi |
 |---|---|
 | `core` | `App` (kontainer ketergantungan), `Route` + `Level` (Public/Pwd/Full/Any), middleware `Wrap` (sesi, CSRF, token API, step-up, viewer), `RunLab`, `Record` (audit + job), `StartAsync` (aksi latar belakang), validator bersama (nama situs, port terlarang, versi PHP), `Local[T]` (state milik domain) |
-| `store` | `Store` dan semua query: pengguna, sesi, percobaan login, audit berantai, job, token API, perangkat tepercaya, 2FA, pengaturan, webhook, versi konfigurasi nginx, metrik |
+| `store` | `Store` dan semua query: pengguna, sesi, percobaan login, audit berantai, job, token API, perangkat tepercaya, 2FA, pengaturan, webhook, versi konfigurasi nginx, metrik, retensi |
 | `crypto` | Argon2id, TOTP, recovery code, `Seal`/`Open` (AES-GCM) |
-| `auth` | login, TOTP, logout, step-up, `/me`, audit, perangkat tepercaya, 2FA, token API |
+| `auth` | login, TOTP, logout, step-up, `/me`, profil, bahasa, sesi, riwayat dan peringatan login, perangkat tepercaya, 2FA, token API |
 | `accounts` | manajemen akun panel (admin) |
 | `settings` | nama panel dan tema |
-| `sites` | situs nginx: daftar, tambah/hapus, konfigurasi dan templat, parser kebijakan nginx, basic-auth dan IP, domain tambahan, `.env`, log dan trafik, pasang cepat dan kloning |
+| `sites` | situs nginx: daftar, tambah/hapus, konfigurasi dan templat, parser kebijakan nginx, basic-auth dan IP, domain tambahan, `.env`, log dan trafik, akses publik sementara, pasang cepat dan kloning |
+| `domain` | akhiran domain lokal: periksa, ganti, selesaikan, batalkan |
 | `deploy` | langkah deploy per situs dan penerima webhook GitHub (listener terpisah) |
-| `databases` | MariaDB/MySQL/PostgreSQL: buat, hapus, dump, restore, unggah, konfigurasi, user dan hak, kata sandi root |
+| `databases` | MariaDB/MySQL/PostgreSQL: buat, hapus, dump, restore, unggah, konfigurasi, user dan hak, kata sandi root, pindah versi mesin |
 | `redis` | penelusur kunci Redis |
-| `backup` | backup terjadwal, daftar, ekstrak, pembersihan |
-| `phpruntime` | versi PHP, ekstensi, ini pool FPM, Composer, runtime mise |
-| `updates` | pembaruan paket Homebrew |
+| `backup` | jadwal dan lokasi backup, daftar, ekstrak, pembersihan, pulihkan dari backup |
+| `phpruntime` | versi PHP dan default CLI, ekstensi, ini pool FPM, Composer, runtime mise |
+| `updates` | rencana dan pembaruan paket, pembaruan otomatis, inventaris dan penghapusan paket Homebrew |
 | `tasks` | worker (launchd) dan cron job |
 | `jobs` | status job latar belakang |
 | `services` | layanan dan aplikasi (daftar, mulai/hentikan, pasang/hapus) |
-| `docker` | container, image, proyek Compose |
-| `system` | pengumpul metrik, proses, disk, keamanan, DNS, `healthz` |
-| `overview` | peringatan |
+| `docker` | container, image, proyek Compose, katalog aplikasi, lokasi data, nyala dan mati |
+| `system` | pengumpul metrik, proses, disk internal dan eksternal, memori, keamanan, DNS, Tailscale, retensi riwayat, `healthz` |
+| `hardware` | suhu, kipas, daya, tekanan memori, SMART, perkiraan disk penuh, ambang peringatan |
+| `netmon` | pemantauan Tailscale, internet, dan DNS |
+| `diskclean` | pembersihan disk (`lab clean`) |
+| `exposure` | layanan yang terbuka ke jaringan rumah |
+| `firewall` | blokir port; berbicara dengan helper root lewat `lab firewall` |
+| `fwhelper` | inti helper root firewall, dipakai `cmd/fwhelper` |
+| `warp` | tab Proxy dan DNS terenkripsi: koneksi, WARP, mode ketat, Semua aplikasi, WebRTC, DoH |
+| `panelaccess` | daftar perangkat yang boleh membuka panel |
+| `overview` | peringatan dan notifikasi ponsel (ntfy) |
 | `docs` | dokumentasi di dalam panel |
 | `web` | berkas statis UI |
+| `apispec`, `archtest`, `testenv` | generator spesifikasi API, tes aturan lapisan, utilitas tes |
 
 ## Pola yang dipakai
 
@@ -85,10 +97,10 @@ GET /api/audit?limit=25&cursor=<next>&q=<teks>
 
 ## API dan UI
 
-- **Satu sumber kebenaran untuk rute.** `internal/server.Routes()` adalah tabel rute. `cmd/genapi` (paket `internal/apispec`) menurunkan `docs/openapi.json` (OpenAPI 3.1) dan `ui/src/api.gen.ts` dari tabel itu. Jalankan `make gen-api` setelah mengubah rute; `make check` menjalankan `api-check` dan gagal bila berkas di disk tidak sinkron.
+- **Satu sumber kebenaran untuk rute.** `internal/server.Routes()` adalah tabel rute. `cmd/genapi` (paket `internal/apispec`) menurunkan `docs/openapi.json` (OpenAPI 3.1) dan `ui/src/api.gen.ts` dari tabel itu, serta `err.id.ts` dari `internal/core/errtexts.go`. Jalankan `make gen-api` setelah mengubah rute atau pesan galat; `make check` menjalankan `api-check` dan gagal bila berkas di disk tidak sinkron.
 - **Cakupan yang jujur.** Yang dihasilkan: path, metode, parameter path, tingkat akses (`x-level`), dan apakah token API boleh memanggil (`x-token`). Skema badan permintaan/respons TIDAK dihasilkan: handler menulis map dinamis, jadi skemanya tidak dapat diturunkan tanpa mengubah handler. Tipe respons tetap ditulis di sisi UI (`get<T>`).
 - **Path diperiksa saat kompilasi.** `get()` dan `post()` di `ui/src/api.ts` hanya menerima `GetUrl`/`PostUrl`. Path yang salah ketik atau rute yang sudah dihapus di server membuat `tsc` gagal. Path yang dirakit dari variabel harus dideklarasikan `as const` agar tetap bertipe templat literal.
-- **Struktur UI.** `ui/src/features/<domain>/` memuat logika murni (`model.ts`, diuji unit), komponen, dan hook per domain. `pages/*.tsx` tinggal perakit. Sudah dipindah: `features/hardware`, `features/netmon`, `features/notify`, `features/list`, `features/sites`.
+- **Struktur UI.** `ui/src/features/<domain>/` memuat logika murni (`model.ts`, diuji unit), komponen, dan hook per domain. `pages/*.tsx` merakitnya menjadi halaman; sebagian halaman lama masih memuat komponennya sendiri. Kerangka dan menu ada di `App.tsx`, alamat halaman di `route.ts`, gaya di `skins.ts` dan `skins.css`, teks di `i18n/locales/`.
 - **Daftar.** `features/list/paging.ts` (murni): saring, potong halaman, gabung halaman cursor. `ListTools.tsx`: `useListView`, `ListSearch`, `Pager`, `PagedList` untuk data yang sudah dimuat penuh. `useCursorList.ts`: halaman cursor dari server dengan pencarian server dan penjaga respons basi. Aturan yang bergantung pada posisi baris (mis. "backup terbaru tidak boleh dihapus") harus memakai identitas (`newestName`), bukan indeks, karena posisi berubah saat difilter atau dipaginasi.
 - **Tes UI.** `vitest` dengan `jsdom` dan Testing Library untuk komponen interaktif (`*.test.tsx` memakai `// @vitest-environment jsdom`); logika murni tetap di lingkungan node.
 
@@ -99,13 +111,21 @@ cli/lab              entri tipis (menaruh cli/ di sys.path lalu memanggil labcli
 cli/labcli/
   core.py            fondasi: jalur, lingkungan, die/sh/stream/lab, validator situs (tidak mengimpor domain)
   cli.py             SATU-SATUNYA tabel perintah: build_parser() dan HANDLERS
-  db.py dbcore.py dbusers.py dbcfg.py     database, user dan hak, pengaturan server
-  site.py nginx.py php.py phpenv.py ext.py ini.py composer.py runtime.py update.py
-  deploy.py install.py projects.py        deploy, pasang cepat/kloning, proyek Go/Python/Next.js
-  worker.py backup.py redis.py sysinfo.py services.py docker.py
-cli/tests/           pytest: golden bantuan, core, kebijakan Compose, worker, validator; tes live (MACPANEL_LIVE=1)
-cli/panelctl         klien API panel untuk agen AI
-cli/*.sh             skrip yang dipanggil launchd (backup, logrotate) dan addsite
+  db*.py             database, user dan hak, pengaturan server, pindah versi mesin
+  site.py nginx.py apache.py public.py domain.py          situs, akses publik, akhiran domain
+  php*.py ext.py ini.py composer.py runtime.py            PHP dan runtime
+  deploy.py install.py projects.py laravel.py             deploy, pasang cepat, proyek aplikasi
+  worker.py cronspec.py launchd.py autosched.py           tugas dan jadwal di launchd
+  backup*.py restore*.py setup.py uninstall*.py           backup, pemulihan, pasang ulang, copot
+  update*.py autoupdate.py pkg*.py                        pembaruan dan paket Homebrew
+  clean*.py memswap.py volumes.py volscan.py drives.py    disk dan memori
+  docker*.py catalogsrc.py dockerapps/                    Docker dan katalog aplikasi
+  warp.py mihomo.py proxy*.py tun.py webrtc.py securedns.py   proxy dan DNS terenkripsi
+  tunroot/           skrip root mode Semua aplikasi (disalin ke /Library/MacPanelTun)
+  firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
+cli/tests/           pytest: golden bantuan, matriks layanan dan database, dokumen, smoke tiap perintah; tes live (MACPANEL_LIVE=1)
+cli/panelctl         klien API panel untuk skrip dan agen AI
+cli/*.sh             skrip yang dipanggil launchd (backup, logrotate, penjaga PostgreSQL) dan addsite
 ```
 
 Aturan CLI:

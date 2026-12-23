@@ -22,4 +22,10 @@ Repo tumbuh cepat dengan satu paket Go datar (`package main`, 58 berkas), berkas
 - Fase 1 (jaring pengaman): selesai. Makefile, CI, lint, pre-commit, pemeriksaan rahasia.
 - Fase 2 (Go): selesai. Paket per domain di `internal/`, aturan lapisan dijaga `internal/archtest`.
 - Fase 3 (CLI): selesai. Paket `cli/labcli`, 127 halaman bantuan identik dengan CLI lama (diverifikasi terhadap keluaran asli), pytest termasuk tes live.
-- Fase 4 (UI): berikutnya. Fase 5 (dokumen dan tata letak `~/MacPanel`): sebagian (cadangan `.bak` dipindah ke `~/MacPanel/backup/config-bak`).
+- Fase 4 (UI): sebagian besar selesai. Kode per domain ada di `ui/src/features/`; folder `app/` dan `shared/` tidak jadi dibuat, kerangka dan komponen bersama tetap di `ui/src/`.
+- Fase 5 (dokumen): selesai. Panduan di `docs/guide`, arsitektur di `docs/architecture`, keputusan di `docs/adr`.
+
+## Yang berbeda dari keputusan awal
+- Paket `runner` dan `httpx` tidak dibuat terpisah; keduanya menjadi bagian `internal/core`.
+- Paket Python bernama `cli/labcli/` dengan modul datar, bukan `lab/core` dan `lab/cmd`.
+- CI menjalankan tes UI, CLI, dan pemeriksaan rahasia di setiap push. Tes Go di macOS hanya saat dijalankan manual, jadi `make check` di Mac tetap menjadi gerbang utama.

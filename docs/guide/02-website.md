@@ -49,20 +49,33 @@ Yang tidak diubah otomatis, dan akan dilaporkan di akhir:
 
 Sesi login tidak berpindah antar domain, jadi masuk lagi di alamat baru.
 
+## Membuka situs dari iPhone atau iPad
+Sertifikat situs dibuat oleh CA lokal (mkcert) di Mac, jadi perangkat lain menampilkan peringatan sampai CA itu dipercaya. Cukup sekali per perangkat:
+
+1. Sambungkan perangkat ke jaringan privat (Tailscale) dan pastikan Split DNS untuk `.lab` sudah diatur.
+2. Di Terminal Mac, jalankan `mkcert -CAROOT` untuk melihat foldernya, lalu kirim berkas `rootCA.pem` ke perangkat, misalnya lewat AirDrop.
+3. Di iPhone atau iPad, buka berkasnya, lalu pasang di **Settings > General > VPN & Device Management**.
+4. Nyalakan kepercayaannya di **Settings > General > About > Certificate Trust Settings**. Tanpa langkah ini peringatan tetap muncul.
+
+Jangan pernah membagikan `rootCA-key.pem` dari folder yang sama. Siapa pun yang memegangnya bisa membuat sertifikat palsu yang dipercaya semua perangkat Anda. Pasang hanya di perangkat milik Anda.
+
 ## Pengaturan per situs
 Klik nama situs untuk membuka tab:
 | Tab | Fungsi |
 |---|---|
-| Umum | Versi PHP, jeda atau aktifkan, kloning |
-| Domain | Extra domains: `name.lab` names get a local certificate; any other host name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs an explicit public-exposure confirmation, because the tailnet-only rule does not stop Funnel traffic |
+| Umum | Versi PHP, folder atau port, preset routing (Laravel, WordPress, statis, SPA), batas upload, batas waktu baca, paksa HTTPS, gzip |
+| Domain | Domain tambahan, maksimal 10. Nama `nama.lab` mendapat sertifikat lokal. Nama lain (mis. nama Tailscale Funnel) diterima tanpa sertifikat dan perlu persetujuan bahwa situs bisa terbuka ke publik, karena pembatas tailnet tidak menahan lalu lintas Funnel |
 | Akses | Kata sandi dasar (basic auth) dan batas IP |
-| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang) |
-| Trafik | Ringkasan log akses: status, halaman, dan IP teratas |
+| .env | Lihat dan ubah berkas `.env` (membutuhkan verifikasi ulang; 3 cadangan terakhir disimpan) |
+| Trafik | Ringkasan log akses: permintaan, data terkirim, halaman dan IP teratas |
 | Deploy | Tarik kode dari git, composer, npm/pnpm, migrasi; juga webhook GitHub |
 | Rewrite | Aturan rewrite dan redirect |
-| SSL | Status dan perpanjangan sertifikat |
+| SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
+| Publik | Akses publik sementara (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
 | Log | Log akses dan error |
+
+Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
 Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 

@@ -1,6 +1,6 @@
 # Websites
 
-Every site is served by nginx and reachable at `https://<nama>.lab` with a local certificate. Its files are in `wwwroot/<nama>`.
+Every site is served by nginx and reachable at `https://<name>.lab` with a local certificate. Its files are in `wwwroot/<name>`.
 
 ## Adding a site
 Open the **Websites** menu, then **Add site**. Choose a type:
@@ -19,7 +19,7 @@ The **Quick install** button creates a complete Laravel or WordPress project: fo
 In **Quick install**, choose **Go**, **Python**, or **Next.js**. The panel creates:
 1. A project folder containing a working app skeleton (Go: `net/http`; Python: a `.venv` virtualenv and `app.py`; Next.js: `create-next-app` with TypeScript, App Router, and pnpm).
 2. A **worker** (a background process under launchd) that runs the app on `127.0.0.1` at an automatically chosen port (3100-3999) or a port you specify, and comes back if it dies or after a restart.
-3. A proxy site `https://<nama>.lab` that forwards to that port.
+3. A proxy site `https://<name>.lab` that forwards to that port.
 
 The runtime version (Go, Python, Node) can be chosen; leaving it empty means the default version from the **Runtimes** menu. The app listens only on `127.0.0.1`; the only way in is nginx. If any step fails (for example the build, or the app does not respond), the newly created folder, worker, and site are cleaned up automatically.
 
@@ -49,20 +49,33 @@ Not changed automatically, and reported at the end:
 
 Login sessions do not carry across domains, so sign in again at the new address.
 
+## Opening sites from an iPhone or iPad
+Site certificates are issued by a local CA (mkcert) on the Mac, so other devices show a warning until they trust that CA. You do this once per device:
+
+1. Connect the device to the private network (Tailscale) and make sure Split DNS for `.lab` is set up.
+2. In Terminal on the Mac, run `mkcert -CAROOT` to see the folder, then send the file `rootCA.pem` to the device, for example with AirDrop.
+3. On the iPhone or iPad, open the file, then install it under **Settings > General > VPN & Device Management**.
+4. Turn on trust under **Settings > General > About > Certificate Trust Settings**. Without this step the warning stays.
+
+Never share `rootCA-key.pem` from the same folder. Anyone who has it can create fake certificates that all your devices trust. Install the certificate only on devices you own.
+
 ## Per-site settings
 Click a site name to open its tabs:
 | Tab | Purpose |
 |---|---|
-| General | PHP version, pause or resume, clone |
-| Domain | Extra domains: `name.lab` names get a local certificate; any other host name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs an explicit public-exposure confirmation, because the tailnet-only rule does not stop Funnel traffic |
-| Access | Basic authentication (basic auth) and IP limits |
-| .env | View and edit the `.env` file (requires re-verification) |
-| Traffic | Access log summary: status, pages, and top IPs |
+| General | PHP version, folder or port, routing preset (Laravel, WordPress, static, SPA), upload limit, read timeout, force HTTPS, gzip |
+| Domain | Additional domains, up to 10. `name.lab` names get a local certificate. Any other name (e.g. a Tailscale Funnel name) is accepted without a certificate and needs your confirmation that the site may become public, because the tailnet restriction does not stop Funnel traffic |
+| Access | Basic auth users and IP limits |
+| .env | View and edit the `.env` file (requires re-verification; the last 3 backups are kept) |
+| Traffic | Access log summary: requests, data sent, top pages and IPs |
 | Deploy | Pull code from git, composer, npm/pnpm, migrations; also the GitHub webhook |
 | Rewrite | Rewrite and redirect rules |
-| SSL | Certificate status and renewal |
+| SSL | Certificate expiry and the **Reissue certificate** button |
+| Public | Temporary public access (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
 | Log | Access and error logs |
+
+System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
 A configuration that fails `nginx -t` is not applied.
 

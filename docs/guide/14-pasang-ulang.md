@@ -84,5 +84,5 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 - Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.
 - Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
-## Yang belum terbukti
-Pemasangan dari nol lulus di Mac bersih milik GitHub (pekerjaan `install`) pada 23 Desember 2026 dengan profil minimal. Profil recommended belum dicoba di sana. Pemulihan diuji otomatis di folder terpisah dengan `backup.sh`, `age`, MariaDB, nginx, dan PHP asli: folder rumah dan akhiran domain berbeda, satu situs PHP, satu aplikasi Node, database, worker, dan cron. Memuat satu database ke mesin yang sudah berisi diuji untuk MariaDB, MySQL, dan PostgreSQL. Belum pernah dicoba: pindah ke Mac fisik lain, dan situs yang dilayani Apache. Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan.
+## Uji backup sebelum dibutuhkan
+Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan situs yang dilayani Apache belum pernah diuji; periksa situs seperti itu dengan teliti setelah dipulihkan.

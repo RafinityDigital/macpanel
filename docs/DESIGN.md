@@ -1,141 +1,92 @@
-# Panel Mac mini: desain (v0, belum ada kode)
+# Desain dan model ancaman
 
-Nama kerja: **panel** (nama final belum diputuskan). Dokumen ini harus disetujui sebelum kode ditulis.
+Dokumen ini menjelaskan apa yang dilindungi MacPanel, dari siapa, dan dengan cara apa. Struktur kodenya ada di [architecture/README.md](architecture/README.md), aturan untuk pelapor celah di [SECURITY.md](../SECURITY.md).
 
-## 1. Tujuan dan non-tujuan
-**Tujuan:** antarmuka web di atas perintah `lab` (site, php, runtime, db, worker, job, update) supaya environment lokal bisa dikelola seperti aaPanel/cPanel.
+## 1. Tujuan dan batas
 
-**Bukan tujuan (fase 1):** Files, Terminal, FTP, mail, WAF, multi-user, akses dari internet publik, aksi yang butuh `sudo`.
+**Tujuan:** antarmuka web di atas perintah `lab`, supaya Mac yang dipakai sebagai server pengembangan bisa dikelola seperti dengan aaPanel atau cPanel.
 
-## 2. Arsitektur
+**Sengaja tidak ada:** pengelola berkas, terminal web, FTP, server email, dan akses panel dari internet publik.
+
+## 2. Bagian-bagiannya
+
 ```
-Browser -> nginx panel.lab (TLS mkcert, tailnet_only) -> panel (Go, 127.0.0.1:9100)
-                                                           |- SQLite: user, sesi, audit, job
-                                                           '- eksekutor -> `lab ...` (argv list, tanpa shell)
+browser -> nginx panel.<tld> (TLS mkcert, hanya tailnet) -> panel (Go, 127.0.0.1:9100)
+                                                              |- SQLite: akun, sesi, audit, job, metrik
+                                                              '- lab (Python): brew, nginx, launchd, mise, database, docker
 ```
-- Satu binary Go, LaunchAgent `com.macminiops.panel`, user `<user>` (bukan root).
-- SQLite lewat `modernc.org/sqlite` (tanpa cgo). UI = React yang sudah ada (`portal-ui`) dibangun jadi file statis yang disajikan binary yang sama.
-- `home.lab` (portal read-only) tetap hidup sampai panel setara (fase 4), baru digantikan.
+
+- Panel adalah satu biner Go, dijalankan LaunchAgent `com.macminiops.panel` sebagai pengguna biasa. UI React disajikan sebagai berkas statis.
+- Database panel ada di `~/.config/macminiops/panel/panel.db`. Kunci untuk mengenkripsi rahasia TOTP ada di Keychain macOS.
+- Penerima webhook deploy adalah listener terpisah di loopback (port 9101).
+- Akhiran domain bawaan `.lab`, dapat diganti lewat `lab domain`.
 
 ## 3. Model ancaman
-Aset: akun `<user>` di Mac mini (kode, SSH key, database, backup). Panel yang bisa menjalankan perintah = **bila dibobol, setara pengambilalihan akun itu.** Ini risiko inti yang tidak bisa dihilangkan, hanya dipersempit.
 
-| Ancaman | Mitigasi |
+Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan backup. Panel yang bisa menjalankan perintah berarti **bila panel dibobol, akun itu ikut dikuasai.** Risiko ini tidak bisa dihilangkan, hanya dipersempit.
+
+| Ancaman | Penanganan |
 |---|---|
-| Orang di LAN/Wi-Fi menjangkau panel | Hanya `127.0.0.1`; nginx `tailnet_only`; LAN harus 403 (diuji) |
-| Tebak password / credential stuffing | argon2id, rate-limit dan lockout **di server**, TOTP wajib |
-| Bypass login (kelas CVE 1Panel/Webmin) | Tidak ada parameter klien yang memengaruhi keputusan auth; semua endpoint (kecuali login) lewat satu middleware; tes otomatis "tanpa sesi = 401" untuk **setiap** rute |
-| Pencurian sesi / CSRF | Cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`; token CSRF per sesi di header; cek `Origin`/`Host` |
-| Injeksi perintah/argumen | Aksi = allowlist tetap; parameter diketik dan divalidasi regex (sama dengan `lab`); `exec` dengan argv list; argumen berawalan `-` ditolak |
-| Path traversal | Folder harus di bawah `~/MacPanel/wwwroot` setelah `realpath` (symlink diikuti lalu diperiksa) |
-| Aksi destruktif tak sengaja | Konfirmasi ketik nama + **kata sandi ulang** (step-up, berlaku 15 menit; sejak 2026-11-17, sebelumnya TOTP 5 menit) untuk drop db, hapus situs, remove php, update |
-| Kebocoran rahasia | Password db tidak pernah dikirim ke browser atau log; output perintah disaring (`scrub`); tidak ada tombol "tampilkan password" |
-| Pelaku menghapus jejak | Audit append-only dengan hash berantai, tidak ada endpoint hapus/ubah |
-| Panel sendiri diserang dari dalam (XSS) | CSP ketat tanpa inline script, React tanpa `dangerouslySetInnerHTML`, header `no-store` untuk API |
-| Dependency berbahaya | Dependensi Go minimal (sqlite, argon2 dari `x/crypto`, TOTP ditulis sendiri ±30 baris), `govulncheck` di tes |
+| Orang di jaringan rumah menjangkau panel | Panel hanya di `127.0.0.1`; nginx hanya menerima tailnet; daftar perangkat yang boleh membuka panel dapat dipersempit di halaman Keamanan |
+| Menebak kata sandi | argon2id, penguncian di server, TOTP (bisa dimatikan per akun), peringatan login gagal dan login dari perangkat baru |
+| Melewati login | Tiap rute punya tingkat akses di satu tabel; tes memastikan rute selain yang publik menolak permintaan tanpa sesi |
+| Pencurian sesi dan CSRF | Cookie `__Host-` dengan `HttpOnly`, `Secure`, `SameSite=Strict`; token CSRF per sesi; pemeriksaan `Origin`; CSP `default-src 'self'` |
+| Injeksi perintah | Perintah `lab` tetap dengan argumen berupa list, tanpa shell; setiap parameter divalidasi; lingkungan proses dibersihkan |
+| Sesi yang ditinggal terbuka | Aksi berbahaya meminta kata sandi ulang (berlaku 15 menit); penghapusan juga meminta nama target diketik ulang |
+| Rahasia bocor lewat log | Kata sandi hanya lewat stdin atau berkas 0600; keluaran perintah disaring sebelum disimpan |
+| Menghapus jejak | Jejak audit berantai hash; `panel audit verify` memeriksanya |
+| Token API bocor | Hanya hash yang disimpan, ada masa berlaku dan tiga tingkat; login, kredensial, `.env`, dan akun tidak pernah terbuka untuk token |
 
-**Risiko sisa (jujur):** pelaku yang sudah menguasai akun `<user>` bisa mengubah database panel dan audit. Hash berantai hanya mendeteksi, tidak mencegah. Pelaku di tailnet yang memegang password **dan** TOTP bisa menjalankan semua aksi allowlist.
+**Risiko yang tersisa:**
+- Siapa pun yang sudah menguasai akun macOS pemilik panel bisa mengubah database dan jejak auditnya. Rantai hash mendeteksi perubahan, tidak mencegahnya.
+- Admin dengan sesi penuh bisa membuat tugas bertipe Shell. Isinya skrip bebas yang berjalan sebagai akun itu. Ini fitur, dan dijaga dengan kata sandi ulang serta pencatatan.
+- Memasang paket, menjalankan deploy, dan memulihkan situs menjalankan kode proyek atau kode pihak lain sebagai akun itu.
 
 ## 4. Autentikasi
-- **Tidak ada halaman setup web.** Admin dibuat lewat CLI lokal: `panel user add <nama>` (password dimasukkan interaktif, tidak lewat argumen/chat). Nginx UI sempat punya endpoint install publik; kita tidak mengulanginya.
-- Password: argon2id (m=64MB, t=3, p=2), minimal 12 karakter.
-- TOTP: RFC 6238 (SHA-1, 6 digit, 30 dtk, toleransi ±1 langkah), **langkah yang sudah dipakai ditolak** (anti-replay). Secret dienkripsi dengan kunci dari Keychain macOS. Enrol: QR + 10 recovery code (disimpan sebagai hash, sekali pakai).
-- Sesi: token acak 256-bit, disimpan sebagai hash; idle 30 menit, maksimum 12 jam; logout menghapus di server.
-- Lockout: 5 gagal per (akun) dan 10 per IP dalam 15 menit -> jeda eksponensial; pesan galat sama untuk "akun tidak ada" dan "password salah"; waktu respons disamakan.
-- IP klien hanya dipercaya dari `X-Forwarded-For` bila koneksi berasal dari 127.0.0.1 (nginx).
 
-## 5. Eksekutor (satu-satunya pintu ke sistem)
-Setiap aksi: nama tetap -> argv `lab ...` -> validator parameter. Tidak ada "jalankan perintah bebas".
-- Timeout per aksi, batas ukuran output (256 KB), satu aksi mutasi per sumber daya pada satu waktu.
-- Hasil berupa **job** (id, status, log tersaring) yang bisa dipantau dari UI.
-- Env dibersihkan (PATH tetap); `sudo` tidak pernah dipanggil. Aksi yang butuh root ditampilkan sebagai perintah untuk dijalankan manual.
+- Tidak ada halaman pendaftaran di web. Akun pertama dibuat di Terminal dengan `panel user add`; admin bisa menambah akun lain dari panel dengan kata sandi sementara yang wajib diganti.
+- Kata sandi: argon2id (64 MB, 3 putaran, 2 jalur), minimal 12 karakter.
+- TOTP RFC 6238, toleransi satu langkah. Langkah yang sudah dipakai ditolak. Sepuluh recovery code disimpan sebagai hash dan sekali pakai. Kuncinya ditampilkan sebagai teks dan URI, belum sebagai QR.
+- Sesi: token acak 256 bit yang disimpan sebagai hash; berakhir setelah 30 menit tidak dipakai atau 12 jam sejak masuk.
+- Penguncian: 5 percobaan salah per akun atau 10 per IP dalam jendela 15 menit.
+- Perangkat tepercaya melewati TOTP selama 30 hari, maksimal 10 per akun. Kata sandi ulang untuk aksi berbahaya tetap diminta.
+- Peran `viewer` hanya bisa membaca dan mengelola akunnya sendiri.
 
-## 6. Endpoint fase 1
-Semua `POST/DELETE` butuh CSRF; mutasi destruktif butuh step-up.
+## 5. Menjalankan perintah
 
-| Rute | Aksi | Lab |
+Handler menjalankan `lab` lewat `internal/core/runner.go`: biner tetap, argumen berupa list, lingkungan dibersihkan, batas waktu dengan penghentian seluruh grup proses, dan keluaran dibatasi 256 KB. Satu-satunya paket domain yang memanggil program langsung adalah pengumpul metrik di `internal/system`, tanpa masukan dari pengguna.
+
+Aksi yang mengubah keadaan tercatat di riwayat pekerjaan dan audit. Aksi panjang berjalan di latar belakang satu per satu; yang terpotong karena panel dimulai ulang ditandai terputus.
+
+## 6. Yang memakai root
+
+Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
+
+**Langkah `sudo` sekali pakai.** Beberapa aksi meminta kata sandi login Mac: domain lokal, DNS terenkripsi, pasang dan hapus WARP, pasang pengelola firewall, serta menyiapkan dan menghapus cakupan Semua aplikasi. Kata sandi diteruskan lewat stdin ke satu perintah `lab` yang tetap, tidak disimpan, dan disamarkan dari keluaran. Semua fitur itu berbagi satu pembatas: 5 kata sandi salah dalam 10 menit.
+
+**Layanan root kecil yang dipasang pemilik.**
+
+| Layanan | Yang diterima dari akun biasa | Batasnya |
 |---|---|---|
-| `POST /api/auth/login`, `/totp`, `/logout` | autentikasi | - |
-| `GET /api/me`, `/api/audit` | profil, audit (baca saja) | - |
-| `GET /api/overview` | data portal yang ada | (dari `build.py`) |
-| `GET/POST/DELETE /api/sites` | daftar, tambah, hapus situs | `lab site` |
-| `GET/POST/DELETE /api/db` | daftar, buat, drop (step-up) | `lab db` |
-| `GET/POST /api/php`, `/api/runtime` | versi terpasang, pasang | `lab php`, `lab runtime` |
-| `GET/POST/DELETE /api/workers`, `/api/jobs` | queue dan cron | `lab worker`, `lab job` |
-| `GET /api/updates`, `POST /api/updates/apply` (step-up) | cek dan update | `lab update` |
-| `GET /api/jobs/{id}` | status/log aksi | - |
+| Pengelola firewall (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Tiga operasi lewat socket Unix: status, atur satu port, konfirmasi | Hanya akun yang memasangnya; port 22 tidak bisa diblokir; port penting tidak bisa diblokir total; perubahan bisa kembali sendiri |
+| Pemuat aturan pf (`com.macminiops.pf-block`) | Tidak ada; membaca daftar port milik root | Hanya memuat aturan blokir, saat boot dan saat daftarnya berubah |
+| Semua aplikasi (`com.macminiops.tun`, `/Library/MacPanelTun`) | Satu berkas permintaan pendek: aksi, nomor port, dan alamat IP server VPN | Isi harus cocok pola tetap; `mihomo` dijalankan dari salinan milik root dengan sidik jari SHA-256 yang dipatok; akun dan kata sandi VPN tidak pernah dikirim |
 
-## 7. Tes keamanan (syarat "selesai")
-1. Tiap rute tanpa sesi -> 401; sesi tanpa TOTP lengkap -> 401 (tabel rute diuji otomatis, rute baru tanpa tes = gagal).
-2. Kode TOTP lama dipakai ulang -> ditolak; lockout terpicu dan tidak bisa dilewati lewat header palsu.
-3. CSRF: tanpa token / `Origin` asing -> 403.
-4. Injeksi: `; touch x`, `$(...)`, `--flag`, nama berawalan `-`, null byte, unicode -> semua ditolak dan tidak ada file tercipta.
-5. Traversal: `../`, symlink keluar `~/MacPanel/wwwroot` -> ditolak.
-6. Dari IP LAN -> 403; port 9100 tidak terbuka selain loopback.
-7. Pemindaian rahasia pada log/job/audit: tidak ada password.
-8. `govulncheck` dan `go vet` bersih.
+Mode Semua aplikasi selalu mulai sebagai percobaan yang berakhir sendiri. Batas waktunya ditegakkan layanan root itu, sehingga jaringan kembali walau panel atau browser mati. Program lain di akun yang sama juga bisa mengirim permintaan ke pengelola firewall dan layanan ini, jadi keduanya bukan pelindung dari malware yang sudah berjalan di akun tersebut.
 
-## 8. Fase
-| Fase | Isi | Selesai bila |
-|---|---|---|
-| P0 | Desain ini disetujui | Anda setuju |
-| P1 | Kerangka Go, SQLite, auth + TOTP + sesi + audit, CLI `panel user add`, tes 1-3 | tes keamanan auth lulus |
-| P2 | Eksekutor + modul Website dan Database + tes 4-7 | uji nyata di mesin |
-| P3 | PHP/Runtime, Worker/Cron, Update | semua `lab` terbungkus |
-| P4 | UI React penuh, LaunchAgent, `panel.lab`, gantikan `home.lab` | dipakai harian |
-| P5 | Dokumen, runbook, backup database panel | terdokumentasi |
+DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` berjalan sebagai pengguna biasa di belakang dnsmasq. Cloudflare WARP dan Tailscale membawa layanan sistemnya sendiri.
 
-## 9. Keputusan yang masih terbuka
-1. Nama final (sementara `panel`; calon: Anjungan).
-2. Port 9100 dan host `panel.lab` (disarankan).
-3. Kunci enkripsi secret TOTP di Keychain macOS (disarankan) atau berkas 0600.
+## 7. Konfigurasi nginx
 
-## 10. Keputusan (2026-11-16) dan modul Website
-- Disetujui. Nama: **panel**. Kunci enkripsi secret TOTP di **Keychain macOS**.
-- 2FA = TOTP standar RFC 6238, kompatibel dengan Google Authenticator, Authy, 1Password, Aegis.
-- **Website (P2)**: daftar situs; tab Umum (domain, folder, PHP, mode), Rewrite (preset Laravel/WordPress/SPA/kustom), SSL (mkcert per situs, paksa HTTPS, masa berlaku), Config (editor mentah, mode lanjutan), Log (baca saja).
-- Alur simpan: backup -> tulis -> `nginx -t` -> reload; gagal = rollback otomatis; riwayat versi dan pulihkan.
-- Editor mentah: `root`/`alias` wajib di bawah `~/MacPanel/wwwroot`; tolak `include`, `load_module`, `perl_*`, `js_*`, `lua_*`; path log/sertifikat dibatasi; simpan butuh step-up TOTP; daftar tolak tidak dijamin lengkap, jadi pengaturan normal lewat form.
-- Let's Encrypt tidak berlaku untuk `.lab`; hanya relevan bila kelak ada domain publik (Cloudflare Tunnel).
+- Pengaturan lewat formulir menghasilkan konfigurasi dari model. Editor mentah dan hasil formulir melewati pemeriksa kebijakan yang sama (`internal/sites/nginxconf.go`): hanya direktif yang diizinkan, setiap blok server wajib membatasi akses ke tailnet, `root` harus di bawah `wwwroot`, dan `proxy_pass` hanya ke `127.0.0.1`.
+- Menyimpan: cadangkan versi lama, tulis atomik, `nginx -t`, reload. Gagal di tahap mana pun mengembalikan versi lama.
+- Batasnya: pemeriksa kebijakan adalah parser sendiri, jadi pada kasus langka tafsirnya bisa berbeda dari nginx. `nginx -t` hanya memeriksa sintaks.
+- Akses publik sementara memakai listener loopback terpisah per situs, selalu berbatas waktu, dan menolak situs sistem.
 
-## 11. Status P1 (2026-11-16): auth, TOTP, sesi, audit, tes
-Kode: `internal/crypto`, `internal/store`, `internal/core`, `internal/auth`, `cmd/panel`; tes HTTP di `internal/server` (Go 1.27, SQLite `modernc.org/sqlite`, `x/crypto`, `x/term`).
-CLI: `panel init-key | user add <nama> [--password-stdin] | user list | audit verify | serve`.
-- Teruji: 22 tes unit (`go test -race` lulus), 5 uji mutasi (rute dijadikan publik, penjaga replay atomik, CSRF, lockout, XFF palsu: semuanya membuat tes GAGAL, lalu kode dipulihkan), dan 17 skenario ujung-ke-ujung pada binary + Keychain + server sungguhan (item uji dihapus). Vektor RFC 6238 lulus. Port hanya di loopback. Secret TOTP tidak ada polos di file database. Rantai audit utuh dan terdeteksi bila diubah.
-- **Penyimpangan dari desain:** (1) lockout memakai jendela tetap 15 menit (5 gagal per akun, 10 per IP), **bukan** eksponensial; (2) enrol TOTP lewat setup key teks/URI, **belum QR**; (3) item Keychain dibuat dengan `security -w <nilai>`, sehingga kunci terlihat di argumen proses sesaat saat `init-key` (sekali, mesin satu pengguna); (4) kode TOTP yang dipakai login tidak bisa langsung dipakai step-up, tunggu langkah 30 detik berikutnya.
-- **Belum teruji:** `govulncheck` (gagal dipasang: jaringan ke sum.golang.org), `serve` di bawah launchd membaca Keychain (sesi non-interaktif), akses lewat nginx `panel.lab`, dan semua rute selain auth (belum ada).
+## 8. Docker
 
-## 12. Status P2a (2026-11-16): eksekutor + Website + Database (API)
-Kode: `internal/core/runner.go` (RunLab, validator, scrub); handler di paket domain `internal/<domain>`; tes di `internal/server`.
-- **Rute baru** (semua Full + CSRF): `GET/POST /api/sites`, `POST /api/sites/{name}/remove` (step-up + ketik nama), `GET/POST /api/db`, `POST /api/db/{engine}/{name}/dump`, `.../drop` (step-up + ketik nama), `GET /api/jobs`.
-- **Eksekutor:** biner `/opt/homebrew/bin/lab` (path tetap), argv list tanpa shell, env dibersihkan (hanya PATH/HOME/LANG), timeout 120 dtk dengan pembunuhan grup proses, output maks 256 KB dan disaring (`scrub`), satu aksi mutasi pada satu waktu, tiap aksi masuk tabel `jobs` dan audit.
-- **Validasi:** nama situs/db ketat; folder harus di bawah `~/MacPanel/wwwroot` setelah `EvalSymlinks`; port 1024-65535 minus 22/3306/5432/6379/9100; PHP 8.2-8.5; file env harus `.env`/`.env.*`. Situs sistem (`home, nginx, db, kuma, stats, hello, panel`) tidak bisa dihapus dari panel.
-- **Teruji:** 22 tes lama + 13 tes P2a (`-race`); 10 mutasi (step-up, situs sistem, konfirmasi, batas ~/MacPanel/wwwroot, symlink, env, scrub, regex nama, port) semuanya membuat tes GAGAL; pembacaan nyata (lab + config nginx asli); satu siklus mutasi nyata buat/hapus database `paneltest` lewat panel -> lab -> MySQL dengan step-up (hasil bersih, dump uji dihapus).
-- **Belum:** `site remove` nyata lewat panel (hanya argv-nya yang diuji dengan lab palsu); tidak ada UI; PHP/Runtime/Worker/Cron/Update belum dibungkus (P3); editor nginx, rewrite, SSL (P2b); aksi panjang (update, install) masih sinkron dengan timeout 120 dtk, belum job asinkron.
-- Catatan: password database tidak pernah ada di respons API; hanya jalur file kredensial.
+Compose diperiksa sebelum dijalankan. Yang ditolak antara lain `privileged`, jaringan host, `cap_add`, `devices`, mount di luar `wwwroot`, `docker.sock`, dan port yang tidak diikat ke `127.0.0.1`. Hanya `wwwroot` yang dibagikan ke VM Colima. Aplikasi dari sumber katalog tambahan ditandai belum diverifikasi dan perlu persetujuan.
 
-## 13. Status P2b (2026-11-16): pengaturan situs, rewrite, SSL, editor config berpagar, log
-Kode: `internal/sites/nginxconf.go` (parser + kebijakan), `internal/sites/siteconf.go` (model, template, pipeline); handler di `internal/sites`; tes di `internal/server`. Perintah `lab` baru: `lab nginx test|reload`, `lab site cert <nama>`.
-- **Rute baru** (Full + CSRF): `GET/POST /api/sites/{name}/settings`, `GET/POST /api/sites/{name}/config` (step-up), `POST .../restore` (step-up), `GET .../ssl`, `POST .../ssl/renew` (step-up), `GET .../logs?kind=access|error&n=`.
-- **Tiga mode config:** `template` (dibuat panel dari model, ada header `# panel-model:`), `legacy` (buatan addsite.sh, disimpan pertama kali = versi lama dicadangkan), `custom` (diedit manual; menimpa dengan template butuh `replace=true`), `kustom` (tak dikenali; hanya editor).
-- **Pengaturan terstruktur:** mode (php/proxy/statis), target, versi PHP, preset (laravel, wordpress, static, spa), aturan rewrite (from/to/flag dengan karakter dibatasi, maks 50), batas upload, timeout, paksa HTTPS, gzip. Config dihasilkan dari model, lalu **diperiksa kebijakan yang sama** dengan editor mentah (sabuk pengaman).
-- **Kebijakan editor mentah (fail-closed):** parser ketat meniru token nginx (komentar hanya di awal token, backslash, kutip; `${` ditolak karena nginx menafsirkannya sebagai variabel). Hanya direktif dalam allowlist; setiap blok server WAJIB `include tailnet_only.conf`; `allow/deny/satisfy`, `alias`, `if`, `set`, `map`, `upstream`, `error_log`, `load_module`, modul perl/lua/js dilarang; `listen` hanya 80/443; `server_name` hanya host situs; sertifikat hanya milik situs; `root` di bawah ~/MacPanel/wwwroot (symlink diikuti); `proxy_pass` hanya `127.0.0.1:PORT` (bukan 22/3306/5432/6379/9100); `fastcgi_pass` hanya socket php-fpm-dev; `PHP_VALUE`/`PHP_ADMIN_VALUE` dan `SCRIPT_FILENAME` bebas dilarang; `include` hanya 3 snippet tetap; `access_log` hanya log situs.
-- **Pipeline simpan:** cek kebijakan -> (step-up) -> backup versi lama (maks 20/situs, tanpa duplikat) -> tulis atomik (`.nama.conf.tmp`, tidak ikut include) -> `nginx -t` -> reload; gagal di tahap mana pun = config lama dipulihkan (dan reload diulang). Optimistic lock lewat `sha`.
-- **Situs sistem** (`home, nginx, db, kuma, stats, hello, panel`): hanya bisa dibaca.
-- **Teruji:** 55+ tes (`-race`); 30 uji mutasi pada kebijakan, pipeline, dan step-up (semuanya membuat tes GAGAL; dua celah tes ditemukan dan ditutup: penjaga `${` dan lolosnya mutasi yang gagal build); **uji nyata PANEL_REAL=3** pada nginx, lab, dan mkcert asli dengan situs sementara: buat, SPA fallback, rewrite 301, `.env` 404, LAN 403, edit yang ditolak `nginx -t` -> rollback identik byte-per-byte dan situs tetap melayani, 'allow all' ditolak, edit sah, pulihkan versi, info SSL, perbarui sertifikat, log akses, hapus. Tidak ada sisa.
-- **Temuan:** `nginx -s reload` kembali sebelum worker baru aktif (config baru efektif setelah ~180 ms); UI nanti jangan langsung memeriksa hasilnya tanpa jeda singkat.
-- **Risiko sisa (jujur):** (1) parser saya dan nginx bisa berbeda tafsir pada kasus langka; `nginx -t` hanya memeriksa sintaks, bukan kebijakan; (2) `root` di bawah ~/MacPanel/wwwroot bisa menyajikan folder proyek lain (dotfile dilindungi template, tidak dijamin di editor mentah); (3) pelaku dengan sesi penuh + TOTP bisa membuat situs yang menyajikan folder apa pun di ~/MacPanel/wwwroot; (4) log akses per situs baru aktif setelah pengaturan disimpan lewat panel; (5) `govulncheck` belum jalan.
+## 9. Backup dan rahasia
 
-## 14. Status P3 dan P4 (2026-11-16): PHP/runtime/worker/cron/update + UI + layanan
-- P3: rute `/api/php`, `/api/runtime`, `/api/tasks/{worker|job}`, `/api/updates`, `/api/jobs/{id}`. Aksi lama (install, update) berjalan asinkron, satu mutasi per waktu, job yang masih "berjalan" saat panel start ditandai "terputus". Perintah worker/cron: hanya php/node/python/npm/pnpm/composer, tanpa kutip/pipa/`$`, flag kode-sebaris dan debug dilarang, path absolut harus di bawah `~/MacPanel/wwwroot`.
-- Ditemukan dan diperbaiki saat uji: (1) batas body 8 KB membuat config nginx > 8 KB gagal 413; (2) database sistem hanya disembunyikan di UI padahal server menerima drop `dev` (lab sendiri menolak); kini ditolak di panel; (3) `WriteTimeout` 30 dtk lebih pendek dari aksi sinkron 120 dtk, jadi 150 dtk.
-- P4: UI di `ui/` (React, build statis, disajikan Go). Header keamanan di semua respons; aset hash di-cache lama, HTML `no-store`. LaunchAgent + `panel.lab` aktif.
-- Disengaja tidak dikerjakan: mengganti `home.lab` (panel belum punya grafik, status, log, dokumen), QR enrol TOTP, govulncheck (jaringan).
-- Belum teruji: reboot penuh + Keychain di bawah launchd, upgrade paket nyata lewat panel, cron `--at`, browser selain Chromium, pembaca layar.
-
-## 15. Status P5 (2026-11-16): Pantau, Aplikasi, jeda situs, desain Konsol Ramah
-- Pantau: pengumpul di `internal/system/metrics.go` (sampel 30 dtk) membaca `top`, `memory_pressure`, `sysctl`, `netstat -ibn`, `ps`, `statfs` (path mutlak, env bersih, tanpa masukan pengguna). Penyimpanan `metrics`/`netm` di SQLite, 7 hari. Rute `/api/metrics?range=1h|24h|7d` dan `/api/system`.
-- Aplikasi: `/api/services`, `/api/services/{id}/{start|stop|restart}` (stop/restart butuh step-up), `/api/services/{id}/logs`, `/api/apps/{id}/install|remove` (katalog tetap memcached, mailpit). id divalidasi regex di panel dan lagi di `lab`.
-- Website: `GET /api/sites` kini memuat status HTTP (GET lewat loopback), latensi, umur sertifikat, dan situs dijeda; `POST /api/sites/{name}/{enable|disable}`.
-- Risiko sisa: bandwidth hanya interface ber-IPv4; laju dirata-rata per 30 dtk; probe situs menyambung ke 127.0.0.1:443 dengan SNI situs (hanya baca status baris pertama).
-- UI mengikuti `portal-ui/DESIGN.md` (palet, radius 16/10, rail berlabel, hero, kartu KPI). Ikon Lucide tetap override R-04/R-37 atas keputusan pemilik.
+`.env`, kredensial database, dan koneksi proxy hanya masuk backup dalam arsip terenkripsi `age`. Tanpa kunci publik, bagian itu dilewati. Kunci privat SSH, kunci TOTP, dan CA sertifikat tidak ikut. Pemulihan tidak menimpa yang sudah ada, dan kunci privat yang ditempel di panel hanya dipakai selama pemulihan.
