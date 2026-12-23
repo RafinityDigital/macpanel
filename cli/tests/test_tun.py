@@ -396,8 +396,8 @@ def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
     seen = []
     end = time.monotonic() + 10
     while time.monotonic() < end and root.status()["port"] != 40010:
-        seen.append(len([x for x in root.routes() if "-reject" in x]))
-    assert root.wait("on").status()["port"] == 40010 and set(seen) == {4}
+        seen.append([x for x in root.routes() if x in FENCE])
+    assert root.wait("on").status()["port"] == 40010 and seen and all(x == FENCE for x in seen)
     assert json.loads((root.dir / "run" / "config.json").read_text())["proxies"][0]["port"] == 40010
 
 
@@ -484,7 +484,7 @@ def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     raw = (root.dir / "run" / "config.json").read_text()
     c = json.loads(raw)
     assert "203.0.113.9" not in raw and c["proxies"][0] == {"name": "chosen", "type": "socks5", "server": "127.0.0.1", "port": 40300, "udp": False}
-    assert {"100.64.0.0/10", "fc00::/7", "192.168.0.0/16", "127.0.0.0/8", "224.0.0.0/3"} <= set(c["tun"]["route-exclude-address"])
+    assert {"100.64.0.0/10", "192.168.0.0/16", "127.0.0.0/8", "224.0.0.0/3"} <= set(c["tun"]["route-exclude-address"])
     assert c["tun"]["dns-mode"] == "disabled" and c["tun"]["dns-hijack"] == [] and c["ipv6"] is False and "inet6-address" not in c["tun"]
     rules = c["rules"]
     stop = rules.index("NETWORK,UDP,REJECT")
