@@ -73,7 +73,7 @@ def test_enable_explains_what_is_missing_and_keeps_the_task(box, broken, capsys)
 
 
 def test_a_failed_start_keeps_the_task_and_its_script(box, monkeypatch):
-    saved(box, "job", LabType="shell", LabScript=str(worker.SCRIPTS / "toko.sh"), ProgramArguments=["/bin/zsh", str(worker.SCRIPTS / "toko.sh")], _script_text="echo hai")
+    saved(box, "job", LabType="shell", LabScript=str(worker.SCRIPTS / "toko.sh"), ProgramArguments=["/bin/sh", str(worker.SCRIPTS / "toko.sh")], _script_text="echo hai")
     ok = worker.lc
     monkeypatch.setattr(worker, "lc", lambda *a: subprocess.CompletedProcess(a, 5, "", "gagal"))
     with pytest.raises(SystemExit):
