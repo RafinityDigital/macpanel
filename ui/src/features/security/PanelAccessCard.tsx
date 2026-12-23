@@ -3,7 +3,13 @@ import { Lock } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { errMsg } from "../../serverText";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { applyBlock, changed, initialPick, selectedIPs, type PanelAccess, type TailDevice } from "./model";
+
+type Entry = { d: TailDevice; o?: undefined } | { o: PanelAccess["others"][number]; d?: undefined };
+const entryText = (e: Entry) => (e.d ? `${e.d.name} ${e.d.os} ${e.d.ips.join(" ")}` : `${e.o.ip} ${e.o.comment}`);
 
 /** Perangkat yang boleh membuka panel (allowlist nginx). Khusus admin; perubahan diverifikasi ulang dan diuji nginx sebelum berlaku. */
 export default function PanelAccessCard() {
@@ -15,6 +21,9 @@ export default function PanelAccessCard() {
   const [edits, setEdits] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState("");
+  useExpire(msg, () => setMsg(""), OK_MS);
+  const all: Entry[] = [...(pa?.devices ?? []).map((d) => ({ d })), ...(pa?.others ?? []).map((o) => ({ o }))];
+  const lv = useListView(all, entryText);
   const base = pa ? initialPick(pa.devices) : new Set<string>();
   const picked = new Set((pa?.devices ?? []).map((d) => d.name).filter((n) => edits[`d:${n}`] ?? base.has(n)));
   const others = (pa?.others ?? []).map((o) => o.ip).filter((ip) => edits[`o:${ip}`] ?? true);
@@ -31,23 +40,24 @@ export default function PanelAccessCard() {
 
   return (
     <Card title={t("sec.pa.title")} action={status}>
-      <State loading={q.loading && !pa} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !pa} error={q.error} stale={!!pa} onRetry={q.reload}>
         {pa && (
           <div className="stack">
             <p className="small muted">{t("sec.pa.help", { host: pa.host })}</p>
             {msg && <Alert tone="ok">{msg}</Alert>}
             {mode === "tailnet" && <Alert tone="warn">{t("sec.pa.offNote")}</Alert>}
             {mode === "unknown" && <Alert tone="warn">{t("sec.pa.unknownNote")}</Alert>}
-            {pa.tailnet_error && <Alert>{t("sec.pa.tailnetErr", { err: pa.tailnet_error })}</Alert>}
+            {pa.tailnet_error && <Alert>{t("sec.pa.tailnetErr", { err: errMsg(pa.tailnet_error) })}</Alert>}
             {pa.custom > 0 && editable && <Alert tone="warn">{t("sec.pa.custom", { n: pa.custom })}</Alert>}
+            {pa.devices.length > 0 && <ListSearch lv={lv} label={t("sec.pa.search")} hint={t("sec.pa.searchHint")} minItems={11} />}
+            {lv.filteredCount === 0 && lv.searching && <ListEmpty lv={lv} compact />}
             {pa.devices.length > 0 && (
               <fieldset className="sec-fs" disabled={!editable}>
                 <legend className="sr">{t("sec.pa.legend")}</legend>
                 <ul className="list">
-                  {pa.devices.map((d) => (
+                  {lv.view.rows.map(({ d, o }) => d ? (
                     <DeviceRow key={d.name + d.ips[0]} d={d} on={d.self || picked.has(d.name)} onToggle={() => toggle(d.name)} />
-                  ))}
-                  {pa.others.map((o) => (
+                  ) : (
                     <li key={o.ip} className="list-row sec-pick">
                       <label className="check">
                         <input type="checkbox" checked={others.includes(o.ip)} onChange={() => toggleOther(o.ip)} />
@@ -64,6 +74,7 @@ export default function PanelAccessCard() {
                 </ul>
               </fieldset>
             )}
+            <Pager lv={lv} />
             <p className="small muted">{t("sec.pa.always")}</p>
             {editable && (
               <div className="sec-foot">

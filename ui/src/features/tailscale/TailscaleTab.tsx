@@ -4,6 +4,7 @@ import { get } from "../../api";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
+import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import { actionsFor, osName, phase, shortName, sortDevices, type Action, type Phase, type TsDevice, type TsInfo } from "./model";
@@ -94,9 +95,13 @@ function Devices({ d }: { d: TsInfo }) {
 
 function DeviceList({ rows, label }: { rows: TsDevice[]; label: string }) {
   const t = useT();
+  const lv = useListView(rows, (x) => `${x.name} ${osName(x.os)} ${x.ips.join(" ")}`);
   return (
+    <>
+    <ListSearch lv={lv} label={t("sec.pa.search")} hint={t("sec.pa.searchHint")} minItems={11} />
+    {lv.filteredCount === 0 && lv.searching && <ListEmpty lv={lv} compact />}
     <ul className="list" aria-label={label}>
-      {rows.map((x) => (
+      {lv.view.rows.map((x) => (
         <li key={x.name + x.ips[0]} className="list-row ts-dev">
           <span className="wrap-any">
             <strong>{x.name}</strong>
@@ -106,6 +111,8 @@ function DeviceList({ rows, label }: { rows: TsDevice[]; label: string }) {
         </li>
       ))}
     </ul>
+    <Pager lv={lv} />
+    </>
   );
 }
 

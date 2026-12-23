@@ -35,6 +35,7 @@ export default function EncryptedDnsCard() {
   /** Password dibuang dari state segera setelah dikirim; tidak disimpan di sisi browser. */
   const turnOn = async () => {
     const secret = pw;
+    setTest(null); // hasil uji hanya berlaku untuk keadaan saat diuji
     setPw("");
     if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"))) setForm(false);
   };
@@ -73,7 +74,7 @@ export default function EncryptedDnsCard() {
             ) : (
               <div className="row">
                 {d.enabled ? (
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => void act("off", () => post("/api/doh/off", {}), t("doh.disabled"))}>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => { setTest(null); void act("off", () => post("/api/doh/off", {}), t("doh.disabled")); }}>
                     <ShieldOff size={18} aria-hidden="true" />
                     {busy === "off" ? t("doh.disabling") : t("doh.disable")}
                   </button>

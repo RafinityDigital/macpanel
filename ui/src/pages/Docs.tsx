@@ -217,7 +217,7 @@ export default function Docs({ sub }: { sub: string }) {
     <>
       <PageHead title={t("nav.docs")} desc={t("ops.dc.desc")} />
       {q.data && (q.data.lang ?? "id") !== lang && <p className="small muted docs-note"><Languages size={16} aria-hidden="true" /> {t("ops.dc.langNote")}</p>}
-      <State loading={q.loading && !q.data} error={q.error} empty={!q.loading && docs.length === 0} emptyState={{ kind: "off", icon: BookOpen, title: t("empty.docs.t"), desc: t("empty.docs.d") }} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && docs.length === 0} emptyState={{ kind: "off", icon: BookOpen, title: t("empty.docs.t"), desc: t("empty.docs.d") }} onRetry={q.reload}>
         <div className="docs-layout">
           <nav className="docs-nav" aria-label={t("ops.dc.list")}>
             <label className="docs-search">

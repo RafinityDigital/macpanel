@@ -6,10 +6,11 @@ import { ageText, cpuText, etimeSec, type Proc } from "./procs";
 
 const P = (pid: number, over: Partial<Proc> = {}): Proc => ({ pid, name: `p${pid}`, cpu: 0, rss_mb: 10, etime: "10:00", killable: false, project: null, ports: [], ...over });
 let procs: Proc[];
+let killOut = "";
 const posts: unknown[] = [];
 vi.mock("../../api", () => ({
   get: async () => ({ procs, total: procs.length }),
-  post: async (u: string, b: unknown) => { posts.push([u, b]); return { output: "dihentikan" }; },
+  post: async (u: string, b: unknown) => { posts.push([u, b]); return { output: killOut }; },
   errText: String,
 }));
 
@@ -26,6 +27,7 @@ describe("tab Proses", () => {
   beforeEach(() => {
     setLang("id");
     posts.length = 0;
+    killOut = "OK: node (2) dihentikan (SIGTERM)";
     procs = [
       ...Array.from({ length: 15 }, (_, i) => P(100 + i, { cpu: 1 })),
       P(1, { name: "WhatsApp", cpu: 17.7, rss_mb: 300 }),
@@ -79,8 +81,21 @@ describe("tab Proses", () => {
     expect(dlg.textContent).toContain("PID 2 · folder toko · port 3000");
     fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "node" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Hentikan proses" }));
-    await screen.findByText("dihentikan");
+    await screen.findByText("node sudah berhenti.");
     expect(posts).toEqual([["/api/sys/kill", { pid: 2 }]]);
+  });
+
+  it("Inggris: hasilnya tidak menampilkan keluaran lab; yang belum berhenti tidak dilaporkan berhenti", async () => {
+    setLang("en");
+    killOut = "SIGTERM terkirim ke node (2) tetapi proses belum berhenti; coba lagi nanti";
+    await show();
+    click(/^Stop.*node 2$/);
+    const dlg = screen.getByRole("dialog");
+    fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "node" } });
+    fireEvent.click(dlg.querySelector(".btn-danger")!);
+    await screen.findByText(/node was asked to stop but is still running/);
+    expect(document.body.textContent).not.toContain("terkirim");
+    setLang("id");
   });
 
   it("daftar kosong memakai keadaan kosong, bukan tabel tanpa isi", async () => {

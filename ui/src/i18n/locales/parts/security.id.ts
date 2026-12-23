@@ -1,6 +1,7 @@
 // Area keamanan (halaman Keamanan). Kunci: sec.<nama>.
 const id: Record<string, string> = {
   "sec.desc": "Siapa yang sedang masuk ke akun Anda, riwayat login, dan perangkat yang boleh membuka panel.",
+  "sec.ua.unknown": "perangkat tidak dikenal",
   "sec.ua.both": "{browser} di {os}",
   "sec.thisDevice": "Perangkat ini",
   "sec.stepupNote": "Panel meminta kata sandi Anda lagi bila belum diverifikasi dalam 15 menit terakhir. Aksi ini tercatat di Aktivitas.",
@@ -61,6 +62,9 @@ const id: Record<string, string> = {
   "sec.link.open": "Buka Keamanan",
 
   "sec.pa.title": "Perangkat yang boleh membuka panel",
+  "sec.pa.adminOnly": "Hanya admin yang bisa mengubah siapa yang boleh membuka panel.",
+  "sec.pa.search": "Cari perangkat",
+  "sec.pa.searchHint": "Nama, sistem, atau IP",
   "sec.pa.help": "Hanya perangkat yang dicentang yang bisa membuka {host}; perangkat lain di tailnet mendapat halaman 403. Perubahan diuji dengan nginx -t sebelum berlaku.",
   "sec.pa.on": "Aktif",
   "sec.pa.off": "Belum aktif",

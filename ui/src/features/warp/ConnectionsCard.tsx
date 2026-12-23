@@ -14,6 +14,7 @@ import { carriesProxy, isReady, needsAttention, proxyView, rowState, sourceName 
 import { typeList } from "./serverModel";
 import type { TunStatus } from "./tunModel";
 import { turnOff } from "./turnOff";
+import { useTurningOn } from "./turnOnAll";
 import { useAct } from "./useAct";
 
 // Ikon: Route = jalur keluar, Play/Square = jalankan/hentikan, Plug/Unplug = sambung/putus WARP, FlaskConical = uji, Plus = tambah, Download = pasang paket, Trash2 = hapus, Pencil = ubah, ChevronDown = buka rincian.
@@ -25,13 +26,17 @@ const ROW_TONE = { old: "mute", exposed: "warn", used: "ok", chosen: "info", rea
 /** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
 export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
   const t = useT();
-  const { busy, note, setNote, act } = useAct(reload);
+  const { busy: own, note, setNote, act } = useAct(reload);
+  // Koneksi tidak diganti selama Semua aplikasi sedang dinyalakan dan diperiksa lewat koneksi yang sekarang.
+  const turning = useTurningOn();
+  const busy = own || (turning ? "trial" : "");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [test, setTest] = useState<EgressTest | null>(null);
   const [adding, setAdding] = useState(false);
   const [edit, setEdit] = useState<EgressSource | null>(null);
   const [blocked, setBlocked] = useState<EgressSource | null>(null);
   const [blockedErr, setBlockedErr] = useState("");
+  const [blockedBusy, setBlockedBusy] = useState(false);
   const [del, setDel] = useState<EgressSource | null>(null);
   const [pw, setPw] = useState("");
   const v = proxyView(w, e, tun);
@@ -54,6 +59,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
   /** Rincian yang sedang dipakai bekerja tidak boleh menutup sendiri saat keadaannya berubah. */
   const run = (s: EgressSource, key: string, call: () => Promise<unknown>, ok = "") => {
     setOpen((o) => ({ ...o, [s.id]: true }));
+    setTest(null); // hasil uji lama belum tentu berlaku sesudah aksi ini
     return act(`${key}-${s.id}`, call, ok);
   };
   const remove = (s: EgressSource) => {
@@ -63,6 +69,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
   };
   const proxyOffThenRemove = async (s: EgressSource) => {
     setBlockedErr("");
+    setBlockedBusy(true);
     try {
       await turnOff(w, tun);
       await reload();
@@ -70,6 +77,8 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
       setDel(s);
     } catch (err) {
       setBlockedErr(errText(err));
+    } finally {
+      setBlockedBusy(false);
     }
   };
 
@@ -201,7 +210,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
             {blockedErr && <Alert>{blockedErr}</Alert>}
             <div className="row-end">
               <button type="button" className="btn" data-autofocus onClick={() => setBlocked(null)}>{t("common.cancel")}</button>
-              <button type="button" className="btn btn-primary" onClick={() => void proxyOffThenRemove(blocked)}>{t("proxy.blocked.go")}</button>
+              <button type="button" className="btn btn-primary" disabled={blockedBusy} onClick={() => void proxyOffThenRemove(blocked)}>{t(blockedBusy ? "common.processing" : "proxy.blocked.go")}</button>
             </div>
           </div>
         </Modal>
@@ -239,6 +248,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
             </div>
           }
           word="warp"
+          blocked={!pw}
           verb={t("warp.uninstall")}
           onClose={() => { setDel(null); setPw(""); }}
           onConfirm={async () => {

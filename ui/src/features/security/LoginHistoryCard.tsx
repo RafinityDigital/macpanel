@@ -79,7 +79,7 @@ export default function LoginHistoryCard() {
         <p className="small muted" role="status" aria-live="polite">
           {q.loading && q.rows.length === 0 ? "" : q.total === 0 ? "" : q.rows.length >= q.total ? t("sec.log.count", { n: q.total }) : t("sec.log.showing", { shown: q.rows.length, total: q.total })}
         </p>
-        <State loading={q.loading && q.rows.length === 0} error={q.error} onRetry={q.reload} empty={!q.loading && q.rows.length === 0} emptyState={filter === "all" ? { kind: "start", compact: true, icon: LogIn, title: t("empty.login.t", { days: q.days }), desc: t("empty.login.d") } : searchEmpty(t, "", () => setFilter("all"))}>
+        <State loading={q.loading && q.rows.length === 0} error={q.error} stale={q.rows.length > 0} onRetry={q.reload} empty={!q.loading && q.rows.length === 0} emptyState={filter === "all" ? { kind: "start", compact: true, icon: LogIn, title: t("empty.login.t", { days: q.days }), desc: t("empty.login.d") } : searchEmpty(t, "", () => setFilter("all"))}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack sec-tbl">
               <caption className="sr">{t("sec.log.title")}</caption>

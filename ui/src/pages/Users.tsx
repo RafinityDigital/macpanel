@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { UserPlus } from "lucide-react";
-import { errText, fmtTime, get, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Lock, UserPlus } from "lucide-react";
+import { errText, fmtTime, get, getRole, post } from "../api";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { SecretDialog } from "./DbUsers";
 import { Avatar } from "../features/profile/avatar";
+import { OK_MS, useExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 
 interface Acc {
@@ -23,11 +24,26 @@ type Secret = { title: string; label: string; value: string; note?: string } | n
 
 export default function Users() {
   const t = useT();
+  if (getRole() !== "admin")
+    return (
+      <>
+        <PageHead title={t("nav.users")} desc={t("settings.users.desc")} />
+        <Card title={t("settings.users.list")}>
+          <EmptyState kind="off" compact icon={Lock} title={t("settings.users.adminOnly")} />
+        </Card>
+      </>
+    );
+  return <Accounts />;
+}
+
+function Accounts() {
+  const t = useT();
   const q = useLoad(() => get<{ accounts: Acc[] }>("/api/accounts"));
   const [adding, setAdding] = useState(false);
   const [sel, setSel] = useState<Acc | null>(null);
   const [secret, setSecret] = useState<Secret>(null);
   const [note, setNote] = useState("");
+  useExpire(note, () => setNote(""), OK_MS);
   const list = q.data?.accounts ?? [];
   return (
     <>
@@ -42,7 +58,7 @@ export default function Users() {
       />
       {note && <Alert tone="ok">{note}</Alert>}
       <Card title={t("settings.users.list")}>
-        <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
+        <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
           <ul className="list">
             {list.map((u) => (
               <li key={u.name} className="list-row user-row">
@@ -132,7 +148,7 @@ function AddAccount({ onClose, onDone }: { onClose: () => void; onDone: (r: { na
         }}
       >
         <Field label={t("login.user")} hint={t("settings.users.nameHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_-]{2,31}" required data-autofocus spellCheck={false} />}
+          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("settings.users.namePh")} maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_\-]{2,31}" required data-autofocus spellCheck={false} />}
         </Field>
         <Field label={t("settings.users.role")} hint={t("settings.users.roleHint")}>
           {(id, dd) => (
@@ -176,7 +192,7 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
   const base = `/api/accounts/${acc.name}` as const;
   return (
     <Modal title={t("settings.users.manageTitle", { name: acc.name })} onClose={onClose}>
-      <div className="stack">
+      <div className="stack user-manage">
         {err && <Alert>{err}</Alert>}
         <Field label={t("settings.users.role")} hint={t("settings.users.roleHint2")}>
           {(id, dd) => (

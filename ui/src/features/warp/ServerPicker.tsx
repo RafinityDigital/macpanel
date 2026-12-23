@@ -3,6 +3,7 @@ import { Gauge, Pencil, Plus, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtBytes } from "../../lib";
+import { useRefreshable } from "../../refresh";
 import { Alert, Chip, sentence } from "../../ui";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { AddServer, EditServer } from "./ServerDialogs";
@@ -37,6 +38,7 @@ export default function ServerPicker({ s, busy, run, reload }: Props) {
   }, [s.id]);
   // Dimuat ulang saat keadaannya berubah, juga bila diubah dari terminal.
   useEffect(() => { void load(); }, [load, s.running, s.updated, s.pick, s.server?.name, s.server?.at, s.check?.at]);
+  useRefreshable(load); // Muat ulang di bilah atas juga mencoba lagi daftar yang gagal dibaca
   const rows = useMemo(() => bySpeed(data?.servers ?? []), [data]);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<ProxyServer | null>(null);

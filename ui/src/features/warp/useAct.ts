@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { errText } from "../../api";
+import { useNoteExpire } from "../ui/useExpire";
 
 export type Note = { tone: "ok" | "bad"; text: string } | null;
 
@@ -7,6 +8,7 @@ export type Note = { tone: "ok" | "bad"; text: string } | null;
 export function useAct(reload: () => Promise<unknown>) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   /** true bila berhasil. okText kosong = tanpa pesan (hasilnya sudah terlihat di kartu). */
   const act = async (key: string, run: () => Promise<unknown>, okText = ""): Promise<boolean> => {
     setBusy(key);

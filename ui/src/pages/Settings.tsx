@@ -8,6 +8,7 @@ import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
+import { useNoteExpire } from "../features/ui/useExpire";
 import UninstallCard from "../features/uninstall/UninstallCard";
 
 const THEMES: { id: Pref; key: string }[] = [
@@ -37,13 +38,14 @@ function PanelCard() {
   const [draft, setDraft] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const canEdit = q.data?.can_edit ?? false;
   const save = async (body: { name?: string; theme?: string }, done: string) => {
     setBusy(true);
     setNote(null);
     try {
       setPublicSettings(await post<{ name: string; theme: string }>("/api/settings", body));
-      setDraft(null);
+      if (body.name !== undefined) setDraft(null); // mengganti tema tidak membuang nama yang sedang diketik
       setNote({ tone: "ok", text: done });
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
@@ -54,7 +56,7 @@ function PanelCard() {
   const shown = draft ?? name;
   return (
     <Card title={t("settings.panel.title")}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
           <form
@@ -119,6 +121,7 @@ export function TwoFactor() {
   const [note, setNote] = useState<Note>(null);
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [off, setOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -135,7 +138,7 @@ export function TwoFactor() {
   const on = q.data?.enabled;
   return (
     <Card title={t("settings.2fa.title")} action={q.data ? <Chip tone={on ? "ok" : "warn"}>{on ? t("settings.on") : t("settings.off")}</Chip> : undefined}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
           {on ? (
@@ -302,6 +305,7 @@ function Tokens() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [made, setMade] = useState<{ token: string; scope: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [rev, setRev] = useState<Tok | null>(null);
   const create = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,9 +323,11 @@ function Tokens() {
     }
   };
   const list = q.data?.tokens ?? [];
+  const max = q.data?.max ?? 10;
+  const full = list.length >= max;
   return (
     <Card title={t("settings.tok.title")}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           <p className="small muted">
             {t("settings.tok.i1")}<span className="mono">panelctl</span>{t("settings.tok.i2")}<span className="mono">Authorization: Bearer</span>{t("settings.tok.i3")}
@@ -330,7 +336,7 @@ function Tokens() {
           <form className="stack" onSubmit={create}>
             <div className="grid2">
               <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")}>
-                {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
+                {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}" title={t("settings.tok.namePattern")} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
               </Field>
               <Field label={t("settings.tok.level")}>
                 {(id) => (
@@ -353,7 +359,8 @@ function Tokens() {
               </Field>
             </div>
             <div className="row-end">
-              <button className="btn btn-primary" disabled={busy || name.trim() === "" || list.length >= (q.data?.max ?? 10)}>
+              {full && <span id="tok-full" className="small muted">{t("settings.tok.full", { n: max })}</span>}
+              <button className="btn btn-primary" aria-describedby={full ? "tok-full" : undefined} disabled={busy || name.trim() === "" || full}>
                 {busy ? t("settings.creating") : t("settings.tok.create")}
               </button>
             </div>
@@ -363,7 +370,7 @@ function Tokens() {
           ) : (
             <ul className="list">
               {list.map((tk) => (
-                <li key={tk.id} className="list-row">
+                <li key={tk.id} className="list-row tok-item">
                   <span>
                     {tk.name} <Chip tone={SCOPE_TONE[tk.scope] ?? "mute"}>{scopeLabel(tk.scope)}</Chip>
                     <br />

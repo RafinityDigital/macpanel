@@ -4,6 +4,7 @@ import { post } from "../../api";
 import { fmtMem, prefersReducedMotion } from "../../lib";
 import { t as tr, useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, EmptyState } from "../../ui";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { restartEffectKey, SWAP_HOLD_MB, swapLeftover, type MemSwap, type SwapHolder } from "./model";
 
 // Kartu swap di tab Memori. Tujuan: menjawab "siapa yang memegang swap, dan apa yang bisa saya lakukan".
@@ -30,6 +31,7 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
   const t = useT();
   const [restart, setRestart] = useState<SwapHolder | null>(null);
   const [note, setNote] = useState("");
+  useExpire(note, () => setNote(""), OK_MS);
   const [open, setOpen] = useState(linked);
   useEffect(() => {
     // Saat pertama tampil dan saat tautan peringatan diklik dari halaman ini juga (kartu tidak dipasang ulang).

@@ -7,6 +7,7 @@ import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui
 import SwapCard from "../clean/SwapCard";
 import { appUsedMb, groupName, memLevel, suggestionText, validSwap, type MemSuggestion, type MemView } from "../clean/model";
 import UsageRows from "../volumes/UsageRows";
+import { OK_MS, useExpire } from "../ui/useExpire";
 
 // Ikon: MemoryStick = memori, ChartBar = pemakai terbesar, Power = hentikan layanan.
 
@@ -18,6 +19,7 @@ export default function MemTab() {
   const q = useLoad(() => get<MemView>("/api/mem"));
   const [stop, setStop] = useState<MemSuggestion | null>(null);
   const [done, setDone] = useState("");
+  useExpire(done, () => setDone(""), OK_MS);
   const d = q.data;
   const sw = d ? validSwap(d.swap) : null;
   const level = d ? memLevel(d) : null;

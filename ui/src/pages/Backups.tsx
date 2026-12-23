@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore, DatabaseBackup } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
-import { trackJob } from "../jobs";
+import { isActive, lastLineText, trackJob, useTrackedJobs } from "../jobs";
 import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
@@ -11,8 +11,9 @@ import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
 import { activeOf, canMove, INTERNAL, locLabel } from "../features/backup/model";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
-import { errMsg } from "../serverText";
+import { errMsg, failReason } from "../serverText";
 
 interface Row {
   name: string;
@@ -25,6 +26,12 @@ interface Row {
   /** Folder backup ini, jalur lengkap. */
   path?: string;
 }
+
+/** Sebab job gagal: baris terakhir dari `lab`, bukan seluruh log (log lengkapnya ada di Aktivitas). */
+const jobReason = (out: string): string => {
+  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
+  return lab ? failReason(lab) : lastLineText(out);
+};
 
 const DAY = 86400;
 const age = (at: number) => Date.now() / 1000 - at;
@@ -40,19 +47,25 @@ export default function Backups() {
   const locs = useLocations();
   const act = activeOf(locs.data);
   const [moveAsk, setMoveAsk] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [mine, setBusy] = useState(false);
+  // Juga yang dimulai sebelum halaman ini dibuka, dari tab lain, atau dari perangkat lain.
+  const running = useTrackedJobs().some((j) => isActive(j.status) && !!j.action?.startsWith("backup_run"));
+  const busy = mine || running;
   const [browse, setBrowse] = useState<string | null>(null);
-  const [sel, setSel] = useState<string[]>([]);
+  const [picked, setSel] = useState<string[]>([]);
   const [delAsk, setDelAsk] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
+  const [cfgTick, setCfgTick] = useState(0);
   const run = async () => {
+    if (busy) return;
     setBusy(true);
     setNote(null);
     try {
       const r = await post<{ job: number }>("/api/backups/run", {});
       trackJob(r.job, t("ops.bk.job"), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bk.finished") } : { tone: "bad", text: j.output || t("ops.bk.failed") });
+        setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bk.finished") } : { tone: "bad", text: jobReason(j.output) || t("ops.bk.failed") });
         q.reload();
       });
     } catch (x) {
@@ -64,6 +77,7 @@ export default function Backups() {
   // Yang terbaru ditentukan dari waktu, bukan dari posisi baris: setelah dicari/dipaginasi posisi 0 di halaman bukan lagi yang terbaru.
   // Hanya backup yang terbaca sekarang yang bisa dihapus/dipilih; yang terbaru di antara yang terbaca dilindungi (sama seperti aturan server).
   const newest = newestName(rows.filter((r) => r.available));
+  const sel = picked.filter((n) => n !== newest && rows.some((r) => r.name === n && r.available));
   const activeId = locs.data?.active ?? q.data?.active ?? INTERNAL;
   const moveSel = rows.filter((r) => sel.includes(r.name) && canMove(r, activeId));
   const diskName = (id: string) => locLabel(id, t("ops.bkl.internal"));
@@ -94,7 +108,7 @@ export default function Backups() {
       )}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
-      <Schedule />
+      <Schedule onSaved={() => setCfgTick((n) => n + 1)} />
       <Card
         title={t("ops.bk.list")}
         action={
@@ -109,6 +123,7 @@ export default function Backups() {
         <State
           loading={q.loading && !q.data}
           error={q.error}
+          stale={!!q.data}
           empty={!!q.data && rows.length === 0}
           emptyState={{ kind: "start", icon: Archive, title: t("empty.bk.t"), desc: t("empty.bk.d"), action: { label: busy ? t("ops.running") : t("empty.bk.a"), icon: DatabaseBackup, onClick: run, disabled: busy } }}
           onRetry={q.reload}
@@ -164,18 +179,20 @@ export default function Backups() {
           <Pager lv={lv} />
         </State>
       </Card>
-      <CleanupCard onChanged={() => { setSel([]); q.reload(); }} />
+      <CleanupCard tick={cfgTick} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
       <ExtrasCard />
       {delAsk && (
         <ConfirmDialog
           title={t("ops.bk.delN", { n: sel.length })}
-          word="hapus"
+          word={t("ops.del.word")}
           verb={t("ops.bk.delN", { n: sel.length })}
           body={<p>{t("ops.bk.delBody")}</p>}
           onConfirm={async () => {
             await post("/api/backups/delete", { names: sel });
             setSel([]);
+            setNote({ tone: "ok", text: t("ops.bk.deleted") });
             q.reload();
+            void locs.reload();
           }}
           onClose={() => setDelAsk(false)}
         />
@@ -190,7 +207,7 @@ export default function Backups() {
             const r = await post<{ job: number }>("/api/backups/move", { names: moveSel.map((x) => x.name) });
             setSel([]);
             trackJob(r.job, t("ops.bkl.moveJob"), (j) => {
-              setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bkl.moved") } : { tone: "bad", text: j.output || t("ops.bk.failed") });
+              setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bkl.moved") } : { tone: "bad", text: jobReason(j.output) || t("ops.bk.failed") });
               q.reload();
               locs.reload();
             });
@@ -210,23 +227,25 @@ export default function Backups() {
   );
 }
 
-function Schedule() {
+function Schedule({ onSaved }: { onSaved: () => void }) {
   const t = useT();
   const q = useLoad(() => get<{ time: string; keep: number; days: number; extra_days: number; enabled: boolean; every_days: number }>("/api/backups/config"));
-  const [time, setTime] = useState("");
-  const [keep, setKeep] = useState("");
-  const [days, setDays] = useState("");
-  const [extra, setExtra] = useState("");
+  const [time, setTime] = useState<string | null>(null);
+  const [keep, setKeep] = useState<string | null>(null);
+  const [days, setDays] = useState<string | null>(null);
+  const [extra, setExtra] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
-  const [every, setEvery] = useState("");
+  const [every, setEvery] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const on = enabled ?? q.data?.enabled ?? true;
-  const ev = every || String(q.data?.every_days ?? 1);
-  const tm = time || q.data?.time || "02:30";
-  const k = keep || String(q.data?.keep ?? 7);
-  const dy = days || String(q.data?.days ?? 0);
-  const ex = extra || String(q.data?.extra_days ?? 0);
+  // null = belum disentuh. Kolom yang dikosongkan tetap kosong, tidak kembali ke nilai tersimpan di tengah mengetik.
+  const ev = every ?? String(q.data?.every_days ?? 1);
+  const tm = time ?? q.data?.time ?? "02:30";
+  const k = keep ?? String(q.data?.keep ?? 7);
+  const dy = days ?? String(q.data?.days ?? 0);
+  const ex = extra ?? String(q.data?.extra_days ?? 0);
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -234,13 +253,14 @@ function Schedule() {
     try {
       await post("/api/backups/config", { time: tm, keep: Number(k), days: Number(dy), extra_days: Number(ex), enabled: on, every_days: Number(ev) });
       setMsg({ tone: "ok", text: on ? t("ops.bk.sched.on") : t("ops.bk.sched.off") });
-      setTime("");
+      setTime(null);
       setEnabled(null);
-      setEvery("");
-      setKeep("");
-      setDays("");
-      setExtra("");
-      q.reload();
+      setEvery(null);
+      setKeep(null);
+      setDays(null);
+      setExtra(null);
+      await q.reload();
+      onSaved();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
     } finally {
@@ -249,7 +269,7 @@ function Schedule() {
   };
   return (
     <Card title={t("ops.bk.sched.title")}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <form onSubmit={save} className="stack">
           <label className="check">
             <input type="checkbox" checked={on} onChange={(e) => setEnabled(e.target.checked)} />

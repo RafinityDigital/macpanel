@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fix: after the proxy guard turned the system proxy back on, or gave up, it stopped itself halfway, so the proxy could be left without a guard.
+- Fix: a backup that stopped halfway counted as the newest backup. Backups now appear only once they are complete.
+- Fix: removing a worker named `api` also removed a separate worker named `api-2`; a failed worker restart was reported as a success; a stopped Tor or custom connection came back at the next login.
+- Fix: long actions could finish without the panel showing their result; starting Docker from Apps was cut off after two minutes; turning "All apps" off waited behind long jobs; a warning that became critical could go unsent.
+- Fix: switching site, tab or Redis database could leave the old form or rows on screen, so a save or delete went to the wrong target. Unsaved input is no longer lost on reload, and ticked rows in disk cleanup stay ticked.
+- Overview and Monitoring say so when data cannot be read, instead of showing "all fine" or zero. Result messages go away by themselves. Docker, Tailscale and device lists have search and paging. More server texts are translated.
+
 - Fix: a VPN connection that failed one check right after a restart stayed marked as failed, and could not be chosen, although it worked. Old failures are now tested again.
 - "All apps" now turns on with one press and stays on. The panel confirms it by itself once it can still be reached through the new network; if not, the Mac goes back to its old network as before.
 - Fix: with "All apps" on, apps that try IPv6 first failed instead of falling back to IPv4, because IPv6 connections were accepted and then closed. IPv6 is now refused at once by a route. This also made the trial report "the internet does not work" while it did.

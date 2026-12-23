@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../../i18n";
 import type { EgressSource, EgressStatus } from "./egressModel";
 import type { WarpStatus } from "./model";
@@ -515,6 +515,42 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial"]);
   });
 
+  it("pindah halaman saat diperiksa lalu kembali: tetap satu pemeriksaan, tidak meminta dipastikan sendiri, hasilnya tampil", async () => {
+    ready();
+    pace.ms = 40;
+    await show();
+    allApps();
+    fireEvent.click(sw());
+    await waitFor(() => expect(posts).toHaveLength(1));
+    cleanup();
+    await show();
+    expect(within(statusCard()).getByText(/Menyalakan dan memeriksa koneksi/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Semua jalan, pertahankan" })).toBeNull();
+    expect(sw().disabled).toBe(true);
+    // Koneksi tidak bisa diganti di tengah pemeriksaan.
+    expect((within(row("Cloudflare WARP")).getByRole("button", { name: /^Pilih/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await within(statusCard()).findByText(/kini keluar lewat koneksi ini/)).toBeTruthy();
+    expect(posts.map((p) => p.path)).toEqual(["/api/tun/trial", "/api/tun/keep"]);
+  });
+
+  it("gagal diperiksa saat halamannya ditinggalkan: sebabnya tampil saat kembali, sekali saja", async () => {
+    ready();
+    pace.ms = 20;
+    await show();
+    allApps();
+    answersInTrial = false;
+    fireEvent.click(sw());
+    await waitFor(() => expect(posts).toHaveLength(1));
+    cleanup();
+    await waitFor(() => expect(posts).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 80));
+    await show();
+    expect(await within(statusCard()).findByText(/vps berhenti menjawab saat diperiksa/)).toBeTruthy();
+    cleanup();
+    await show();
+    expect(within(statusCard()).queryByText(/berhenti menjawab saat diperiksa/)).toBeNull();
+  });
+
   it("percobaan yang belum dipastikan (dari Terminal, atau halamannya sempat ditutup): sisa waktu dan satu tombol", async () => {
     ready({ state: "trial", left: 161, source: "vps" });
     await show();
@@ -634,7 +670,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
   });
 
   it("Cek IP selama Semua aplikasi menyala tidak mengaku mengukur IP tanpa proxy", async () => {
-    ready({ state: "on", source: "vps" });
+    tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, folder: "/x" };
     ip = { ...ip, direct: { ip: "", colo: "", warp: "", error: "tidak bisa diukur selama Semua aplikasi menyala" }, hidden: false, unknown: true };
     await show();
     click("Cek IP");
@@ -674,5 +710,41 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     fireEvent.click(screen.getByRole("button", { name: "Rincian Cloudflare WARP" }));
     expect(await screen.findByRole("button", { name: "Salin" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\b(fw|cmd)\.[a-z]+/);
+  });
+});
+
+describe("keterangan lama tidak bertentangan dengan keadaan sekarang", () => {
+  it("hasil Cek IP dari cakupan lain dibuang begitu cakupannya berubah", async () => {
+    tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, folder: "/x" };
+    ip = { ...ip, direct: { ip: "", colo: "", warp: "", error: "tidak bisa diukur" } };
+    await show();
+    click("Cek IP");
+    await within(statusCard()).findByText(/Diperiksa/);
+    fireEvent.click(sw());
+    await within(statusCard()).findByText("Langsung, tanpa proxy");
+    expect(within(statusCard()).queryByText("tidak bisa diukur")).toBeNull();
+  });
+
+  it("IP yang diukur sudah lama tidak lagi ditampilkan sebagai IP sekarang", async () => {
+    eg.sources = [WARP, { ...VPS, check: { via: "203.0.*.*", at: Math.floor(Date.now() / 1000) - 53 * 60 } }];
+    sys(true);
+    await show();
+    expect(within(statusCard()).queryByText("203.0.*.*")).toBeNull();
+    expect(within(statusCard()).getByText(/terakhir diukur 53 menit lalu/)).toBeTruthy();
+  });
+
+  it("pesan hasil dan pesan galat hilang sendiri", async () => {
+    await show();
+    vi.useFakeTimers();
+    try {
+      fail["/api/warp/sysproxy"] = "tidak bisa";
+      fireEvent.click(sw());
+      await act(() => vi.advanceTimersByTimeAsync(50));
+      expect(within(statusCard()).getByText("tidak bisa")).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(31_000));
+      expect(within(statusCard()).queryByText("tidak bisa")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

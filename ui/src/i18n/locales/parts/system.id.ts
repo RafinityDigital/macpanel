@@ -981,6 +981,8 @@ const system: Record<string, string> = {
   "system.proc.stopTitle": "Hentikan {name} ({pid})",
   "system.proc.stopVerb": "Hentikan proses",
   "system.proc.stopBody": "Proses diminta berhenti (SIGTERM). Pekerjaan yang belum disimpan oleh proses itu bisa hilang.",
+  "system.proc.done": "{name} sudah berhenti.",
+  "system.proc.slow": "{name} diminta berhenti tetapi masih berjalan. Tunggu sebentar, lalu tekan Muat ulang.",
   "system.proc.sent": "Perintah dikirim.",
   "system.disk.title": "Pemakaian disk per folder",
   "system.disk.d1": "Bebas {free} dari {total}.",

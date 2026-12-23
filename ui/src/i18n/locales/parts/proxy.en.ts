@@ -73,6 +73,7 @@ const proxy: Record<string, string> = {
   "proxy.rtc.covered": "All apps is on and closes this path for every browser.",
   "proxy.notAnswering": "Not answering",
   "proxy.ip.measured": "measured {ago}",
+  "proxy.ip.old": "The exit IP was last measured {ago}. Press Check IP to see the current one.",
   "proxy.ip.unmeasured": "Exit IP not measured yet.",
   "proxy.ip.checked": "Checked {ago}. Addresses are shown partially.",
   "proxy.ip.stillDirect": "The proxy is off, so apps still go out without a proxy.",

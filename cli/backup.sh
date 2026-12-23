@@ -16,7 +16,7 @@ LASTJSON="$HOME/.config/macminiops/backup-last.json"
 if [ -n "$BACKUP_DIR" ]; then
   ROOTDIR="$BACKUP_DIR/macmini-backup"
   VOLX="/Volumes/$(echo "${BACKUP_DIR#/Volumes/}" | cut -d/ -f1)"
-  if ! mount | grep -qF " on $VOLX (" || [ ! -d "$BACKUP_DIR" ]; then
+  if ! grep -qF " on $VOLX (" <<<"$(mount)" || [ ! -d "$BACKUP_DIR" ]; then
     # dipicu saat ada disk lain dicolok: diam saja. Jadwal/manual: catat dan beri tahu.
     [ -n "${BACKUP_ON_MOUNT:-}" ] && exit 0
     printf '{"ok":false,"loc":"%s","at":%s,"error":"lokasi tidak ditemukan"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"

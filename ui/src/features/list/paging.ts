@@ -100,6 +100,14 @@ export function appendPage<T extends { id: number }>(cur: CursorState<T>, pg: Cu
   return { rows: [...cur.rows, ...fresh], next: pg.next ?? 0, total: pg.total ?? cur.total };
 }
 
+/** Segarkan halaman pertama tanpa membuang halaman yang sudah dimuat: baris baru di depan, baris yang sama diperbarui, sisanya tetap. */
+export function refreshHead<T extends { id: number }>(cur: CursorState<T>, pg: CursorPage<T>): CursorState<T> {
+  const head = pg.rows ?? [];
+  const last = head[head.length - 1];
+  const older = last && pg.next > 0 ? cur.rows.filter((r) => r.id < last.id) : [];
+  return older.length === 0 ? appendPage(emptyCursor<T>(), pg) : { rows: [...head, ...older], next: cur.next, total: pg.total ?? cur.total };
+}
+
 /** Bangun path dengan limit/cursor/q. q dipangkas; kosong tidak dikirim. */
 export function pagePath<B extends string>(base: B, o: { limit: number; cursor?: number; q?: string }): `${B}?${string}` {
   const p = new URLSearchParams();

@@ -7,6 +7,7 @@ import { fmtBytes } from "../../lib";
 import { Alert, Card, Chip, EmptyState } from "../../ui";
 import { ageLabel, isMasked, scanAge } from "../clean/model";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { OK_MS, useExpire } from "../ui/useExpire";
 import { fullness, usedPct, type Volume } from "./model";
 import UsageRows from "./UsageRows";
 import { fullPath, type VolScan } from "./volscan";
@@ -34,6 +35,8 @@ export default function ExtScanCard({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [note, setNote] = useState("");
+  useExpire(err, () => setErr(""));
+  useExpire(note, () => setNote(""), OK_MS);
   const [view, setView] = useState<"dirs" | "large">("dirs");
   const lv = useListView(scan?.large ?? [], (r) => r.path, EXT_LARGE_PAGE);
   const now = Math.floor(Date.now() / 1000);

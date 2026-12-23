@@ -73,6 +73,7 @@ const proxy: Record<string, string> = {
   "proxy.rtc.covered": "Cakupan Semua aplikasi sedang menyala dan menutup jalur ini untuk semua browser.",
   "proxy.notAnswering": "Tidak menjawab",
   "proxy.ip.measured": "diukur {ago}",
+  "proxy.ip.old": "IP keluar terakhir diukur {ago}. Tekan Cek IP untuk melihat yang sekarang.",
   "proxy.ip.unmeasured": "IP keluar belum diukur.",
   "proxy.ip.checked": "Diperiksa {ago}. Alamat ditampilkan sebagian.",
   "proxy.ip.stillDirect": "Proxy mati, jadi aplikasi masih keluar tanpa proxy.",

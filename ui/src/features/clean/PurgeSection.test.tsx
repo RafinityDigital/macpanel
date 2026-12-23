@@ -133,7 +133,7 @@ describe("PurgeSection", () => {
     await waitFor(() => expect(names().length).toBe(1));
     fireEvent.click(boxes()[0]);
     expect(boxes()[0].checked).toBe(true);
-    reply = scanOf([row(0), row(2)]);
+    reply = scanOf([row(0), row(2)], { at: Math.floor(Date.now() / 1000) });
     rerender(<PurgeSection tick={1} onDone={() => {}} />);
     await waitFor(() => expect(names().length).toBe(2));
     expect(boxes().every((x) => !x.checked)).toBe(true);
@@ -185,5 +185,19 @@ describe("PurgeSection", () => {
       expect(document.querySelector(".sticky-bar")).toBeNull();
       unmount();
     }
+  });
+
+  it("centang tetap ada saat pemindaian lain selesai, dan baru dikosongkan bila hasil pencariannya baru", async () => {
+    reply = scanOf([row(0), row(2)], { at: 1000 });
+    const { rerender } = render(<PurgeSection tick={0} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(2));
+    fireEvent.click(boxes()[0]);
+    rerender(<PurgeSection tick={1} onDone={() => {}} />); // pembersihan atau pemindaian bagian lain selesai
+    await new Promise((r) => setTimeout(r, 20));
+    expect(boxes().map((b) => b.checked)).toEqual([true, false]);
+    reply = scanOf([row(0), row(2), row(4)], { at: 2000 });
+    rerender(<PurgeSection tick={2} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(3));
+    expect(boxes().map((b) => b.checked)).toEqual([false, false, false]);
   });
 });

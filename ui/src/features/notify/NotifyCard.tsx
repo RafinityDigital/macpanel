@@ -3,6 +3,8 @@ import { BellRing } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { errMsg } from "../../serverText";
+import { useNoteExpire } from "../ui/useExpire";
 import { genTopic, lastText, serverError, topicError, type NotifyCfg } from "./model";
 
 // Ikon BellRing: kartu ini tentang pesan ke ponsel, jadi lonceng relevan dengan isinya.
@@ -19,6 +21,7 @@ export default function NotifyCard() {
   const [min, setMin] = useState<"bad" | "warn" | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const [shown, setShown] = useState("");
   const [clearing, setClearing] = useState(false);
   const adminOnly = !!q.error && /admin/i.test(q.error);
@@ -35,9 +38,10 @@ export default function NotifyCard() {
     try {
       await post<NotifyCfg>("/api/notify", extra);
       if (typeof extra.topic === "string") setShown(extra.topic);
-      setServer(null);
-      setTopic("");
-      setMin(null);
+      // Hanya isian yang ikut dikirim yang dikosongkan: menyalakan atau mematikan tidak membuang yang sedang diketik.
+      if ("server" in extra) setServer(null);
+      if ("topic" in extra) setTopic("");
+      if ("min" in extra) setMin(null);
       await q.reload();
       setNote({ tone: "ok", text: done });
     } catch (e) {
@@ -60,7 +64,7 @@ export default function NotifyCard() {
     setNote(null);
     try {
       const r = await post<{ ok: boolean; error?: string }>("/api/notify/test", {});
-      setNote(r.ok ? { tone: "ok", text: t("settings.notify.testOk") } : { tone: "bad", text: t("settings.notify.testFail", { reason: r.error ?? t("settings.notify.unknown") }) });
+      setNote(r.ok ? { tone: "ok", text: t("settings.notify.testOk") } : { tone: "bad", text: t("settings.notify.testFail", { reason: r.error ? errMsg(r.error) : t("settings.notify.unknown") }) });
       await q.reload();
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
@@ -78,7 +82,7 @@ export default function NotifyCard() {
 
   return (
     <Card title={<><BellRing size={18} className="icon" aria-hidden="true" /> {t("settings.notify.title")}</>}>
-      <State loading={q.loading && !c} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !c} error={q.error} stale={!!c} onRetry={q.reload}>
         {c && (
           <div className="stack">
             {note && <Alert tone={note.tone}>{note.text}</Alert>}

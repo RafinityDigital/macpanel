@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PackageX, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
@@ -7,6 +7,7 @@ import { trackJob } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
+import { useExpire } from "../ui/useExpire";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { parsePurge, purgeBytes, purgeable, scanAge, type PurgeState } from "./model";
 
@@ -24,6 +25,7 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
   const rows = data?.rows ?? [];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false);
   const lv = useListView(rows, (r) => r.project, PURGE_PAGE);
@@ -39,9 +41,14 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
       return n;
     });
 
-  useEffect(() => {
+  // Hanya hasil pindai baru yang mengosongkan pilihan. `tick` juga naik saat bagian lain selesai, dan itu tidak boleh menghapus centang di sini.
+  // Dikosongkan saat render, bukan di useEffect (lihat CleanSection).
+  const at = data?.at;
+  const [pickedAt, setPickedAt] = useState(at);
+  if (pickedAt !== at) {
+    setPickedAt(at);
     setPicked(new Set());
-  }, [tick]);
+  }
 
   const scan = () => {
     setBusy(true);

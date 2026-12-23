@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { EgressSource, EgressStatus } from "./egressModel";
 import type { IpCheck, WarpStatus } from "./model";
+import type { TunStatus } from "./tunModel";
 import { appsStillOn, carriesProxy, isReady, knownIp, needsAttention, proxyView, rowState, sourceName } from "./proxyModel";
 
 const w = (o: Partial<WarpStatus> = {}, on = false, port = 0): WarpStatus => ({
@@ -84,4 +85,10 @@ it("appsStillOn hanya aplikasi yang memakai proxy dari panel", () => {
   expect(appsStillOn(undefined)).toEqual([]);
   const a = { id: "a", uses_warp: true } as never;
   expect(appsStillOn([a, { id: "b", uses_warp: false, other: true } as never])).toEqual([a]);
+});
+
+it("baris koneksi hanya disebut Dipakai selama lalu lintas memang lewat situ", () => {
+  const t = (state: TunStatus["state"], o: Partial<TunStatus> = {}) => rowState(vps, w(), proxyView(w(), e("vps"), { installed: true, state, trial: 180, source: "vps", ...o }));
+  expect([t("on"), t("trial")]).toEqual(["used", "used"]);
+  expect([t("waiting"), t("held"), t("starting"), t("unknown"), t("on", { answers: false })]).toEqual(["chosen", "chosen", "chosen", "chosen", "chosen"]);
 });

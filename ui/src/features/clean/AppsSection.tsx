@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { AppWindow, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
@@ -7,6 +7,7 @@ import { trackJob } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
+import { useExpire } from "../ui/useExpire";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow, type AppState } from "./model";
 
@@ -24,6 +25,7 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
   const rows = data?.rows ?? [];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [confirm, setConfirm] = useState(false);
   const lv = useListView(rows, (r) => `${r.name} ${r.bundle_id}`, APPS_PAGE);
@@ -40,9 +42,14 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
     });
   const kinds = (r: AppRow, action: "trash" | "keep") => [...new Set(r.leftovers.filter((l) => l.action === action).map((l) => t(`system.cl.ap.k.${l.kind}` as never)))];
 
-  useEffect(() => {
+  // Hanya hasil pindai baru yang mengosongkan pilihan. `tick` juga naik saat bagian lain selesai, dan itu tidak boleh menghapus centang di sini.
+  // Dikosongkan saat render, bukan di useEffect (lihat CleanSection).
+  const at = data?.at;
+  const [pickedAt, setPickedAt] = useState(at);
+  if (pickedAt !== at) {
+    setPickedAt(at);
     setPicked(new Set());
-  }, [tick]);
+  }
 
   const scan = () => {
     setBusy(true);

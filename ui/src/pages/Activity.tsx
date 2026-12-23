@@ -4,6 +4,7 @@ import { fmtTime, getRole } from "../api";
 import { failReason, isActive, jobLabel, type JobRowInfo } from "../jobs";
 import { JobDetail, StatusChip, durationOf } from "../features/jobs/JobDetail";
 import { FacetBar } from "../features/list/ListTools";
+import { OK_MS, useExpire } from "../features/ui/useExpire";
 import { useCursorList } from "../features/list/useCursorList";
 import { auditLabel } from "../features/history/auditLabel";
 import { HistoryStorage } from "../features/history/HistoryStorage";
@@ -82,6 +83,7 @@ export default function Activity() {
   const [open, setOpen] = useState<number | null>(null);
   const [del, setDel] = useState<Job | null>(null);
   const [msg, setMsg] = useState("");
+  useExpire(msg, () => setMsg(""), OK_MS);
   const admin = getRole() === "admin";
   const done = (m: string) => {
     setMsg(m);
@@ -89,7 +91,7 @@ export default function Activity() {
     void audit.reload();
   };
   const anyActive = jobs.rows.some((j) => isActive(j.status));
-  const reloadJobs = jobs.reload;
+  const reloadJobs = jobs.refresh;
   // Selama ada proses yang antre/berjalan, muat ulang daftar tiap 3 detik supaya status dan durasi ikut bergerak.
   useEffect(() => {
     if (!anyActive) return;
@@ -103,7 +105,7 @@ export default function Activity() {
       <Card title={t("ops.act.audit")}>
         <Shortcuts items={AUDIT_SHORTCUTS} q={audit.q} setQ={audit.setQ} label={t("ops.act.auditShortcuts")} />
         <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} shown={audit.rows.length} total={audit.total} searching={audit.searching} />
-        <State loading={audit.loading && audit.rows.length === 0} error={audit.error} empty={!audit.loading && audit.rows.length === 0} emptyState={audit.searching ? searchEmpty(t, audit.q, () => audit.setQ("")) : { kind: "start", icon: ScrollText, title: t("empty.audit.t"), desc: t("empty.audit.d") }} onRetry={audit.reload}>
+        <State loading={audit.loading && audit.rows.length === 0} error={audit.error} stale={audit.rows.length > 0} empty={!audit.loading && audit.rows.length === 0} emptyState={audit.searching ? searchEmpty(t, audit.q, () => audit.setQ("")) : { kind: "start", icon: ScrollText, title: t("empty.audit.t"), desc: t("empty.audit.d") }} onRetry={audit.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack audit-tbl">
               <thead>
@@ -140,7 +142,7 @@ export default function Activity() {
       <Card title={t("ops.act.jobs")} action={admin ? <JobsCleanup onDone={done} /> : undefined}>
         <Shortcuts items={JOB_SHORTCUTS} q={jobs.q} setQ={jobs.setQ} label={t("ops.act.jobShortcuts")} />
         <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} shown={jobs.rows.length} total={jobs.total} searching={jobs.searching} />
-        <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} empty={!jobs.loading && jobs.rows.length === 0} emptyState={jobs.searching ? searchEmpty(t, jobs.q, () => jobs.setQ("")) : { kind: "start", icon: ListChecks, title: t("empty.jobs.t"), desc: t("empty.jobs.d") }} onRetry={jobs.reload}>
+        <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} stale={jobs.rows.length > 0} empty={!jobs.loading && jobs.rows.length === 0} emptyState={jobs.searching ? searchEmpty(t, jobs.q, () => jobs.setQ("")) : { kind: "start", icon: ListChecks, title: t("empty.jobs.t"), desc: t("empty.jobs.d") }} onRetry={jobs.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack job-table">
               <thead>
