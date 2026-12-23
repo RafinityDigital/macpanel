@@ -375,7 +375,7 @@ Installed during machine setup and managed with the start/stop buttons; all of t
 |---|---|---|
 | Adminer | `db.lab` | Web interface for databases |
 | Uptime Kuma | `kuma.lab` | Uptime monitor |
-| Netdata | `stats.lab` | Detailed system metrics |
+| Netdata | - | System metrics collector; the Homebrew package no longer includes the dashboard, use the Monitor page |
 
 ## Optional apps
 The **Install** button installs the app and creates the `<name>.lab` address:
@@ -416,7 +416,7 @@ The panel records one sample every 30 seconds and keeps it for 7 days. Charts co
 ## Hardware
 The **Machine health** card in Overview and the **Hardware** section in Monitor show CPU, GPU, and SSD temperature, fan speed, system power, memory pressure, SSD health, and the disk-full forecast. One sample every 30 seconds, kept for 7 days.
 
-- **Sources.** `macmon` (Apple Silicon, no sudo) is the primary source for CPU/GPU temperature, fans, power, and memory pressure. SSD, memory, and ambient temperatures exist only in Netdata, so they are filled in from there when Netdata is installed. If macmon is absent, temperatures are taken from Netdata and the screen notes that the scale is different. With neither, the screen says "no temperature source" and shows no figures. Install macmon with `brew install macmon`.
+- **Sources.** `macmon` (Apple Silicon, no sudo) is the primary source for CPU/GPU temperature, fans, power, and memory pressure. SSD temperature is read from SMART through `smartmontools` (no sudo). Memory and ambient temperatures are available only when Netdata is installed. If macmon is absent, temperatures are taken from Netdata and the screen notes that the scale is different. With neither, the screen says "no temperature source" and shows no figures. Install macmon with `brew install macmon`.
 - **Power** is read only from macmon. Besides system power, the panel splits it per component: CPU, GPU, Neural Engine, and RAM from the chip sensors, plus **Other**, the rest of system power with no sensor of its own (the rest of the chip such as I/O and controllers, SSD, USB disks, Wi-Fi, fan, power supply loss). When the machine is idle, Other is the largest part. In Overview the breakdown is the **System power** tile in the Machine health card (after Fan; no good/bad status because there is no threshold). In Monitor the Power card shows the total, one block per component with watts and share, the breakdown bar, and a system power chart plus a per-component chart on its own scale. Per-component history only starts from when this feature was installed. **Impossible values** (temperatures outside 5 to 125 degrees, negative fan speed, and the like) are discarded, not replaced with another figure.
 - **Memory pressure** is more meaningful than the percentage of memory used: high pressure means macOS is forced to compress or swap memory contents to disk.
 - **SSD health** is only the SMART status (Healthy or Problem). The wear percentage is not available without sudo, so it is not shown.

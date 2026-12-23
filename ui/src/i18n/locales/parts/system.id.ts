@@ -814,7 +814,7 @@ const system: Record<string, string> = {
   "system.hw.h.throttleHint": "macOS memperlambat CPU sendiri bila terlalu panas",
   "system.hw.h.cpu": "Suhu CPU",
   "system.hw.h.ssdT": "Suhu SSD",
-  "system.hw.h.ssdHint": "Suhu SSD hanya tersedia dari Netdata",
+  "system.hw.h.ssdHint": "Suhu SSD butuh smartmontools: brew install smartmontools",
   "system.hw.h.mem": "Tekanan memori",
   "system.hw.h.swap": "swap terpakai {n} MB",
   "system.hw.h.smart": "Kesehatan SSD",

@@ -375,7 +375,7 @@ Dipasang saat penyiapan mesin dan dikelola dari tombol mulai/hentikan; semuanya 
 |---|---|---|
 | Adminer | `db.lab` | Antarmuka web database |
 | Uptime Kuma | `kuma.lab` | Pemantau uptime |
-| Netdata | `stats.lab` | Metrik sistem terperinci |
+| Netdata | - | Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard, pakai halaman Pantau |
 
 ## Aplikasi opsional
 Tombol **Pasang** memasang aplikasi dan membuat alamat `<nama>.lab`:
@@ -416,7 +416,7 @@ Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya b
 ## Perangkat keras
 Kartu **Kesehatan mesin** di Ringkasan dan bagian **Perangkat keras** di Pantau menampilkan suhu CPU, GPU, dan SSD, kecepatan kipas, daya sistem, tekanan memori, kesehatan SSD, dan perkiraan disk penuh. Satu sampel tiap 30 detik, disimpan 7 hari.
 
-- **Sumber.** `macmon` (Apple Silicon, tanpa sudo) adalah sumber utama untuk suhu CPU/GPU, kipas, daya, dan tekanan memori. Suhu SSD, memori, dan suasana hanya ada di Netdata, jadi dilengkapi dari sana bila Netdata terpasang. Bila macmon tidak ada, suhu diambil dari Netdata dan layar memberi catatan bahwa skalanya berbeda. Tanpa keduanya, layar menyebut "tidak ada sumber suhu" dan tidak menampilkan angka. Pasang macmon dengan `brew install macmon`.
+- **Sumber.** `macmon` (Apple Silicon, tanpa sudo) adalah sumber utama untuk suhu CPU/GPU, kipas, daya, dan tekanan memori. Suhu SSD dibaca dari SMART lewat `smartmontools` (tanpa sudo). Suhu memori dan suasana hanya ada bila Netdata terpasang. Bila macmon tidak ada, suhu diambil dari Netdata dan layar memberi catatan bahwa skalanya berbeda. Tanpa keduanya, layar menyebut "tidak ada sumber suhu" dan tidak menampilkan angka. Pasang macmon dengan `brew install macmon`.
 - **Daya** hanya dibaca dari macmon. Selain daya sistem, panel memecahnya per komponen: CPU, GPU, Neural Engine, dan RAM dari sensor chip, plus **Lainnya**, yaitu sisa daya sistem yang tidak punya sensor sendiri (bagian chip lain seperti I/O dan kontroler, SSD, disk USB, Wi-Fi, kipas, rugi catu daya). Saat mesin santai, Lainnya memang bagian terbesar. Di Ringkasan, rincian tampil sebagai ubin **Daya sistem** di kartu Kesehatan mesin (setelah Kipas; tanpa status baik/buruk karena tidak ada ambang). Di Pantau, kartu Daya menampilkan angka total, satu blok per komponen dengan watt dan persennya, bilah rincian, serta grafik daya sistem dan grafik per komponen dengan skala sendiri. Riwayat per komponen baru terkumpul sejak fitur ini dipasang. **Nilai yang mustahil** (suhu di luar 5 sampai 125 derajat, kipas negatif, dan sejenisnya) dibuang, bukan diganti angka lain.
 - **Tekanan memori** lebih berarti daripada persen memori terpakai: tekanan tinggi berarti macOS terpaksa memampatkan atau menukar isi memori ke disk.
 - **Kesehatan SSD** hanya status SMART (Sehat atau Bermasalah). Persen keausan tidak tersedia tanpa sudo, jadi tidak ditampilkan.

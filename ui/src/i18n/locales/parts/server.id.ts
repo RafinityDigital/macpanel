@@ -11,7 +11,7 @@ const server: Record<string, string> = {
   "svc.desc.cloudflared": "Membuka satu situs ke internet sementara (tanpa akun/domain). Tidak punya proses sendiri: nyalakan per situs di tab Publik. Berhenti = semua tunnel dimatikan",
   "svc.desc.httpd": "Web server untuk situs yang butuh .htaccess. Hanya 127.0.0.1:8080 di belakang nginx",
   "svc.desc.mailpit": "Penangkap email dev: SMTP 1025, UI 127.0.0.1:8025",
-  "svc.desc.netdata": "Metrik sistem real-time (stats.{tld})",
+  "svc.desc.netdata": "Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard",
   "svc.desc.uptime-kuma": "Pemantau uptime (kuma.{tld})",
   "svc.desc.dnsmasq": "DNS *.{tld}; dijalankan sebagai root, kendali lewat sudo di terminal",
   "svc.desc.panel": "Panel ini; tidak bisa dihentikan dari dirinya sendiri",

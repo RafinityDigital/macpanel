@@ -1,7 +1,8 @@
 """lab sys hw / ssd: suhu, kipas, daya, tekanan memori, dan kesehatan SSD (semua tanpa sudo).
 
 Sumber utama macmon (Apple Silicon, IOReport/SMC). Netdata (API lokal) menjadi cadangan bila macmon tidak ada
-atau gagal, dan melengkapi sensor yang macmon tidak punya (SSD, memori, suasana). Nilai yang tidak terbaca
+atau gagal, dan melengkapi sensor yang macmon tidak punya (memori, suasana). Suhu SSD dibaca langsung dari SMART
+lewat smartctl (smartmontools, tanpa sudo); Netdata hanya cadangannya. Nilai yang tidak terbaca
 dilaporkan null, tidak dikarang. Angka daya Netdata sengaja TIDAK dipakai: terbukti salah di mesin ini
 (169,8 W vs 2,6 W dari macmon), jadi daya hanya berasal dari macmon.
 """
@@ -158,12 +159,32 @@ def _macmon():
     return d, None if d else "keluaran macmon tidak dikenali"
 
 
-def hw_snapshot(macmon=_macmon, netdata=netdata_temps, therm=None, now=time.time):
+def parse_smart_temp(text):
+    """`smartctl -j -A disk0` -> suhu SSD dalam derajat C, atau None."""
+    try:
+        return _num(json.loads(text)["temperature"]["current"], TEMP_MIN, TEMP_MAX)
+    except (KeyError, ValueError, TypeError):
+        return None
+
+
+def smart_temp(run=subprocess.run):
+    """Suhu SSD internal dari SMART. Kode keluar smartctl adalah bitmask peringatan, jadi yang dinilai isinya."""
+    exe = shutil.which("smartctl", path=ENV.get("PATH"))
+    if not exe:
+        return None
+    try:
+        return parse_smart_temp(run([exe, "-j", "-A", "disk0"], env=ENV, capture_output=True, text=True, timeout=8).stdout)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def hw_snapshot(macmon=_macmon, netdata=netdata_temps, therm=None, now=time.time, smart=smart_temp):
     errors = []
     base, err = macmon()
     if err:
         errors.append(err)
     nd = netdata()
+    ssd = smart()
     if base:
         source = "macmon"
         temps = dict(base["temps"])
@@ -179,6 +200,8 @@ def hw_snapshot(macmon=_macmon, netdata=netdata_temps, therm=None, now=time.time
         source = "none"
         snap = {"temps": {}, "fan": None, "power": None, "mem": None}
         errors.append("tidak ada sumber suhu (pasang macmon: brew install macmon)")
+    if ssd is not None:
+        snap["temps"] = dict(snap["temps"], ssd=ssd)
     if therm is None:
         r = sh(["/usr/bin/pmset", "-g", "therm"])
         therm = parse_thermal(r.stdout) if r.returncode == 0 else None

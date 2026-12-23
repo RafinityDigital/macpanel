@@ -12,7 +12,7 @@ Thanks for helping. MacPanel is a small, security-sensitive project: it controls
 Requirements: macOS (Apple Silicon), Homebrew, `mise` (Go, Node, pnpm), `uv`.
 
 ```sh
-git clone https://github.com/roqianjas/macpanel && cd macpanel
+git clone https://github.com/RafinityDigital/macpanel && cd macpanel
 make check        # fmt, vet, lint, race tests, API drift, UI tests + build, CLI tests, guide sync, secrets
 make quick        # faster loop
 ```

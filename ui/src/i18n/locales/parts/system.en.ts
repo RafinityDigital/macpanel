@@ -814,7 +814,7 @@ const system: Record<string, string> = {
   "system.hw.h.throttleHint": "macOS slows the CPU down by itself when it gets too hot",
   "system.hw.h.cpu": "CPU temperature",
   "system.hw.h.ssdT": "SSD temperature",
-  "system.hw.h.ssdHint": "SSD temperature is only available from Netdata",
+  "system.hw.h.ssdHint": "SSD temperature needs smartmontools: brew install smartmontools",
   "system.hw.h.mem": "Memory pressure",
   "system.hw.h.swap": "swap used {n} MB",
   "system.hw.h.smart": "SSD health",
