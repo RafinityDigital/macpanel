@@ -1,22 +1,27 @@
 """lab uninstall: lepas MacPanel dan (bila diminta) seluruh aplikasi bundelnya. Dijalankan USER di terminal, bukan dari panel.
 
 Tiga tingkat, masing-masing mencakup tingkat sebelumnya:
-  1  panel dan integrasinya (LaunchAgent panel/proxy/backup/logrotate, firewall pf buatan `lab firewall`, kunci Keychain, tautan nginx.conf)
-  2  + aplikasi bundel dihentikan dan dilepas dari login (nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma,
-       kunci pf RustDesk). Paket dan DATA tetap ada.
-  3  + backup akhir ke luar ~/MacPanel yang DIVERIFIKASI, lalu paket brew bundel dihapus, data database dan situs dihapus, CA mkcert dilepas,
-       ~/MacPanel dan ~/.config/macminiops dihapus.
+  1  panel dan integrasinya (LaunchAgent panel, proxy, DNS terenkripsi, backup, logrotate; helper root firewall; kunci Keychain; tautan nginx.conf).
+       Proxy dan DNS sistem dikembalikan DULU. Port yang diblokir, termasuk RustDesk, TETAP diblokir: daemon pf-block dan berkasnya tidak disentuh.
+  2  + aplikasi bundel dihentikan dan dilepas dari login (nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma),
+       worker dan cron dihentikan dengan definisi disimpan, dan blokir port dilepas. Paket dan DATA tetap ada.
+  3  + backup akhir ke luar ~/MacPanel yang DIVERIFIKASI (dibuat selagi database masih berjalan), lalu paket brew bundel dihapus, data database
+       dan situs dihapus, CA mkcert dilepas, ~/MacPanel dan ~/.config/macminiops dihapus.
 
 Tanpa --apply hanya mencetak rencana (aman, tidak mengubah apa pun). Langkah root memakai `sudo` per langkah (argumen tetap, path absolut,
 tanpa shell dari string); password diketik di terminal ini.
 
-Tidak pernah disentuh: Tailscale (termasuk /etc/resolver/*, milik tailscaled), aplikasi RustDesk, Hermes (~/.hermes dan LaunchAgent
-hermes-dashboard), Homebrew sendiri, toolchain (mise, go, node, mkcert biner, sqlite, composer), dan data pribadi di luar daftar di bawah.
+LaunchAgent com.macminiops.* dicari di mesin, bukan dari daftar tetap: komponen baru ikut dilepas (yang tidak dikenal di tingkat 2).
+
+Tidak pernah disentuh: Tailscale (termasuk /etc/resolver/ts.net), aplikasi RustDesk, Hermes (~/.hermes dan LaunchAgent hermes-dashboard),
+Homebrew sendiri, toolchain (mise, go, node, mkcert biner, sqlite, composer), dan data pribadi di luar daftar di bawah.
 """
 
+import filecmp
 import hashlib
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -27,9 +32,57 @@ from pathlib import Path
 from typing import Any
 
 BREW = "/opt/homebrew"
-PANEL_AGENTS = ["com.macminiops.panel", "com.macminiops.regproxy", "com.macminiops.backup", "com.macminiops.logrotate"]
-APP_AGENTS = ["com.macminiops.9router", "com.macminiops.uptime-kuma", "com.macminiops.mariadb", "com.macminiops.colima"]
+PANEL_AGENTS = [
+    "com.macminiops.panel",
+    "com.macminiops.regproxy",
+    "com.macminiops.backup",
+    "com.macminiops.backup-mount",
+    "com.macminiops.logrotate",
+    "com.macminiops.warp-guard",
+    "com.macminiops.doh-guard",
+    "com.macminiops.doh",
+    "com.macminiops.mihomo",
+]
+PROXY_PREFIX = "com.macminiops.proxy."  # satu agen per koneksi proxy (Tor, proxy kustom, sisa versi lama)
+# Dipakai situs dan database yang tetap berjalan di tingkat 1 (dns-local menjawab *.lab untuk Mac ini).
+APP_AGENTS = [
+    "com.macminiops.9router",
+    "com.macminiops.uptime-kuma",
+    "com.macminiops.pg-guard",
+    "com.macminiops.mariadb",
+    "com.macminiops.mysql",
+    "com.macminiops.dns-local",
+    "com.macminiops.colima",
+]
 KEEP_AGENTS = ["com.macminiops.hermes-dashboard"]
+# Agen yang menjadi jalur internet Mac ini saat proxy atau DNS terenkripsi menyala: tidak boleh dilepas sebelum pengaturannya dikembalikan.
+NET_AGENTS = {"com.macminiops.warp-guard", "com.macminiops.doh-guard", "com.macminiops.doh", "com.macminiops.mihomo"}
+
+DAEMONS = "/Library/LaunchDaemons"
+FW_HELPER_FILES = [
+    f"{DAEMONS}/com.macminiops.fw-helper.plist",
+    "/usr/local/libexec/macminiops-fwhelper",
+    "/etc/macminiops-fw.conf",
+    "/var/run/macminiops-fw.sock",
+    "/var/log/macminiops-fw-helper.log",
+]
+# Mode semua aplikasi (TUN) punya pelepas sendiri. Dikenali dari foldernya saja, tanpa mengimpor modulnya. Selama masih ada, lalu lintas Mac ini
+# bisa bergantung pada mihomo: melepas mihomo lebih dulu dapat memutus internet, jadi pengguna menjalankan pelepas ini sebelum langkah lain.
+TUN_DIR = "/Library/MacPanelTun"
+TUN_DAEMON = "com.macminiops.tun"
+TUN_REMOVE = f"sudo /bin/bash {TUN_DIR}/remove.sh"
+FW_PENDING = "/var/db/macminiops-fw.pending"  # ada = perubahan firewall menunggu konfirmasi dan akan dibatalkan helper
+PF_CONF = "/etc/pf.macminiops.conf"
+PF_BLOCK_FILES = [
+    f"{DAEMONS}/com.macminiops.pf-block.plist",
+    "/usr/local/libexec/macminiops-pf-block",
+    "/etc/macminiops-pf.ports",
+    "/etc/pf.anchors/macminiops-block",
+    PF_CONF,
+    "/var/log/macminiops-pf-block.log",
+    "/var/log/macminiops-pf-rustdesk.log",
+]
+KNOWN_DAEMONS = {"com.macminiops.fw-helper", "com.macminiops.pf-block", "com.macminiops.pf-rustdesk"}
 
 
 def _php_formulas(opt="/opt/homebrew/opt"):
@@ -58,14 +111,22 @@ FORMULAS = [
     "memcached",
     "dnsmasq",
     "macmon",
+    "mihomo",
+    "tor",
+    "gost",
+    "dnscrypt-proxy",
 ]
 # Alat Docker mungkin dipakai di luar panel: hanya dihapus bila diminta (--with-docker-tools atau dijawab ya saat apply).
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
 DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx"]
-LOG_FILES = {1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-logrotate.log"], 2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log"]}
+LOG_FILES = {
+    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-logrotate.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
+    2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log"],
+    3: ["lab"],
+}
 UNTOUCHED = [
-    "Tailscale dan /etc/resolver/* (dikelola tailscaled)",
-    "aplikasi RustDesk (hanya kunci firewall pf buatan kita yang dilepas, di tingkat 2)",
+    "Tailscale dan /etc/resolver/ts.net",
+    "aplikasi RustDesk",
     "Hermes: ~/.hermes dan LaunchAgent com.macminiops.hermes-dashboard",
     "Homebrew, mise, go, node, pnpm, composer, mkcert (biner), sqlite",
     "file pribadi di luar daftar rencana",
@@ -76,6 +137,18 @@ class UninstallError(Exception):
     pass
 
 
+LANG = "id"  # bahasa keluaran; diisi uninstall_cmd dari --lang
+
+
+def T(text):
+    """Teks untuk layar. Rencana dan galat disusun dalam bahasa Indonesia; terjemahannya di uninstall_en.py."""
+    if LANG != "en":
+        return text
+    from labcli.uninstall_en import translate
+
+    return translate(text) or text
+
+
 def hostname():
     return socket.gethostname().split(".")[0]
 
@@ -84,7 +157,34 @@ class Env:
     """Keadaan mesin yang relevan. Dibuat dari mesin nyata (detect) atau dirakit tes."""
 
     def __init__(
-        self, home, mp, uid, brew=BREW, agents=(), formulas=(), services=(), pf_block=False, pf_rustdesk=False, keychain=True, nginx_link=False, cli_links=(), mkcert_caroot=None, root_base="/"
+        self,
+        home,
+        mp,
+        uid,
+        brew=BREW,
+        agents=(),
+        formulas=(),
+        services=(),
+        pf_block=False,
+        pf_rustdesk=False,
+        keychain=True,
+        nginx_link=False,
+        cli_links=(),
+        mkcert_caroot=None,
+        root_base="/",
+        fw_helper=False,
+        fw_ports=(),
+        pf_backups=(),
+        net=False,
+        doh_snippet=False,
+        webrtc=False,
+        tunnels=(),
+        workers=(),
+        resolvers=(),
+        daemons=(),
+        leftovers=(),
+        colima_data=False,
+        tun=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -92,6 +192,66 @@ class Env:
         self.cli_links = list(cli_links)
         self.mkcert_caroot = Path(mkcert_caroot) if mkcert_caroot else None
         self.root_base = Path(root_base)
+        self.fw_helper, self.fw_ports, self.pf_backups = fw_helper, list(fw_ports), list(pf_backups)
+        self.tun = tun  # mode semua aplikasi masih terpasang
+        self.net = net  # proxy atau DNS sistem mungkin masih diatur panel
+        self.doh_snippet, self.webrtc, self.colima_data = doh_snippet, webrtc, colima_data
+        self.tunnels, self.workers, self.resolvers = list(tunnels), list(workers), list(resolvers)
+        self.daemons, self.leftovers = list(daemons), list(leftovers)
+
+
+def _json(path):
+    try:
+        d = json.loads(Path(path).read_text())
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def blocked_ports(path="/etc/macminiops-pf.ports"):
+    """Port yang tertulis diblokir (`port mode` per baris); baris aneh dilewati karena ini hanya untuk ditampilkan."""
+    try:
+        lines = Path(path).read_text().splitlines()
+    except OSError:
+        return []
+    return sorted({int(ln.split()[0]) for ln in lines if re.fullmatch(r"\s*\d{1,5}\s+(tailnet|none)\s*", ln)})
+
+
+def our_resolvers(tlds, folder="/etc/resolver"):
+    """Berkas resolver akhiran lokal yang dibuat MacPanel: bertanda `macminiops`, atau persis satu baris yang ditulis `lab domain`."""
+    out = []
+    for z in tlds:
+        try:
+            text = (Path(folder) / z).read_text()
+        except OSError:
+            continue
+        if "# macminiops" in text or text.strip() == "nameserver 127.0.0.1":
+            out.append(z)
+    return out
+
+
+def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
+    """Komponen di luar daftar paket: helper firewall, blokir pf, jalur internet, tunnel, worker, resolver. Hanya membaca."""
+    from labcli.core import active_tlds
+
+    la, cfg = home / "Library/LaunchAgents", home / ".config/macminiops"
+    sysproxy, doh = _json(cfg / "warp-sysproxy.json"), _json(cfg / "doh/state.json")
+    pub = cfg / "public"
+    return {
+        "fw_helper": (daemons / "com.macminiops.fw-helper.plist").exists() or (libexec / "macminiops-fwhelper").exists(),
+        "fw_ports": blocked_ports(etc / "macminiops-pf.ports"),
+        "pf_backups": sorted(str(p) for p in etc.glob("pf.macminiops.conf.bak*")),
+        "net": bool(sysproxy.get("services") or doh.get("services") or doh.get("enabled")) or any(a in NET_AGENTS or a.startswith(PROXY_PREFIX) for a in agents),
+        "doh_snippet": (brew / "etc/dnsmasq.d/macminiops-doh.conf").exists(),
+        "webrtc": (cfg / "webrtc.json").exists(),
+        "tunnels": sorted({p.stem for p in [*pub.glob("*.json"), *pub.glob("*.plist")]}),
+        "workers": sorted(p.stem for p in la.glob("com.lab.*.plist")),
+        "resolvers": our_resolvers(active_tlds(), etc / "resolver"),
+        "daemons": sorted(p.stem for p in daemons.glob("com.macminiops.*.plist")),
+        "leftovers": sorted(p.name for p in la.glob("com.macminiops.*") if p.suffix != ".plist"),
+        "colima_data": (home / ".colima").exists(),
+        "tun": os.path.lexists(tun),
+    }
 
 
 def detect(home=None, mp=None):
@@ -120,9 +280,9 @@ def detect(home=None, mp=None):
     except (OSError, subprocess.TimeoutExpired):
         pass
     kc = subprocess.run(["/usr/bin/security", "find-generic-password", "-a", "panel", "-s", "panel-totp-key"], capture_output=True).returncode == 0
-    return Env(
-        home, mp, os.getuid(), brew, agents, fm, services, Path("/etc/pf.anchors/macminiops-block").exists(), Path("/etc/pf.anchors/macminiops-rustdesk").exists(), kc, nginx_link, links, caroot
-    )
+    pf_block = any(Path(p).exists() for p in PF_BLOCK_FILES[:4])
+    pf_rustdesk = Path("/etc/pf.anchors/macminiops-rustdesk").exists()
+    return Env(home, mp, os.getuid(), brew, agents, fm, services, pf_block, pf_rustdesk, kc, nginx_link, links, caroot, **detect_extra(home, mp, brew, agents))
 
 
 # ---------------------------------------------------------------- rencana
@@ -145,6 +305,7 @@ def allowed_roots(env):
         env.brew / "var",
         env.brew / "bin",
         env.brew / "etc/nginx/nginx.conf",
+        env.brew / "etc/dnsmasq.d/macminiops-doh.conf",
         Path(env.mkcert_caroot) if env.mkcert_caroot else None,
     ]
 
@@ -185,23 +346,31 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
                 P.append(step(lvl, phase, "exec", f"hentikan LaunchAgent {lab}", argv=["/bin/launchctl", "bootout", f"{gl}/{lab}"], tolerate=True))
                 P.append(step(lvl, phase, "rm", f"hapus {lab}.plist", path=str(la / f"{lab}.plist")))
 
-    # tingkat 1
-    agent_steps(PANEL_AGENTS, 1, "L1 panel")
-    if env.pf_block:
-        P.append(step(1, "L1 firewall", "sudo", "lepas daemon firewall lab firewall", argv=["/bin/launchctl", "bootout", "system/com.macminiops.pf-block"], tolerate=True))
-        P.append(
-            step(
-                1,
-                "L1 firewall",
-                "sudo",
-                "keluarkan anchor macminiops-block dari /etc/pf.macminiops.conf (cadangan .bak.uninstall)",
-                argv=["/usr/bin/sed", "-i", ".bak.uninstall", "/macminiops-block/d", "/etc/pf.macminiops.conf"],
-            )
-        )
-        # Bila kunci RustDesk masih terpasang, muat konfigurasi kita (tanpa anchor blok) agar RustDesk tidak terbuka ke LAN; bila tidak, kembali ke bawaan.
-        conf = "/etc/pf.macminiops.conf" if env.pf_rustdesk else "/etc/pf.conf"
-        P.append(step(1, "L1 firewall", "sudo", f"muat ulang aturan pf dari {conf}", argv=["/sbin/pfctl", "-f", conf]))
-        for f in ("/Library/LaunchDaemons/com.macminiops.pf-block.plist", "/etc/pf.anchors/macminiops-block", "/etc/macminiops-pf.ports", "/usr/local/libexec/macminiops-pf-block"):
+    def lab(lvl, phase, desc, *args, tolerate=False):
+        P.append(step(lvl, phase, "exec", desc, argv=[str(env.mp / "server/scripts/lab"), *args], tolerate=tolerate))
+
+    # tingkat 1: jalur internet dikembalikan dan DIPERIKSA sebelum satu agen pun dilepas
+    if env.tun:
+        P.append(step(1, "L1 persiapan", "check_tun", f"lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {TUN_REMOVE}"))
+    if env.fw_helper:
+        P.append(step(1, "L1 persiapan", "check_fw", "pastikan tidak ada perubahan firewall yang masih menunggu konfirmasi"))
+    if env.net:
+        lab(1, "L1 persiapan", "kembalikan proxy sistem macOS ke pengaturan sebelum MacPanel", "warp", "sysproxy", "off")
+        lab(1, "L1 persiapan", "kembalikan DNS sistem ke pengaturan sebelum MacPanel", "doh", "off")
+    P.append(step(1, "L1 persiapan", "check_net", "pastikan proxy dan DNS sistem tidak lagi menunjuk ke layanan yang akan dilepas", stops_dns=level >= 2))
+    if env.webrtc:
+        lab(1, "L1 persiapan", "kembalikan pengaturan WebRTC Firefox", "webrtc", "off", "firefox", tolerate=True)
+    for n in env.tunnels:
+        lab(1, "L1 persiapan", f"tutup alamat publik sementara situs {n}", "public", "off", n, tolerate=True)
+    agent_steps([*PANEL_AGENTS, *sorted(a for a in env.agents if a.startswith(PROXY_PREFIX))], 1, "L1 panel")
+    if env.doh_snippet:
+        P.append(step(1, "L1 panel", "rm", "hapus terusan DNS terenkripsi dari dnsmasq", path=str(env.brew / "etc/dnsmasq.d/macminiops-doh.conf"), missing_ok=True))
+        if "dnsmasq" in env.services:
+            P.append(step(1, "L1 panel", "sudo", "mulai ulang dnsmasq tanpa terusan itu", argv=["/bin/launchctl", "kickstart", "-k", "system/sh.brew.dnsmasq"], tolerate=True))
+    # Hanya helper (pintu untuk MENGUBAH aturan). Yang menegakkan blokir adalah daemon pf-block; di tingkat 1 ia dan berkasnya tidak disentuh.
+    if env.fw_helper:
+        P.append(step(1, "L1 firewall", "sudo", "hentikan helper root firewall", argv=["/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"], tolerate=True))
+        for f in FW_HELPER_FILES:
             P.append(step(1, "L1 firewall", "sudo", f"hapus {f}", argv=["/bin/rm", "-f", f]))
     if env.keychain:
         P.append(
@@ -225,15 +394,29 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     if level == 1:
         return _sorted(P)
 
-    # tingkat 2
+    # tingkat 2. Worker dan situs berhenti dulu, lalu (tingkat 3) backup selagi database masih berjalan, baru sisanya.
+    for w in env.workers:
+        P.append(step(2, "L2 worker", "exec", f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
+        P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
     P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
+    agent_steps(unknown_agents(env), 2, "L2 aplikasi")
     for s in USER_SERVICES:
         if s in env.services:
-            P.append(step(2, "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
+            web = s == "nginx" or s.startswith("php")
+            P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
     for s in ROOT_SERVICES:
         if s in env.services:
             P.append(step(2, "L2 aplikasi", "sudo", f"hentikan dan lepas layanan root {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
+    for z in env.resolvers:
+        P.append(step(2, "L2 aplikasi", "sudo", f"hapus /etc/resolver/{z} (nama *.{z} tidak lagi dijawab di Mac ini)", argv=["/bin/rm", "-f", f"/etc/resolver/{z}"]))
+    if env.pf_block:
+        ports = ", ".join(map(str, env.fw_ports)) or "tidak ada"
+        P.append(step(2, "L2 firewall", "sudo", "hentikan daemon blokir port", argv=["/bin/launchctl", "bootout", "system/com.macminiops.pf-block"], tolerate=True))
+        P.append(step(2, "L2 firewall", "sudo", f"kembali ke aturan pf bawaan macOS; port yang terbuka lagi ke jaringan rumah: {ports}", argv=["/sbin/pfctl", "-f", "/etc/pf.conf"]))
+        P.append(step(2, "L2 firewall", "sudo", "kosongkan aturan blokir yang masih termuat", argv=["/sbin/pfctl", "-a", "macminiops-block", "-F", "rules"], tolerate=True))
+        for f in [*PF_BLOCK_FILES, *env.pf_backups]:
+            P.append(step(2, "L2 firewall", "sudo", f"hapus {f}", argv=["/bin/rm", "-f", f]))
     if env.pf_rustdesk:
         s = str(env.mp / "server/scripts/rustdesk-lock.sh")
         P.append(step(2, "L2 firewall", "exec", "lepas kunci firewall RustDesk (skrip memanggil sudo sendiri)", argv=["/bin/bash", s, "--remove"], tolerate=True))
@@ -252,6 +435,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     if env.mkcert_caroot:
         P.append(step(3, "L3 hapus", "exec", "lepas CA mkcert dari Keychain (macOS meminta otorisasi)", argv=[str(env.brew / "bin/mkcert"), "-uninstall"], tolerate=True))
         P.append(step(3, "L3 hapus", "rm", "hapus berkas CA mkcert", path=str(env.mkcert_caroot), missing_ok=True))
+    for n in LOG_FILES[3]:
+        P.append(step(3, "L3 hapus", "rm", "hapus log worker dan cron", path=str(env.home / "Library/Logs" / n), missing_ok=True))
     P.append(step(3, "L3 hapus", "rm", "hapus pengaturan dan kredensial ~/.config/macminiops", path=str(env.home / ".config/macminiops"), missing_ok=True))
     P.append(step(3, "L3 akhir", "rm", "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)", path=str(env.mp)))
     for l in env.cli_links:
@@ -287,7 +472,76 @@ def remote_over_tailnet(environ=None):
     return ip in ipaddress.ip_network("100.64.0.0/10") or ip in ipaddress.ip_network("fd7a:115c:a1e0::/48")
 
 
-_ORDER = {"L4 tailscale": 40, "L1 panel": 10, "L1 firewall": 11, "L2 aplikasi": 20, "L2 firewall": 21, "L3 backup": 30, "L3 hapus": 31, "L3 akhir": 99}
+# L3 backup sebelum L2 aplikasi: dump database hanya bisa dibuat selagi databasenya berjalan.
+_ORDER = {
+    "L1 persiapan": 5,
+    "L1 panel": 10,
+    "L1 firewall": 11,
+    "L2 worker": 15,
+    "L2 situs": 16,
+    "L3 backup": 18,
+    "L2 aplikasi": 20,
+    "L2 firewall": 21,
+    "L3 hapus": 31,
+    "L4 tailscale": 40,
+    "L3 akhir": 99,
+}
+
+
+def unknown_agents(env):
+    """LaunchAgent com.macminiops.* yang tidak ada di daftar mana pun: komponen lebih baru dari berkas ini. Dilepas di tingkat 2."""
+    known = {*PANEL_AGENTS, *APP_AGENTS, *KEEP_AGENTS}
+    return sorted(a for a in env.agents if a not in known and not a.startswith(PROXY_PREFIX))
+
+
+def saved_dir(env):
+    """Definisi worker dan cron. Di dalam server/, jadi ikut backup akhir tingkat 3 bersama skripnya (server/tasks)."""
+    return env.mp / "server/saved-agents"
+
+
+def kept(env, level, plan, with_docker=False):
+    """Yang TETAP ada setelah rencana ini, dihitung dari mesin dan rencananya (bukan teks tetap)."""
+    if level == 4:
+        return []
+    gone = {s["path"] for s in plan if s["op"] in ("rm", "save_agent")}
+    la = env.home / "Library/LaunchAgents"
+    out = []
+    if level == 1 and env.pf_block:
+        ports = ", ".join(map(str, env.fw_ports)) or "tidak ada"
+        rd = ", termasuk RustDesk" if 21118 in env.fw_ports else ""
+        out.append(f"blokir port dari jaringan rumah{rd} (port diblokir: {ports}): daemon com.macminiops.pf-block, {', '.join(PF_BLOCK_FILES[1:5])}")
+    if level == 1 and env.pf_rustdesk:
+        out.append("kunci firewall RustDesk versi lama (com.macminiops.pf-rustdesk)")
+    if level == 1 and env.workers:
+        out.append("worker dan cron tetap berjalan: " + ", ".join(env.workers))
+    if level > 1 and env.workers:
+        where = "server.tar.gz di folder backup akhir (server/saved-agents)" if level == 3 else str(saved_dir(env))
+        out.append(f"definisi worker dan cron: {where}; skripnya di server/tasks")
+    agents = [a for a in sorted(env.agents - set(KEEP_AGENTS)) if str(la / f"{a}.plist") not in gone]
+    if agents:
+        out.append("LaunchAgent: " + ", ".join(agents))
+    if level < 3:
+        out.append(f"{env.mp}: situs, backup, catatan, dan kode panel; perintah `lab` tetap bisa dipakai")
+        out.append(f"{env.home / '.config/macminiops'}: pengaturan dan kredensial")
+        out.append(f"data database di {env.brew / 'var'}")
+    if level == 1:
+        out += [f"layanan yang sedang berjalan: {', '.join(sorted(env.services))}"] if env.services else []
+        out += [f"/etc/resolver/{z}" for z in env.resolvers]
+    removed = {s["argv"][-1] for s in plan if s["op"] == "exec" and s["argv"][1:2] == ["uninstall"]}
+    ours = [f for f in sorted(env.formulas) if f in {*FORMULAS, *DOCKER_FORMULAS} or re.fullmatch(r"(php|mysql|mariadb|postgresql)(@.+)?", f)]
+    left = [f for f in ours if f not in removed]
+    if left:
+        out.append("paket Homebrew: " + ", ".join(left))
+    if env.colima_data:
+        out.append(f"{env.home / '.colima'}: mesin virtual Docker beserta container dan volumenya")
+    if level == 3:
+        out.append(f"berkas konfigurasi paket di {env.brew / 'etc'}")
+    if env.leftovers:
+        out.append(f"{len(env.leftovers)} berkas cadangan plist di {la} (tidak dijalankan)")
+    other = [d for d in env.daemons if d not in KNOWN_DAEMONS and not (env.tun and d == TUN_DAEMON)]
+    if other:
+        out.append("LaunchDaemon root yang TIDAK dilepas perintah ini, lepas dengan caranya sendiri: " + ", ".join(other))
+    return out
 
 
 def _sorted(plan):
@@ -394,10 +648,63 @@ def verify_backup(out):
 # ---------------------------------------------------------------- eksekusi
 
 
+def net_problems(stops_dns, run=None):
+    """Alasan melepas layanan sekarang akan memutus internet Mac ini. Kosong = aman. Hanya membaca (`networksetup -get...`)."""
+    from labcli import securedns, warp
+
+    svcs = warp.enabled_services(run)
+    if not svcs:
+        return ["pengaturan jaringan macOS tidak terbaca"]
+    socks = [(s, warp.service_socks(s, run)) for s in svcs]
+    # panel_port, bukan is_ours: port milik koneksi yang sudah dihapus dari daftar pun akan mati bersama agennya
+    out = [f"proxy sistem {s} masih menunjuk ke MacPanel" for s, k in socks if k["enabled"] and k["server"] == warp.PROXY_HOST and warp.panel_port(k["port"])]
+    held = securedns.load_state()["services"]
+    for s in svcs:
+        if s in held:
+            out.append(f"DNS {s} belum dikembalikan ke pengaturan semula")
+        elif stops_dns and securedns.LISTEN_HOST in securedns.get_dns(s, run):
+            out.append(f"DNS {s} menunjuk ke {securedns.LISTEN_HOST}, padahal dnsmasq akan dihentikan")
+    return out
+
+
+def save_agent(env, src, dest):
+    """Pindahkan definisi worker/cron: salin, bandingkan isinya, baru hapus aslinya. Versi lain yang sudah tersimpan tidak ditimpa."""
+    src, dest = guard_path(env, src), Path(dest)
+    if dest.parent != saved_dir(env) or not src.name.startswith("com.lab."):
+        raise UninstallError(f"menolak memindahkan {src}")
+    if not src.exists():
+        return None
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    os.chmod(dest.parent, 0o700)
+    base, n = dest, 1
+    while dest.exists() and not filecmp.cmp(src, dest, shallow=False):
+        n += 1
+        dest = base.with_name(f"{base.stem}.{n}.plist")
+    shutil.copy2(src, dest)
+    os.chmod(dest, 0o600)
+    if not filecmp.cmp(src, dest, shallow=False):
+        raise UninstallError(f"salinan {src.name} tidak sama dengan aslinya")
+    src.unlink()
+    return dest
+
+
 class Runner:
     def run(self, argv, sudo=False):
         full = (["/usr/bin/sudo"] + argv) if sudo else argv
         return subprocess.run(full).returncode
+
+    def net_problems(self, stops_dns):
+        return net_problems(stops_dns)
+
+    def fw_pending(self):
+        return os.path.exists(FW_PENDING)
+
+    def tun_present(self):
+        return os.path.lexists(TUN_DIR)
+
+
+def tun_blocker():
+    return f"mode semua aplikasi (TUN) masih terpasang, dan melepas mihomo sekarang bisa memutus internet Mac ini. Jalankan dulu: {TUN_REMOVE}. Setelah {TUN_DIR} hilang, ulangi perintah ini"
 
 
 def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
@@ -405,7 +712,7 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
     os.chdir(env.home)  # jangan berdiri di dalam folder yang akan dihapus
     n = len(plan)
     for i, s in enumerate(plan, 1):
-        print(f"[{i}/{n}] {s['desc']}", file=out)
+        print(f"[{i}/{n}] {T(s['desc'])}", file=out)
         op = s["op"]
         try:
             if op in ("exec", "sudo"):
@@ -413,17 +720,31 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                 if rc and not s["tolerate"]:
                     raise UninstallError(f"kode keluar {rc}")
                 if rc:
-                    print(f"      (dilewati: kode {rc})", file=out)
+                    print("      " + T(f"(dilewati: kode {rc})"), file=out)
             elif op == "rm":
                 p = guard_path(env, s["path"])
                 if not os.path.lexists(p):
                     if not s.get("missing_ok", False):
-                        print("      (sudah tidak ada)", file=out)
+                        print("      " + T("(sudah tidak ada)"), file=out)
                     continue
                 if p.is_symlink() or p.is_file():
                     p.unlink()
                 else:
                     shutil.rmtree(p)
+            elif op == "check_fw":
+                if runner.fw_pending():
+                    raise UninstallError("ada perubahan firewall yang menunggu konfirmasi; pertahankan (lab firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi")
+            elif op in ("check_tun", "check_net") and runner.tun_present():
+                raise UninstallError(tun_blocker())  # check_net juga: TUN bisa saja dipasang setelah rencana dibuat
+            elif op == "check_tun":
+                print("      " + T("(sudah dilepas)"), file=out)
+            elif op == "check_net":
+                bad = runner.net_problems(s["stops_dns"])
+                if bad:
+                    raise UninstallError("; ".join(bad) + ". Belum ada layanan yang dilepas. Perbaiki di System Settings > Network, lalu ulangi")
+            elif op == "save_agent":
+                saved = save_agent(env, s["path"], s["dest"])
+                print("      " + (str(saved) if saved else T("(sudah tidak ada)")), file=out)
             elif op == "restore_nginx":
                 d, t = Path(s["default"]), Path(s["dest"])
                 if d.exists() and not os.path.lexists(t):
@@ -431,14 +752,14 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
             elif op == "backup":
                 lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/lab"), "backup", "run"]) == 0 or (_ for _ in ()).throw(UninstallError("lab backup gagal")))
                 outdir = make_backup(env, s["dest"], lb)
-                print(f"      backup terverifikasi: {outdir}", file=out)
+                print("      " + T(f"backup terverifikasi: {outdir}"), file=out)
             else:
                 raise UninstallError(f"op tidak dikenal: {op}")
         except UninstallError as e:
-            print(f"GAGAL pada langkah {i}: {e}. Berhenti; langkah berikutnya tidak dijalankan.", file=out)
+            print(T(f"GAGAL pada langkah {i}: {e}. Berhenti; langkah berikutnya tidak dijalankan."), file=out)
             return 1
         except OSError as e:
-            print(f"GAGAL pada langkah {i}: {e}. Berhenti.", file=out)
+            print(T(f"GAGAL pada langkah {i}: {e}. Berhenti."), file=out)
             return 1
     return 0
 
@@ -450,28 +771,42 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
         2: "panel + aplikasi bundel dihentikan (paket dan data tetap)",
         3: "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi",
     }
-    print(f"Rencana uninstall tingkat {level}: {names[level]}", file=out)
+    print(T(f"Rencana uninstall tingkat {level}: {names[level]}"), file=out)
     phase = None
     for i, s in enumerate(plan, 1):
         if s["phase"] != phase:
             phase = s["phase"]
-            print(f"\n{phase}", file=out)
-        tag = {"sudo": "[sudo] ", "exec": "", "rm": "[hapus] ", "backup": "[backup] ", "restore_nginx": ""}[s["op"]]
-        print(f"  {i:>2}. {tag}{s['desc']}", file=out)
+            print(f"\n{T(phase)}", file=out)
+        tag = {"sudo": "[sudo] ", "rm": "[hapus] ", "backup": "[backup] ", "save_agent": "[simpan] ", "check_tun": "[Anda jalankan] ", "check_fw": "[periksa] ", "check_net": "[periksa] "}.get(
+            s["op"], ""
+        )
+        where = f": {s['path']}" if s["op"] == "rm" else ""
+        desc = T(s["desc"])
+        if s["op"] == "rm":  # kata kerjanya sudah ada di tanda [hapus]
+            desc = desc.removeprefix("hapus ").removeprefix("delete ")
+        print(f"  {i:>2}. {T(tag) if tag else ''}{desc}{where}", file=out)
+    if env is not None and env.net and level != 4:
+        print("\n" + T("Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `lab warp app off <aplikasi>`)."), file=out)
     if level == 3 and not with_docker and env is not None:
         opt = [f for f in DOCKER_FORMULAS if f in env.formulas]
         if opt:
-            print(f"\nOpsional, TIDAK ikut dihapus: {', '.join(opt)}. Tambahkan --with-docker-tools bila memang ingin menghapusnya.", file=out)
+            print("\n" + T(f"Opsional, TIDAK ikut dihapus: {', '.join(opt)}. Tambahkan --with-docker-tools bila memang ingin menghapusnya."), file=out)
     if level == 4:
-        print("\nTidak disentuh: panel, situs, database, backup, Hermes, RustDesk, dan /etc/resolver/*.", file=out)
-        print("Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi.", file=out)
+        print("\n" + T("Tidak disentuh: panel, situs, database, backup, Hermes, RustDesk, dan /etc/resolver/*."), file=out)
+        print(T("Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi."), file=out)
         return
-    print("\nTidak disentuh:", file=out)
+    if env is not None:
+        print("\n" + T("Tetap ada setelah tingkat ini:"), file=out)
+        for k in kept(env, level, plan, with_docker):
+            print(f"  - {T(k)}", file=out)
+    print("\n" + T("Tidak disentuh:"), file=out)
     for u in UNTOUCHED:
-        print(f"  - {u}", file=out)
+        print(f"  - {T(u)}", file=out)
 
 
 def uninstall_cmd(a):
+    global LANG
+    LANG = getattr(a, "lang", "id")
     env = detect()
     plan = []
     try:
@@ -494,27 +829,30 @@ def uninstall_cmd(a):
                 raise UninstallError("jangan jalankan sebagai root; sudo dipanggil per langkah")
             plan = build_plan(env, a.level, a.backup_dir, a.with_docker_tools)
     except UninstallError as e:
-        print("lab:", e, file=sys.stderr)
+        print("lab:", T(str(e)), file=sys.stderr)
         return 1
     print_plan(plan, a.level, env=env, with_docker=a.with_docker_tools)
     if not a.apply:
-        print("\nINI HANYA RENCANA. Tidak ada yang diubah. Tambahkan --apply untuk menjalankan.")
+        print("\n" + T("INI HANYA RENCANA. Tidak ada yang diubah. Tambahkan --apply untuk menjalankan."))
         return 0
+    if a.level != 4 and env.tun:
+        print(f"lab: {T(tun_blocker())}.", file=sys.stderr)
+        return 1
     if a.level == 3 and not a.with_docker_tools and sys.stdin.isatty() and any(f in env.formulas for f in DOCKER_FORMULAS):
-        if input("\nHapus juga alat Docker (colima, docker, docker-compose, lima)? [y/N] ").strip().lower() == "y":
+        if input("\n" + T("Hapus juga alat Docker (colima, docker, docker-compose, lima)? [y/N] ")).strip().lower() == "y":
             a.with_docker_tools = True
             plan = build_plan(env, a.level, a.backup_dir, True)
     if a.level in (3, 4):
         what = "MENGHAPUS SEMUANYA" if a.level == 3 else "MENGHAPUS TAILSCALE (akses jarak jauh berakhir)"
-        if a.confirm_host != hostname() and not (sys.stdin.isatty() and input(f"\nKetik nama mesin ({hostname()}) untuk {what}: ").strip() == hostname()):
-            print("lab: nama mesin tidak cocok; dibatalkan.", file=sys.stderr)
+        if a.confirm_host != hostname() and not (sys.stdin.isatty() and input("\n" + T(f"Ketik nama mesin ({hostname()}) untuk {what}: ")).strip() == hostname()):
+            print("lab:", T("nama mesin tidak cocok; dibatalkan."), file=sys.stderr)
             return 1
     elif not a.yes:
-        if not sys.stdin.isatty() or input("\nKetik 'uninstall' untuk melanjutkan: ").strip() != "uninstall":
-            print("lab: dibatalkan.", file=sys.stderr)
+        if not sys.stdin.isatty() or input("\n" + T("Ketik 'uninstall' untuk melanjutkan: ")).strip() != "uninstall":
+            print("lab:", T("dibatalkan."), file=sys.stderr)
             return 1
     if any(s["op"] == "sudo" for s in plan):
         if subprocess.run(["/usr/bin/sudo", "-v"]).returncode:
-            print("lab: sudo gagal; jalankan dari terminal Anda sendiri.", file=sys.stderr)
+            print("lab:", T("sudo gagal; jalankan dari terminal Anda sendiri."), file=sys.stderr)
             return 1
     return execute(env, plan)

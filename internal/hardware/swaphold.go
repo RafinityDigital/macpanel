@@ -17,7 +17,7 @@ const (
 	SwapHoldPressMax = 50.0             // tekanan memori di bawah ini = RAM bebas > 50%
 	SwapHoldFor      = 30 * time.Minute // harus bertahan selama ini
 	swapHolderTTL    = 5 * time.Minute  // pemegang terbesar dibaca ulang paling cepat tiap ini
-	SwapHoldLink     = "#/sistem/disk/swap"
+	SwapHoldLink     = "#/sistem/memori/swap"
 )
 
 // SwapHolder: pemegang memori terkompresi/swap terbesar menurut `lab mem swap`.

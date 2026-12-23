@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { CalendarX2, FolderOpen, Trash2 } from "lucide-react";
+import { FolderOpen, Trash2 } from "lucide-react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState } from "../../ui";
+import { Alert, Chip, ConfirmDialog, EmptyState } from "../../ui";
 import type { Tone } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { orphanIds, type AgentScan, type AgentState } from "./model";
 
@@ -50,13 +51,7 @@ export function AgentsSection({
     });
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <CalendarX2 aria-hidden="true" size={18} /> {t("system.cl.ag.title")}
-        </span>
-      }
-    >
+    <Fold title={t("system.cl.ag.title")} meta={ok.length > 0 ? String(ok.length) : undefined}>
       <p className="small muted">{t("system.cl.ag.hint")}</p>
       {data.unreadable && (
         <Alert tone="warn">{t("system.cl.ag.unreadable")}</Alert>
@@ -67,7 +62,7 @@ export function AgentsSection({
       {hidden > 0 || showAll ? (
         <p className="small">
           <button
-            className="btn btn-sm"
+            className="btn btn-sm btn-wrap"
             onClick={() => setShowAll((v) => !v)}
             aria-pressed={showAll}
           >
@@ -201,6 +196,6 @@ export function AgentsSection({
           }}
         />
       )}
-    </Card>
+    </Fold>
   );
 }

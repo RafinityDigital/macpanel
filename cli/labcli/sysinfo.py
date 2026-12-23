@@ -239,8 +239,8 @@ def sys_disk():
         ("backup", ROOT / "backup"),
         ("Homebrew (Cellar)", Path("/opt/homebrew/Cellar")),
         ("mise (runtime)", HOME / ".local/share/mise"),
-        (".hermes (data Hermes)", HOME / ".hermes"),
-        (".colima (VM Docker)", HOME / ".colima"),
+        (".hermes", HOME / ".hermes"),
+        (".colima (Docker)", HOME / ".colima"),
     ):
         if p.exists():
             items.append((lab, p))
@@ -292,44 +292,53 @@ def sys_disk_cached():
     print(json.dumps(d))
 
 
+SSHD_CONFIG = Path("/etc/ssh/sshd_config")
+
+
+# Bawaan OpenSSH di macOS bila tidak ada baris yang mengaturnya.
+SSH_DEFAULTS = {"password_auth": ("passwordauthentication", "yes"), "root_login": ("permitrootlogin", "prohibit-password"), "kbd_interactive": ("kbdinteractiveauthentication", "yes")}
+
+
+def _sshd_lines(path, skipped, depth=0):
+    """Baris config menurut urutan baca sshd: `Include` dibuka di tempatnya. Berhenti di `Match` (hanya berlaku untuk sebagian sambungan)."""
+    try:
+        text = path.read_text(errors="replace")
+    except OSError:
+        skipped.append(str(path))
+        return
+    for raw in text.splitlines():
+        m = re.match(r"\s*([A-Za-z]+)(?:\s*=\s*|\s+)(.+?)\s*$", raw)
+        if not m:
+            continue
+        key, val = m[1].lower(), m[2]
+        if key == "match":
+            return
+        if key == "include" and depth < 8:
+            for pat in val.split():
+                pat = pat.strip('"')
+                full = Path(pat) if pat.startswith("/") else path.parent / pat if depth == 0 else SSHD_CONFIG.parent / pat
+                for f in sorted(full.parent.glob(full.name)):
+                    yield from _sshd_lines(f, skipped, depth + 1)
+            continue
+        yield key, val.split()[0].strip('"').lower()
+
+
+def ssh_login(config=None):
+    """Cara masuk SSH yang berlaku. sshd memakai nilai PERTAMA yang ditemui, dan macOS menaruh Include sshd_config.d/* di baris atas,
+    jadi berkas di folder itu menang atas sshd_config."""
+    first, skipped = {}, []
+    for key, val in _sshd_lines(Path(config or SSHD_CONFIG), skipped):
+        first.setdefault("kbdinteractiveauthentication" if key == "challengeresponseauthentication" else key, val)
+    out = {name: dict(value=first.get(key, default), is_default=key not in first) for name, (key, default) in SSH_DEFAULTS.items()}
+    # berkas yang tidak terbaca bisa memuat nilai yang menang: UI menyebutnya, bukan menampilkan tebakan sebagai fakta
+    return dict(out, unreadable=skipped)
+
+
 def sys_security():
-    fw = sh(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"]).stdout.strip()
-    stealth = sh(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getstealthmode"]).stdout.strip()
-    sshcfg = ""
-    for p in [Path("/etc/ssh/sshd_config")] + sorted(Path("/etc/ssh/sshd_config.d").glob("*.conf")) if Path("/etc/ssh").exists() else []:
-        try:
-            sshcfg += p.read_text(errors="replace") + "\n"
-        except OSError:
-            pass
-
-    def opt(k, default):
-        m = re.findall(rf"^\s*{k}\s+(\S+)", sshcfg, re.IGNORECASE | re.MULTILINE)
-        return (m[0] if m else default).lower()
-
-    r = sh(["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"])
-    ports, cmd = {}, ""
-    for l in r.stdout.splitlines():
-        if l.startswith("c"):
-            cmd = l[1:]
-        elif l.startswith("n"):
-            addr, _, port = l[1:].rpartition(":")
-            local = addr in ("127.0.0.1", "[::1]", "localhost")
-            ports[(addr, port, cmd)] = dict(addr=addr, port=int(port) if port.isdigit() else 0, proc=cmd, exposed=not local)
-    rows = sorted(ports.values(), key=lambda x: (not x["exposed"], x["port"]))
-    print(
-        json.dumps(
-            dict(
-                firewall=fw,
-                stealth=stealth,
-                ssh=dict(
-                    password_auth=opt("PasswordAuthentication", "yes (bawaan)"),
-                    root_login=opt("PermitRootLogin", "prohibit-password (bawaan)"),
-                    kbd_interactive=opt("KbdInteractiveAuthentication", "yes (bawaan)"),
-                ),
-                ports=rows[:80],
-            )
-        )
-    )
+    """Firewall aplikasi macOS dan cara masuk SSH. Daftar port ada di `lab sys exposure`, satu-satunya sumbernya."""
+    fw = sh(["/usr/libexec/ApplicationFirewall/socketfilterfw", "--getglobalstate"]).stdout
+    m = re.search(r"\b(enabled|disabled)\b", fw, re.IGNORECASE)
+    print(json.dumps(dict(firewall=(m[1].lower() == "enabled") if m else None, ssh=ssh_login())))
 
 
 def sys_docker():

@@ -179,14 +179,13 @@ export interface MemSuggestion {
   label: string;
   action: "stop";
   mb: number | null;
-  text: string;
+  code?: "php_unused" | "optional";
 }
 
 export interface MemView {
   mem: { total_mb?: number; wired_mb?: number; active_mb?: number; inactive_mb?: number; compressed_mb?: number; free_mb?: number; swap_used_mb?: number; pressure_free_pct?: number };
   groups: MemGroup[];
   suggestions: MemSuggestion[];
-  purge_note: string;
   /** Tidak ada pada CLI lama: kartu swap disembunyikan, bukan dikosongkan. */
   swap?: MemSwap;
 }
@@ -245,21 +244,28 @@ export function restartEffectKey(id: string): "system.swap.fx.docker" | "system.
   return "system.swap.fx.brief";
 }
 
-/** Tekanan memori dari "persentase memori bebas" macOS (makin tinggi makin lega). Ambang adalah pedoman, bukan angka Apple. */
-export function pressure(freePct: number | undefined): { label: string; tone: "ok" | "warn" | "bad" | "mute" } {
-  if (freePct == null) return { label: t("system.mem.pr.unknown"), tone: "mute" };
-  if (freePct >= 40) return { label: t("system.mem.pr.ok"), tone: "ok" };
-  if (freePct >= 20) return { label: t("system.mem.pr.warn"), tone: "warn" };
-  return { label: t("system.mem.pr.bad"), tone: "bad" };
+export type MemLevel = "ok" | "warn" | "bad";
+
+/** Satu penilaian untuk seluruh tab: tingkat tekanan dari macOS, atau (CLI lama) persentase bebas dengan ambang pedoman. Null = tidak terbaca. */
+export function memLevel(d: Pick<MemView, "mem" | "swap">): MemLevel | null {
+  const lv = d.swap?.level;
+  if (lv) return lv === "normal" ? "ok" : lv === "warn" ? "warn" : "bad";
+  const pct = d.mem.pressure_free_pct;
+  if (pct == null) return null;
+  return pct >= 40 ? "ok" : pct >= 20 ? "warn" : "bad";
 }
+
+/** Alasan saran dari kode CLI. CLI lama tidak mengirim kode: diturunkan dari id, supaya teks Indonesia tidak bocor ke mode Inggris. */
+export const suggestionText = (s: MemSuggestion): string => t((s.code ?? (s.id.startsWith("php-") ? "php_unused" : "optional")) === "php_unused" ? "system.mem.sg.php" : "system.mem.sg.opt");
+
+/** Nama kelompok proses dari CLI; hanya dua yang bukan nama produk. */
+export const groupName = (label: string): string => (label === "Peramban" ? t("system.mem.grp.browser") : label === "PHP (CLI/tes)" ? t("system.mem.grp.phpcli") : label);
 
 /** Bagian yang dipakai aplikasi (bukan cache): wired + active + compressed. inactive adalah cache yang bisa dilepas macOS kapan saja. */
 export function appUsedMb(m: MemView["mem"]): number | null {
   if (m.wired_mb == null || m.active_mb == null || m.compressed_mb == null) return null;
   return m.wired_mb + m.active_mb + m.compressed_mb;
 }
-
-export const PURGE_COMMAND = "sudo purge";
 
 // ---- cache terdeteksi
 

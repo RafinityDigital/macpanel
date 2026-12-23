@@ -66,7 +66,7 @@ describe("AppsSection", () => {
     expect(boxes().map((b) => b.disabled)).toEqual([false, true, true, true, true, true]);
     for (const b of boxes().slice(1)) fireEvent.click(b);
     expect(boxes().map((b) => b.checked)).toEqual([false, false, false, false, false, false]);
-    const txt = document.querySelector(".card")!.textContent ?? "";
+    const txt = document.querySelector(".fold")!.textContent ?? "";
     for (const w of ["Can be removed|Bisa dihapus", "Needs admin|Butuh admin", "Protected|Dilindungi", "Cannot read app|Aplikasi tidak terbaca", "Processes unchecked|Proses belum diperiksa", "Running now|Sedang berjalan"]) expect(txt).toMatch(new RegExp(w));
   });
 
@@ -148,11 +148,9 @@ describe("AppsSection", () => {
     expect(document.querySelector(".sticky-bar")!.textContent).toMatch(/8(\.0)? MB/);
   });
 
-  it("cari: POST scan, tombol sibuk, seleksi lama dikosongkan setelah job", async () => {
-    reply = scanOf([row(0)]);
+  it("cari pertama kali: POST scan, tombol sibuk, lalu daftarnya tampil", async () => {
     render(<AppsSection onDone={() => {}} />);
-    await waitFor(() => expect(names().length).toBe(1));
-    fireEvent.click(boxes()[0]);
+    await waitFor(() => expect(primary()).toBeTruthy());
     fireEvent.click(primary());
     await waitFor(() => expect(posts).toEqual([{ u: "/api/clean/apps/scan", b: {} }]));
     await waitFor(() => expect(jobDone).toBeTruthy());
@@ -161,7 +159,16 @@ describe("AppsSection", () => {
     reply = scanOf([row(0), row(2)]);
     jobDone!({ output: "" });
     await waitFor(() => expect(names().length).toBe(2));
-    expect(primary().disabled).toBe(false);
+  });
+
+  it("Analisis ulang di halaman (tick): daftar dimuat lagi dan pilihan lama dikosongkan", async () => {
+    reply = scanOf([row(0)]);
+    const { rerender } = render(<AppsSection tick={0} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(1));
+    fireEvent.click(boxes()[0]);
+    reply = scanOf([row(0), row(2)]);
+    rerender(<AppsSection tick={1} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(2));
     expect(boxes().every((b) => !b.checked)).toBe(true);
   });
 

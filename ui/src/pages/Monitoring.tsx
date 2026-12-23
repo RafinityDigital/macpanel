@@ -7,7 +7,7 @@ import { byteUnit, fmtBytes, fmtMem, fmtRate, niceTop, RANGES, type RangeKey } f
 import { Card, EmptyState, PageHead, State } from "../ui";
 import HardwareSection from "../features/hardware/HardwareSection";
 import NetSection from "../features/netmon/NetSection";
-import ExposureSection from "../features/exposure/ExposureSection";
+import ExposureSummary from "../features/exposure/ExposureSummary";
 import { decimalSep, useT } from "../i18n";
 
 export default function Monitoring() {
@@ -54,7 +54,7 @@ export default function Monitoring() {
             <HardwareSection range={range} />
 
             <NetSection range={range} />
-            <ExposureSection />
+            <ExposureSummary />
 
             <h2 className="card-title" style={{ marginTop: 8 }}>
               <Network size={18} className="icon" aria-hidden="true" /> {t("system.mon.bw")}

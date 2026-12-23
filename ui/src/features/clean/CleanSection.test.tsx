@@ -38,7 +38,10 @@ vi.mock("../../api", () => ({
 }));
 vi.mock("../../jobs", () => ({ trackJob: () => {} }));
 
-import CleanSection from "./CleanSection";
+import Section from "./CleanSection";
+
+const an = { tick: 0, busy: false, error: "", all: () => {}, caches: () => {} };
+const CleanSection = () => <Section an={an} />;
 
 // Urutan baris tetap (ukuran menurun): 0 = go-build (100 B), 1 = npm-cache (40 B). Label diterjemahkan, jadi tidak dipilih lewat nama.
 const GO = 0;
@@ -152,7 +155,7 @@ describe("CleanSection: daftar perlindungan", () => {
   it("total Aman tidak memuat entri terlindungi", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
-    const total = () => document.querySelectorAll(".list-row")[1]?.textContent ?? "";
+    const total = () => document.querySelector(".px-line")?.textContent ?? "";
     expect(total()).toMatch(/140/);
     fireEvent.click(prots()[GO]);
     await waitFor(() => expect(box(GO).disabled).toBe(true));
@@ -220,18 +223,26 @@ describe("DetectedSection: perlindungan", () => {
     fireEvent.click(screen.getByRole("button", { name: /\(1\)/ }));
     expect(dbox("com.b").checked).toBe(true);
     expect(dbox("com.a").checked).toBe(false);
-    expect(bar(1)).toMatch(/\b1\b/);
-    expect(bar(1)).not.toMatch(/\b2\b/);
+    expect(bar(0)).toMatch(/\b1\b/);
+    expect(bar(0)).not.toMatch(/\b2\b/);
   });
 
   it("dipilih lalu dilindungi: tidak ikut ditinjau", async () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(dbox("com.b"));
-    expect(review(1).disabled).toBe(false);
+    expect(review(0).disabled).toBe(false);
     fireEvent.click(prots()[1]);
     await waitFor(() => expect(dbox("com.b").disabled).toBe(true));
-    expect(review(1).disabled).toBe(true);
+    expect(review(0).disabled).toBe(true);
+  });
+
+  it("daftar perlindungan belum selesai dimuat: tinjau tetap dikunci", async () => {
+    wl = new Promise(() => {});
+    render(<CleanSection />);
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
+    fireEvent.click(dbox("com.a"));
+    expect(review(0).disabled).toBe(true);
   });
 
   it("daftar rusak: tinjau terdeteksi dikunci walau ada yang dipilih", async () => {
@@ -240,6 +251,17 @@ describe("DetectedSection: perlindungan", () => {
     await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
     fireEvent.click(dbox("com.a"));
     expect(dbox("com.a").checked).toBe(true);
-    expect(review(1).disabled).toBe(true);
+    expect(review(0).disabled).toBe(true);
+  });
+
+  it("satu tombol tinjau untuk cache alat dan cache aplikasi lain; yang berstatus Tinjau menuntut persetujuan", async () => {
+    (scan as { rows: unknown[] }).rows = [row("go-build", "safe", 100), { ...det("com.a"), cls: "tinjau" }];
+    render(<CleanSection />);
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2));
+    expect(screen.getAllByRole("button", { name: /Review cleanup|Tinjau pembersihan/ })).toHaveLength(1);
+    fireEvent.click(box(0));
+    fireEvent.click(dbox("com.a"));
+    fireEvent.click(review(0));
+    await waitFor(() => expect(posts).toContainEqual(["/api/clean/preview", { ids: ["go-build", "lc:com.a"] }]));
   });
 });

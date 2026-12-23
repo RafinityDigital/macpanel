@@ -1,56 +1,39 @@
-import { t } from "../../i18n";
+import { currentLang, t } from "../../i18n";
 
-// Panduan uninstall: panel hanya menampilkan perintah; tidak menjalankan apa pun (butuh sudo dan menghapus dirinya sendiri).
+// Mencopot panel: panel hanya menampilkan perintah; tidak menjalankan apa pun (butuh sudo dan menghapus dirinya sendiri).
+// Isinya mengikuti build_plan() dan kept() di cli/labcli/uninstall.py; daftar pastinya selalu dicetak langkah "Lihat rencana".
+export type LevelId = 1 | 2 | 3;
 export interface Level {
-  id: 1 | 2 | 3;
+  id: LevelId;
   title: string;
+  hint: string;
   what: string[];
-  keeps: string;
+  keeps: string[];
   danger: boolean;
 }
 
-export const LEVELS: Level[] = [
-  {
-    id: 1,
-    get title() { return t("system.un.L1.title"); },
-    get what() { return [t("system.un.L1.w1"), t("system.un.L1.w2"), t("system.un.L1.w3")]; },
-    get keeps() { return t("system.un.L1.keeps"); },
-    danger: false,
-  },
-  {
-    id: 2,
-    get title() { return t("system.un.L2.title"); },
-    get what() { return [t("system.un.L2.w1"), t("system.un.L2.w2"), t("system.un.L2.w3")]; },
-    get keeps() { return t("system.un.L2.keeps"); },
-    danger: false,
-  },
-  {
-    id: 3,
-    get title() { return t("system.un.L3.title"); },
-    get what() { return [t("system.un.L3.w1"), t("system.un.L3.w2"), t("system.un.L3.w3"), t("system.un.L3.w4")]; },
-    get keeps() { return t("system.un.L3.keeps"); },
-    danger: true,
-  },
-];
+const level = (id: LevelId, what: number, keeps: number, danger = false): Level => {
+  const list = (k: "w" | "k", n: number) => Array.from({ length: n }, (_, i) => t(`system.un.L${id}.${k}${i + 1}` as "system.un.L1.w1"));
+  return {
+    id,
+    danger,
+    get title() { return t(`system.un.L${id}.title`); },
+    get hint() { return t(`system.un.L${id}.hint`); },
+    get what() { return list("w", what); },
+    get keeps() { return list("k", keeps); },
+  };
+};
+
+export const LEVELS: Level[] = [level(1, 4, 4), level(2, 4, 3), level(3, 4, 3, true)];
+
+/** Rencana dan pertanyaannya dicetak dalam bahasa panel; bahasa Indonesia adalah bawaan perintahnya. */
+export const uninstallLang = () => (currentLang() === "id" ? "" : " --lang en");
 
 /** Perintah: rencana dulu (aman, tanpa --apply), lalu menjalankan. */
-export function planCommand(level: 1 | 2 | 3, backupDir = "~/Backups-macpanel"): string {
-  return level === 3 ? `lab uninstall --level 3 --backup-dir ${backupDir}` : `lab uninstall --level ${level}`;
+export function planCommand(id: LevelId, backupDir = "~/Backups-macpanel"): string {
+  return `lab uninstall --level ${id}${id === 3 ? ` --backup-dir ${backupDir}` : ""}${uninstallLang()}`;
 }
 
-export function applyCommand(level: 1 | 2 | 3, backupDir = "~/Backups-macpanel"): string {
-  return `${planCommand(level, backupDir)} --apply`;
+export function applyCommand(id: LevelId, backupDir = "~/Backups-macpanel"): string {
+  return `${planCommand(id, backupDir)} --apply`;
 }
-
-// Tailscale berdiri sendiri (bukan bagian tingkat 1-3): panel dan SSH Anda terjangkau lewat tailnet, jadi melepasnya memutus akses jarak jauh.
-export const TAILSCALE = {
-  statusCmd: "lab tailscale status",
-  installPlan: "lab tailscale install",
-  installApply: "lab tailscale install --apply",
-  loginCmd: "tailscale up",
-  removePlan: "lab uninstall --level 4",
-  removeApply: "lab uninstall --level 4 --apply",
-  get removeWarn() {
-    return [t("system.un.W1"), t("system.un.W2"), t("system.un.W3"), t("system.un.W4")];
-  },
-} as const;

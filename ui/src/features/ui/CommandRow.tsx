@@ -25,7 +25,7 @@ export function useCopy() {
 }
 
 /** Satu perintah Terminal yang bisa disalin. Tanda "Tersalin" ada di tombolnya sendiri, bukan di tempat lain di halaman. */
-export function CommandRow({ cmd, label }: { cmd: string; label?: string }) {
+export function CommandRow({ cmd, label, name }: { cmd: string; label?: string; name?: string }) {
   const t = useT();
   const { state, copy } = useCopy();
   return (
@@ -36,7 +36,7 @@ export function CommandRow({ cmd, label }: { cmd: string; label?: string }) {
         <button type="button" className="btn btn-sm" onClick={() => void copy(cmd)}>
           {state === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {t(state === "ok" ? "cmd.copied" : "cmd.copy")}
-          <span className="sr"> {label ?? cmd}</span>
+          <span className="sr"> {[name, label].filter(Boolean).join(": ") || cmd}</span>
         </button>
       </div>
       <p className={state === "fail" ? "small" : "sr"} role="status">

@@ -52,8 +52,7 @@ describe("LargeFilesSection", () => {
     expect(ages.join(" ")).not.toMatch(/created|dibuat/);
     expect(rowsText()[0]).toBe("~/Movies/film-0.mov");
     expect(document.body.textContent).toMatch(/3 file|3 files/);
-    expect(/Cari lagi|Search again/.test(findBtn().textContent ?? "")).toBe(true);
-    const labels = screen.getAllByRole("button").map((b) => b.textContent ?? "");
+    const labels = screen.queryAllByRole("button").map((b) => b.textContent ?? "");
     expect(labels.some((l) => /Hapus|Delete|Trash|Sampah|Remove/i.test(l))).toBe(false);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
@@ -69,7 +68,6 @@ describe("LargeFilesSection", () => {
     reply = scanOf([row(0)]);
     jobDone!();
     await waitFor(() => expect(rowsText().length).toBe(1));
-    expect(findBtn().disabled).toBe(false);
   });
 
   it("galat memulai pencarian ditampilkan dan tombol aktif kembali", async () => {

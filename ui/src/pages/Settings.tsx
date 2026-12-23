@@ -8,6 +8,7 @@ import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
+import UninstallCard from "../features/uninstall/UninstallCard";
 
 const THEMES: { id: Pref; key: string }[] = [
   { id: "system", key: "theme.system" },
@@ -425,7 +426,7 @@ function MadeDialog({ made, onClose }: { made: { token: string; scope: string };
   );
 }
 
-export default function Settings() {
+export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
   return (
     <>
@@ -437,6 +438,7 @@ export default function Settings() {
       <ThresholdsCard />
       <Card title={t("settings.me.title")}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
       <Tokens />
+      <UninstallCard focus={sub === "uninstall"} />
     </>
   );
 }

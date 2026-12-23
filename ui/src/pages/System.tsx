@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import DnsTab from "../features/system/DnsTab";
-import DockerTab from "../features/system/DockerTab";
 import InventorySection from "../features/system/InventorySection";
+import MemTab from "../features/system/MemTab";
 import ProcsTab from "../features/system/ProcsTab";
 import SecurityTab from "../features/system/SecurityTab";
 import SpaceTab from "../features/system/SpaceTab";
-import TailscaleSection from "../features/tailscale/TailscaleSection";
-import UninstallGuide from "../features/uninstall/UninstallGuide";
+import TailscaleTab from "../features/tailscale/TailscaleTab";
 import ProxyTab from "../features/warp/ProxyTab";
 import { t as tr, useT } from "../i18n";
 import { goTab } from "../route";
@@ -17,12 +16,11 @@ const TABS: { id: string; label: string; body: () => ReactNode }[] = [
   { id: "keamanan", get label() { return tr("system.tab.sec"); }, body: () => <SecurityTab /> },
   { id: "proses", get label() { return tr("system.tab.proc"); }, body: () => <ProcsTab /> },
   { id: "disk", get label() { return tr("system.tab.disk"); }, body: () => <SpaceTab /> },
+  { id: "memori", get label() { return tr("system.tab.mem"); }, body: () => <MemTab /> },
   { id: "terpasang", get label() { return tr("system.tab.installed"); }, body: () => <InventorySection /> },
   { id: "dns", label: "DNS", body: () => <DnsTab /> },
-  { id: "tailscale", label: "Tailscale", body: () => <TailscaleSection /> },
+  { id: "tailscale", label: "Tailscale", body: () => <TailscaleTab /> },
   { id: "proxy", label: "Proxy", body: () => <ProxyTab /> },
-  { id: "docker", label: "Docker", body: () => <DockerTab /> },
-  { id: "uninstall", label: "Uninstall", body: () => <UninstallGuide /> },
 ];
 
 /** Tab yang aktif selalu dibaca dari alamat, jadi muat ulang, tombol Kembali, dan tautan ke tab yang sama bekerja. */

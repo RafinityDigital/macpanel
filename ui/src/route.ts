@@ -13,3 +13,16 @@ export function takeQuiet(): boolean {
   quiet--;
   return true;
 }
+
+// Bagian yang pindah tempat. Tautan lama (penanda, peringatan yang sudah terkirim) tetap sampai ke isinya.
+const MOVED: Record<string, string> = {
+  "#/sistem/docker": "#/docker",
+  "#/sistem/uninstall": "#/pengaturan/uninstall",
+  "#/sistem/disk/swap": "#/sistem/memori/swap",
+};
+
+/** Ganti alamat lama dengan yang baru tanpa menambah riwayat, jadi tombol Kembali tidak berputar di sini. */
+export function followMoved() {
+  const to = MOVED[location.hash.replace(/\/$/, "")];
+  if (to) history.replaceState(history.state, "", to);
+}

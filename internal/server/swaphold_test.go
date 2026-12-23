@@ -47,7 +47,7 @@ func TestSwapHoldAlertNamesHolderAndLinksToMemoryCard(t *testing.T) {
 	hardware.Sample(o.App, start.Add(hardware.SwapHoldFor))
 	o.Now = start.Add(hardware.SwapHoldFor + time.Minute) // lewat AlertsTTL: dihitung ulang
 	a, ok := get()["hw-swaphold"]
-	if !ok || a.Level != "warn" || a.Link != "#/sistem/disk/swap" || a.Code != "hw.swaphold" || a.Args["name"] != "MySQL 8.4" || a.Args["mb"] != "401" {
+	if !ok || a.Level != "warn" || a.Link != "#/sistem/memori/swap" || a.Code != "hw.swaphold" || a.Args["name"] != "MySQL 8.4" || a.Args["mb"] != "401" {
 		t.Fatalf("peringatan swap tertinggal: %+v", a)
 	}
 }

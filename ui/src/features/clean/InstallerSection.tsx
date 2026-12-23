@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Package, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { Alert, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { OLD_DAYS, ageLabel, installerBytes, olderThan, parseInstallers } from "./model";
 
@@ -33,13 +34,7 @@ export function InstallerSection({ onDone }: { onDone: (output: string) => void 
     });
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <Package aria-hidden="true" size={18} /> {t("system.cl.inst.title")}
-        </span>
-      }
-    >
+    <Fold title={t("system.cl.inst.title")} meta={rows.length > 0 ? t("system.cl.foldMeta", { n: rows.length, size: fmtBytes(installerBytes(rows, ids)) }) : undefined}>
       <p className="small muted">{t("system.cl.inst.hint")}</p>
       <State loading={q.loading && !q.data} error="" skeleton="rows">
         {q.error || (q.data !== null && !data) ? (
@@ -116,6 +111,6 @@ export function InstallerSection({ onDone }: { onDone: (output: string) => void 
           }}
         />
       )}
-    </Card>
+    </Fold>
   );
 }

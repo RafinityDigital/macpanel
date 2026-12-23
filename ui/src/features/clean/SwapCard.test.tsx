@@ -30,17 +30,29 @@ const swap = (over: Partial<MemSwap> = {}): MemSwap => ({ used_mb: 1420, total_m
 const rowOf = (name: string) => [...document.querySelectorAll("tbody tr")].find((r) => r.querySelector(".swap-proc")?.textContent === name) as HTMLElement;
 
 describe("SwapCard", () => {
-  beforeEach(() => { posts.length = 0; setLang("id"); location.hash = "#/sistem/disk"; });
+  beforeEach(() => { posts.length = 0; setLang("id"); location.hash = "#/sistem/memori"; });
   afterEach(() => { cleanup(); setLang("id"); });
 
-  it("ringkasan swap, RAM bebas, tekanan macOS, dan penjelasan bahwa swap tidak bisa dikosongkan paksa", () => {
+  it("satu kalimat pemakaian dan penjelasan swap; tekanan memori tidak diulang di kartu ini", () => {
     render(<SwapCard swap={swap()} onChanged={() => {}} />);
     expect(screen.getByText(/dari 2 GB|dari 2\.0 GB|dari 2048/)).toBeTruthy();
-    expect(screen.getByText("81%")).toBeTruthy();
-    expect(screen.getByText("Normal")).toBeTruthy();
+    expect(screen.queryByText("81%")).toBeNull();
+    expect(screen.queryByText("Normal")).toBeNull();
     expect(screen.getByText(/tidak bisa dikosongkan paksa/)).toBeTruthy();
+    expect(document.querySelector("details")).toBeNull();
     // swap > 1 GB dan RAM bebas > 50%: catatan sisa swap (tidak memperlambat)
     expect(screen.getByRole("status").textContent).toMatch(/tidak melambat/);
+  });
+
+  it("swap nol atau di bawah ambang peringatan: satu baris, rinciannya tertutup", () => {
+    location.hash = "#/sistem/memori";
+    render(<SwapCard swap={swap({ used_mb: 0 })} onChanged={() => {}} />);
+    expect(screen.getByText("Swap tidak dipakai.")).toBeTruthy();
+    expect(document.querySelector("details")!.open).toBe(false);
+    cleanup();
+    render(<SwapCard swap={swap({ used_mb: 300 })} onChanged={() => {}} />);
+    expect(screen.getByText(/Jumlah sekecil ini normal/)).toBeTruthy();
+    expect(document.querySelector("details")!.open).toBe(false);
   });
 
   it("klasifikasi baris: tombol hanya untuk layanan panel yang bisa dimulai ulang", () => {
@@ -89,13 +101,12 @@ describe("SwapCard", () => {
     cleanup();
     render(<SwapCard swap={swap({ free_pct: 30, level: "warn" })} onChanged={() => {}} />);
     expect(screen.queryByText(/sisa dari saat RAM/)).toBeNull();
-    expect(screen.getByText("Peringatan")).toBeTruthy();
   });
 
   it("English", () => {
     setLang("en");
     render(<SwapCard swap={swap()} onChanged={() => {}} />);
-    expect(screen.getByText("Swap and who holds it")).toBeTruthy();
+    expect(screen.getByText(/^Swap \(/)).toBeTruthy();
     expect(screen.getByText(/can't be forced to empty swap/)).toBeTruthy();
     expect(within(rowOf("WindowServer")).getByText("Part of macOS, leave it")).toBeTruthy();
     expect(within(rowOf("Music")).getByText(/Close the app/)).toBeTruthy();
@@ -103,12 +114,13 @@ describe("SwapCard", () => {
     expect(screen.getAllByText("Compressed/swap").length).toBeGreaterThan(0);
   });
 
-  it("tautan peringatan #/sistem/disk/swap menggulir ke kartu", () => {
+  it("tautan peringatan #/sistem/memori/swap menggulir ke kartu dan membuka rinciannya", () => {
     const spy = vi.fn();
     Element.prototype.scrollIntoView = spy;
-    location.hash = "#/sistem/disk/swap";
-    render(<SwapCard swap={swap()} onChanged={() => {}} />);
+    location.hash = "#/sistem/memori/swap";
+    render(<SwapCard swap={swap({ used_mb: 300 })} onChanged={() => {}} />);
     expect(spy).toHaveBeenCalledTimes(1);
+    expect(document.querySelector("details")!.open).toBe(true);
     expect(document.getElementById("mem-swap")).toBeTruthy();
   });
 });

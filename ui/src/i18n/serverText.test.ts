@@ -108,6 +108,33 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg(DOCKER_DISK)).toBe(DOCKER_DISK);
   });
 
+  it("semua pesan yang bisa sampai ke tab Sistem (firewall, paparan, pembersihan) terdaftar dan punya terjemahan en", () => {
+    const src = (f: string) => readFileSync(join(repo, f), "utf8");
+    // f-string: {ekspresi} diganti contoh nilai, jadi yang diperiksa adalah bagian tetapnya
+    const py = (f: string, re: RegExp) => [...src(f).matchAll(re)].map((m) => m[1].replace(/\{[^{}]*\}/g, "7"));
+    const msgs = [
+      ...py("cli/labcli/firewall.py", /raise (?:FirewallError|HelperUnavailable)\((?:r\.get\("error"\) or )?f?"((?:[^"\\]|\\.)*)"/g),
+      ...py("cli/labcli/exposure.py", /errors\.append\(f?"((?:[^"\\]|\\.)*)"/g).map((s) => (s.endsWith(": ") ? `${s}x` : s)),
+      ...[...src("internal/diskclean/diskclean.go").matchAll(/pass\(w, .*, "([^"]+)"\)/g)].map((m) => m[1]),
+      // LabJSON menerima pesannya sebagai argumen, jadi tidak terlihat oleh pemeriksaan WriteError di atas
+      ...files(join(repo, "internal"), ".go").flatMap((f) => [...readFileSync(f, "utf8").matchAll(/core\.LabJSON\(a, w, .*"([^"]+)"\)$/gm)].map((m) => m[1])),
+    ];
+    expect(msgs.length).toBeGreaterThan(60);
+    const missing = msgs.filter((m) => {
+      const hit = matchServerText("err.", m);
+      return !hit || !LOCALES.en.messages[hit.key];
+    });
+    expect(missing).toEqual([]);
+    setLang("en");
+    // pola dicocokkan ke SELURUH baris: baris nyata dari firewall.py, bukan potongannya
+    for (const line of [
+      "OK: port 8025 diblokir dari jaringan rumah (Tailscale tetap boleh). Aturannya terbukti berlaku di kernel.",
+      "OK: port 8025 diblokir dari semua perangkat lain, termasuk Tailscale. Aturannya terbukti berlaku di kernel.",
+      "PERINGATAN: tertulis tetapi belum aktif: 21118, 21119",
+    ]) expect(ID_WORDS.test(summaryLine(line)!.text) || /diblokir|tertulis/.test(summaryLine(line)!.text), line).toBe(false);
+    expect(errMsg("lab: aturan tertulis tetapi belum aktif di kernel; lihat /var/log/macminiops-pf-block.log")).toMatch(/is not active yet in the kernel/);
+  });
+
   it("errText: keluaran job dengan penolakan lab yang dikenal diterjemahkan, baris lain apa adanya", () => {
     const output = `==> colima start\nlab: ${DOCKER_DISK}`;
     setLang("en");

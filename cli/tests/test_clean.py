@@ -198,6 +198,7 @@ def test_suggestions_never_stop_php_in_use(tmp_path):
     out = clean.suggestions(svcs, [dict(label="Docker (Colima VM)", mb=4000)], used)
     ids = [s["id"] for s in out]
     assert "php-8.3" in ids and "php-8.4" not in ids and "netdata" not in ids and out[0]["id"] == "docker" and out[0]["mb"] == 4000
+    assert {s["id"]: s["code"] for s in out} == {"php-8.3": "php_unused", "docker": "optional"}, "UI menerjemahkan lewat kode ini"
 
 
 def test_cli_exit_and_dry_default(env, monkeypatch, capsys):

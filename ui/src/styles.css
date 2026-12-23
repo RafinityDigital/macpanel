@@ -78,6 +78,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 @media (hover: hover) and (pointer: fine) { .btn:hover:not(:disabled) { background: var(--raised); } }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn-sm { min-height: 36px; padding: 4px 10px; }
+.btn-wrap { white-space: normal; text-align: left; }
 .btn-icon { padding: 6px; min-width: var(--ctl); }
 .btn-primary { background: var(--accent, var(--primary)); border-color: var(--accent, var(--primary)); color: var(--on-accent, #fff); }
 @media (hover: hover) and (pointer: fine) { .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent, var(--primary)) 88%, #000); } }
@@ -243,7 +244,7 @@ select { padding-right: 8px; }
 .login-card h1 { font-size: var(--t-xl); line-height: 1.2; }
 
 @container main (max-width: 940px) { .split { grid-template-columns: minmax(0, 1fr); } }
-@container main (max-width: 640px) { .kpis { grid-template-columns: minmax(0, 1fr); } }
+@container main (max-width: 640px) { .kpis, .grid2 { grid-template-columns: minmax(0, 1fr); } }
 /* Rincian di kartu KPI: satu kolom bila kartunya sempit, supaya label tidak terlipat atau menabrak angka. */
 @container kpi (max-width: 380px) { .kpi .mem-legend { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
@@ -658,12 +659,14 @@ textarea.mono { width: 100%; }
 .uprow:first-child { border-top: 0; }
 .up-main { display: flex; flex-direction: column; gap: var(--s1); min-width: 0; }
 .up-name { font-weight: 600; overflow-wrap: anywhere; }
-.up-ver { white-space: nowrap; }
+.up-ver { overflow-wrap: anywhere; max-width: 220px; }
 .up-act { display: flex; justify-content: flex-end; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .plan-list { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); overflow-wrap: anywhere; }
 .plan-list li { min-width: 0; }
 .uprow .row-link, .list-row .row-link { display: inline-flex; align-items: center; gap: 4px; }
 @media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr) auto; } .up-act { grid-column: 1 / -1; } .up-act .btn { width: 100%; } .up-act:empty { display: none; } }
+/* Lebar tengah: versi pindah ke bawah nama, supaya nama dan tautannya tidak terjepit di antara versi dan tombol. */
+@media (min-width: 641px) and (max-width: 1000px) { .uprow { grid-template-columns: minmax(0, 1fr) fit-content(260px); row-gap: var(--s1); } .up-ver { grid-area: 2 / 1; max-width: none; } .up-act { grid-area: 1 / 2 / span 2; } .up-act .btn { min-width: 44px; } }
 
 /* Pilihan versi (radio + teks sebaris, status di kanan) */
 .ver-pick { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
@@ -732,7 +735,8 @@ textarea.mono { width: 100%; }
 .job-sum-compact { margin-top: var(--s2); }
 .job-sum-compact li { padding: 6px 10px; font-size: var(--t-xs); }
 .job-table th[scope=row] { min-width: 220px; }
-@media (max-width: 760px) { .job-table th[scope=row] { min-width: 0; } .job-table .col-low { display: none; } }
+/* Nama, versi, dan IPv6 panjang boleh patah, jadi kolom terakhir tidak terdorong keluar kartu. */
+.tbl:is(.lib-tbl, .audit-tbl) td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
 
 /* Saran Laravel */
 .lv-why { display: block; font-weight: 400; margin: var(--s2) 0; max-width: 56ch; }
@@ -976,6 +980,7 @@ tr.row-off td { color: var(--muted); }
   .tbl.tbl-stack tbody th, .tbl.tbl-stack tbody td { display: block; position: relative; border: 0; padding: 0; min-width: 0; max-width: none; width: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.5; }
   .tbl.tbl-stack tbody th { font-size: var(--t-m); }
   .tbl-stack tbody th .row-link { white-space: normal; }
+  .tbl-stack .chip { white-space: normal; max-width: 100%; }
   .tbl.tbl-stack tbody td[data-label] { padding-left: calc(var(--stk-lbl) + var(--s3)); min-height: 20px; }
   .tbl-stack td[data-label]::before { content: attr(data-label); position: absolute; left: 0; top: 0; width: var(--stk-lbl); font: 600 var(--t-xs)/20px var(--font); letter-spacing: normal; font-variant-numeric: normal; color: var(--muted); overflow-wrap: normal; }
   .tbl.tbl-stack tbody td:is(.cell-end, .cell-act) { padding-left: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--s2); }
@@ -1125,9 +1130,11 @@ tr.row-off td { color: var(--muted); }
 .dpick-sub { font-size: var(--t-xs, 12px); color: var(--muted); white-space: nowrap; }
 .dpick-opt.on .dpick-sub { color: inherit; opacity: .85; }
 .scroll-wrap:has(> .dpick) .scroll-arrow { bottom: 0; width: 36px; }
-/* Ruang dan memori: pemakaian per folder (internal dan eksternal sama). Lebar dibatasi agar angka dekat dengan nama. */
+/* Daftar ukuran: folder disk (internal dan eksternal sama) dan pemakai memori. Lebar dibatasi agar angka dekat dengan nama. */
 .urows { list-style: none; margin: 0; padding: 0; display: grid; }
 .urow { display: grid; grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px 48px; gap: var(--s3, 12px); align-items: center; min-height: 40px; border-top: 1px solid var(--line-soft); }
+.urows-plain .urow { grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px; }
+.urows-plain .urow-name { white-space: normal; overflow-wrap: anywhere; }
 .urow:first-child { border-top: 0; }
 .urow-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .urow-track { height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; }
@@ -1136,6 +1143,7 @@ tr.row-off td { color: var(--muted); }
 .urow-pct { text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 560px) {
   .urow { grid-template-columns: minmax(0, 1fr) auto 40px; row-gap: 4px; padding: 8px 0; }
+  .urows-plain .urow { grid-template-columns: minmax(0, 1fr) auto; }
   .urow-track { grid-column: 1 / -1; grid-row: 2; }
 }
 /* Kartu disk eksternal: ringkasan kapasitas, lalu tab Folder / File besar. */
@@ -1282,8 +1290,12 @@ html { text-size-adjust: 100%; }
   .tbl-stack .cell-act .row.inv-acts { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
 }
 /* Sistem > Proses: angka rata kanan; di ruang sempit tiap proses dua baris (nama + CPU, lalu memori + lama berjalan). */
-.tbl tbody th.proc-name { font-weight: 400; }
-.proc-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.tbl tbody th:is(.proc-name, .ex-name) { font-weight: 400; }
+.proc-name strong, .ex-name strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+/* Sistem > Firewall & port: keterangan di bawah nama layanan; kolom port cukup selebar 5 angka. */
+.ex-name > span { display: block; max-width: 60ch; }
+.ex-local { overflow-wrap: anywhere; }
+.row-form.fw-add .field { flex: 1 1 240px; } .row-form.fw-add .field:first-child { flex: 0 1 140px; }
 .proc-tools { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); }
 .proc-tools .seg { flex-wrap: nowrap; } .proc-tools .seg button { min-width: 44px; }
 @container main (max-width: 720px) {
@@ -1294,8 +1306,19 @@ html { text-size-adjust: 100%; }
   .proc-tbl.tbl-stack td[data-label]::before { position: static; margin-right: var(--s2); }
   .tbl.proc-tbl.tbl-stack tbody td.cell-end { flex: 1 1 100%; }
 }
-/* Sistem > Ruang dan memori: kartu swap. Tautan peringatan swap menggulir ke sini; jarak supaya judul tidak tertutup bilah atas yang lengket. */
+/* Tujuan tautan di tengah halaman (swap, uninstall): jarak supaya judul tidak tertutup bilah atas yang lengket. */
 .swap-anchor { scroll-margin-top: 72px; }
+/* Bagian tertutup di dalam kartu: judul di kiri, ringkasannya di sebelahnya; garis memisahkan bagian yang berurutan. */
+.fold { border-top: 1px solid var(--line-soft); }
+.fold > .stack { padding: var(--s1) 0 var(--s3); }
+.fold-meta { margin-left: var(--s2); font-weight: 400; }
+/* Perangkat Tailscale: nama dan jenisnya menumpuk, alamatnya di kanan. */
+.ts-dev > :first-child { display: grid; min-width: 0; }
+/* Lepas MacPanel: dua daftar berdampingan bila muat. */
+.un-pick { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; }
+.un-pick .check { display: flex; }
+.un-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--s3) var(--s4); }
+.un-lists section { display: grid; gap: var(--s2); align-content: start; min-width: 0; overflow-wrap: anywhere; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
 

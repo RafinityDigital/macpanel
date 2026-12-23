@@ -23,12 +23,12 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 | Kelola | Database | MariaDB, MySQL, PostgreSQL, Redis |
 | Kelola | Runtime | Versi PHP, ekstensi, Node, Go, Python |
 | Kelola | Worker dan cron | Proses latar dan tugas terjadwal |
-| Sistem | Sistem | Firewall dan port, proses, disk, paket Homebrew terpasang, DNS, Docker (lihat saja) |
+| Sistem | Sistem | Firewall dan port, proses, ruang disk, memori, paket Homebrew, DNS, Tailscale, proxy |
 | Sistem | Backup | Jadwal, daftar arsip, pemulihan, pembersihan |
 | Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka (bertab), dengan rencana sebelum konfirmasi |
 | Sistem | Aktivitas | Riwayat aksi |
 | Kelola | Docker | Container, image, dan proyek Compose (opsional, dipasang dari Aplikasi) |
-| Sistem | Pengaturan | Nama dan tema panel, kata sandi, 2FA, token API |
+| Sistem | Pengaturan | Nama dan tema panel, kata sandi, 2FA, token API, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
@@ -472,34 +472,40 @@ Di **Pengaturan** ada kartu "Ambang peringatan suhu dan memori". Isinya batas "p
 
 ## Paparan layanan ke jaringan rumah
 
-Kartu **Paparan layanan** di Pantau menjawab satu pertanyaan: adakah layanan di mesin ini yang bisa dijangkau perangkat lain di jaringan rumah padahal seharusnya hanya lokal? Layanan pengembangan (database, cache, penangkap email) sebaiknya hanya mendengar di `127.0.0.1`; akses jarak jauh lewat Tailscale.
+Kartu **Terbuka ke jaringan rumah** di Sistem, tab Firewall & port (ringkasannya juga ada di Pantau) menjawab satu pertanyaan: adakah layanan di mesin ini yang bisa dijangkau perangkat lain di jaringan rumah padahal seharusnya hanya lokal? Layanan pengembangan (database, cache, penangkap email) sebaiknya hanya mendengar di `127.0.0.1`; akses jarak jauh lewat Tailscale.
 
-- Setiap 5 menit panel mendaftar layanan yang mendengar di luar loopback, lalu **benar-benar mencoba menyambung dari IP LAN mesin ini**. Layanan dianggap terbuka hanya bila sambungan itu berhasil; yang mendengar di semua antarmuka tetapi diblokir firewall ditampilkan sebagai "Diblokir", bukan sebagai bahaya.
+- Setiap 5 menit panel mendaftar layanan yang mendengar di luar loopback, lalu mencoba menyambung ke alamat jaringan rumah mesin ini, dari mesin ini sendiri. Layanan dianggap terbuka bila sambungan itu berhasil dan tidak ada aturan yang memblokirnya. Ini bukan bukti bahwa perangkat lain bisa masuk; bukti akhirnya adalah mencoba dari perangkat lain di Wi-Fi yang sama. Port yang aturan blokirnya sedang berlaku ditampilkan sebagai "Diblokir".
 - Peringatan muncul bila layanan yang sama terlihat terbuka 2 kali berturut-turut (sekitar 10 menit), supaya layanan yang baru naik tidak langsung memicu alarm. Peringatan ikut dikirim ke notifikasi ponsel bila itu dinyalakan. Port yang menyimpan data (database, Redis, Memcached) dinilai "penting", yang lain "perhatian".
-- Layanan bawaan macOS (AirPlay, Continuity, dan sejenisnya) ditandai "Sistem macOS" dan tidak memicu peringatan.
-- **Daftar izin**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar tailnet) dicatat sebagai `proses:port`. Tombol "Tandai disengaja" menambahkan, "Cabut" menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
-- **Batas yang perlu diketahui**: nama proses hanya terlihat untuk layanan milik pengguna ini. Layanan milik sistem (misalnya SSH dan Screen Sharing) ditemukan dari sambungan ke port 1 sampai 1024 serta beberapa port penting, dan ditampilkan sebagai "Proses tidak terlihat" dengan tebakan nama dari nomor port. Port di atas 1024 milik sistem tidak ditemukan. Pemeriksaan ini mengirim sambungan singkat ke port-port itu setiap 5 menit, yang dapat tercatat di log layanan terkait.
+- Layanan bawaan macOS (AirPlay, Continuity, dan sejenisnya) ditandai "Bagian macOS" dan tidak memicu peringatan.
+- **SSH (port 22)** ikut tercantum. Tidak ada aturan yang memblokirnya dari jaringan rumah, dan itu disengaja; yang menjaga adalah login dengan kunci. Kartu **Login SSH** di tab yang sama menunjukkan apakah kata sandi, root, dan kode interaktif ditolak.
+- **Yang ditandai wajar**: layanan yang memang sengaja terbuka (misalnya nginx, yang menjawab tetapi menolak perangkat di luar tailnet) dicatat sebagai `proses:port`. Tombol **Tandai wajar** menambahkan, **Cabut tanda** menghapus. Ini hanya mengubah peringatan, tidak menutup port; untuk menutup, tekan **Blokir** di barisnya atau ikat layanannya ke 127.0.0.1. Hanya admin yang dapat mengubah, dan setiap perubahan tercatat di Aktivitas.
+- **Batas yang perlu diketahui**: nama proses hanya terlihat untuk layanan milik pengguna ini. Layanan milik sistem (misalnya SSH dan Screen Sharing) ditemukan dari sambungan ke port 1 sampai 1024 serta beberapa port penting, dan namanya ditebak dari nomor port. Port di atas 1024 milik sistem tidak ditemukan. Pemeriksaan ini mengirim sambungan singkat ke port-port itu setiap 5 menit, yang dapat tercatat di log layanan terkait.
 - Dari terminal: `lab sys exposure` menampilkan hasil mentah (JSON).
-- **Menutup port dari LAN**: kartu "Aturan firewall (pf)" di tab Firewall & port (halaman Sistem) memblokir atau mengizinkan port langsung dari panel (perlu verifikasi ulang kata sandi). Tombol "Blokir dari LAN" pada baris port mengisi formulirnya. Panel tidak memegang hak root: ia memakai helper kecil yang dipasang sekali, dari kartu itu (isi password login Mac; dipakai sekali untuk pemasangan, tidak disimpan atau dicatat) atau lewat `lab firewall install` di terminal. Tombol "Hapus helper dan semua aturan" melepasnya kembali tanpa password.
-- **Status aturan**: "Aktif" berarti helper root membuktikan aturan itu termuat di kernel; "Tertulis, belum aktif" berarti ada di daftar tetapi belum berlaku. Bukti akhir tetap uji dari perangkat lain di LAN yang sama.
-- **Disk terpasang**: tab Ruang dan memori menampilkan semua disk yang terpasang (internal, eksternal, jaringan) dengan pemakaian, SSD/HDD, dan status hampir penuh. Volume sistem macOS disembunyikan. Dari terminal: `lab sys volumes`.
+- **Memblokir port dari jaringan rumah**: tekan **Blokir** di baris layanannya, lalu setujui; barisnya berubah menjadi "Diblokir" setelah aturannya berlaku (perlu verifikasi ulang kata sandi). Untuk port lain, atau untuk memblokir perangkat Tailscale juga, pakai **Tambah aturan** di kartu **Port yang diblokir**. **Hapus aturan** membukanya lagi. Panel tidak memegang hak root: ia memakai helper kecil yang dipasang sekali, dari kartu itu (isi kata sandi login Mac; dipakai sekali untuk pemasangan, tidak disimpan atau dicatat) atau lewat `lab firewall install` di terminal. Tombol "Hapus helper dan semua aturan" melepasnya kembali tanpa kata sandi Mac.
+- **Status aturan**: "Berlaku" berarti helper membaca aturan itu dari firewall yang sedang berjalan; "Tidak berlaku" berarti aturannya tertulis tetapi portnya terbuka (jalankan `lab firewall install` untuk memasangnya lagi); "Belum terbukti" berarti helper tidak menjawab. Bukti akhir tetap uji dari perangkat lain di Wi-Fi yang sama.
+- **Disk terpasang**: tab Ruang disk menampilkan semua disk yang terpasang (internal, eksternal, jaringan) dengan pemakaian, SSD/HDD, dan status hampir penuh. Volume sistem macOS disembunyikan. Dari terminal: `lab sys volumes`.
 - **Disk eksternal yang belum terpasang**: disk eksternal yang tercolok tetapi volumenya tidak terpasang tampil di kartu yang sama di bawah *Tercolok, belum terpasang* (nama, ukuran, format, status **Tidak terpasang**). Tombol **Pasang** memasangnya lagi (`diskutil mount`, tanpa sudo). Untuk disk APFS yang dipasang adalah volume di kontainernya, bukan partisi fisiknya. Partisi EFI, Microsoft Reserved, recovery, dan volume sistem tidak ditampilkan. Volume terenkripsi yang terkunci dibuka lewat Finder atau Disk Utility.
 - **Lepas disk eksternal**: tombol **Lepas** pada disk eksternal membuka dialog dengan dua pilihan. *Lepas saja* (unmount): volume hilang dari Finder tetapi disk tetap tercolok dan bisa dipasang lagi dari panel tanpa mencabut kabel. *Keluarkan* (eject): semua volume di disk fisik itu dilepas dan disk dimatikan sehingga aman dicabut; disk baru muncul lagi setelah dicolok ulang. Sebelum melepas, panel memeriksa pemakaian disk dan menolak dengan alasan yang jelas bila Docker (Colima) sedang berjalan dengan data di disk itu atau backup sedang berjalan ke disk itu; keduanya tidak bisa dipaksa. Bila masih ada file yang dibuka aplikasi, nama aplikasinya ditampilkan; melepas tetap bisa dengan mencentang *Tetap lepas* dan mengetik `paksa`. Pemeriksaan file terbuka hanya melihat proses milik pengguna ini, jadi macOS masih bisa menolak bila proses sistem (misalnya Spotlight) memakai disk; coba lagi sebentar kemudian. Melepas dan mengeluarkan perlu verifikasi ulang kata sandi, berjalan sebagai job, dan tercatat di Aktivitas. Disk internal tidak pernah diberi tombol ini. Dari terminal: `lab sys drive list|check|mount|unmount|eject`.
-- **Pilih disk**: di atas tab Ruang dan memori ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terbaca (daftar mengikuti disk yang terpasang, jadi disk baru muncul sendiri). Satu pilihan menampilkan satu fokus: *Semua disk* berisi ringkasan kapasitas tiap disk (tombol **Lihat isi** membuka disk itu) dan memori; *Internal* berisi pemakaian folder di Mac, pembersihan (termasuk file besar di folder rumah), dan memori; disk eksternal berisi kartu disk itu dengan dua tab, **Folder** (pemakaian per folder di akar disk, dengan porsi dari total terpakai) dan **File besar** (200 MB ke atas, bisa dicari, jalur bisa disalin). Isi disk eksternal dihitung sekali di latar (tombol **Hitung**, maksimal 3 menit) dan hasilnya disimpan. Hanya membaca; bila waktunya habis, hasil ditandai belum lengkap. Disk jaringan dan image tidak ditelusuri. Dari terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
-- **Swap dan pemegangnya**: di bawah kartu Memori (pilihan *Semua disk* atau *Internal*) ada kartu yang menampilkan swap terpakai dari total, RAM bebas, dan tekanan memori menurut macOS (Normal, Peringatan, Kritis), lalu tabel paling banyak 8 proses yang memegang memori terkompresi atau swap (20 MB ke atas). Angkanya dari kolom CMPRS di `top`, tanpa sudo: memori yang dikompresi atau sudah dipindah ke swap. macOS tidak memisahkan keduanya tanpa akses root, jadi panel menyebutnya "terkompresi/swap" dan jumlahnya bisa melebihi swap terpakai. Tiap baris diberi jenis. *Layanan panel* (MySQL, MariaDB, PostgreSQL, Redis, PHP-FPM, Docker/Colima, 9Router, Uptime Kuma, dan lainnya; proses anaknya digabung jadi satu baris) mendapat tombol **Mulai ulang** dengan dialog yang menyebut efeknya, sama dengan tombol di halaman Aplikasi (ketik id layanan, verifikasi ulang kata sandi, tercatat di Aktivitas). *Aplikasi* milik Anda diberi saran untuk menutupnya bila tidak dipakai, tanpa tombol. Proses *macOS* (misalnya WindowServer, Finder, kernel_task, akun sistem) ditandai "Milik macOS, biarkan", dan proses latar milik root di luar macOS (misalnya VPN) ditandai "Proses latar sistem, biarkan". Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang, dan sisa swap saat RAM longgar tidak memperlambat Mac. Dari terminal: `lab mem swap`.
-- **"Dijaga pf"**: port yang dicakup aturan blokir di anchor `macminiops-*` ditandai ini. Itu bukti aturan *tertulis*, bukan *aktif*; uji sambung dari mesin sendiri lewat loopback dan tidak bisa membuktikannya. Pastikan dengan `lab firewall verify`.
+- **Pilih disk**: bila ada lebih dari satu disk, di atas tab Ruang disk ada pilihan *Semua disk*, *Internal*, dan tiap disk eksternal yang sedang terbaca (daftar mengikuti disk yang terpasang, jadi disk baru muncul sendiri). Satu pilihan menampilkan satu fokus: *Semua disk* berisi ringkasan kapasitas tiap disk (tombol **Lihat isi** membuka disk itu); *Internal* berisi pemakaian folder di Mac dan pembersihan; disk eksternal berisi kartu disk itu dengan dua tab, **Folder** (pemakaian per folder di akar disk, dengan porsi dari total terpakai) dan **File besar** (200 MB ke atas, bisa dicari, jalur bisa disalin). Isi disk eksternal dihitung sekali di latar (tombol **Hitung**, maksimal 3 menit) dan hasilnya disimpan. Hanya membaca; bila waktunya habis, hasil ditandai belum lengkap. Disk jaringan dan image tidak ditelusuri. Dari terminal: `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`.
+- **Pembersihan**: **Analisis ulang** memindai semuanya sekaligus. *Bisa dibersihkan* berisi cache yang aman, dengan satu tombol **Tinjau pembersihan**, lalu installer lama dan dependensi proyek; *Perlu Anda putuskan* berisi folder backup sekali pakai, aplikasi, dan file besar; *Perawatan dan riwayat* berisi sisanya.
+- **Memori**: tab Memori di halaman Sistem menjawab cukup atau tidak dalam satu kalimat (menurut tekanan memori macOS), lalu pemakai terbesar dan layanan yang bisa dihentikan.
+- **Swap dan pemegangnya**: di bagian bawah tab Memori. Swap yang kecil hanya satu baris, rinciannya tertutup. Di atas 1 GB tampil swap terpakai dari total dan tabel paling banyak 8 proses yang memegang memori terkompresi atau swap (20 MB ke atas). Angkanya dari kolom CMPRS di `top`, tanpa sudo: memori yang dikompresi atau sudah dipindah ke swap. macOS tidak memisahkan keduanya tanpa akses root, jadi panel menyebutnya "terkompresi/swap" dan jumlahnya bisa melebihi swap terpakai. Tiap baris diberi jenis. *Layanan panel* (MySQL, MariaDB, PostgreSQL, Redis, PHP-FPM, Docker/Colima, 9Router, Uptime Kuma, dan lainnya; proses anaknya digabung jadi satu baris) mendapat tombol **Mulai ulang** dengan dialog yang menyebut efeknya, sama dengan tombol di halaman Aplikasi (ketik id layanan, verifikasi ulang kata sandi, tercatat di Aktivitas). *Aplikasi* milik Anda diberi saran untuk menutupnya bila tidak dipakai, tanpa tombol. Proses *macOS* (misalnya WindowServer, Finder, kernel_task, akun sistem) ditandai "Milik macOS, biarkan", dan proses latar milik root di luar macOS (misalnya VPN) ditandai "Proses latar sistem, biarkan". Swap di macOS tidak bisa dikosongkan paksa: isinya dibebaskan saat proses pemiliknya ditutup atau dimulai ulang, dan sisa swap saat RAM longgar tidak memperlambat Mac. Dari terminal: `lab mem swap`.
 
 Panel menandai disk hampir penuh, memori tinggi, layanan mati, situs yang menjawab error, sertifikat yang akan kedaluwarsa, dan backup yang sudah lama. Dari perangkat keras: suhu CPU atau GPU 85 (perhatian) dan 95 (penting), suhu SSD 70 dan 80, macOS membatasi kecepatan CPU, tekanan memori 80 dan 90 persen, swap di atas 2 GB, swap di atas 1 GB yang tertinggal walau RAM bebas lebih dari 50% selama 30 menit (menyebut pemegang terbesar dan menautkan ke kartu Swap; menggantikan peringatan swap 2 GB selama berlaku; butuh sampel memori dari macmon), SMART bermasalah, disk diperkirakan penuh dalam 14 hari (perhatian) atau 3 hari (penting), serta pemantauan perangkat keras yang berhenti. Dari konektivitas: Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), DNS lokal gagal 2 menit, dan pemantauan konektivitas yang berhenti.
 
 ## Halaman Sistem
 | Tab | Isi |
 |---|---|
-| Keamanan | Status firewall, SSH, enkripsi disk, dan port yang sedang mendengarkan |
+| Firewall & port | Layanan yang terbuka ke jaringan rumah, port yang diblokir, dan siapa yang bisa login lewat SSH |
 | Proses | Semua proses milik Anda, urut CPU atau memori, dengan pencarian; proses pengembangan dapat dihentikan |
-| Disk | Pemakaian per folder |
+| Ruang disk | Sisa ruang, pemakaian per folder, dan pembersihan |
+| Memori | Cukup atau tidak, pemakai terbesar, layanan yang bisa dihentikan, dan swap |
 | Paket | Semua paket Homebrew (formula dan aplikasi Mac): versi, pembaruan, dipakai oleh; hapus alat yang tidak dipakai lagi |
 | DNS | Apakah situs `.lab` dikenali di Mac ini dan di perangkat tailnet, beserta langkah perbaikannya (hanya baca) |
-| Docker | Status Docker bila terpasang (hanya baca) |
+| Tailscale | Bisa dijangkau dari luar rumah atau tidak, perangkat yang tersambung, dan perintah Terminal bila bermasalah |
+| Proxy | Jalur keluar internet lewat proxy (lihat bab Proxy) |
+
+Docker ada di halamannya sendiri, dan cara melepas MacPanel ada di bagian bawah Pengaturan. Alamat lama ke dua tab itu diarahkan otomatis.
 
 Perubahan firewall dilakukan lewat helper yang dipasang sekali (lihat di atas). DNS sistem dan sharing tetap membutuhkan `sudo` dan tidak dilakukan panel; panel hanya menampilkan perintahnya.
 
@@ -722,12 +728,14 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
 lab uninstall --level 1 --apply              # jalankan
 ```
 
-- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, firewall dari `lab firewall` (port yang ditutup di sana, termasuk port RustDesk, terbuka lagi), kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Situs, database, dan aplikasi tidak berubah.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma, serta kunci firewall RustDesk versi lama bila masih terpasang. Paket dan data tetap ada.
+- Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan. Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
+- Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
+- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port, termasuk RustDesk, tetap berlaku.** Situs, database, aplikasi, worker, dan cron tetap berjalan.
+- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port RustDesk dan port lain yang diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
 - **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), aplikasi RustDesk, Hermes, Homebrew sendiri, dan toolchain (mise, go, node, composer).
-- Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta password Anda. Panel hanya menampilkan perintahnya (Sistem → Uninstall) dan tidak menjalankannya.
+- Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta kata sandi Anda. Panel hanya menampilkan perintahnya (bagian bawah Pengaturan) dan tidak menjalankannya.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 
 ## Menutup port dari jaringan rumah
@@ -833,7 +841,7 @@ lab firewall status
 lab firewall block <port> [--allow tailnet|none] [--dry-run]
 lab firewall unblock <port>
 lab firewall verify
-lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--apply]
+lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--lang id|en] [--apply]
 ```
 Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
@@ -951,7 +959,7 @@ lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd
 
 ## Ruang disk dan memori (`lab clean`, `lab mem`)
 
-Tersedia juga di panel: **Sistem → Ruang dan memori**.
+Tersedia juga di panel: **Sistem → Ruang disk** dan **Sistem → Memori**.
 
 - `lab clean scan`: mengukur katalog lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis (aplikasi baru ikut terdeteksi tanpa perubahan kode), lalu menyimpan hasilnya. Hanya membaca.
 - `lab clean last`: menampilkan hasil analisis terakhir.
@@ -992,12 +1000,12 @@ Aturan keamanan:
 - Bagian sistem macOS yang butuh Full Disk Access tidak ikut dihitung.
 - Menghapus dari panel butuh verifikasi kata sandi ulang dan tercatat di Aktivitas. Token API tidak boleh memicu penghapusan.
 
-Memori: macOS memakai RAM kosong sebagai cache file, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap. Saran penghematan hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx (socket situs dan snippet seperti Adminer dipetakan ke versinya). `sudo purge` hanya mengosongkan cache file dan membuat aplikasi sedikit lebih lambat setelahnya; panel hanya menampilkan perintahnya untuk disalin.
+Memori: macOS memakai RAM kosong sebagai cache file, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap. Saran penghematan hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx (socket situs dan snippet seperti Adminer dipetakan ke versinya).
 
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
-Panel dan SSH dari jauh terjangkau lewat tailnet, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
+Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
 
 - `lab tailscale status`: terpasang atau tidak, daemon sistem, dan status tailnet. Hanya membaca.
 - `lab tailscale devices`: perangkat di tailnet (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
@@ -1043,7 +1051,7 @@ Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah 
 Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien tersebut. Proyek memakai user sendiri dan tidak berubah.
 
 ## Disk penuh
-Menu Sistem, tab Disk menunjukkan folder terbesar, termasuk data Hermes dan VM Docker. Bersihkan backup lama dari halaman Backup, dan cache paket dengan `brew cleanup`. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
+Menu Sistem, tab Ruang disk menunjukkan folder terbesar, termasuk data Hermes dan VM Docker. Bersihkan backup lama dari halaman Backup, dan cache paket dengan `brew cleanup`. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
 
 ## Mac tidak terjangkau setelah restart
 Setelah restart pada disk terenkripsi, layanan penuh hanya naik setelah seseorang masuk di layar. Hindari restart saat jauh dari mesin, kecuali Anda yakin sambungan jaringan privat naik sebelum login.

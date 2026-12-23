@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ACTIONS, applicable, phase, type TsInfo } from "./model";
+import { ACTIONS, actionsFor, phase, shortName, sortDevices, type Phase, type TsDevice, type TsInfo } from "./model";
 
 const info = (o: Partial<TsInfo> & { state?: string }): TsInfo => ({ formula: true, daemon_plist: true, error: null, tailnet: o.state ? { state: o.state, self_online: true, peers: 1, peers_online: 1, health: [], ip: null, name: null, version: null } : null, ...o });
+const all = Object.values(ACTIONS);
 
 describe("tailscale", () => {
   it("fase dari status", () => {
@@ -11,20 +12,27 @@ describe("tailscale", () => {
     expect(phase(info({ state: "NeedsLogin" }))).toBe("login");
     expect(phase(info({}))).toBe("unknown");
   });
-  it("tindakan yang masuk akal per fase", () => {
-    const ok = (id: string, p: Parameters<typeof applicable>[1]) => applicable(ACTIONS.find((a) => a.id === id)!, p).ok;
-    expect(ok("install", "missing")).toBe(true);
-    expect(ok("install", "running")).toBe(false);
-    expect(ok("stop", "missing")).toBe(false);
-    expect(ok("stop", "running")).toBe(true);
-    expect(ok("start", "running")).toBe(false);
-    expect(ok("start", "stopped")).toBe(true);
-    expect(ok("down", "stopped")).toBe(false);
+  it("hanya tindakan yang berlaku untuk keadaan sekarang", () => {
+    const ids = (p: Phase) => Object.fromEntries(Object.entries(actionsFor(p)).map(([k, v]) => [k, v.map((a) => a.id)]));
+    expect(ids("running")).toEqual({ now: [], other: ["restart"], cut: ["down", "stop", "uninstall"] }); // sudah tersambung: tidak menawarkan login
+    expect(ids("missing")).toEqual({ now: ["install"], other: [], cut: [] });
+    expect(ids("stopped").now).toEqual(["login"]);
+    expect(ids("login").now).toEqual(["login"]);
+    expect(ids("unknown").now).toEqual(["start"]);
+    for (const p of ["missing", "running", "stopped", "login", "unknown"] as const) {
+      const a = actionsFor(p);
+      expect(a.cut.every((x) => x.danger) && [...a.now, ...a.other].every((x) => !x.danger), p).toBe(true);
+    }
   });
-  it("semua yang memutus akses bertanda danger, tidak ada perintah yang menjalankan tailscale up otomatis lewat lab", () => {
-    for (const id of ["down", "stop", "uninstall"]) expect(ACTIONS.find((a) => a.id === id)!.danger).toBe(true);
-    for (const id of ["install", "login", "start", "restart"]) expect(ACTIONS.find((a) => a.id === id)!.danger).toBe(false);
-    expect(ACTIONS.filter((a) => a.run.startsWith("lab ")).every((a) => !/\bup\b/.test(a.run))).toBe(true);
-    expect(ACTIONS.filter((a) => a.id !== "login").every((a) => a.run.includes("--apply") && !!a.plan && !a.plan.includes("--apply"))).toBe(true);
+  it("semua yang memutus akses bertanda danger; lab tidak pernah menjalankan tailscale up; rencana tanpa --apply", () => {
+    expect(all.filter((a) => a.danger).map((a) => a.id).sort()).toEqual(["down", "stop", "uninstall"]);
+    expect(all.filter((a) => a.run.startsWith("lab ")).every((a) => !/\bup\b/.test(a.run))).toBe(true);
+    expect(all.filter((a) => a.id !== "login").every((a) => a.run.includes("--apply") && !!a.plan && !a.plan.includes("--apply"))).toBe(true);
+  });
+  it("perangkat: online dulu, Mac ini paling atas", () => {
+    const dev = (name: string, online: boolean, self = false): TsDevice => ({ name, dns: "", os: "", ips: ["100.64.0.1"], online, self });
+    expect(sortDevices([dev("z", false), dev("b", true), dev("a", true), dev("mini", true, true)]).map((d) => d.name)).toEqual(["mini", "a", "b", "z"]);
+    expect(shortName("mac-mini.tail1.ts.net")).toBe("mac-mini");
+    expect(shortName(null)).toBe("");
   });
 });

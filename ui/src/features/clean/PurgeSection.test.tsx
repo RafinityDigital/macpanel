@@ -65,7 +65,7 @@ describe("PurgeSection", () => {
     const b = boxes();
     expect(b.map((x) => x.disabled)).toEqual([false, true, true, true, true, true]);
     for (const w of ["Can be removed|Bisa dihapus", "Served by nginx|Dilayani nginx", "In use by a process|Dipakai proses", "Processes unchecked|Proses belum diperiksa", "No lockfile|Tanpa lockfile", "Changed recently|Baru diubah"]) {
-      expect(document.querySelector(".card")!.textContent).toMatch(new RegExp(w));
+      expect(document.querySelector(".fold")!.textContent).toMatch(new RegExp(w));
     }
     for (const x of b.slice(1)) fireEvent.click(x);
     fireEvent.click(btn(ui("Select all removable", "Pilih semua yang bisa dihapus")));
@@ -83,7 +83,7 @@ describe("PurgeSection", () => {
   it("memilih, ringkasan, konfirmasi ketik kata, POST hanya berisi id layak, lalu muat ulang", async () => {
     reply = scanOf([row(0), row(1, "served"), row(2)]);
     const done = vi.fn();
-    render(<PurgeSection onDone={done} />);
+    const { rerender } = render(<PurgeSection onDone={done} />);
     await waitFor(() => expect(names().length).toBe(3));
     fireEvent.click(btn(ui("Select all removable", "Pilih semua yang bisa dihapus")));
     expect((document.querySelector(".sticky-bar .btn-danger") as HTMLButtonElement).disabled).toBe(false);
@@ -108,21 +108,15 @@ describe("PurgeSection", () => {
     await waitFor(() => expect(names().length).toBe(1));
     expect(document.querySelector(".sticky-bar")).toBeNull();
     // proyek yang sama muncul lagi (dipasang ulang): tidak boleh tercentang sendiri oleh seleksi lama
-    fireEvent.click(primary());
-    await waitFor(() => expect(posts.map((p) => p.u)).toContain("/api/clean/purge/scan"));
     reply = scanOf([row(0), row(1, "served"), row(2)]);
-    await waitFor(() => expect(primary().disabled).toBe(true));
-    jobDone!({ output: "" });
+    rerender(<PurgeSection tick={1} onDone={done} />);
     await waitFor(() => expect(names().length).toBe(3));
     expect(boxes().every((x) => !x.checked)).toBe(true);
   });
 
-  it("cari: POST scan, tombol sibuk, muat ulang dan seleksi lama dikosongkan setelah job", async () => {
-    reply = scanOf([row(0)]);
+  it("cari pertama kali: POST scan, tombol sibuk, lalu daftarnya tampil", async () => {
     render(<PurgeSection onDone={() => {}} />);
-    await waitFor(() => expect(names().length).toBe(1));
-    fireEvent.click(boxes()[0]);
-    expect(boxes()[0].checked).toBe(true);
+    await waitFor(() => expect(primary()).toBeTruthy());
     fireEvent.click(primary());
     await waitFor(() => expect(posts).toEqual([{ u: "/api/clean/purge/scan", b: {} }]));
     await waitFor(() => expect(jobDone).toBeTruthy());
@@ -131,7 +125,17 @@ describe("PurgeSection", () => {
     reply = scanOf([row(0), row(2)]);
     jobDone!({ output: "" });
     await waitFor(() => expect(names().length).toBe(2));
-    expect(primary().disabled).toBe(false);
+  });
+
+  it("Analisis ulang di halaman (tick): daftar dimuat lagi dan pilihan lama dikosongkan", async () => {
+    reply = scanOf([row(0)]);
+    const { rerender } = render(<PurgeSection tick={0} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(1));
+    fireEvent.click(boxes()[0]);
+    expect(boxes()[0].checked).toBe(true);
+    reply = scanOf([row(0), row(2)]);
+    rerender(<PurgeSection tick={1} onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(2));
     expect(boxes().every((x) => !x.checked)).toBe(true);
   });
 

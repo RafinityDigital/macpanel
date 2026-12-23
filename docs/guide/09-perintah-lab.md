@@ -13,12 +13,14 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
 lab uninstall --level 1 --apply              # jalankan
 ```
 
-- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, firewall dari `lab firewall` (port yang ditutup di sana, termasuk port RustDesk, terbuka lagi), kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Situs, database, dan aplikasi tidak berubah.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma, serta kunci firewall RustDesk versi lama bila masih terpasang. Paket dan data tetap ada.
+- Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan. Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
+- Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
+- **Tingkat 1**: LaunchAgent panel, proxy npm, backup harian, logrotate, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, tautan nginx.conf, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port, termasuk RustDesk, tetap berlaku.** Situs, database, aplikasi, worker, dan cron tetap berjalan.
+- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, dan Kuma. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port RustDesk dan port lain yang diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
 - **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), aplikasi RustDesk, Hermes, Homebrew sendiri, dan toolchain (mise, go, node, composer).
-- Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta password Anda. Panel hanya menampilkan perintahnya (Sistem → Uninstall) dan tidak menjalankannya.
+- Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta kata sandi Anda. Panel hanya menampilkan perintahnya (bagian bawah Pengaturan) dan tidak menjalankannya.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 
 ## Menutup port dari jaringan rumah
@@ -124,7 +126,7 @@ lab firewall status
 lab firewall block <port> [--allow tailnet|none] [--dry-run]
 lab firewall unblock <port>
 lab firewall verify
-lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--apply]
+lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--lang id|en] [--apply]
 ```
 Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
@@ -242,7 +244,7 @@ lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd
 
 ## Ruang disk dan memori (`lab clean`, `lab mem`)
 
-Tersedia juga di panel: **Sistem → Ruang dan memori**.
+Tersedia juga di panel: **Sistem → Ruang disk** dan **Sistem → Memori**.
 
 - `lab clean scan`: mengukur katalog lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis (aplikasi baru ikut terdeteksi tanpa perubahan kode), lalu menyimpan hasilnya. Hanya membaca.
 - `lab clean last`: menampilkan hasil analisis terakhir.
@@ -283,12 +285,12 @@ Aturan keamanan:
 - Bagian sistem macOS yang butuh Full Disk Access tidak ikut dihitung.
 - Menghapus dari panel butuh verifikasi kata sandi ulang dan tercatat di Aktivitas. Token API tidak boleh memicu penghapusan.
 
-Memori: macOS memakai RAM kosong sebagai cache file, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap. Saran penghematan hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx (socket situs dan snippet seperti Adminer dipetakan ke versinya). `sudo purge` hanya mengosongkan cache file dan membuat aplikasi sedikit lebih lambat setelahnya; panel hanya menampilkan perintahnya untuk disalin.
+Memori: macOS memakai RAM kosong sebagai cache file, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap. Saran penghematan hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx (socket situs dan snippet seperti Adminer dipetakan ke versinya).
 
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
-Panel dan SSH dari jauh terjangkau lewat tailnet, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
+Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperlakukan terpisah dari tingkat 1-3.
 
 - `lab tailscale status`: terpasang atau tidak, daemon sistem, dan status tailnet. Hanya membaca.
 - `lab tailscale devices`: perangkat di tailnet (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.

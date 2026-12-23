@@ -99,6 +99,8 @@ const en: Record<string, string> = {
   "state.staleBody": "What you see below is the last data that loaded.",
   "cmd.copy": "Copy",
   "cmd.copied": "Copied",
+  "cmd.plan": "1. View the plan (changes nothing)",
+  "cmd.run": "2. Run",
   "state.retry": "Try again",
   "state.nodata": "No data yet.",
   "confirm.type": "Type “{word}” to continue",

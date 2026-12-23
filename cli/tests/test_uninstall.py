@@ -1,15 +1,19 @@
 """lab uninstall: rencana, pengaman path, backup terverifikasi, urutan, dan eksekusi pada HOME palsu (tidak menyentuh mesin)."""
 
+import io
 import json
 import os
+import re
 import tarfile
 import types
+from pathlib import Path
 
 import pytest
 from labcli import uninstall as U
+from labcli.uninstall_en import translate
 
 
-def make_env(tmp_path, pf=True, extra_agents=()):
+def make_env(tmp_path, pf=True, extra_agents=(), **extra):
     home = tmp_path / "home"
     mp = home / "MacPanel"
     brew = tmp_path / "brew"
@@ -49,7 +53,7 @@ def make_env(tmp_path, pf=True, extra_agents=()):
         mp,
         501,
         brew,
-        agents=set(U.PANEL_AGENTS + U.APP_AGENTS + U.KEEP_AGENTS),
+        agents=set((*U.PANEL_AGENTS, *U.APP_AGENTS, *U.KEEP_AGENTS, *extra_agents)),
         formulas={"nginx", "mysql@8.4", "colima"},
         services={"nginx", "dnsmasq", "redis"},
         pf_block=pf,
@@ -58,16 +62,30 @@ def make_env(tmp_path, pf=True, extra_agents=()):
         nginx_link=True,
         cli_links=[brew / "bin/lab"],
         mkcert_caroot=tmp_path / "caroot",
+        **extra,
     )
 
 
 class Rec:
-    def __init__(self, fail_on=None):
-        self.calls, self.fail_on = [], fail_on
+    """Runner palsu: mencatat perintah, tidak menjalankan apa pun, dan tidak membaca jaringan atau firewall mesin ini."""
+
+    def __init__(self, fail_on=None, net=(), pending=False, tun=None):
+        self.tun = tun  # folder palsu mode semua aplikasi
+        self.calls, self.fail_on, self.net, self.pending, self.asked = [], fail_on, list(net), pending, []
 
     def run(self, argv, sudo=False):
         self.calls.append((sudo, argv))
         return 1 if self.fail_on and self.fail_on in " ".join(argv) else 0
+
+    def net_problems(self, stops_dns):
+        self.asked.append((stops_dns, len(self.calls)))
+        return self.net
+
+    def fw_pending(self):
+        return self.pending
+
+    def tun_present(self):
+        return self.tun is not None and self.tun.exists()
 
 
 def fresh_dump(env):
@@ -115,15 +133,280 @@ def test_order_backup_before_delete_and_mp_last(tmp_path):
     assert plan[-1]["path"].endswith("bin/lab"), "tautan CLI paling akhir"
 
 
-def test_firewall_steps_keep_rustdesk_protected(tmp_path):
+def paths_removed(plan):
+    return {s["path"] for s in plan if s["op"] == "rm"} | {s["argv"][-1] for s in plan if s["op"] == "sudo" and s["argv"][0] == "/bin/rm"}
+
+
+def show(env, level, plan):
+    out = io.StringIO()
+    U.print_plan(plan, level, out=out, env=env)
+    return out.getvalue()
+
+
+def test_level1_keeps_every_part_that_enforces_the_rustdesk_block(tmp_path):
+    env = make_env(tmp_path, fw_helper=True, fw_ports=[21118, 21119])
+    plan = U.build_plan(env, 1)
+    sudo = [s["argv"] for s in plan if s["op"] == "sudo"]
+    assert ["/bin/launchctl", "bootout", "system/com.macminiops.fw-helper"] in sudo
+    assert set(U.FW_HELPER_FILES) <= paths_removed(plan)
+    assert not set(U.PF_BLOCK_FILES) & paths_removed(plan)
+    assert not [a for a in sudo if "pfctl" in a[0] or "pf-block" in " ".join(a)], "tidak ada perintah yang menyentuh pf atau daemonnya"
+    assert "rustdesk-lock.sh" not in json.dumps(plan)
+    text = show(env, 1, plan)
+    assert "termasuk RustDesk (port diblokir: 21118, 21119): daemon com.macminiops.pf-block" in text.split("Tetap ada")[1]
+
+
+def test_level2_removes_the_block_and_names_the_ports_that_open(tmp_path):
+    env = make_env(tmp_path, fw_helper=True, fw_ports=[5000, 21118], pf_backups=["/etc/pf.macminiops.conf.bak.1"])
+    plan = U.build_plan(env, 2)
+    argvs = [s.get("argv") for s in plan]
+    assert argvs.index(["/bin/launchctl", "bootout", "system/com.macminiops.pf-block"]) < argvs.index(["/sbin/pfctl", "-f", "/etc/pf.conf"]) < argvs.index(["/bin/rm", "-f", U.PF_CONF])
+    assert {*U.PF_BLOCK_FILES, "/etc/pf.macminiops.conf.bak.1"} <= paths_removed(plan)
+    assert "terbuka lagi ke jaringan rumah: 5000, 21118" in show(env, 2, plan)
+    env.pf_block = env.pf_rustdesk = env.fw_helper = False
+    assert not [a for a in U.build_plan(env, 2) if "pf" in json.dumps(a.get("argv", []))]
+
+
+def test_every_agent_is_covered_and_unknown_ones_too(tmp_path):
+    extra = ("com.macminiops.proxy.tor", "com.macminiops.proxy.vps", "com.macminiops.baru")
+    env = make_env(tmp_path, extra_agents=extra)
+    la = env.home / "Library/LaunchAgents"
+
+    def left(level):
+        gone = paths_removed(U.build_plan(env, level, str(tmp_path / "o")))
+        return {a for a in env.agents if str(la / f"{a}.plist") not in gone}
+
+    assert left(1) == {*U.APP_AGENTS, *U.KEEP_AGENTS, "com.macminiops.baru"}
+    assert left(2) == left(3) == set(U.KEEP_AGENTS)
+
+
+def test_proxy_and_dns_are_restored_and_checked_before_any_agent_goes(tmp_path):
+    env = make_env(tmp_path, net=True, extra_agents=("com.macminiops.proxy.tor",))
+    for level in (1, 2, 3):
+        plan = U.build_plan(env, level, str(tmp_path / "o"))
+        tail = [s.get("argv", [""])[1:] for s in plan]
+        check = next(i for i, s in enumerate(plan) if s["op"] == "check_net")
+        first = next(i for i, s in enumerate(plan) if "bootout" in s.get("argv", []) or s["op"] == "rm")
+        assert tail.index(["warp", "sysproxy", "off"]) < tail.index(["doh", "off"]) < check < first
+        assert not plan[tail.index(["doh", "off"])]["tolerate"] and plan[check]["stops_dns"] is (level >= 2)
+
+
+@pytest.mark.parametrize("rec", [Rec(net=["proxy sistem Wi-Fi masih menunjuk ke MacPanel"]), Rec(fail_on="sysproxy off"), Rec(fail_on="doh off"), Rec(pending=True)])
+def test_unsafe_network_or_pending_firewall_change_stops_before_any_removal(tmp_path, rec):
+    env = make_env(tmp_path, net=True, fw_helper=True)
+    before = sorted(p.name for p in (env.home / "Library/LaunchAgents").iterdir())
+    out = io.StringIO()
+    assert U.execute(env, U.build_plan(env, 1), rec, out) == 1
+    assert "GAGAL" in out.getvalue() and not [a for _, a in rec.calls if "bootout" in a or a[0] == "/bin/rm"]
+    assert sorted(p.name for p in (env.home / "Library/LaunchAgents").iterdir()) == before
+
+
+def test_tun_is_the_first_step_and_blocks_everything_until_it_is_gone(tmp_path):
+    fake = tmp_path / "MacPanelTun"
+    fake.mkdir()
+    env = make_env(tmp_path, net=True, fw_helper=True, daemons=[U.TUN_DAEMON])
+    detect = lambda: U.detect_extra(env.home, env.mp, env.brew, set(), tmp_path / "etc", tmp_path / "daemons", tmp_path / "lx", tun=fake)["tun"]  # noqa: E731
+    assert detect() is True
+    env.tun = True
+    before = sorted(p.name for p in (env.home / "Library/LaunchAgents").iterdir())
+    for level in (1, 2, 3):
+        plan = U.build_plan(env, level, str(tmp_path / "o"))
+        assert plan[0]["op"] == "check_tun"
+        text = show(env, level, plan)
+        assert "1. [Anda jalankan]" in text and "sudo /bin/bash /Library/MacPanelTun/remove.sh" in text
+        assert "lepas dengan caranya sendiri" not in text, "satu petunjuk, bukan dua"
+        rec, out = Rec(tun=fake), io.StringIO()
+        assert U.execute(env, plan, rec, out) == 1
+        assert rec.calls == [] and "remove.sh" in out.getvalue()
+    assert sorted(p.name for p in (env.home / "Library/LaunchAgents").iterdir()) == before
+    assert not [s for s in U.build_plan(env, 4) if s["op"] == "check_tun"]
+    fake.rmdir()
+    assert detect() is False
+    assert U.execute(env, U.build_plan(env, 1), Rec(tun=fake), io.StringIO()) == 0
+    env.tun = False
+    assert "MacPanelTun" not in json.dumps(U.build_plan(env, 3, str(tmp_path / "o")))
+
+
+def test_tun_installed_after_the_plan_still_stops_before_mihomo(tmp_path):
     env = make_env(tmp_path)
-    argvs = [s["argv"] for s in U.build_plan(env, 1) if s["op"] == "sudo"]
-    assert ["/sbin/pfctl", "-f", "/etc/pf.macminiops.conf"] in argvs, "RustDesk masih terpasang: jangan kembali ke pf.conf bawaan"
-    assert ["/sbin/pfctl", "-f", "/etc/pf.conf"] not in argvs
-    env.pf_rustdesk = False
-    assert ["/sbin/pfctl", "-f", "/etc/pf.conf"] in [s["argv"] for s in U.build_plan(env, 1) if s["op"] == "sudo"]
-    env.pf_block = False
-    assert not [s for s in U.build_plan(env, 1) if s["op"] == "sudo"]
+    rec = Rec(tun=tmp_path)
+    assert U.execute(env, U.build_plan(env, 1), rec, io.StringIO()) == 1
+    assert not [a for _, a in rec.calls if "bootout" in a]
+    assert (env.home / "Library/LaunchAgents/com.macminiops.mihomo.plist").exists()
+
+
+def test_cmd_apply_with_tun_stops_before_asking_anything(tmp_path, monkeypatch, capsys):
+    env = make_env(tmp_path, tun=True)
+    monkeypatch.setattr(U, "detect", lambda: env)
+    monkeypatch.setattr(U, "execute", lambda *a, **k: pytest.fail("tidak boleh dijalankan"))
+    monkeypatch.setattr(U.subprocess, "run", lambda *a, **k: pytest.fail("sudo tidak boleh diminta"))
+    assert U.uninstall_cmd(args(level=1, apply=True, yes=True)) == 1
+    assert "sudo /bin/bash /Library/MacPanelTun/remove.sh" in capsys.readouterr().err
+    assert U.uninstall_cmd(args(level=1)) == 0
+
+
+ID_WORDS = re.compile(
+    r"\b(dan|yang|tidak|hapus|hentikan|lepas|dari|ke|di|ada|tetap|berkas|pengaturan|layanan|sudah|belum|jalankan|kembalikan|lalu|bila|dengan|tanpa|tautan|situs|paket|tingkat|langkah|aturan)\b", re.I
+)
+
+
+def test_english_plan_has_no_indonesian_left(tmp_path, monkeypatch):
+    monkeypatch.setattr(U, "LANG", "en")
+    env = make_env(
+        tmp_path,
+        net=True,
+        tun=True,
+        fw_helper=True,
+        fw_ports=[21118],
+        doh_snippet=True,
+        webrtc=True,
+        tunnels=["toko"],
+        workers=["com.lab.x"],
+        resolvers=["lab"],
+        daemons=["com.macminiops.other"],
+        leftovers=["a.bak"],
+        colima_data=True,
+    )
+    for level in (1, 2, 3, 4):
+        plan = U.build_plan(env, level, str(tmp_path / "o"))
+        for s in plan:
+            assert translate(s["desc"]) and translate(s["phase"]), s["desc"]
+        for k in U.kept(env, level, plan):
+            assert translate(k), k
+        text = show(env, level, plan).replace("lab warp app off", "")
+        assert not ID_WORDS.search(text), ID_WORDS.search(text)
+    assert all(translate(u) for u in U.UNTOUCHED)
+
+
+def test_every_uninstall_error_and_prompt_has_english():
+    src = Path(U.__file__).read_text()
+    found = re.findall(r'(?:UninstallError|out\.append|\bT)\(\s*f?"((?:[^"\\]|\\.)*)"', src)
+    assert len(found) > 40
+    found = [re.sub(r"\{[^{}]*\}", "7", m) for m in found if re.search("[a-z]", m)]
+    missing = [m for m in found if not (translate(m) or translate(m + "7"))]
+    # satu-satunya yang tersusun dari potongan kalimat; versi lengkapnya diperiksa tes rencana di atas
+    assert [m for m in missing if not m.startswith("blokir port dari jaringan rumah7")] == []
+
+
+def test_english_failure_translates_the_reason_too(tmp_path, monkeypatch):
+    monkeypatch.setattr(U, "LANG", "en")
+    env, out = make_env(tmp_path, net=True), io.StringIO()
+    assert U.execute(env, U.build_plan(env, 1), Rec(net=["proxy sistem Wi-Fi masih menunjuk ke MacPanel", "DNS Wi-Fi belum dikembalikan ke pengaturan semula"]), out) == 1
+    last = out.getvalue().strip().splitlines()[-1]
+    assert last.startswith("FAILED at step") and "Wi-Fi system proxy still points to MacPanel; the Wi-Fi DNS has not been restored" in last
+    assert not ID_WORDS.search(out.getvalue())
+
+
+def test_net_problems_reads_only(monkeypatch, tmp_path):
+    from labcli import securedns
+
+    state = tmp_path / "state.json"
+    monkeypatch.setattr(securedns, "STATE", state)
+    seen = []
+
+    def run(server="", dns="There aren't any DNS Servers set", on="No", services="catatan\nWi-Fi"):
+        def f(argv, timeout=0):
+            seen.append(argv[1])
+            text = {"-listallnetworkservices": services, "-getsocksfirewallproxy": f"Enabled: {on}\nServer: {server}\nPort: 40300\n", "-getdnsservers": dns}[argv[1]]
+            return types.SimpleNamespace(returncode=0, stdout=text, stderr="")
+
+        return f
+
+    assert U.net_problems(True, run()) == []
+    assert "proxy sistem Wi-Fi" in U.net_problems(False, run("127.0.0.1", on="Yes"))[0]
+    assert U.net_problems(False, run(dns="127.0.0.1")) == [], "tingkat 1: dnsmasq tetap berjalan"
+    assert "dnsmasq akan dihentikan" in U.net_problems(True, run(dns="127.0.0.1"))[0]
+    state.write_text(json.dumps({"enabled": False, "services": {"Wi-Fi": []}}))
+    assert "belum dikembalikan" in U.net_problems(False, run())[0]
+    assert U.net_problems(False, run(services="")), "tidak terbaca bukan berarti aman"
+    assert all(a.startswith(("-get", "-list")) for a in seen)
+
+
+def add_worker(env, name="com.lab.job.laporan", text="definisi"):
+    f = env.home / "Library/LaunchAgents" / f"{name}.plist"
+    f.write_text(text)
+    env.workers = [name]
+    return f
+
+
+def test_workers_keep_running_at_level1_and_are_saved_at_level2(tmp_path):
+    env = make_env(tmp_path)
+    src = add_worker(env)
+    assert "com.lab.job" not in json.dumps(U.build_plan(env, 1))
+    assert "worker dan cron tetap berjalan: com.lab.job.laporan" in show(env, 1, U.build_plan(env, 1))
+    saved = U.saved_dir(env) / src.name
+    for text, want in (("definisi", saved), ("definisi", saved), ("versi baru", saved.with_name("com.lab.job.laporan.2.plist"))):
+        src.write_text(text)
+        assert U.execute(env, U.build_plan(env, 2), Rec(), io.StringIO()) == 0
+        assert not src.exists() and want.read_text() == text
+    assert saved.read_text() == "definisi", "versi lama tidak ditimpa"
+    assert oct(saved.stat().st_mode & 0o777) == "0o600"
+
+
+def test_save_agent_refuses_other_files(tmp_path):
+    env = make_env(tmp_path)
+    la = env.home / "Library/LaunchAgents"
+    for src, dest in ((la / "com.macminiops.panel.plist", U.saved_dir(env) / "x.plist"), (add_worker(env), tmp_path / "x.plist"), (env.home / "pribadi.txt", U.saved_dir(env) / "p")):
+        with pytest.raises(U.UninstallError):
+            U.save_agent(env, src, dest)
+        assert src.exists()
+
+
+def test_level3_backs_up_while_databases_run_and_includes_workers(tmp_path):
+    env = make_env(tmp_path)
+    env.services |= {"postgresql@17"}
+    add_worker(env)
+    plan = U.build_plan(env, 3, str(tmp_path / "out"))
+    text = [s["desc"] for s in plan]
+    at = next(i for i, s in enumerate(plan) if s["op"] == "backup")
+    for d in ("hentikan LaunchAgent com.macminiops.mariadb", "hentikan dan lepas layanan brew postgresql@17", "hentikan Docker/Colima (VM)"):
+        assert text.index(d) > at, d
+    assert text.index("hentikan dan lepas layanan brew nginx") < at
+    assert U.execute(env, plan, Rec(), io.StringIO(), lab_backup=fresh_dump(env)) == 0
+    bk = next((tmp_path / "out").glob("macpanel-final-*"))
+    with tarfile.open(bk / "server.tar.gz") as t:
+        assert "server/saved-agents/com.lab.job.laporan.plist" in t.getnames()
+
+
+def test_detect_extra_reads_the_machine_layout(tmp_path, monkeypatch):
+    env = make_env(tmp_path)
+    etc, daemons, lx = tmp_path / "etc", tmp_path / "daemons", tmp_path / "libexec"
+    for d in (etc / "resolver", daemons, lx, env.home / ".config/macminiops/public", env.home / ".config/macminiops/doh"):
+        d.mkdir(parents=True)
+    from labcli import core
+
+    monkeypatch.setattr(core, "active_tlds", lambda: ["lab", "lama", "test"])
+    (etc / "resolver/lab").write_text("# macminiops dns-local: *.lab\nnameserver 127.0.0.1\nport 5354\n")
+    (etc / "resolver/lama").write_text("nameserver 127.0.0.1\n")
+    (etc / "resolver/test").write_text("nameserver 10.0.0.1\n")
+    (etc / "resolver/ts.net").write_text("# macminiops dns-local\nnameserver 100.100.100.100\n")
+    (etc / "macminiops-pf.ports").write_text("# catatan\n21119 tailnet\n21118 tailnet\nrusak\n")
+    (etc / "pf.macminiops.conf.bak.1").write_text("")
+    for n in ("fw-helper", "pf-block", "tun"):
+        (daemons / f"com.macminiops.{n}.plist").write_text("")
+    (env.home / ".config/macminiops/public/toko.json").write_text("{}")
+    add_worker(env)
+    d = U.detect_extra(env.home, env.mp, env.brew, {"com.macminiops.panel"}, etc, daemons, lx)
+    assert d["fw_helper"] and d["fw_ports"] == [21118, 21119] and d["tunnels"] == ["toko"] and d["workers"] == ["com.lab.job.laporan"]
+    assert d["resolvers"] == ["lab", "lama"], "ts.net milik Tailscale, dan berkas yang bukan buatan kita, tidak ikut"
+    assert d["pf_backups"] == [str(etc / "pf.macminiops.conf.bak.1")] and d["net"] is False
+    assert U.detect_extra(env.home, env.mp, env.brew, {"com.macminiops.proxy.tor"}, etc, daemons, lx)["net"] is True
+    (env.home / ".config/macminiops/doh/state.json").write_text('{"enabled": true}')
+    assert U.detect_extra(env.home, env.mp, env.brew, set(), etc, daemons, lx)["net"] is True
+    env.daemons = d["daemons"]
+    text = show(env, 3, U.build_plan(env, 3, str(tmp_path / "o")))
+    assert "TIDAK dilepas perintah ini, lepas dengan caranya sendiri: com.macminiops.tun" in text
+
+
+def test_plan_lists_exact_paths_and_what_stays(tmp_path):
+    env = make_env(tmp_path, resolvers=["lab"], colima_data=True)
+    t1, t3 = show(env, 1, U.build_plan(env, 1)), show(env, 3, U.build_plan(env, 3, str(tmp_path / "o")))
+    stay1, stay3 = t1.split("Tetap ada")[1], t3.split("Tetap ada")[1]
+    assert str(env.home / "Library/LaunchAgents/com.macminiops.mihomo.plist") in t1.split("Tetap ada")[0]
+    for w in ("com.macminiops.mariadb", "com.macminiops.dns-local", str(env.mp), "/etc/resolver/lab", "nginx, dnsmasq"[:5], "mysql@8.4"):
+        assert w in stay1, w
+    assert "hapus /etc/resolver/lab" in t3 and str(env.mp) + ":" not in stay3
+    assert "paket Homebrew: colima" in stay3 and ".colima" in stay3 and "mysql@8.4" not in stay3
 
 
 def test_all_sudo_and_exec_steps_are_fixed_absolute_argv(tmp_path):
@@ -231,10 +514,11 @@ def test_verify_detects_tamper_and_truncation(tmp_path):
 
 def test_failed_required_step_stops(tmp_path):
     env = make_env(tmp_path)
-    plan = U.build_plan(env, 1)
-    plan[2]["tolerate"] = False
-    rc = U.execute(env, plan, Rec(fail_on="pf.macminiops"), open(tmp_path / "l", "w"))
-    assert rc == 1
+    plan = U.build_plan(env, 2)
+    next(s for s in plan if s["desc"] == "hentikan daemon blokir port")["tolerate"] = False
+    rec = Rec(fail_on="pf-block")
+    assert U.execute(env, plan, rec, open(tmp_path / "l", "w")) == 1
+    assert not [a for _, a in rec.calls if a[0] == "/sbin/pfctl"]
 
 
 def args(**kw):

@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PackageX, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { parsePurge, purgeBytes, purgeable, scanAge, type PurgeState } from "./model";
 
@@ -14,9 +15,9 @@ export const PURGE_PAGE = 8;
 const TONE: Record<PurgeState, Tone> = { ok: "ok", served: "info", running: "info", procs: "warn", nolock: "mute", recent: "mute" };
 
 /** node_modules/vendor proyek tidak aktif. Klien hanya mengirim id; CLI memindai ulang dan menolak apa pun yang tidak layak. */
-export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
+export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string) => void }) {
   const t = useT();
-  const q = useLoad(() => get<{ purge: unknown }>("/api/clean/purge"));
+  const q = useLoad(() => get<{ purge: unknown }>("/api/clean/purge"), [tick]);
   const raw = q.data?.purge;
   const data = parsePurge(raw);
   const bad = !!q.error || (q.data !== null && raw !== null && !data);
@@ -38,6 +39,10 @@ export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
       return n;
     });
 
+  useEffect(() => {
+    setPicked(new Set());
+  }, [tick]);
+
   const scan = () => {
     setBusy(true);
     setErr("");
@@ -56,24 +61,13 @@ export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
   };
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <PackageX aria-hidden="true" size={18} /> {t("system.cl.pg.title")}
-        </span>
-      }
-      action={
-        <button className="btn btn-primary" onClick={scan} disabled={busy}>
-          {busy ? t("system.cl.working") : data ? t("system.cl.pg.rescan") : t("system.cl.pg.find")}
-        </button>
-      }
-    >
+    <Fold title={t("system.cl.pg.title")} meta={okIds.length > 0 ? t("system.cl.foldMeta", { n: okIds.length, size: fmtBytes(purgeBytes(rows, okIds)) }) : undefined}>
       <p className="small muted">{t("system.cl.pg.hint")}</p>
       <State loading={q.loading && !q.data} error="" skeleton="rows">
         {bad ? (
           <Alert tone="warn">{t("system.cl.pg.bad")}</Alert>
         ) : !data ? (
-          <EmptyState kind="start" compact icon={PackageX} title={t("system.cl.pg.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.pg.find"), onClick: scan, disabled: busy }} />
+          <EmptyState kind="start" compact icon={PackageX} title={t("system.cl.pg.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.pg.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.complete && <Alert tone="warn">{t("system.cl.pg.stopped")}</Alert>}
@@ -155,6 +149,6 @@ export function PurgeSection({ onDone }: { onDone: (output: string) => void }) {
           }}
         />
       )}
-    </Card>
+    </Fold>
   );
 }

@@ -1,75 +1,68 @@
-import { useState } from "react";
-import { EthernetPort, ShieldCheck } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ShieldCheck } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
-import { Card, Chip, State, useLoad } from "../../ui";
-import FirewallSection from "../firewall/FirewallSection";
-import { protectedReason, type FwStatus } from "../firewall/model";
-import { sshState } from "./ssh";
+import { Alert, Card, Chip, State, useLoad, usePoll } from "../../ui";
+import ExposureCard from "../exposure/ExposureCard";
+import BlockedPortsCard, { PendingChange } from "../firewall/BlockedPortsCard";
+import type { FwStatus } from "../firewall/model";
+import { keyOnly, sshState, type SecInfo } from "./ssh";
 
-// Ikon: ShieldCheck = pengaman bawaan macOS dan SSH, EthernetPort = port yang mendengarkan.
+// Ikon: ShieldCheck = siapa yang boleh masuk lewat SSH.
 
-interface Port {
-  addr: string;
-  port: number;
-  proc: string;
-  exposed: boolean;
+/**
+ * Tab Firewall & port: apa yang terbuka, apa yang diblokir, lalu siapa yang bisa login lewat SSH.
+ * Tiap kartu memuat datanya sendiri: satu permintaan yang gagal tidak boleh menyembunyikan tombol Pertahankan.
+ * Status firewall dipakai dua kartu pertama, jadi dibaca sekali di sini.
+ */
+export default function SecurityTab() {
+  const [pollMs, setPollMs] = useState(30000);
+  const fw = usePoll(() => get<FwStatus>("/api/firewall"), pollMs);
+  const sec = useLoad(() => get<SecInfo>("/api/sys/security"));
+  const waiting = !!fw.data?.helper.pending;
+  useEffect(() => {
+    setPollMs(waiting ? 4000 : 30000);
+  }, [waiting]);
+  return (
+    <div className="stack-l">
+      <PendingChange until={fw.data?.helper.pending?.until ?? null} reload={fw.reload} />
+      <ExposureCard fw={fw.data} fwReload={fw.reload} sshKeyOnly={keyOnly(sec.data)} />
+      <BlockedPortsCard q={fw} />
+      <SshCard q={sec} />
+    </div>
+  );
 }
 
-export default function SecurityTab() {
+function SshCard({ q }: { q: { data: SecInfo | null; error: string; loading: boolean; reload: () => Promise<void> } }) {
   const t = useT();
-  const q = useLoad(() => get<{ firewall: string; stealth: string; ssh: { password_auth: string; root_login: string; kbd_interactive: string }; ports: Port[] }>("/api/sys/security"));
   const d = q.data;
-  const [prefill, setPrefill] = useState<number | null>(null);
-  const fwq = useLoad(() => get<FwStatus>("/api/firewall"));
-  const fwst = fwq.data;
-  const ruled = new Set((fwst?.ports ?? []).map((r) => r.port));
-  const canBlock = (port: number) => !!fwst && fwst.helper.reachable && !ruled.has(port) && protectedReason(port, "tailnet", fwst) === "";
-  const fwOn = !!d && /enabled/i.test(d.firewall);
-  const sshOk = !!d && d.ssh.password_auth === "no" && !["yes"].includes(d.ssh.root_login);
+  const rows = d
+    ? ([
+        ["system.sec.pw", sshState("password", d.ssh.password_auth)],
+        ["system.sec.root", sshState("root", d.ssh.root_login)],
+        ["system.sec.kbd", sshState("kbd", d.ssh.kbd_interactive)],
+      ] as const)
+    : [];
   return (
-    <State loading={q.loading && !q.data} error={q.error} stale={!!d} onRetry={q.reload}>
-      {d && (
-        <div className="stack-l">
-          <Card title={t("system.sec.hardening")} icon={ShieldCheck}>
+    <Card title={t("system.sec.hardening")} icon={ShieldCheck}>
+      <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload}>
+        {d && (
+          <div className="stack">
+            <p className="small muted">{t("system.sec.intro")}</p>
             <ul className="list">
-              <li className="list-row"><span>{t("system.sec.fw")}</span><Chip tone={fwOn ? "ok" : "warn"}>{fwOn ? t("system.sec.on") : t("system.sec.off")}</Chip></li>
-              {(["password", "root", "kbd"] as const).map((k) => {
-                const s = sshState(k, k === "password" ? d.ssh.password_auth : k === "root" ? d.ssh.root_login : d.ssh.kbd_interactive);
-                return <li key={k} className="list-row"><span>{t(`system.sec.${k === "password" ? "pw" : k}`)}</span><Chip tone={s.tone}>{s.text}</Chip></li>;
-              })}
+              {rows.map(([label, s]) => (
+                <li key={label} className="list-row"><span>{t(label)}</span><Chip tone={s.tone}>{s.text}</Chip></li>
+              ))}
+              <li className="list-row">
+                <span>{t("system.sec.fw")}</span>
+                <Chip tone={d.firewall ? "ok" : "warn"}>{t(d.firewall === null ? "system.sec.fwUnknown" : d.firewall ? "system.sec.on" : "system.sec.off")}</Chip>
+              </li>
             </ul>
-            <p className="small muted">{t("system.sec.note1")} <span className="mono">sudo</span>{t("system.sec.note2")} {sshOk ? "" : t("system.sec.check")}</p>
-          </Card>
-          <FirewallSection prefill={prefill} onPrefillUsed={() => setPrefill(null)} onChanged={() => void fwq.reload()} />
-          <Card title={t("system.sec.ports")} icon={EthernetPort}>
-            <p className="small muted">{t("system.sec.portsHint")}</p>
-            <div className="tbl-wrap">
-              <table className="tbl tbl-stack">
-                <caption className="sr">{t("system.sec.caption")}</caption>
-                <thead><tr><th scope="col">{t("apps.col.port")}</th><th scope="col">{t("system.address")}</th><th scope="col">{t("system.tab.proc")}</th><th scope="col">{t("apps.col.status")}</th><th scope="col"><span className="sr">{t("system.action")}</span></th></tr></thead>
-                <tbody>
-                  {d.ports.map((p, i) => (
-                    <tr key={i}>
-                      <td data-label={t("apps.col.port")} className="mono">{p.port}</td>
-                      <td data-label={t("system.address")} className="mono">{p.addr}</td>
-                      <td data-label={t("system.tab.proc")}>{p.proc}</td>
-                      <td data-label={t("apps.col.status")}><Chip tone={p.exposed ? "warn" : "ok"}>{p.exposed ? t("system.sec.open") : t("system.sec.local")}</Chip></td>
-                      <td className="cell-end">
-                        {p.exposed && canBlock(p.port) && (
-                          <button type="button" className="btn" aria-label={t("fw.rowBlockAria", { port: p.port })} onClick={() => setPrefill(p.port)}>
-                            {t("fw.rowBlock")}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
-      )}
-    </State>
+            {d.ssh.unreadable.length > 0 && <Alert tone="warn">{t("system.sec.unreadable", { list: d.ssh.unreadable.join(", ") })}</Alert>}
+            <p className="small muted">{t("system.sec.how")}</p>
+          </div>
+        )}
+      </State>
+    </Card>
   );
 }

@@ -35,13 +35,13 @@ export const PAGES: Item[] = [
   page("p-sistem", "#/sistem", () => t("nav.system"), () => t("dev.search.h.sistem"), "keamanan firewall ssh system security"),
   page("p-sistem-keamanan", "#/sistem/keamanan", () => t("dev.search.l.sistem-keamanan"), () => t("nav.system"), "firewall ssh port paparan lan security exposure"),
   page("p-sistem-proses", "#/sistem/proses", () => t("dev.search.l.sistem-proses"), () => t("nav.system"), "kill htop pid cpu processes"),
-  page("p-sistem-disk", "#/sistem/disk", () => t("dev.search.l.sistem-disk"), () => t("dev.search.h.sistem-disk"), "disk ssd bersihkan clean cache sampah ram memori optimasi lega space storage memory free up junk"),
+  page("p-sistem-disk", "#/sistem/disk", () => t("dev.search.l.sistem-disk"), () => t("dev.search.h.sistem-disk"), "disk ssd bersihkan clean cache sampah optimasi lega space storage free up junk ruang"),
+  page("p-sistem-memori", "#/sistem/memori", () => t("dev.search.l.sistem-memori"), () => t("dev.search.h.sistem-memori"), "ram memori memory swap lambat slow penuh full"),
   page("p-sistem-terpasang", "#/sistem/terpasang", () => t("dev.search.l.sistem-terpasang"), () => t("nav.system"), "paket homebrew brew formula cask pustaka terpasang hapus packages installed libraries remove"),
   page("p-sistem-dns", "#/sistem/dns", () => "DNS", () => t("dev.search.h.sistem-dns"), "dnsmasq resolver wildcard lab"),
   page("p-sistem-tailscale", "#/sistem/tailscale", () => "Tailscale", () => t("dev.search.h.sistem-tailscale"), "vpn tailnet install stop start uninstall login ip"),
   page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi trojan vless langganan tor warp mode ketat strict webrtc cloudflare doh dns terenkripsi exit connection encrypted hide"),
-  page("p-sistem-docker", "#/sistem/docker", () => t("dev.search.l.sistem-docker"), () => t("nav.system"), "colima engine"),
-  page("p-sistem-uninstall", "#/sistem/uninstall", () => t("dev.search.l.sistem-uninstall"), () => t("dev.search.h.sistem-uninstall"), "hapus lepas copot remove"),
+  page("p-pengaturan-uninstall", "#/pengaturan/uninstall", () => t("dev.search.l.uninstall"), () => t("dev.search.h.uninstall"), "hapus lepas copot remove uninstall panel"),
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login job activity"),
@@ -91,7 +91,7 @@ export interface Hit {
 export function rank(items: Item[], query: string, role = "admin", perGroup = 6): Hit[] {
   const q = query.trim();
   const visible = items.filter((i) => !i.admin || role === "admin");
-  const pool = q ? visible : visible.filter((i) => i.group === "Halaman" && !i.id.includes("-", 2) && !/^p-(tugas|sistem)-/.test(i.id));
+  const pool = q ? visible : visible.filter((i) => i.group === "Halaman" && !i.id.includes("-", 2) && !/^p-(tugas|sistem|pengaturan)-/.test(i.id));
   const hits = pool.map((item) => ({ item, score: score(item, q) })).filter((h) => h.score > 0);
   const out: Hit[] = [];
   for (const g of GROUP_ORDER) {

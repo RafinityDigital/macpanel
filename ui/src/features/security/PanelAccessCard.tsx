@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Lock } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
@@ -10,33 +10,23 @@ export default function PanelAccessCard() {
   const t = useT();
   const q = useLoad(() => get<PanelAccess>("/api/security/panel-access"));
   const pa = q.data;
-  const [picked, setPicked] = useState<Set<string>>(new Set());
-  const [others, setOthers] = useState<string[]>([]);
+  // Hanya yang diubah pengguna yang disimpan; sisanya dibaca dari data server. Dulu pilihan disalin lewat useEffect tiap data tiba, sehingga
+  // centang yang dibuat sebelum efek berjalan, atau sebelum "Muat ulang", hilang diam-diam.
+  const [edits, setEdits] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState(false);
   const [msg, setMsg] = useState("");
-  useEffect(() => {
-    if (!pa) return;
-    setPicked(initialPick(pa.devices));
-    setOthers(pa.others.map((o) => o.ip));
-  }, [pa]);
+  const base = pa ? initialPick(pa.devices) : new Set<string>();
+  const picked = new Set((pa?.devices ?? []).map((d) => d.name).filter((n) => edits[`d:${n}`] ?? base.has(n)));
+  const others = (pa?.others ?? []).map((o) => o.ip).filter((ip) => edits[`o:${ip}`] ?? true);
 
   const mode = pa?.mode;
   const editable = !!pa && mode !== "unknown" && !pa.tailnet_error;
   const block = pa ? applyBlock(pa, picked, others) : "";
   const dirty = !!pa && (mode === "tailnet" || changed(pa, picked, others));
-  const toggle = (name: string) =>
-    setPicked((cur) => {
-      const n = new Set(cur);
-      if (n.has(name)) n.delete(name);
-      else n.add(name);
-      return n;
-    });
-  const toggleOther = (ip: string) => setOthers((cur) => (cur.includes(ip) ? cur.filter((x) => x !== ip) : [...cur, ip]));
-  const reset = () => {
-    if (!pa) return;
-    setPicked(initialPick(pa.devices));
-    setOthers(pa.others.map((o) => o.ip));
-  };
+  const set = (key: string, was: boolean) => setEdits((cur) => ({ ...cur, [key]: !(cur[key] ?? was) }));
+  const toggle = (name: string) => set(`d:${name}`, base.has(name));
+  const toggleOther = (ip: string) => set(`o:${ip}`, true);
+  const reset = () => setEdits({});
   const status = mode === "devices" ? <Chip tone="ok">{t("sec.pa.on")}</Chip> : mode === "tailnet" ? <Chip tone="mute">{t("sec.pa.off")}</Chip> : mode ? <Chip tone="warn">{t("sec.pa.unknown")}</Chip> : undefined;
 
   return (
@@ -98,7 +88,7 @@ export default function PanelAccessCard() {
           onClose={() => setConfirm(false)}
           onDone={() => {
             setMsg(mode === "tailnet" ? t("sec.pa.enabled") : t("sec.pa.saved"));
-            void q.reload();
+            void q.reload().then(reset); // setelah data baru tiba, supaya centangnya tidak berkedip ke keadaan lama
           }}
         />
       )}

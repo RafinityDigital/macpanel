@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { refreshAll } from "../../refresh";
 
 const posts: { path: string; body: unknown }[] = [];
 let data: Record<string, unknown> = {};
@@ -87,13 +88,24 @@ describe("kartu Perangkat yang boleh membuka panel", () => {
     fireEvent.click(dialog.querySelector<HTMLButtonElement>(".btn-primary")!);
     await waitFor(() => expect(posts).toEqual([{ path: "/api/security/panel-access", body: { ips: ["100.64.0.20", "100.64.0.30"], sha: "abc", enable: false } }]));
   });
+  it("centang yang belum disimpan tidak hilang saat data dimuat ulang", async () => {
+    data = { "/api/security/panel-access": access() };
+    render(<PanelAccessCard />);
+    await waitFor(() => expect(document.querySelectorAll("li.sec-pick").length).toBe(3));
+    fireEvent.click(box("phone"));
+    data = { "/api/security/panel-access": access({ sha: "baru" }) };
+    await act(async () => { await refreshAll(); });
+    expect(box("phone").checked).toBe(true);
+    expect(saveBtn().disabled).toBe(false);
+    fireEvent.click(document.querySelector<HTMLButtonElement>(".sec-foot .row-end .btn:not(.btn-primary)")!); // Batalkan perubahan
+    expect(box("phone").checked).toBe(false);
+  });
   it("belum aktif: tombol Aktifkan, semua perangkat tercentang, dan peringatan jelas", async () => {
     data = { "/api/security/panel-access": access({ mode: "tailnet", exists: false, sha: "", devices: access().devices.map((d) => ({ ...d, allowed: true })) }) };
     render(<PanelAccessCard />);
     await waitFor(() => expect(saveBtn()).toBeTruthy());
     expect(saveBtn().textContent).toMatch(/Aktifkan|Enable/);
-    // pilihan awal diisi lewat useEffect setelah data tiba: tunggu, jangan baca di render pertama
-    await waitFor(() => expect(saveBtn().disabled).toBe(false));
+    expect(saveBtn().disabled).toBe(false);
     expect(box("phone").checked).toBe(true);
     expect(document.body.textContent).toMatch(/Belum aktif|Not enabled/);
   });

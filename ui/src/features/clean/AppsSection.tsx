@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AppWindow, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
+import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow, type AppState } from "./model";
 
@@ -14,9 +15,9 @@ export const APPS_PAGE = 8;
 const TONE: Record<AppState, Tone> = { ok: "ok", root: "mute", protected: "info", unknown: "mute", procs: "warn", running: "info" };
 
 /** Aplikasi macOS milik pengguna. Klien hanya mengirim id; CLI memindai ulang dan menolak yang tidak layak. */
-export function AppsSection({ onDone }: { onDone: (output: string) => void }) {
+export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string) => void }) {
   const t = useT();
-  const q = useLoad(() => get<{ apps: unknown }>("/api/clean/apps"));
+  const q = useLoad(() => get<{ apps: unknown }>("/api/clean/apps"), [tick]);
   const raw = q.data?.apps;
   const data = parseApps(raw);
   const bad = !!q.error || (q.data !== null && raw !== null && !data);
@@ -39,6 +40,10 @@ export function AppsSection({ onDone }: { onDone: (output: string) => void }) {
     });
   const kinds = (r: AppRow, action: "trash" | "keep") => [...new Set(r.leftovers.filter((l) => l.action === action).map((l) => t(`system.cl.ap.k.${l.kind}` as never)))];
 
+  useEffect(() => {
+    setPicked(new Set());
+  }, [tick]);
+
   const scan = () => {
     setBusy(true);
     setErr("");
@@ -57,24 +62,13 @@ export function AppsSection({ onDone }: { onDone: (output: string) => void }) {
   };
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <AppWindow aria-hidden="true" size={18} /> {t("system.cl.ap.title")}
-        </span>
-      }
-      action={
-        <button className="btn btn-primary" onClick={scan} disabled={busy}>
-          {busy ? t("system.cl.working") : data ? t("system.cl.ap.rescan") : t("system.cl.ap.find")}
-        </button>
-      }
-    >
+    <Fold title={t("system.cl.ap.title")} meta={ok.length > 0 ? t("system.cl.foldMeta", { n: ok.length, size: fmtBytes(appBytes(rows, ok)) }) : undefined}>
       <p className="small muted">{t("system.cl.ap.hint")}</p>
       <State loading={q.loading && !q.data} error="" skeleton="rows">
         {bad ? (
           <Alert tone="warn">{t("system.cl.ap.bad")}</Alert>
         ) : !data ? (
-          <EmptyState kind="start" compact icon={AppWindow} title={t("system.cl.ap.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.ap.find"), onClick: scan, disabled: busy }} />
+          <EmptyState kind="start" compact icon={AppWindow} title={t("system.cl.ap.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.ap.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.procs_ok && <Alert tone="warn">{t("system.cl.ap.procs")}</Alert>}
@@ -155,6 +149,6 @@ export function AppsSection({ onDone }: { onDone: (output: string) => void }) {
           }}
         />
       )}
-    </Card>
+    </Fold>
   );
 }

@@ -197,10 +197,10 @@ func fetchLab(a *core.App) (Snapshot, error) {
 	var s Snapshot
 	res := a.RunLabTimeout([]string{"sys", "exposure"}, "", 40*time.Second)
 	if res.Code != 0 || res.TimedOut {
-		return s, errors.New("lab sys exposure gagal")
+		return s, errors.New("pemeriksaan port yang terbuka gagal")
 	}
 	if err := json.Unmarshal([]byte(res.Out), &s); err != nil {
-		return s, errors.New("keluaran lab sys exposure bukan JSON")
+		return s, errors.New("hasil pemeriksaan port yang terbuka tidak terbaca")
 	}
 	return s, nil
 }
@@ -322,7 +322,7 @@ func Findings(in Inputs) []Finding {
 			ID:     "exposure-" + strings.NewReplacer(":", "-", "?", "x").Replace(k),
 			Level:  level,
 			Title:  fmt.Sprintf("%s terbuka ke jaringan rumah (port %d)", name, l.Port),
-			Detail: "Mendengar di semua antarmuka dan sambungan dari LAN berhasil. Layanan lokal sebaiknya hanya di 127.0.0.1 atau tailnet. Bila memang disengaja, tandai sebagai diizinkan di Pantau.",
+			Detail: "Menerima sambungan di alamat jaringan rumah, dan tidak ada aturan yang memblokirnya. Layanan lokal sebaiknya hanya di 127.0.0.1 atau tailnet. Bila memang disengaja, tandai wajar di Sistem, Firewall & port.",
 
 			Code: code,
 			Args: args,

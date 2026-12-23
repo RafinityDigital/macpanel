@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Wrench } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, ConfirmDialog, State, useLoad } from "../../ui";
+import { Alert, ConfirmDialog, State, useLoad } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { AgentsSection } from "./AgentsSection";
 import { parseOptimize, taskRunnable, type OptTask } from "./model";
 
@@ -35,13 +35,7 @@ export function MaintenanceSection({ onDone }: { onDone: (output: string) => voi
 
   return (
     <>
-      <Card
-        title={
-          <span className="with-icon">
-            <Wrench aria-hidden="true" size={18} /> {t("system.cl.op.title")}
-          </span>
-        }
-      >
+      <Fold title={t("system.cl.op.title")}>
         <p className="small muted">{t("system.cl.op.hint")}</p>
         <State loading={q.loading && !q.data} error="" skeleton="rows">
           {bad ? (
@@ -59,9 +53,10 @@ export function MaintenanceSection({ onDone }: { onDone: (output: string) => voi
                         <span className="small muted block">{t(KEY[x.id].why as never, { days: x.days })}</span>
                         {!x.procs_ok && x.id === "op:saved-state" && <span className="small muted block">{t("system.cl.op.procs")}</span>}
                         {x.skipped > 0 && x.procs_ok && <span className="small muted block">{t("system.cl.op.skippedN", { n: x.skipped })}</span>}
+                        {!can && <span className="small muted block">{t("system.cl.op.nothing")}</span>}
                       </span>
                     </label>
-                    <span className="mono csize">{can ? t("system.cl.op.items", { n: x.count, size: fmtBytes(x.bytes) }) : t("system.cl.op.nothing")}</span>
+                    <span className="mono csize">{can ? fmtBytes(x.bytes) : ""}</span>
                   </li>
                 );
               })}
@@ -100,7 +95,7 @@ export function MaintenanceSection({ onDone }: { onDone: (output: string) => voi
             }}
           />
         )}
-      </Card>
+      </Fold>
       {data && <AgentsSection data={data.agents} reload={q.reload} onDone={onDone} />}
     </>
   );

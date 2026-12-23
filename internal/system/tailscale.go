@@ -27,6 +27,9 @@ type TailscaleInfo struct {
 	DaemonPlist bool     `json:"daemon_plist"`
 	Tailnet     *Tailnet `json:"tailnet"`
 	Error       *string  `json:"error"`
+	// Dari `lab tailscale devices` (tersimpan sebentar); DevicesFailed membedakan "tidak terbaca" dari "tidak ada".
+	Devices       []core.TailDevice `json:"devices"`
+	DevicesFailed bool              `json:"devices_failed"`
 }
 
 var tailStates = map[string]bool{"Running": true, "Stopped": true, "NeedsLogin": true, "NeedsMachineAuth": true, "Starting": true, "NoState": true}
@@ -49,6 +52,14 @@ func TailscaleStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *sto
 		}
 		if len(t.Health) > 3 {
 			t.Health = t.Health[:3]
+		}
+	}
+	in.Devices, in.DevicesFailed = []core.TailDevice{}, false
+	if t := in.Tailnet; t != nil && t.State == "Running" {
+		snap := core.Tailnet(a)
+		in.DevicesFailed = snap.Err != ""
+		if snap.Devices != nil {
+			in.Devices = snap.Devices
 		}
 	}
 	core.WriteJSON(w, 200, in)

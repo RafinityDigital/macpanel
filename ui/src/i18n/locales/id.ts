@@ -100,6 +100,8 @@ const id: Record<string, string> = {
   "state.staleBody": "Yang tampil di bawah adalah data terakhir yang berhasil dimuat.",
   "cmd.copy": "Salin",
   "cmd.copied": "Tersalin",
+  "cmd.plan": "1. Lihat rencana (tidak mengubah apa pun)",
+  "cmd.run": "2. Jalankan",
   "state.retry": "Coba lagi",
   "state.nodata": "Belum ada data.",
   "confirm.type": "Ketik “{word}” untuk melanjutkan",

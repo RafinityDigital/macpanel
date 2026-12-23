@@ -476,7 +476,7 @@ def cmd_uninstall(a, run):
         if r is not None:
             if not r.get("ok"):
                 raise FirewallError(r.get("error") or "helper menolak")
-            print("OK: helper dan semua aturan firewall dihapus. Port yang tadi diblokir kini terbuka lagi dari LAN.")
+            print("OK: helper dan semua aturan firewall dihapus. Port yang tadi diblokir terbuka lagi ke jaringan rumah.")
             return None
         print("(helper tidak terpasang/tidak menjawab: memakai sudo)")
     run.say("Langkah penghapusan:")
@@ -486,7 +486,7 @@ def cmd_uninstall(a, run):
     run.sudo("muat ulang konfigurasi pf bawaan", ["/sbin/pfctl", "-f", BASE_CONF], tolerate=True)
     run.sudo("hapus berkas", ["/bin/rm", "-f", PLIST, HELPER_PLIST, LOADER, HELPER_BIN, HELPER_CONF, PORTS_FILE, ANCHOR_FILE, CONF, HELPER_SOCK])
     if not run.dry:
-        print("OK: firewall MacPanel dihapus. Port yang tadi diblokir kini terbuka lagi dari LAN.")
+        print("OK: firewall MacPanel dihapus. Port yang tadi diblokir terbuka lagi ke jaringan rumah.")
     return None
 
 
@@ -555,13 +555,13 @@ def firewall_cmd(a):
                 if miss:
                     print("GAGAL: tertulis tetapi tidak aktif di kernel:", ", ".join(map(str, miss)), file=sys.stderr)
                     return 1
-                print("OK: aturan aktif di kernel (dibaca helper root). Uji dari perangkat LAN lain untuk bukti akhir (uji dari mesin ini lewat loopback tidak valid).")
+                print("OK: aturan aktif di kernel (dibaca helper root). Uji dari perangkat lain di Wi-Fi yang sama untuk bukti akhir (uji dari mesin ini lewat loopback tidak valid).")
                 return None
             probs = verify(read_ports_file(), run)
             if probs:
                 print("GAGAL:", "; ".join(probs), file=sys.stderr)
                 return 1
-            print("OK: aturan aktif di kernel. Uji dari perangkat LAN lain untuk bukti akhir (uji dari mesin ini lewat loopback tidak valid).")
+            print("OK: aturan aktif di kernel. Uji dari perangkat lain di Wi-Fi yang sama untuk bukti akhir (uji dari mesin ini lewat loopback tidak valid).")
             return None
         if a.port is None:
             raise FirewallError("beri nomor port")
@@ -582,14 +582,15 @@ def firewall_cmd(a):
                 if (a.mode == "block") != (port in active):
                     raise FirewallError(f"aturan tertulis tetapi {'belum aktif' if a.mode == 'block' else 'masih aktif'} di kernel; lihat /var/log/macminiops-pf-block.log")
                 if a.mode == "block":
-                    print(
-                        f"OK: port {port} diblokir dari LAN" + (" (tailnet tetap boleh)" if a.allow == "tailnet" else " (total, hanya loopback)") + ". AKTIF terbukti di kernel (dibaca helper root)."
-                    )
+                    if a.allow == "tailnet":
+                        print(f"OK: port {port} diblokir dari jaringan rumah (Tailscale tetap boleh). Aturannya terbukti berlaku di kernel.")
+                    else:
+                        print(f"OK: port {port} diblokir dari semua perangkat lain, termasuk Tailscale. Aturannya terbukti berlaku di kernel.")
                 else:
                     print(f"OK: port {port} dibuka kembali. Tidak ada aturan aktif untuk port ini di kernel.")
                 if r.get("pending"):
                     print(f"PERHATIAN: dikembalikan otomatis kecuali dikonfirmasi: lab firewall confirm (batas {max(int(r['pending']['until'] - time.time()), 0)} detik).")
-                print("Belum terbukti dari luar: uji dari perangkat lain di LAN yang sama.")
+                print("Belum terbukti dari luar: uji dari perangkat lain di Wi-Fi yang sama.")
                 return None
             print("(helper belum terpasang: memakai sudo di terminal ini; pasang sekali dengan `lab firewall install` agar tanpa sudo)")
         if a.mode == "block":
@@ -614,8 +615,11 @@ def firewall_cmd(a):
             print("DRY-RUN: tidak ada yang dijalankan atau diubah.")
             return None
         if a.mode == "block":
-            print(f"OK: port {port} diblokir dari LAN" + (" (tailnet tetap boleh)" if a.allow == "tailnet" else "") + ".")
-            print("Belum terbukti dari luar: uji dari perangkat lain di LAN yang sama (mis. pemindai port di HP pada Wi-Fi rumah).")
+            if a.allow == "tailnet":
+                print(f"OK: port {port} diblokir dari jaringan rumah (Tailscale tetap boleh).")
+            else:
+                print(f"OK: port {port} diblokir dari semua perangkat lain, termasuk Tailscale.")
+            print("Belum terbukti dari luar: uji dari perangkat lain di Wi-Fi yang sama (mis. pemindai port di HP).")
         else:
             print(f"OK: port {port} dibuka kembali.")
         return None

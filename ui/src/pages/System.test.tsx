@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useEffect, useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { takeQuiet } from "../route";
+import { followMoved, takeQuiet } from "../route";
 
 vi.mock("../api", async (orig) => ({ ...(await orig<object>()), get: () => new Promise(() => {}), post: async () => ({}) }));
 
@@ -32,13 +32,23 @@ describe("tab Sistem dan alamat halaman", () => {
     await new Promise((r) => setTimeout(r, 0)); // hashchange dari beforeEach
     render(<Host />);
     expect(on().id).toBe("tab-dns");
-    fireEvent.click(screen.getByRole("tab", { name: "Docker" }));
-    await waitFor(() => expect(on().id).toBe("tab-docker"));
-    expect(location.hash).toBe("#/sistem/docker");
+    fireEvent.click(screen.getByRole("tab", { name: "Proxy" }));
+    await waitFor(() => expect(on().id).toBe("tab-proxy"));
+    expect(location.hash).toBe("#/sistem/proxy");
     expect(jumps).toEqual([false]);
-    act(() => { location.hash = "#/sistem/disk/swap"; });
-    await waitFor(() => expect(on().id).toBe("tab-disk"));
+    act(() => { location.hash = "#/sistem/memori/swap"; });
+    await waitFor(() => expect(on().id).toBe("tab-memori"));
     expect(jumps).toEqual([false, true]);
+  });
+
+  it("alamat lama tetap sampai: Docker dan Uninstall pindah halaman, swap pindah tab, tanpa riwayat tambahan", () => {
+    const n = history.length;
+    const go = (h: string) => { history.replaceState(null, "", h); followMoved(); return location.hash; };
+    expect(go("#/sistem/docker")).toBe("#/docker");
+    expect(go("#/sistem/uninstall")).toBe("#/pengaturan/uninstall");
+    expect(go("#/sistem/disk/swap")).toBe("#/sistem/memori/swap");
+    expect(go("#/sistem/disk")).toBe("#/sistem/disk");
+    expect(history.length).toBe(n);
   });
 
   it("panah kanan memindahkan tab dan fokus tetap di deret tab", async () => {

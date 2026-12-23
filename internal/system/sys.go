@@ -18,7 +18,7 @@ func SysDisk(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 }
 
 // SysDiskRecount: POST /api/sys/disk/recount. Menghitung ulang pemakaian per folder (du, belasan detik) sebagai job;
-// GET /api/sys/disk menampilkan hasil tersimpan seketika supaya tab Ruang dan memori tidak menunggu du.
+// GET /api/sys/disk menampilkan hasil tersimpan seketika supaya tab Ruang disk tidak menunggu du.
 func SysDiskRecount(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {

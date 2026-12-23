@@ -17,12 +17,12 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
 | Manage | Runtimes | PHP versions, extensions, Node, Go, Python |
 | Manage | Workers and cron | Background processes and scheduled tasks |
-| System | System | Firewall and ports, processes, disk, installed Homebrew packages, DNS, Docker (view only) |
+| System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
 | System | Backups | Schedules, archive list, restore, cleanup |
 | System | Updates | Updates for new versions, runtimes, apps, tools, and libraries (tabbed), with a plan before you confirm |
 | System | Activity | Action history |
 | Manage | Docker | Containers, images, and Compose projects (optional, installed from Apps) |
-| System | Settings | Panel name and theme, password, 2FA, API tokens |
+| System | Settings | Panel name and theme, password, 2FA, API tokens, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
 | System | Users | Panel accounts: add, role, deactivate, reset, delete (admin) |
 | System | Documentation | This page |

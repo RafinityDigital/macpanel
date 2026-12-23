@@ -166,7 +166,7 @@ def sys_exposure():
     r = subprocess.run(["/usr/sbin/lsof", "+c", "0", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pcn"], capture_output=True, text=True, env=ENV, timeout=20)
     rows = parse_lsof(r.stdout)
     if r.returncode not in (0, 1) or (not rows and r.stderr.strip()):
-        errors.append("lsof gagal: " + r.stderr.strip()[-120:])
+        errors.append(f"lsof gagal: {r.stderr.strip()[-120:]}")
     paths = {}
     for pid in {x["pid"] for x in rows}:
         p = subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, env=ENV, timeout=5)
@@ -177,5 +177,5 @@ def sys_exposure():
         ports = set(range(1, 1025)) | set(EXTRA_PORTS) | {x["port"] for x in rows}
         reachable = scan(ip, ports)
     else:
-        errors.append("IP LAN tidak terbaca: keterjangkauan dari LAN tidak diuji")
+        errors.append("Alamat jaringan rumah Mac ini tidak terbaca, jadi port yang terbuka tidak bisa diperiksa. Periksa Wi-Fi atau kabel jaringannya, lalu tekan Muat ulang.")
     print(json.dumps({"at": int(time.time()), "lan_ip": ip, "listeners": build(rows, paths, reachable, ip, pf_guarded_ports()), "errors": errors}))

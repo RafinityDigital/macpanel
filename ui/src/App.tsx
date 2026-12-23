@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Download, Globe, History, KeyRound, LayoutDashboard, Menu, Monitor, Moon, PanelLeftClose, PanelLeftOpen, Server, Settings as SettingsIcon, Users as UsersIcon, ShieldCheck, Sun, Timer, X, type LucideIcon } from "lucide-react";
 import { clearSharedPolls } from "./sharedPoll";
-import { takeQuiet } from "./route";
+import { followMoved, takeQuiet } from "./route";
 import { UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { Skeleton, Alert, Chip, Field, Modal, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
@@ -234,6 +234,7 @@ const GROUPS: { tk: Key; items: NavItem[] }[] = [
 const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string }];
 
 function parseHash(): { page: string; sub: string } {
+  followMoved();
   const [page, sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
   return { page: ALL.some((n) => n.id === page) ? page : "ringkasan", sub: decodeURIComponent(sub) };
 }
@@ -277,7 +278,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "backup": return <Backups />;
       case "pembaruan": return <Updates key={route.sub} sub={route.sub} />;
       case "aktivitas": return <ActivityPage />;
-      case "pengaturan": return <Settings />;
+      case "pengaturan": return <Settings sub={route.sub} />;
       case "keamanan": return <Security />;
       case "pengguna": return <Users />;
       case "profil": return <Profile />;

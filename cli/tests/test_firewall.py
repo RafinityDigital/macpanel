@@ -386,7 +386,7 @@ def test_block_via_helper_needs_no_sudo_and_proves_active(monkeypatch, capsys):
     monkeypatch.setattr(F, "helper_call", lambda req, **k: {"ok": True, "version": F.HELPER_VERSION, "active": [88], "pending": None})
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sudo/subprocess tidak boleh dipanggil")))
     assert F.firewall_cmd(NS()) is None
-    assert "AKTIF terbukti" in capsys.readouterr().out
+    assert "terbukti berlaku di kernel" in capsys.readouterr().out
 
 
 def test_block_via_helper_reports_written_but_not_active(monkeypatch, capsys):

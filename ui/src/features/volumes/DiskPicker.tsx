@@ -6,7 +6,7 @@ import type { Volume } from "./model";
 import { pickable, type DiskSel } from "./volscan";
 
 /**
- * Pemilih disk untuk tab Ruang dan memori: Semua, disk internal, lalu tiap disk eksternal yang sedang terbaca.
+ * Pemilih disk untuk tab Ruang disk: Semua, disk internal, lalu tiap disk eksternal yang sedang terbaca.
  * Daftar dibangun dari disk yang terpasang sekarang, jadi disk baru muncul sendiri dan disk yang dicabut hilang.
  */
 export default function DiskPicker({

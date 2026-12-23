@@ -29,8 +29,8 @@ vi.mock("../../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { outp
 
 import { MaintenanceSection } from "./MaintenanceSection";
 
-const cards = () => [...document.querySelectorAll(".card")] as HTMLElement[];
-const card = (re: RegExp) => cards().find((c) => re.test(c.querySelector(".with-icon")?.textContent ?? ""))!;
+const cards = () => [...document.querySelectorAll(".fold")] as HTMLElement[];
+const card = (re: RegExp) => cards().find((c) => re.test(c.querySelector("summary")?.textContent ?? ""))!;
 const boxes = (c: HTMLElement) => [...c.querySelectorAll<HTMLInputElement>(".crow input[type=checkbox]")];
 const showAllBtn = () => [...card(A).querySelectorAll("button")].find((b) => /Show protected|Hide protected|Tampilkan jadwal|Sembunyikan jadwal/.test(b.textContent ?? "")) as HTMLButtonElement;
 const T = /Maintenance|Pemeliharaan/;

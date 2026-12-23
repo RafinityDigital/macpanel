@@ -2,7 +2,8 @@ import { History as HistoryIcon } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { Card, EmptyState, State, useLoad } from "../../ui";
+import { EmptyState, State, useLoad } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { Pager, useListView } from "../list/ListTools";
 import { parseHistory, type HistoryEntry } from "./model";
 
@@ -22,13 +23,7 @@ export function CleanHistory() {
   const h = parseHistory(q.data);
   const lv = useListView(h?.entries ?? [], () => "", HIST_PAGE);
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <HistoryIcon aria-hidden="true" size={18} /> {t("system.cl.hist.title")}
-        </span>
-      }
-    >
+    <Fold title={t("system.cl.hist.title")} meta={h && h.runs > 0 ? t("system.cl.hist.freed", { size: fmtBytes(h.total_freed) }) : undefined}>
       <p className="small muted">{t("system.cl.hist.hint")}</p>
       <State loading={q.loading && !q.data} error="" skeleton="rows">
         {q.error || (q.data !== null && !h) ? (
@@ -50,7 +45,7 @@ export function CleanHistory() {
                       <p className="clean-name mono">{names(e, (n) => t("system.cl.hist.more", { n }))}</p>
                       <p className="small muted">{fmtTime(e.at)} · {t("system.cl.hist.counts", { done: e.items.length - failed, skipped: e.skipped.length, failed })}</p>
                     </div>
-                    <span className="mono csize">{t("system.cl.hist.freed", { size: fmtBytes(e.bytes) })}</span>
+                    <span className="mono csize">{fmtBytes(e.bytes)}</span>
                   </li>
                 );
               })}
@@ -59,6 +54,6 @@ export function CleanHistory() {
           </>
         )}
       </State>
-    </Card>
+    </Fold>
   );
 }

@@ -29,7 +29,7 @@ Akun dengan kata sandi sementara hanya dapat mengganti kata sandi dulu. Setelah 
 Hanya klien yang memakai akun root yang terpengaruh. Perbarui koneksi di klien tersebut. Proyek memakai user sendiri dan tidak berubah.
 
 ## Disk penuh
-Menu Sistem, tab Disk menunjukkan folder terbesar, termasuk data Hermes dan VM Docker. Bersihkan backup lama dari halaman Backup, dan cache paket dengan `brew cleanup`. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
+Menu Sistem, tab Ruang disk menunjukkan folder terbesar, termasuk data Hermes dan VM Docker. Bersihkan backup lama dari halaman Backup, dan cache paket dengan `brew cleanup`. Di pembersih disk, entri **Image Docker yatim dan cache build lama** hanya membuang image tanpa nama dan cache build lebih dari 7 hari (butuh Docker hidup); image aplikasi, volume, dan data tidak disentuh.
 
 ## Mac tidak terjangkau setelah restart
 Setelah restart pada disk terenkripsi, layanan penuh hanya naik setelah seseorang masuk di layar. Hindari restart saat jauh dari mesin, kecuali Anda yakin sambungan jaringan privat naik sebelum login.

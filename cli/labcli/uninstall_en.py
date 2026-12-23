@@ -1,0 +1,173 @@
+"""Teks Inggris untuk `lab uninstall --lang en`. Kunci = teks Indonesia di uninstall.py, {x} = bagian yang berubah.
+
+Rencananya dibaca pengguna di Terminal tepat sebelum menghapus sesuatu, jadi harus dalam bahasa yang ia pakai di panel.
+Tes mencetak rencana lengkap ketiga tingkat dan gagal bila ada teks yang belum ada di sini.
+"""
+
+import re
+
+EN = {
+    # fase
+    "L1 persiapan": "L1 preparation",
+    "L1 panel": "L1 panel",
+    "L1 firewall": "L1 firewall",
+    "L2 worker": "L2 workers",
+    "L2 situs": "L2 sites",
+    "L2 aplikasi": "L2 apps",
+    "L2 firewall": "L2 firewall",
+    "L3 backup": "L3 backup",
+    "L3 hapus": "L3 delete",
+    "L3 akhir": "L3 final",
+    "L4 tailscale": "L4 tailscale",
+    # tanda langkah
+    "[hapus] ": "[delete] ",
+    "[simpan] ": "[save] ",
+    "[Anda jalankan] ": "[you run] ",
+    "[periksa] ": "[check] ",
+    "[sudo] ": "[sudo] ",
+    "[backup] ": "[backup] ",
+    # langkah
+    "lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {cmd}": "remove all-apps mode (TUN) first, in Terminal: {cmd}",
+    "pastikan tidak ada perubahan firewall yang masih menunggu konfirmasi": "make sure no firewall change is still waiting to be confirmed",
+    "kembalikan proxy sistem macOS ke pengaturan sebelum MacPanel": "restore the macOS system proxy to its settings before MacPanel",
+    "kembalikan DNS sistem ke pengaturan sebelum MacPanel": "restore the system DNS to its settings before MacPanel",
+    "pastikan proxy dan DNS sistem tidak lagi menunjuk ke layanan yang akan dilepas": "make sure the system proxy and DNS no longer point to services about to be removed",
+    "kembalikan pengaturan WebRTC Firefox": "restore the Firefox WebRTC setting",
+    "tutup alamat publik sementara situs {n}": "close the temporary public address of site {n}",
+    "hentikan LaunchAgent {a}": "stop LaunchAgent {a}",
+    "hapus {f}": "delete {f}",
+    "hapus terusan DNS terenkripsi dari dnsmasq": "delete the encrypted DNS forwarding from dnsmasq",
+    "mulai ulang dnsmasq tanpa terusan itu": "restart dnsmasq without that forwarding",
+    "hentikan helper root firewall": "stop the root firewall helper",
+    "hapus kunci enkripsi panel dari Keychain (rahasia TOTP tidak bisa dibaca lagi)": "delete the panel encryption key from Keychain (TOTP secrets can no longer be read)",
+    "lepas tautan nginx.conf ke ~/MacPanel": "remove the nginx.conf link to ~/MacPanel",
+    "pulihkan nginx.conf bawaan Homebrew (bila ada)": "restore the default Homebrew nginx.conf (if present)",
+    "hapus cache proxy npm": "delete the npm proxy cache",
+    "hapus log {n}": "delete log {n}",
+    "hentikan {w}": "stop {w}",
+    "simpan definisi {w} ke {d}": "save the definition of {w} to {d}",
+    "hentikan Docker/Colima (VM)": "stop Docker/Colima (VM)",
+    "hentikan dan lepas layanan brew {s}": "stop brew service {s} and remove it from login",
+    "hentikan dan lepas layanan root {s}": "stop root service {s} and remove it from startup",
+    "hapus /etc/resolver/{z} (nama *.{y} tidak lagi dijawab di Mac ini)": "delete /etc/resolver/{z} (*.{y} names no longer resolve on this Mac)",
+    "hentikan daemon blokir port": "stop the port block daemon",
+    "kembali ke aturan pf bawaan macOS; port yang terbuka lagi ke jaringan rumah: {ports}": "return to the default macOS pf rules; ports open to the home network again: {ports}",
+    "kosongkan aturan blokir yang masih termuat": "clear the block rules that are still loaded",
+    "lepas kunci firewall RustDesk (skrip memanggil sudo sendiri)": "remove the RustDesk firewall lock (the script calls sudo itself)",
+    "backup akhir ke {bd} (backup DB, situs tanpa node_modules, backup lama, konfigurasi, catatan) lalu verifikasi": "final backup to {bd} (database backup, sites without node_modules, old backups, configuration, notes), then verify it",
+    "brew uninstall {f}": "brew uninstall {f}",
+    "hapus data {d}": "delete data {d}",
+    "lepas CA mkcert dari Keychain (macOS meminta otorisasi)": "remove the mkcert CA from Keychain (macOS asks for authorization)",
+    "hapus berkas CA mkcert": "delete the mkcert CA files",
+    "hapus log worker dan cron": "delete worker and cron logs",
+    "hapus pengaturan dan kredensial ~/.config/macminiops": "delete settings and credentials in ~/.config/macminiops",
+    "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)": "delete ~/MacPanel (sites, old backups, documentation, panel code)",
+    "hapus tautan {n}": "delete link {n}",
+    "hentikan tailscaled (layanan sistem; akses tailnet putus saat ini juga)": "stop tailscaled (system service; Tailscale access ends immediately)",
+    # yang tetap ada
+    "tidak ada": "none",
+    "blokir port dari jaringan rumah (port diblokir: {ports}): daemon com.macminiops.pf-block, {files}": "port blocks from the home network (blocked ports: {ports}): daemon com.macminiops.pf-block, {files}",
+    "blokir port dari jaringan rumah, termasuk RustDesk (port diblokir: {ports}): daemon com.macminiops.pf-block, {files}": "port blocks from the home network, including RustDesk (blocked ports: {ports}): daemon com.macminiops.pf-block, {files}",
+    "kunci firewall RustDesk versi lama (com.macminiops.pf-rustdesk)": "the old RustDesk firewall lock (com.macminiops.pf-rustdesk)",
+    "worker dan cron tetap berjalan: {w}": "workers and cron jobs keep running: {w}",
+    "server.tar.gz di folder backup akhir (server/saved-agents)": "server.tar.gz in the final backup folder (server/saved-agents)",
+    "definisi worker dan cron: {where}; skripnya di server/tasks": "worker and cron definitions: {where}; their scripts are in server/tasks",
+    "LaunchAgent: {a}": "LaunchAgents: {a}",
+    "{mp}: situs, backup, catatan, dan kode panel; perintah `lab` tetap bisa dipakai": "{mp}: sites, backups, notes, and panel code; the `lab` command still works",
+    "{cfg}: pengaturan dan kredensial": "{cfg}: settings and credentials",
+    "data database di {v}": "database data in {v}",
+    "layanan yang sedang berjalan: {s}": "running services: {s}",
+    "/etc/resolver/{z}": "/etc/resolver/{z}",
+    "paket Homebrew: {p}": "Homebrew packages: {p}",
+    "{c}: mesin virtual Docker beserta container dan volumenya": "{c}: the Docker virtual machine with its containers and volumes",
+    "berkas konfigurasi paket di {e}": "package configuration files in {e}",
+    "{n} berkas cadangan plist di {la} (tidak dijalankan)": "{n} backup plist files in {la} (not run)",
+    "LaunchDaemon root yang TIDAK dilepas perintah ini, lepas dengan caranya sendiri: {d}": "Root LaunchDaemons this command does NOT remove; remove them their own way: {d}",
+    # tidak disentuh
+    "Tailscale dan /etc/resolver/ts.net": "Tailscale and /etc/resolver/ts.net",
+    "aplikasi RustDesk": "the RustDesk app",
+    "Hermes: ~/.hermes dan LaunchAgent com.macminiops.hermes-dashboard": "Hermes: ~/.hermes and LaunchAgent com.macminiops.hermes-dashboard",
+    "Homebrew, mise, go, node, pnpm, composer, mkcert (biner), sqlite": "Homebrew, mise, go, node, pnpm, composer, mkcert (binary), sqlite",
+    "file pribadi di luar daftar rencana": "personal files not listed in the plan",
+    # judul dan catatan rencana
+    "Rencana uninstall tingkat {level}: {name}": "Uninstall plan, level {level}: {name}",
+    "HANYA Tailscale dihapus (akses jarak jauh lewat tailnet berakhir)": "ONLY Tailscale is removed (remote access through Tailscale ends)",
+    "panel dan integrasinya": "the panel and its integrations",
+    "panel + aplikasi bundel dihentikan (paket dan data tetap)": "the panel, and bundled apps are stopped (packages and data stay)",
+    "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi": "EVERYTHING: packages, data, and ~/MacPanel are deleted after a verified backup",
+    "Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `lab warp app off <aplikasi>`).": "Note: Docker apps that use a panel proxy lose internet access. Turn their proxy off first (Proxy tab, or `lab warp app off <app>`).",
+    "Opsional, TIDAK ikut dihapus: {opt}. Tambahkan --with-docker-tools bila memang ingin menghapusnya.": "Optional, NOT deleted: {opt}. Add --with-docker-tools if you want to delete them.",
+    "Tidak disentuh: panel, situs, database, backup, Hermes, RustDesk, dan /etc/resolver/*.": "Not touched: the panel, sites, databases, backups, Hermes, RustDesk, and /etc/resolver/*.",
+    "Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi.": "The Tailscale node state (/var/lib/tailscale) stays; remove this device in the Tailscale admin console if you no longer use it.",
+    "Tetap ada setelah tingkat ini:": "Still there after this level:",
+    "Tidak disentuh:": "Not touched:",
+    "INI HANYA RENCANA. Tidak ada yang diubah. Tambahkan --apply untuk menjalankan.": "THIS IS ONLY A PLAN. Nothing was changed. Add --apply to run it.",
+    # menjalankan
+    "(dilewati: kode {rc})": "(skipped: code {rc})",
+    "(sudah tidak ada)": "(already gone)",
+    "(sudah dilepas)": "(already removed)",
+    "backup terverifikasi: {d}": "verified backup: {d}",
+    "GAGAL pada langkah {i}: {e}. Berhenti; langkah berikutnya tidak dijalankan.": "FAILED at step {i}: {e}. Stopped; the next steps were not run.",
+    "GAGAL pada langkah {i}: {e}. Berhenti.": "FAILED at step {i}: {e}. Stopped.",
+    "Hapus juga alat Docker (colima, docker, docker-compose, lima)? [y/N] ": "Also delete the Docker tools (colima, docker, docker-compose, lima)? [y/N] ",
+    "MENGHAPUS SEMUANYA": "DELETE EVERYTHING",
+    "MENGHAPUS TAILSCALE (akses jarak jauh berakhir)": "DELETE TAILSCALE (remote access ends)",
+    "Ketik nama mesin ({h}) untuk {what}: ": "Type the machine name ({h}) to {what}: ",
+    "Ketik 'uninstall' untuk melanjutkan: ": "Type 'uninstall' to continue: ",
+    "nama mesin tidak cocok; dibatalkan.": "the machine name does not match; canceled.",
+    "dibatalkan.": "canceled.",
+    "sudo gagal; jalankan dari terminal Anda sendiri.": "sudo failed; run this from your own terminal.",
+    # galat
+    "mode semua aplikasi (TUN) masih terpasang, dan melepas mihomo sekarang bisa memutus internet Mac ini. Jalankan dulu: {cmd}. Setelah {dir} hilang, ulangi perintah ini": "all-apps mode (TUN) is still installed, and removing mihomo now could cut this Mac off the internet. Run this first: {cmd}. Once {dir} is gone, run this command again",
+    "menolak menghapus {p}": "refusing to delete {p}",
+    "path di luar daftar yang boleh dihapus: {p}": "path is not on the list that may be deleted: {p}",
+    "tingkat harus 1, 2, 3, atau 4": "the level must be 1, 2, 3, or 4",
+    "tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)": "level 3 requires --backup-dir (a location outside ~/MacPanel)",
+    "--backup-dir tidak boleh berada di dalam ~/MacPanel atau ~/.config/macminiops (ikut terhapus)": "--backup-dir must not be inside ~/MacPanel or ~/.config/macminiops (it would be deleted too)",
+    "ruang kosong di {d} kurang: perlu ±{a} GB, ada {b} GB": "not enough free space in {d}: about {a} GB needed, {b} GB available",
+    "backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus": "no new backup (database dump) was found after `lab backup`; nothing was deleted",
+    "manifest backup tidak terbaca: {e}": "the backup manifest could not be read: {e}",
+    "backup kosong": "the backup is empty",
+    "verifikasi backup gagal: {f}": "backup verification failed: {f}",
+    "arsip kosong: {f}": "empty archive: {f}",
+    "arsip rusak {f}: {e}": "damaged archive {f}: {e}",
+    "pengaturan jaringan macOS tidak terbaca": "the macOS network settings could not be read",
+    "proxy sistem {s} masih menunjuk ke MacPanel": "the {s} system proxy still points to MacPanel",
+    "DNS {s} belum dikembalikan ke pengaturan semula": "the {s} DNS has not been restored to its original settings",
+    "DNS {s} menunjuk ke {h}, padahal dnsmasq akan dihentikan": "the {s} DNS points to {h}, but dnsmasq is about to be stopped",
+    "{bad}. Belum ada layanan yang dilepas. Perbaiki di System Settings > Network, lalu ulangi": "{bad}. No service has been removed yet. Fix this in System Settings > Network, then try again",
+    "menolak memindahkan {p}": "refusing to move {p}",
+    "salinan {f} tidak sama dengan aslinya": "the copy of {f} does not match the original",
+    "kode keluar {rc}": "exit code {rc}",
+    "ada perubahan firewall yang menunggu konfirmasi; pertahankan (lab firewall confirm) atau tunggu dibatalkan otomatis, lalu ulangi": "a firewall change is waiting to be confirmed; keep it (lab firewall confirm) or wait until it is undone automatically, then try again",
+    "lab backup gagal": "lab backup failed",
+    "op tidak dikenal: {op}": "unknown op: {op}",
+    "jangan jalankan sebagai root; sudo dipanggil per langkah": "do not run this as root; sudo is called per step",
+    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac mini itself, or add --allow-remote-cut if you accept that.",
+    "Tailscale tidak terpasang lewat Homebrew; tidak ada yang dilepas (versi aplikasi: hapus lewat Finder)": "Tailscale is not installed through Homebrew; nothing to remove (app version: delete it in Finder)",
+    "{mp} tidak ada; tidak ada yang bisa dilepas": "{mp} does not exist; there is nothing to remove",
+    "{mp} tidak tampak seperti instalasi MacPanel (tanpa folder server/); dibatalkan": "{mp} does not look like a MacPanel installation (no server/ folder); canceled",
+}
+
+
+def _compile():
+    out = []
+    for src, dst in EN.items():
+        parts = re.split(r"\{(\w+)\}", src)
+        rx = "".join(re.escape(p) if i % 2 == 0 else f"(?P<{p}>.+?)" for i, p in enumerate(parts))
+        out.append((sum(len(p) for p in parts[::2]), re.compile(rx, re.S), dst))
+    return sorted(out, key=lambda x: -x[0])  # pola paling spesifik dulu
+
+
+_PATTERNS = _compile()
+
+
+def translate(text):
+    """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
+    if text in EN and "{" not in text:
+        return EN[text]
+    for _n, rx, dst in _PATTERNS:
+        m = rx.fullmatch(text)
+        if m:
+            return re.sub(r"\{(\w+)\}", lambda k, m=m: "; ".join(translate(p) or p for p in m[k[1]].split("; ")), dst)
+    return None

@@ -29,7 +29,7 @@ An account with a temporary password can only change its password first. Once it
 Only clients that use the root account are affected. Update the connection in that client. Projects use their own user and are unchanged.
 
 ## Disk full
-The System menu, Space and memory tab shows the largest folders, including Hermes data and the Docker VM. Clean up old backups from the Backups page, and the package cache with `brew cleanup`. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.
+The System menu, Disk space tab shows the largest folders, including Hermes data and the Docker VM. Clean up old backups from the Backups page, and the package cache with `brew cleanup`. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.
 
 ## The Mac is unreachable after a restart
 After a restart on an encrypted disk, the full set of services only comes up once someone logs in at the screen. Avoid restarting while away from the machine, unless you are sure the private network connection comes up before login.

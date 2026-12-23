@@ -23,12 +23,12 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 | Manage | Databases | MariaDB, MySQL, PostgreSQL, Redis |
 | Manage | Runtimes | PHP versions, extensions, Node, Go, Python |
 | Manage | Workers and cron | Background processes and scheduled tasks |
-| System | System | Firewall and ports, processes, disk, installed Homebrew packages, DNS, Docker (view only) |
+| System | System | Firewall and ports, processes, disk space, memory, Homebrew packages, DNS, Tailscale, proxy |
 | System | Backups | Schedules, archive list, restore, cleanup |
 | System | Updates | Updates for new versions, runtimes, apps, tools, and libraries (tabbed), with a plan before you confirm |
 | System | Activity | Action history |
 | Manage | Docker | Containers, images, and Compose projects (optional, installed from Apps) |
-| System | Settings | Panel name and theme, password, 2FA, API tokens |
+| System | Settings | Panel name and theme, password, 2FA, API tokens, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
 | System | Users | Panel accounts: add, role, deactivate, reset, delete (admin) |
 | System | Documentation | This page |
@@ -472,34 +472,40 @@ In **Settings** there is a card "Temperature and memory alert thresholds". It ho
 
 ## Services exposed to the home network
 
-The **Services exposed to the home network** card in Monitor answers one question: is there a service on this machine that other devices on the home network can reach when it should only be local? Development services (database, cache, mail catcher) should only listen on `127.0.0.1`; use Tailscale for remote access.
+The **Open to your home network** card in System, Firewall & ports tab (Monitor shows a summary) answers one question: is there a service on this machine that other devices on the home network can reach when it should only be local? Development services (database, cache, mail catcher) should only listen on `127.0.0.1`; use Tailscale for remote access.
 
-- Every 5 minutes the panel lists the services listening outside loopback, then **actually tries to connect from this machine's LAN IP**. A service is considered open only if that connection succeeds; one that listens on all interfaces but is blocked by the firewall is shown as "Blocked", not as a danger.
+- Every 5 minutes the panel lists the services listening outside loopback, then tries to connect to this machine's home network address, from this machine itself. A service is considered open if that connection succeeds and no rule blocks it. This does not prove that another device can get in; the final proof is trying it from another device on the same Wi-Fi. A port whose block rule is in effect is shown as "Blocked".
 - An alert appears when the same service is seen as open 2 times in a row (about 10 minutes), so that a service that has just come up does not immediately trigger an alarm. The alert is also sent to phone notifications if those are turned on. Ports that hold data (database, Redis, Memcached) are rated "important", the others "warning".
-- Built-in macOS services (AirPlay, Continuity, and the like) are marked "macOS system" and do not trigger alerts.
-- **Allow list**: services that are intentionally open (for example nginx, which answers but rejects devices outside the tailnet) are recorded as `process:port`. The "Mark as intended" button adds, "Remove" deletes. This only changes the alert; it does not close the port; to close it, bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
-- **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and are shown as "Hidden process" with a guessed name based on the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
+- Built-in macOS services (AirPlay, Continuity, and the like) are marked "Part of macOS" and do not trigger alerts.
+- **SSH (port 22)** is listed too. No rule blocks it from the home network, and that is intentional; what protects it is login with a key. The **SSH login** card in the same tab shows whether passwords, root, and interactive codes are refused.
+- **Marked as intended**: services that are intentionally open (for example nginx, which answers but rejects devices outside the tailnet) are recorded as `process:port`. **Mark as intended** adds one, **Remove mark** deletes it. This only changes the alert; it does not close the port; to close it, press **Block** on its row or bind the service to 127.0.0.1. Only an admin can change it, and every change is recorded in Activity.
+- **Limits to be aware of**: process names are only visible for services owned by this user. System-owned services (for example SSH and Screen Sharing) are found from connections to ports 1 through 1024 plus a few important ports, and their names are guessed from the port number. System-owned ports above 1024 are not found. This check sends short connections to those ports every 5 minutes, which may be recorded in the related services' logs.
 - From the terminal: `lab sys exposure` shows the raw result (JSON).
-- **Closing a port from the LAN**: the "Firewall rules (pf)" card in the Firewall & ports tab (System page) blocks or allows ports directly from the panel (requires password re-verification). The "Block from LAN" button on a port row fills in its form. The panel does not hold root privileges: it uses a small helper installed once, from that card (enter the Mac login password; it is used once for installation, not stored or recorded) or via `lab firewall install` in the terminal. The "Remove helper and all rules" button removes it again without a password.
-- **Rule status**: "Active" means the root helper proved the rule is loaded in the kernel; "Written, not active" means it is in the list but not yet in effect. The final proof is still to test from another device on the same LAN.
-- **Mounted disks**: the Space and memory tab shows all mounted disks (internal, external, network) with usage, SSD/HDD, and almost-full status. macOS system volumes are hidden. From the terminal: `lab sys volumes`.
+- **Blocking a port from the home network**: press **Block** on the service's row and approve; the row changes to "Blocked" once the rule is in effect (requires password re-verification). For another port, or to block Tailscale devices too, use **Add rule** in the **Blocked ports** card. **Remove rule** opens it again. The panel does not hold root privileges: it uses a small helper installed once, from that card (enter the Mac login password; it is used once for installation, not stored or recorded) or via `lab firewall install` in the terminal. The "Remove helper and all rules" button removes it again without the Mac password.
+- **Rule status**: "In effect" means the helper read the rule from the running firewall; "Not in effect" means the rule is written but the port is open (run `lab firewall install` to put it back); "Not verified" means the helper isn't answering. The final proof is still to test from another device on the same Wi-Fi.
+- **Mounted disks**: the Disk space tab shows all mounted disks (internal, external, network) with usage, SSD/HDD, and almost-full status. macOS system volumes are hidden. From the terminal: `lab sys volumes`.
 - **External disks that are not mounted**: external disks that are plugged in but whose volumes are not mounted appear in the same card under *Connected, not mounted* (name, size, format, **Not mounted** status). **Mount** mounts it again (`diskutil mount`, no sudo). For APFS disks the panel mounts the volume inside the container, not the physical partition. EFI, Microsoft Reserved, recovery and system volumes are not shown. Locked encrypted volumes are unlocked in Finder or Disk Utility.
 - **Releasing an external disk**: the **Unmount** button on an external disk opens a dialog with two choices. *Unmount only*: the volume disappears from Finder but the disk stays connected and can be mounted again from the panel without unplugging the cable. *Eject*: every volume on that physical disk is unmounted and the disk is powered down, so it is safe to unplug; it only shows up again after you plug it back in. Before releasing, the panel checks whether the disk is in use and refuses with a clear reason when Docker (Colima) is running with its data on that disk or a backup is running to that disk; neither can be forced. When apps still have files open, their names are shown; you can still release the disk by ticking *Unmount even though it is in use* and typing `paksa`. The open-files check only sees this user's processes, so macOS may still refuse when a system process (for example Spotlight) is using the disk; try again a moment later. Unmount and eject require password re-verification, run as a job, and are recorded in Activity. Internal disks never get this button. From the terminal: `lab sys drive list|check|mount|unmount|eject`.
-- **Choose a disk**: the Space and memory tab starts with *All disks*, *Internal*, and each external disk that is mounted now (the list follows what is plugged in). Each choice shows one focus: *All disks* shows the capacity of every disk (**View contents** opens that disk) and memory; *Internal* shows folder usage on the Mac, cleanup (including large files in the home folder), and memory; an external disk shows its own card with two tabs, **Folders** (usage per top-level folder, with its share of used space) and **Large files** (200 MB and up, searchable, path can be copied). External disk contents are counted once in the background (**Count**, up to 3 minutes) and the result is saved. Read only; if time runs out the result is marked incomplete. Network disks and images are not scanned. From the terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
-- **Swap and who holds it**: below the Memory card (with *All disks* or *Internal* chosen) a card shows swap used out of the total, free RAM, and memory pressure as macOS reports it (Normal, Warning, Critical), followed by a table of up to 8 processes holding compressed or swapped memory (20 MB and up). The figures come from the CMPRS column of `top`, without sudo: memory that is compressed or already moved to swap. macOS doesn't separate the two without root access, so the panel calls it "compressed/swap" and the total can exceed swap used. Each row gets a type. A *panel service* (MySQL, MariaDB, PostgreSQL, Redis, PHP-FPM, Docker/Colima, 9Router, Uptime Kuma, and others; child processes are merged into one row) gets a **Restart** button with a dialog that names the effect, the same as the button on the Apps page (type the service id, confirm your password, recorded in Activity). Your own *apps* get advice to close them if unused, without a button. *macOS* processes (such as WindowServer, Finder, kernel_task, system accounts) are marked "Part of macOS, leave it", and root background processes outside macOS (such as a VPN) are marked "System background process, leave it". macOS can't be forced to empty swap: it is freed when the owning process quits or restarts, and leftover swap while RAM is free doesn't slow the Mac down. From the terminal: `lab mem swap`.
-- **"Guarded by pf"**: ports covered by a block rule in the `macminiops-*` anchor are marked this way. That is proof the rule is *written*, not *active*; the connection test runs from the machine itself via loopback and cannot prove it. Confirm with `lab firewall verify`.
+- **Choose a disk**: with more than one disk, the Disk space tab starts with *All disks*, *Internal*, and each external disk that is mounted now (the list follows what is plugged in). Each choice shows one focus: *All disks* shows the capacity of every disk (**View contents** opens that disk); *Internal* shows folder usage on the Mac and cleanup; an external disk shows its own card with two tabs, **Folders** (usage per top-level folder, with its share of used space) and **Large files** (200 MB and up, searchable, path can be copied). External disk contents are counted once in the background (**Count**, up to 3 minutes) and the result is saved. Read only; if time runs out the result is marked incomplete. Network disks and images are not scanned. From the terminal: `lab sys vol scan /Volumes/<name>` and `lab sys vol last`.
+- **Cleanup**: **Analyze again** scans everything at once. *Can be cleaned* holds caches that are safe to clear, with one **Review cleanup** button, then old installers and project dependencies; *Needs your decision* holds one-off backup folders, apps, and large files; *Maintenance and history* holds the rest.
+- **Memory**: the Memory tab on the System page says in one sentence whether there is enough (using macOS memory pressure), then lists the biggest users and the services you can stop.
+- **Swap and who holds it**: at the bottom of the Memory tab. A small amount of swap is one line with the details closed. Above 1 GB it shows swap used out of the total and a table of up to 8 processes holding compressed or swapped memory (20 MB and up). The figures come from the CMPRS column of `top`, without sudo: memory that is compressed or already moved to swap. macOS doesn't separate the two without root access, so the panel calls it "compressed/swap" and the total can exceed swap used. Each row gets a type. A *panel service* (MySQL, MariaDB, PostgreSQL, Redis, PHP-FPM, Docker/Colima, 9Router, Uptime Kuma, and others; child processes are merged into one row) gets a **Restart** button with a dialog that names the effect, the same as the button on the Apps page (type the service id, confirm your password, recorded in Activity). Your own *apps* get advice to close them if unused, without a button. *macOS* processes (such as WindowServer, Finder, kernel_task, system accounts) are marked "Part of macOS, leave it", and root background processes outside macOS (such as a VPN) are marked "System background process, leave it". macOS can't be forced to empty swap: it is freed when the owning process quits or restarts, and leftover swap while RAM is free doesn't slow the Mac down. From the terminal: `lab mem swap`.
 
 The panel flags almost-full disks, high memory, stopped services, sites answering with errors, certificates about to expire, and old backups. From hardware: CPU or GPU temperature 85 (warning) and 95 (important), SSD temperature 70 and 80, macOS throttling CPU speed, memory pressure 80 and 90 percent, swap above 2 GB, more than 1 GB of swap left over while over 50% of RAM is free for 30 minutes (names the biggest holder and links to the Swap card; replaces the 2 GB swap alert while it applies; needs memory samples from macmon), a SMART problem, a disk forecast to fill within 14 days (warning) or 3 days (important), and hardware monitoring that has stopped. From connectivity: Tailscale stopped or offline for 2 minutes (important), internet down for 3 minutes, slow internet (average above 300 ms), local DNS failing for 2 minutes, and connectivity monitoring that has stopped.
 
 ## System page
 | Tab | Contents |
 |---|---|
-| Security | Status of the firewall, SSH, disk encryption, and the ports currently listening |
+| Firewall & ports | Services open to the home network, blocked ports, and who can log in over SSH |
 | Processes | All your processes, sorted by CPU or memory, with search; development processes can be stopped |
-| Disk | Usage per folder |
+| Disk space | Free space, usage per folder, and cleanup |
+| Memory | Whether there is enough, the biggest users, services you can stop, and swap |
 | Packages | Every Homebrew package (formulas and Mac apps): version, updates, used by; remove tools you no longer need |
 | DNS | Whether `.lab` sites resolve on this Mac and on tailnet devices, with the steps to fix it (read-only) |
-| Docker | Docker status if installed (read-only) |
+| Tailscale | Whether the Mac can be reached from outside your home, connected devices, and Terminal commands if there is a problem |
+| Proxy | Internet access through a proxy (see the Proxy chapter) |
+
+Docker has its own page, and how to uninstall MacPanel is at the bottom of Settings. Old addresses of those two tabs redirect automatically.
 
 Firewall changes are made through the helper installed once (see above). System DNS and sharing still require `sudo` and are not done by the panel; the panel only shows the commands.
 
@@ -722,12 +728,14 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
 lab uninstall --level 1 --apply              # execute
 ```
 
-- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, firewall from `lab firewall` (ports closed there, including RustDesk ports, are open again), the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. Sites, databases, and apps are unchanged.
-- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma, plus the old-style RustDesk firewall lock if still installed. Packages and data remain.
+- The plan prints exactly what is removed, followed by a list of what stays after that level. Uninstalling is refused while a firewall change is waiting to be kept. Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
+- If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
+- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. **Port blocks, including RustDesk, stay in effect.** Sites, databases, apps, workers, and cron jobs keep running.
+- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma. Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`. Port blocks are removed, so the RustDesk ports and other blocked ports are open to the home network again. Packages and data remain.
 - **Level 3**: adds a final backup to a folder **outside** `~/MacPanel`, verified (hash and archive readability) before anything is deleted; then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted. You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation. It is aborted if free space is insufficient or the backup fails verification.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed at level 3 unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), the RustDesk app, Hermes, Homebrew itself, and toolchains (mise, go, node, composer).
-- Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (System → Uninstall) and does not run it.
+- Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (bottom of Settings) and does not run it.
 - The final backup folder contains `config.tar.gz`, which holds credentials; store it carefully (permissions 0600).
 
 ## Closing a port to the home network
@@ -833,7 +841,7 @@ lab firewall status
 lab firewall block <port> [--allow tailnet|none] [--dry-run]
 lab firewall unblock <port>
 lab firewall verify
-lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--apply]
+lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--lang id|en] [--apply]
 ```
 A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
@@ -951,7 +959,7 @@ lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd
 
 ## Disk space and memory (`lab clean`, `lab mem`)
 
-Also available in the panel: **System → Space and memory**.
+Also available in the panel: **System → Disk space** and **System → Memory**.
 
 - `lab clean scan`: measures the catalog of known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically (new apps are detected without code changes), then saves the result. Read-only.
 - `lab clean last`: shows the most recent analysis result.
@@ -992,12 +1000,12 @@ Safety rules:
 - macOS system parts that need Full Disk Access are not counted.
 - Deleting from the panel requires password re-verification and is logged in Activity. An API token must not trigger deletion.
 
-Memory: macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap. Saving suggestions only mention running optional services and PHP-FPM versions not used by nginx (site sockets and snippets such as Adminer are mapped to their versions). `sudo purge` only empties the file cache and makes apps slightly slower afterwards; the panel only displays the command for you to copy.
+Memory: macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap. Saving suggestions only mention running optional services and PHP-FPM versions not used by nginx (site sockets and snippets such as Adminer are mapped to their versions).
 
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
-The panel and remote SSH are reached through the tailnet, so Tailscale is treated separately from levels 1-3.
+From outside your home, the panel and SSH are reached through Tailscale, so Tailscale is treated separately from levels 1-3.
 
 - `lab tailscale status`: installed or not, system daemon, and tailnet status. Read-only.
 - `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
@@ -1043,7 +1051,7 @@ An account with a temporary password can only change its password first. Once it
 Only clients that use the root account are affected. Update the connection in that client. Projects use their own user and are unchanged.
 
 ## Disk full
-The System menu, Space and memory tab shows the largest folders, including Hermes data and the Docker VM. Clean up old backups from the Backups page, and the package cache with `brew cleanup`. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.
+The System menu, Disk space tab shows the largest folders, including Hermes data and the Docker VM. Clean up old backups from the Backups page, and the package cache with `brew cleanup`. In the disk cleaner, the **Dangling Docker images and old build cache** entry only removes untagged images and build cache older than 7 days (Docker must be running); app images, volumes, and data are not touched.
 
 ## The Mac is unreachable after a restart
 After a restart on an encrypted disk, the full set of services only comes up once someone logs in at the screen. Avoid restarting while away from the machine, unless you are sure the private network connection comes up before login.

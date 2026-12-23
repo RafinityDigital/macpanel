@@ -248,7 +248,7 @@ function LibPanel({ items, q0, onLibs, onPick }: { items: U[]; q0: string; onLib
         <>
           <ListSearch lv={lv} label={t("ops.up.search")} hint={t("ops.up.searchHint")} />
           <div className="tbl-wrap">
-            <table className="tbl tbl-stack">
+            <table className="tbl tbl-stack lib-tbl">
               <caption className="sr">{t("ops.up.libCaption")}</caption>
               <thead>
                 <tr>

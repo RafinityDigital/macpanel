@@ -1,6 +1,6 @@
 import type { Volume } from "./model";
 
-/** Pilihan disk di tab Ruang dan memori: semua, disk internal, atau satu disk eksternal (titik pasangnya). */
+/** Pilihan disk di tab Ruang disk: semua, disk internal, atau satu disk eksternal (titik pasangnya). */
 export type DiskSel = "all" | "internal" | string;
 
 export interface VolDir {

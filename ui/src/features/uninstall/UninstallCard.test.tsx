@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { setLang } from "../../i18n";
+import { ACTIONS } from "../tailscale/model";
+import UninstallCard from "./UninstallCard";
+import { applyCommand, LEVELS, planCommand } from "./model";
+
+afterEach(cleanup);
+
+describe("mencopot MacPanel", () => {
+  it("rencana tidak pernah memuat --apply, perintah jalan selalu memuatnya", () => {
+    for (const l of LEVELS) {
+      expect(planCommand(l.id)).not.toContain("--apply");
+      expect(applyCommand(l.id).endsWith(" --apply")).toBe(true);
+    }
+  });
+  it("tingkat 3 wajib folder backup di luar ~/MacPanel", () => {
+    expect(planCommand(3)).toContain("--backup-dir ~/Backups-macpanel");
+    expect(planCommand(3)).not.toContain("MacPanel/");
+    expect(planCommand(1)).not.toContain("--backup-dir");
+  });
+  it("hanya tingkat 3 yang menghapus data; setiap daftar terisi", () => {
+    expect(LEVELS.map((l) => l.danger)).toEqual([false, false, true]);
+    for (const l of LEVELS) for (const s of [l.title, l.hint, ...l.what, ...l.keeps]) expect(s).not.toMatch(/^system\.un/);
+  });
+  it("tingkat 1 mempertahankan blokir RustDesk, tingkat 2 menyebut bahwa port itu terbuka lagi", () => {
+    expect(LEVELS[0].keeps.join(" ")).toMatch(/RustDesk/);
+    expect(LEVELS[0].what.join(" ")).not.toMatch(/RustDesk/);
+    expect(LEVELS[1].what.join(" ")).toMatch(/RustDesk/);
+  });
+  it("dalam bahasa Inggris perintahnya meminta keluaran Inggris juga", () => {
+    setLang("en");
+    expect(planCommand(1)).toBe("lab uninstall --level 1 --lang en");
+    expect(applyCommand(3)).toBe("lab uninstall --level 3 --backup-dir ~/Backups-macpanel --lang en --apply");
+    expect(ACTIONS.uninstall.plan).toBe("lab uninstall --level 4 --lang en");
+    setLang("id");
+    expect(ACTIONS.uninstall.run).toBe("lab uninstall --level 4 --apply");
+  });
+  it("satu pilihan dibuka sekaligus: perintah dan daftarnya mengikuti pilihan", () => {
+    render(<UninstallCard focus={false} />);
+    const cmds = () => [...document.querySelectorAll("code")].map((c) => c.textContent);
+    expect(cmds()).toEqual(["lab uninstall --level 1", "lab uninstall --level 1 --apply"]);
+    expect(screen.queryByRole("status", { name: /nama mesin/ })).toBeNull();
+    fireEvent.click(screen.getAllByRole("radio")[2]);
+    expect(cmds()).toEqual([planCommand(3), applyCommand(3)]);
+    expect(document.body.textContent).toMatch(/nama mesin/);
+  });
+});

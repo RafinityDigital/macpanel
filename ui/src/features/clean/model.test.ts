@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, appUsedMb, estimate, group, isOld, isStale, parseRun, pressure, runSummary, scanAge, sizeLabel, type Scan } from "./model";
+import { ageLabel, appUsedMb, estimate, group, groupName, isOld, isStale, memLevel, parseRun, runSummary, suggestionText, scanAge, sizeLabel, type Scan } from "./model";
 
 const row = (id: string, tier: "safe" | "careful" | "show", bytes: number, complete = true) => ({ id, label: id, tier, bytes, complete, why: "", cost: "", paths: [] });
 const scan: Scan = { at: 1000, safe_bytes: 0, careful_bytes: 0, disk_free: 1, rows: [row("a", "safe", 100), row("b", "safe", 50), row("bk:x", "careful", 1000), row("hermes", "show", 99999)] };
@@ -57,13 +57,18 @@ describe("hasil pembersihan", () => {
 });
 
 describe("memori", () => {
-  it("tekanan dari persen bebas", () => {
-    expect(pressure(80).tone).toBe("ok");
-    expect(pressure(40).tone).toBe("ok");
-    expect(pressure(39).tone).toBe("warn");
-    expect(pressure(20).tone).toBe("warn");
-    expect(pressure(19).tone).toBe("bad");
-    expect(pressure(undefined).tone).toBe("mute");
+  it("satu penilaian: tingkat macOS dulu, persen bebas hanya cadangan", () => {
+    const at = (pct?: number, level?: "normal" | "warn" | "critical") => memLevel({ mem: { pressure_free_pct: pct }, swap: level ? { level, used_mb: 0, total_mb: 0, free_pct: pct ?? null, holders: [], holders_ok: true, min_mb: 20 } : undefined });
+    expect([at(80), at(40), at(39), at(20), at(19), at()]).toEqual(["ok", "ok", "warn", "warn", "bad", null]);
+    expect(at(10, "normal")).toBe("ok");
+    expect(at(80, "critical")).toBe("bad");
+  });
+  it("saran dan nama kelompok tidak membawa teks Indonesia dari CLI", () => {
+    const s = (id: string, code?: "php_unused" | "optional") => suggestionText({ id, label: id, action: "stop", mb: null, code });
+    expect(s("php-8.2")).toBe(s("x", "php_unused"));
+    expect(s("docker")).toBe(s("x", "optional"));
+    expect(groupName("Peramban")).toBe("Browser");
+    expect(groupName("Netdata")).toBe("Netdata");
   });
   it("memori aplikasi tidak menghitung cache (inactive)", () => {
     expect(appUsedMb({ wired_mb: 1000, active_mb: 2000, compressed_mb: 500, inactive_mb: 9000 })).toBe(3500);

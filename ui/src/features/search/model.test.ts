@@ -16,7 +16,9 @@ describe("pencarian global", () => {
     expect(labels("vpn")).toContain("Tailscale");
     expect(labels("uninstall")).toContain("Tailscale");
     expect(labels("crontab")).toContain("Cron job (terjadwal)");
-    expect(labels("bersihkan cache")[0]).toBe("Ruang dan memori");
+    expect(labels("bersihkan cache")[0]).toBe("Ruang disk");
+    expect(labels("swap")[0]).toBe("Memori");
+    expect(labels("uninstall")).toContain("Lepas MacPanel (uninstall)");
     expect(labels("favicon")).toContain("Pengaturan");
   });
   it("awal label mengalahkan isi label dan kata kunci", () => {

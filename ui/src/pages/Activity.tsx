@@ -105,7 +105,7 @@ export default function Activity() {
         <Tools id="audit-q" label={t("ops.act.auditSearch")} hint={t("ops.act.auditHint")} q={audit.q} setQ={audit.setQ} shown={audit.rows.length} total={audit.total} searching={audit.searching} />
         <State loading={audit.loading && audit.rows.length === 0} error={audit.error} empty={!audit.loading && audit.rows.length === 0} emptyState={audit.searching ? searchEmpty(t, audit.q, () => audit.setQ("")) : { kind: "start", icon: ScrollText, title: t("empty.audit.t"), desc: t("empty.audit.d") }} onRetry={audit.reload}>
           <div className="tbl-wrap">
-            <table className="tbl tbl-stack">
+            <table className="tbl tbl-stack audit-tbl">
               <thead>
                 <tr>
                   <th scope="col">{t("ops.col.time")}</th>
@@ -142,7 +142,7 @@ export default function Activity() {
         <Tools id="jobs-q" label={t("ops.act.jobSearch")} hint={t("ops.act.jobHint")} q={jobs.q} setQ={jobs.setQ} shown={jobs.rows.length} total={jobs.total} searching={jobs.searching} />
         <State loading={jobs.loading && jobs.rows.length === 0} error={jobs.error} empty={!jobs.loading && jobs.rows.length === 0} emptyState={jobs.searching ? searchEmpty(t, jobs.q, () => jobs.setQ("")) : { kind: "start", icon: ListChecks, title: t("empty.jobs.t"), desc: t("empty.jobs.d") }} onRetry={jobs.reload}>
           <div className="tbl-wrap">
-            <table className="tbl job-table">
+            <table className="tbl tbl-stack job-table">
               <thead>
                 <tr>
                   <th scope="col">{t("ops.col.time")}</th>
@@ -155,14 +155,14 @@ export default function Activity() {
               <tbody>
                 {jobs.rows.map((j) => (
                   <tr key={j.id}>
-                    <td className="nowrap">{fmtTime(j.at)}</td>
+                    <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(j.at)}</td>
                     <th scope="row">
                       <span className="job-name">{jobLabel(j.action)}</span>
                       {jobLabel(j.action) !== j.action && <span className="mono small muted job-raw">{j.action}</span>}
                       <span className="small muted job-raw">{j.user || "-"}</span>
                     </th>
-                    <td><StatusChip s={j.status} /></td>
-                    <td className="mono col-low">{durationOf(j)}</td>
+                    <td data-label={t("apps.col.status")}><StatusChip s={j.status} /></td>
+                    <td data-label={t("ops.job.duration")} className="mono col-low">{durationOf(j)}</td>
                     <td className="cell-end">
                       <div className="job-acts">
                         <button type="button" className="btn btn-sm" onClick={() => setOpen(j.id)}>

@@ -355,6 +355,7 @@ def reg_dev(top):
     un.add_argument("--with-docker-tools", action="store_true", help="tingkat 3: hapus juga colima, docker, docker-compose, lima")
     un.add_argument("--allow-remote-cut", action="store_true", help="tingkat 4: izinkan walau sesi SSH ini lewat tailnet (sesi akan putus)")
     un.add_argument("--confirm-host", default="", help="tingkat 3 non-interaktif: nama mesin")
+    un.add_argument("--lang", choices=["id", "en"], default="id", help="bahasa rencana dan pesannya")
     wp = top.add_parser("warp", help="Cloudflare WARP (status, hidup/mati, mode aman), plus proxy sistem macOS dan uji IP untuk koneksi aktif").add_subparsers(dest="act", required=True)
     wp.add_parser("status")
     wp.add_parser("connect")

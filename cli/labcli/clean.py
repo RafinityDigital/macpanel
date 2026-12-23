@@ -737,10 +737,10 @@ def suggestions(services, groups, used_php):
         sid, label = s["id"], s.get("label", s["id"])
         m = re.fullmatch(r"php-([0-9]+\.[0-9]+)", sid)
         if m and m.group(1) not in used_php and not any(u.startswith("?") for u in used_php):
-            out.append(dict(id=sid, label=label, action="stop", mb=None, text=f"{label} berjalan tetapi tidak dipakai situs mana pun."))
+            out.append(dict(id=sid, label=label, action="stop", mb=None, code="php_unused", text=f"{label} berjalan tetapi tidak dipakai situs mana pun."))
         elif s.get("optional"):
             guess = {"docker": mb.get("Docker (Colima VM)"), "netdata": mb.get("Netdata"), "mailpit": mb.get("Mailpit"), "kuma": mb.get("Uptime Kuma"), "9router": mb.get("9router")}.get(sid)
-            out.append(dict(id=sid, label=label, action="stop", mb=guess, text=f"{label} opsional dan sedang berjalan. Matikan bila tidak dipakai."))
+            out.append(dict(id=sid, label=label, action="stop", mb=guess, code="optional", text=f"{label} opsional dan sedang berjalan. Hentikan bila tidak dipakai."))
     return sorted(out, key=lambda x: -(x["mb"] or 0))
 
 
@@ -791,7 +791,6 @@ def mem_top():
         groups=groups,
         suggestions=suggestions(services, groups, used),
         swap=memswap.swap_report(),
-        purge_note="macOS mengelola cache sendiri; purge hanya mengosongkan cache file (aplikasi jadi sedikit lebih lambat setelahnya).",
     )
 
 

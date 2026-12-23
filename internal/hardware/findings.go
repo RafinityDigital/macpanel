@@ -88,7 +88,7 @@ func Findings(in Inputs) []Finding {
 							Code:   "hw.swaphold", Args: map[string]any{"v": v, "name": h.Display(), "mb": mb}, Link: SwapHoldLink})
 					} else {
 						out = append(out, Finding{ID: "hw-swaphold", Level: "warn", Title: "Swap " + v + " MB tertinggal walau RAM longgar",
-							Detail: "Lihat pemegangnya di Sistem, Ruang dan memori. Tidak mendesak.", Code: "hw.swaphold.anon", Args: map[string]any{"v": v}, Link: SwapHoldLink})
+							Detail: "Lihat pemegangnya di Sistem, Memori. Tidak mendesak.", Code: "hw.swaphold.anon", Args: map[string]any{"v": v}, Link: SwapHoldLink})
 					}
 				}
 				if !hold && s.Mem.SwapUsedMB != nil && *s.Mem.SwapUsedMB >= in.Th.SwapMB {

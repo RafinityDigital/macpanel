@@ -4,7 +4,8 @@ import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
-import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
+import { Alert, EmptyState, State, useLoad } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { ageLabel, isMasked, parseLarge, scanAge } from "./model";
 
@@ -13,9 +14,9 @@ export const LARGE_PAGE = 8;
 const baseName = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
 
 /** File besar di folder rumah. Hanya membaca: tidak ada aksi hapus, hanya salin jalur. */
-export function LargeFilesSection() {
+export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
   const t = useT();
-  const q = useLoad(() => get<{ large: unknown }>("/api/clean/large"));
+  const q = useLoad(() => get<{ large: unknown }>("/api/clean/large"), [tick]);
   const raw = q.data?.large;
   const data = parseLarge(raw);
   const bad = !!q.error || (q.data !== null && raw !== null && !data);
@@ -50,24 +51,13 @@ export function LargeFilesSection() {
   };
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <FileSearch aria-hidden="true" size={18} /> {t("system.cl.large.title")}
-        </span>
-      }
-      action={
-        <button className="btn btn-primary" onClick={scan} disabled={busy}>
-          {busy ? t("system.cl.working") : data ? t("system.cl.large.rescan") : t("system.cl.large.find")}
-        </button>
-      }
-    >
+    <Fold title={t("system.cl.large.title")} meta={data && data.rows.length > 0 ? t("system.cl.foldMeta", { n: data.rows.length, size: fmtBytes(data.total) }) : undefined}>
       <p className="small muted">{t("system.cl.large.hint")}</p>
       <State loading={q.loading && !q.data} error="" skeleton="rows">
         {bad ? (
           <Alert tone="warn">{t("system.cl.large.bad")}</Alert>
         ) : !data ? (
-          <EmptyState kind="start" compact icon={FileSearch} title={t("system.cl.large.none")} desc={t("empty.scan.d")} action={{ label: t("system.cl.large.find"), onClick: scan, disabled: busy }} />
+          <EmptyState kind="start" compact icon={FileSearch} title={t("system.cl.large.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.large.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
             {!data.complete && <Alert tone="warn">{t("system.cl.large.stopped")}</Alert>}
@@ -106,6 +96,6 @@ export function LargeFilesSection() {
       </State>
       {err && <Alert>{err}</Alert>}
       {note && <p className="small muted" aria-live="polite">{note}</p>}
-    </Card>
+    </Fold>
   );
 }

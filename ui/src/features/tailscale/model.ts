@@ -1,6 +1,7 @@
 import { t } from "../../i18n";
+import { uninstallLang } from "../uninstall/model";
 
-// Kelola Tailscale: panel hanya membaca status dan menampilkan perintah; sudo -S -p '' dijalankan pemilik di terminal.
+// Tab Tailscale: panel hanya membaca status dan menampilkan perintah; yang mengubah dijalankan pemilik di Terminal.
 export interface Tailnet {
   state: string;
   self_online: boolean;
@@ -11,70 +12,92 @@ export interface Tailnet {
   name: string | null;
   version: string | null;
 }
+export interface TsDevice {
+  name: string;
+  dns: string;
+  os: string;
+  ips: string[];
+  online: boolean;
+  self: boolean;
+}
 export interface TsInfo {
   formula: boolean;
   daemon_plist: boolean;
   tailnet: Tailnet | null;
   error: string | null;
+  devices?: TsDevice[];
+  /** Benar bila daftar perangkat tidak terbaca (bukan berarti tidak ada perangkat). */
+  devices_failed?: boolean;
 }
 
 export type Phase = "missing" | "running" | "stopped" | "login" | "unknown";
 
 export function phase(i: TsInfo): Phase {
-  if (!i.formula) return "missing";
   const s = i.tailnet?.state;
+  if (!i.formula && !s) return "missing"; // aplikasi Tailscale dari App Store tidak punya paket Homebrew tetapi tetap melapor
   if (s === "Running") return "running";
   if (s === "NeedsLogin" || s === "NeedsMachineAuth") return "login";
   if (s === "Stopped" || s === "Starting" || s === "NoState") return "stopped";
   return "unknown";
 }
 
-export const PHASE_TEXT: Record<Phase, { tone: "ok" | "warn" | "bad" | "mute"; text: string }> = {
-  running: { tone: "ok", get text() { return t("system.ts.ph.running"); } },
-  stopped: { tone: "warn", get text() { return t("system.ts.ph.stopped"); } },
-  login: { tone: "warn", get text() { return t("system.ts.ph.login"); } },
-  missing: { tone: "mute", get text() { return t("system.ts.ph.missing"); } },
-  unknown: { tone: "warn", get text() { return t("system.ts.ph.unknown"); } },
-};
+/** Nama pendek perangkat: label pertama nama MagicDNS. */
+export const shortName = (n: string | null | undefined) => (n ?? "").split(".")[0];
+
+/** Yang online dulu, Mac ini paling atas, lalu menurut nama. */
+export function sortDevices(l: readonly TsDevice[]): TsDevice[] {
+  return [...l].sort((a, b) => Number(b.online) - Number(a.online) || Number(b.self) - Number(a.self) || a.name.localeCompare(b.name));
+}
+
+export const osName = (os: string) => (os === "linux" ? "Linux" : os === "windows" ? "Windows" : os === "android" ? "Android" : os);
+
+export type ActionId = "install" | "login" | "start" | "restart" | "down" | "stop" | "uninstall";
 
 export interface Action {
-  id: string;
+  id: ActionId;
   title: string;
   why: string;
   plan?: string; // tanpa --apply: hanya rencana
   run: string;
   danger: boolean; // memutus akses jarak jauh
-  sudo: boolean;
 }
 
-export const ACTIONS: Action[] = [
-  { id: "install", get title() { return t("system.ts.a.install"); }, get why() { return t("system.ts.a.install.why"); }, plan: "lab tailscale install", run: "lab tailscale install --apply", danger: false, sudo: true },
-  { id: "login", get title() { return t("system.ts.a.login"); }, get why() { return t("system.ts.a.login.why"); }, run: "tailscale up", danger: false, sudo: false },
-  { id: "start", get title() { return t("system.ts.a.start"); }, get why() { return t("system.ts.a.start.why"); }, plan: "lab tailscale start", run: "lab tailscale start --apply", danger: false, sudo: true },
-  { id: "restart", get title() { return t("system.ts.a.restart"); }, get why() { return t("system.ts.a.restart.why"); }, plan: "lab tailscale restart", run: "lab tailscale restart --apply", danger: false, sudo: true },
-  { id: "down", get title() { return t("system.ts.a.down"); }, get why() { return t("system.ts.a.down.why"); }, plan: "lab tailscale down", run: "lab tailscale down --apply", danger: true, sudo: false },
-  { id: "stop", get title() { return t("system.ts.a.stop"); }, get why() { return t("system.ts.a.stop.why"); }, plan: "lab tailscale stop", run: "lab tailscale stop --apply", danger: true, sudo: true },
-  { id: "uninstall", get title() { return t("system.ts.a.uninstall"); }, get why() { return t("system.ts.a.uninstall.why"); }, plan: "lab uninstall --level 4", run: "lab uninstall --level 4 --apply", danger: true, sudo: true },
-];
+const act = (id: ActionId, run: string, danger: boolean, plan?: string): Action => ({
+  id,
+  run,
+  danger,
+  plan,
+  get title() { return t(`system.ts.a.${id}`); },
+  get why() { return t(`system.ts.a.${id}.why`); },
+});
 
-/** Tindakan yang masuk akal untuk keadaan sekarang; yang lain tetap tampil tetapi diredupkan dengan alasannya. */
-export function applicable(a: Action, p: Phase): { ok: boolean; reason: string } {
-  const need = (ok: boolean, reason: string) => ({ ok, reason: ok ? "" : reason });
-  switch (a.id) {
-    case "install":
-      return need(p === "missing", t("system.ts.r.installed"));
-    case "login":
-      return need(p !== "missing", t("system.ts.r.installFirst"));
-    case "start":
-      return need(p === "stopped" || p === "unknown", p === "missing" ? t("system.ts.r.installFirst") : t("system.ts.r.running"));
-    case "restart":
-      return need(p !== "missing", t("system.ts.r.installFirst"));
-    case "down":
-      return need(p === "running", p === "missing" ? t("system.ts.r.installFirst") : t("system.ts.r.notConnected"));
-    case "stop":
-    case "uninstall":
-      return need(p !== "missing", t("system.ts.r.notBrew"));
-    default:
-      return { ok: true, reason: "" };
-  }
+export const ACTIONS: Record<ActionId, Action> = {
+  install: act("install", "lab tailscale install --apply", false, "lab tailscale install"),
+  login: act("login", "tailscale up", false),
+  start: act("start", "lab tailscale start --apply", false, "lab tailscale start"),
+  restart: act("restart", "lab tailscale restart --apply", false, "lab tailscale restart"),
+  down: act("down", "lab tailscale down --apply", true, "lab tailscale down"),
+  stop: act("stop", "lab tailscale stop --apply", true, "lab tailscale stop"),
+  uninstall: {
+    id: "uninstall",
+    danger: true,
+    get title() { return t("system.ts.a.uninstall"); },
+    get why() { return t("system.ts.a.uninstall.why"); },
+    get plan() { return `lab uninstall --level 4${uninstallLang()}`; },
+    get run() { return `lab uninstall --level 4${uninstallLang()} --apply`; },
+  },
+};
+
+/** Hanya tindakan yang berlaku sekarang: yang dibutuhkan, yang sesekali berguna, dan yang memutus akses. */
+const PLAN: Record<Phase, { now: ActionId[]; other: ActionId[]; cut: ActionId[] }> = {
+  missing: { now: ["install"], other: [], cut: [] },
+  login: { now: ["login"], other: ["restart"], cut: ["stop", "uninstall"] },
+  stopped: { now: ["login"], other: ["start", "restart"], cut: ["stop", "uninstall"] },
+  unknown: { now: ["start"], other: ["restart", "login"], cut: ["stop", "uninstall"] },
+  running: { now: [], other: ["restart"], cut: ["down", "stop", "uninstall"] },
+};
+
+export function actionsFor(p: Phase): { now: Action[]; other: Action[]; cut: Action[] } {
+  const x = PLAN[p];
+  return { now: x.now.map((i) => ACTIONS[i]), other: x.other.map((i) => ACTIONS[i]), cut: x.cut.map((i) => ACTIONS[i]) };
 }

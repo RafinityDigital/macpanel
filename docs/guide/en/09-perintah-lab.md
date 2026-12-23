@@ -13,12 +13,14 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
 lab uninstall --level 1 --apply              # execute
 ```
 
-- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, firewall from `lab firewall` (ports closed there, including RustDesk ports, are open again), the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. Sites, databases, and apps are unchanged.
-- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma, plus the old-style RustDesk firewall lock if still installed. Packages and data remain.
+- The plan prints exactly what is removed, followed by a list of what stays after that level. Uninstalling is refused while a firewall change is waiting to be kept. Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
+- If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
+- **Level 1**: the panel LaunchAgent, npm proxy, daily backup, logrotate, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, the nginx.conf link, and the panel cache and logs. macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. **Port blocks, including RustDesk, stay in effect.** Sites, databases, apps, workers, and cron jobs keep running.
+- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, and Kuma. Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`. Port blocks are removed, so the RustDesk ports and other blocked ports are open to the home network again. Packages and data remain.
 - **Level 3**: adds a final backup to a folder **outside** `~/MacPanel`, verified (hash and archive readability) before anything is deleted; then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted. You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation. It is aborted if free space is insufficient or the backup fails verification.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed at level 3 unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), the RustDesk app, Hermes, Homebrew itself, and toolchains (mise, go, node, composer).
-- Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (System → Uninstall) and does not run it.
+- Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (bottom of Settings) and does not run it.
 - The final backup folder contains `config.tar.gz`, which holds credentials; store it carefully (permissions 0600).
 
 ## Closing a port to the home network
@@ -124,7 +126,7 @@ lab firewall status
 lab firewall block <port> [--allow tailnet|none] [--dry-run]
 lab firewall unblock <port>
 lab firewall verify
-lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--apply]
+lab uninstall [--level 1|2|3] [--backup-dir DIR] [--with-docker-tools] [--lang id|en] [--apply]
 ```
 A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
 
@@ -242,7 +244,7 @@ lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd
 
 ## Disk space and memory (`lab clean`, `lab mem`)
 
-Also available in the panel: **System → Space and memory**.
+Also available in the panel: **System → Disk space** and **System → Memory**.
 
 - `lab clean scan`: measures the catalog of known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically (new apps are detected without code changes), then saves the result. Read-only.
 - `lab clean last`: shows the most recent analysis result.
@@ -283,12 +285,12 @@ Safety rules:
 - macOS system parts that need Full Disk Access are not counted.
 - Deleting from the panel requires password re-verification and is logged in Activity. An API token must not trigger deletion.
 
-Memory: macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap. Saving suggestions only mention running optional services and PHP-FPM versions not used by nginx (site sockets and snippets such as Adminer are mapped to their versions). `sudo purge` only empties the file cache and makes apps slightly slower afterwards; the panel only displays the command for you to copy.
+Memory: macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap. Saving suggestions only mention running optional services and PHP-FPM versions not used by nginx (site sockets and snippets such as Adminer are mapped to their versions).
 
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
-The panel and remote SSH are reached through the tailnet, so Tailscale is treated separately from levels 1-3.
+From outside your home, the panel and SSH are reached through Tailscale, so Tailscale is treated separately from levels 1-3.
 
 - `lab tailscale status`: installed or not, system daemon, and tailnet status. Read-only.
 - `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.

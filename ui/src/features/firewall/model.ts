@@ -33,6 +33,22 @@ export function ruleState(port: number, helperUp: boolean, active: readonly numb
   return active.includes(port) ? "active" : "down";
 }
 
+/**
+ * Keadaan blokir satu port menurut aturan yang benar-benar termuat, bukan menurut berkasnya.
+ * "off" = aturannya tertulis tetapi tidak berlaku (port masih terbuka); "unproven" = tertulis, helper tidak bisa ditanya.
+ */
+export type BlockState = "none" | "blocked" | "off" | "unproven";
+
+export function blockState(port: number, sampled: boolean, fw: Pick<FwStatus, "helper" | "ports" | "port_tertulis_diblokir"> | null): BlockState {
+  if (!fw) return sampled ? "unproven" : "none"; // `sampled`: hasil pemeriksaan 5 menitan, hanya dipakai selama status firewall belum ada
+  const listed = fw.ports.some((r) => r.port === port);
+  const written = listed || fw.port_tertulis_diblokir.includes(port);
+  if (!fw.helper.reachable) return written ? "unproven" : "none";
+  if (fw.helper.active.includes(port)) return fw.helper.pf_enabled === false ? "off" : "blocked";
+  if (listed) return "off";
+  return written ? "unproven" : "none"; // kunci RustDesk lama: anchor terpisah yang tidak dibaca helper
+}
+
 export function parsePort(s: string): number | null {
   const v = s.trim();
   if (!/^[0-9]{1,5}$/.test(v)) return null;
