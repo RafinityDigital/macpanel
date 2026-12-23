@@ -323,7 +323,8 @@ rise() {
   done
   on_tun || return 1
   WHY=tailscale_moved
-  [ "$(via 100.100.100.100)" = "$TS_IF" ] || return 1
+  # Tanpa Tailscale alamat itu lewat router biasa, dan pagar boleh menutupnya.
+  case $TS_IF in utun*) [ "$(via 100.100.100.100)" = "$TS_IF" ] || return 1 ;; esac
   [ "$STRICT" = 1 ] || drop_routes fence
   UP=1 BAD=0 GOOD=0 ANSWERS=true WHY=""
 }

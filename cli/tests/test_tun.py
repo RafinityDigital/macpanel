@@ -44,7 +44,7 @@ case $op in
   delete) grep -vxF -e "$*" -e "-reject $*" "$F/routes" >"$F/r.new"; mv "$F/r.new" "$F/routes" ;;
   get)
     case "$*" in
-      100.100.100.100) up && [ -f "$F/tsif-after" ] && i=$(cat "$F/tsif-after") || i=utun0 ;;
+      100.100.100.100) up && [ -f "$F/tsif-after" ] && i=$(cat "$F/tsif-after") || i=$(cat "$F/tsif" 2>/dev/null || echo utun0) ;;
       -inet6*) if [ -f "$F/six" ]; then i=$(cat "$F/six"); elif up; then i=utun233; else i=lo0; fi ;;
       *) if up; then i=utun233; elif grep -q -- "-reject" "$F/routes"; then i=lo0; else i=$(cat "$F/iface"); fi ;;
     esac
@@ -231,6 +231,14 @@ def test_connections_refused_right_after_the_routes_move_do_not_end_the_trial(ro
     root.put().set(late="3")
     root.trial()
     assert "gagal" not in (root.dir / "events.log").read_text()
+    root.wait("off", "timeout").ended()
+    assert root.clean()
+
+
+@pytest.mark.macos
+def test_a_mac_without_tailscale_can_use_strict_mode(root):
+    root.put().set(tsif="en1", tsif_after="lo0")
+    root.trial(strict=True)
     root.wait("off", "timeout").ended()
     assert root.clean()
 
