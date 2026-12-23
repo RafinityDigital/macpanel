@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -22,6 +23,7 @@ import (
 	"github.com/roqianjas/macpanel/internal/netmon"
 	"github.com/roqianjas/macpanel/internal/overview"
 	"github.com/roqianjas/macpanel/internal/server"
+	"github.com/roqianjas/macpanel/internal/sites"
 	"github.com/roqianjas/macpanel/internal/store"
 	"github.com/roqianjas/macpanel/internal/system"
 	"golang.org/x/term"
@@ -69,7 +71,7 @@ func fatal(m string) { fmt.Fprintln(os.Stderr, "panel:", m); os.Exit(1) }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify")
+		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("panel", flag.ExitOnError)
@@ -243,6 +245,19 @@ func main() {
 		if !cliAdmin(st, cmd, sub, pos, cliOpts{pwStdin: *stdin, svc: *svc, tname: *tname, scope: *scope, days: *days}) {
 			fatal("perintah tidak dikenal")
 		}
+	case cmd == "check-conf":
+		// Dipakai `lab restore apply`: konfigurasi situs dari backup tunduk pada aturan yang sama dengan editor konfigurasi panel.
+		if len(pos) != 1 || !core.SiteRE.MatchString(pos[0]) {
+			fatal("pakai: panel check-conf <nama situs> < berkas.conf")
+		}
+		src, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10))
+		if err != nil {
+			fatal(err.Error())
+		}
+		if err := sites.CheckConf(server.NewApp(nil, nil, core.Config{}), pos[0], string(src)); err != nil {
+			fatal(err.Error())
+		}
+		fmt.Println("OK")
 	default:
 		fatal("perintah tidak dikenal")
 	}

@@ -105,7 +105,8 @@ def deploy_info(name):
     print(json.dumps(info))
 
 
-def run_step(step, d, v):
+def run_step(step, d, v, run=None):
+    """run: pelaksana perintah. Bawaannya stream (dicari saat dipanggil, supaya tes bisa menggantinya); pemulihan memakai yang berbatas waktu."""
     genv = dict(ENV, GIT_TERMINAL_PROMPT="0", GIT_SSH_COMMAND="ssh -o BatchMode=yes", COMPOSER_NO_INTERACTION="1", COMPOSER_ALLOW_SUPERUSER="0")
     phpx = php_binary(v) if v else "/opt/homebrew/bin/php"
     pm = node_pm(d)
@@ -156,7 +157,7 @@ def run_step(step, d, v):
     if step in ("git_pull",) and not (d / ".git").exists():
         print("bukan repo git")
         return False
-    rc = stream(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
+    rc = (run or stream)(cmds[step], cwd=str(d), env=genv, stdin=subprocess.DEVNULL)
     print(f"-- {step}: {'ok' if rc == 0 else 'gagal (kode ' + str(rc) + ')'}", flush=True)
     return rc == 0
 

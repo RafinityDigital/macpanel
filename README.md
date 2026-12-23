@@ -61,7 +61,7 @@ The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, 
 
 Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
 
-Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (`lab restore plan`).
+Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (Backup → Restore from backup in the panel, or `lab restore`).
 
 Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install`) runs it for real on a clean macOS runner.
 
@@ -71,8 +71,8 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 - Backups are local; no offsite upload. Local HTTPS uses mkcert; no ACME. Alerts: in panel and optional ntfy push; no email, Telegram or webhook.
 - macOS Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. Anything needing `sudo` is shown as a command for you to run.
-- The installer is not proven on a freshly provisioned Mac until the `install` workflow has passed once.
-- Not restored automatically: sites, workers, Docker volumes, Tailscale, the 2FA key. Adminer, Uptime Kuma and the local resolver on port 5354 have no installer.
+- The installer passed on a freshly provisioned Mac (the `install` workflow, minimal profile, 2026-12-23); the recommended profile has not run there yet. Restoring sites onto another physical Mac has not been tried.
+- Not restored: Docker volumes, Tailscale, the 2FA key, DNS and certificate trust. Adminer, Uptime Kuma and the local resolver on port 5354 have no installer.
 
 ## Contributing
 Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` is the gate.

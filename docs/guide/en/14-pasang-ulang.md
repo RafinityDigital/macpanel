@@ -9,9 +9,10 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 | PHP, Redis, Composer, Node, Python, Go | only with `--with recommended` | `lab setup stack` | | package list, php.ini, pools |
 | MariaDB, MySQL, PostgreSQL | one, with `--with recommended` | `lab setup db <engine>` | | dumps of every database |
 | Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
-| Sites | | | one at a time | files (without `node_modules`, `dist`, `.env`) |
-| Database passwords, `.env`, proxy connections | | | open with your `age` key | only if an `age` public key is set |
-| Workers and cron jobs | | `lab setup workers` (after uninstall level 2) | from the backup | definitions and scripts |
+| Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
+| Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
+| Proxy connections | | | open with your `age` key | same as above |
+| Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
 | Panel accounts | | | create new, or new 2FA | `panel.db`, without the 2FA key |
 | `.lab` DNS, certificate trust | files are prepared | | the printed `sudo` commands | |
 | Tailscale | | `lab tailscale install` | log in | no |
@@ -49,38 +50,39 @@ This level removes port blocks: add them again under System, Firewall and ports.
 **Level 3** (everything removed): treat it as a new Mac with a backup. The final backup is in the `macpanel-final-...` folder you chose during the uninstall.
 
 ## New Mac with an old backup
-The order matters: secrets first, so the new databases use the old passwords. The example uses a disk named `Disk`; set `B` to your newest backup folder.
+The panel brings back sites, databases, workers and cron jobs. You prepare the panel itself, the database engines and the PHP versions the old sites use.
 1. Want to keep the old panel accounts and history? Before installing, create the folder `~/.config/macminiops/panel` and copy `panel.db` from the backup into it. Otherwise skip this; a new account is created at the end of the installation.
-2. Install as on a new Mac, without the stack: `./install.sh --yes`. If you use the old `panel.db`, create a new 2FA key: `~/MacPanel/server/panel/panel user 2fa on <name>`.
-3. See what would be restored. This only reads:
+2. Install as on a new Mac, with the common stack: `./install.sh --yes --with recommended`. If you use the old `panel.db`, create a new 2FA key: `~/MacPanel/server/panel/panel user 2fa on <name>`.
+3. Connect the backup disk and install `age`, which opens the `.env` files: `brew install age`. Have the `age` private key ready that you keep outside the old Mac.
+4. Open **Backup**, then **Restore from backup**. Choose the backup, paste the key, press **Check backup**. The panel first verifies every file; a damaged or incomplete backup is refused with the reason.
+5. Tick the sites, databases, workers and cron jobs you want. Items that cannot be selected yet say why, for example PHP 8.2 is not installed, with a link to the page that installs it. If the backup does not record which site a database belongs to, the panel asks.
+6. Press **Show the plan**, read it, then **Restore**. Results are shown per site: succeeded, needs action, or failed at which step and what to do. One failing site does not stop the others. Running it again skips what is finished.
+7. Open each site and check it. Then turn on workers and cron jobs one by one under **Workers and cron**, with **Turn on**. They are all restored turned off, so queues and emails do not start by themselves.
+8. Tailscale: `lab tailscale install --apply`, `tailscale up`, then System, DNS. The IP is new, so DNS for your other devices has to be updated.
+9. Trust the new certificates on every device; the old CA is deliberately not in the backup.
+10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
+
+### What the panel does while restoring
+- **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again.
+- **The key** is used only during the restore. It is not stored and does not appear in logs or the job history. Without a key, sites are still restored but without `.env`, and marked as such.
+- **Databases** are created with their own user, with the old password if it was saved. Otherwise a new password is generated and `.env` is updated; the result says so. Schedules inside a database (EVENT) are turned off too.
+- **Packages and build** (Composer, npm, pnpm, uv, pip) run project code as your user. You can turn this step off. Database migrations are never run.
+- **A different home folder or domain suffix** is adjusted in `.env`, nginx, workers and cron jobs. The result names the variables that changed.
+- **Addresses** use the old nginx settings if they are still valid. If not, the address is registered with standard settings and the result says so. A password-protected site is never registered without its password.
+
+### From the Terminal
 ```
-lab restore plan /Volumes/Disk/macmini-backup
-B=/Volumes/Disk/macmini-backup/20260101-023000
+lab restore list                             # backups on every connected disk
+lab restore check <folder> --key-stdin < age-key.txt
+lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < age-key.txt         # plan only
+lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < age-key.txt
 ```
-4. Open the secrets with the `age` private key you keep outside the old Mac. Without that key, or if the plan says there are no secrets, passwords and `.env` files must be recreated.
-```
-brew install age
-age -d -i kunci-age.txt "$B/secrets.tar.gz.age" | tar -xzf - -k -C ~
-```
-5. Install the missing packages. You get current versions, not the old ones. Mac apps are included only with `--casks`.
-```
-lab restore packages "$B"
-lab restore packages "$B" --yes
-```
-6. Restore databases one at a time. A dump is refused if the engine already contains databases. PostgreSQL role passwords are not in the dump: run `lab db passwd <name> --engine pgsql` per project, then update its `.env`.
-```
-lab setup db mariadb
-lab restore db mariadb "$B" --yes
-```
-7. Restore sites one at a time. `-k` does not overwrite files that already exist. `node_modules`, `.venv`, `.next` and `dist` are not in the backup: install the project's packages and build it again.
-```
-tar -xzf "$B/developer.tar.gz" -k -C ~ MacPanel/wwwroot/shop
-lab site add shop ~/MacPanel/wwwroot/shop/public --php 8.4
-```
-8. Workers, cron jobs and settings (php.ini, my.cnf) are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf "$B/config.tar.gz" -C ~/old`. Recreating workers and cron jobs in the panel is the safest way.
-9. Tailscale: `lab tailscale install --apply`, `tailscale up`, then System, DNS. The IP is new, so DNS for your other devices has to be updated.
-10. Trust the new certificates on every device; the old CA is deliberately not in the backup.
-11. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
+
+### Still manual
+- Other Homebrew packages: `lab restore plan <folder>` compares, `lab restore packages <folder> --yes` installs their current versions. Mac apps are included only with `--casks`.
+- php.ini, my.cnf and other LaunchAgents are in `config.tar.gz`. Unpack it into a separate folder, compare, then copy what you need: `mkdir ~/old && tar -xzf config.tar.gz -C ~/old`.
+- Proxy connections are in the encrypted archive. Docker volumes are not in the backup.
+- Backups made by an older MacPanel have no workers, cron jobs or package list. The restore page says what is missing; the rest can still be restored.
 
 ## What is not proven yet
-The installer is tested automatically with stand-ins for Homebrew, launchd, the Keychain and nginx, and loading dumps is tested with real databases. A real installation from scratch is only proven on a clean Mac or by the `install` job in GitHub Actions. Run `lab restore plan` now and then while the old Mac still works, so gaps in the backup show up before you need it.
+An installation from scratch passed on a clean GitHub Mac (the `install` job) on 23 December 2026 with the minimal profile. The recommended profile has not been tried there. Restoring is tested automatically in a separate folder with the real `backup.sh`, `age`, MariaDB, nginx and PHP: a different home folder and domain suffix, a PHP site, a Node application, a database, a worker and a cron job. Loading one database into an engine that already holds others is tested for MariaDB, MySQL and PostgreSQL. Never tried: moving to another physical Mac, and sites served by Apache. Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it.

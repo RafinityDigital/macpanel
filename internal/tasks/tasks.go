@@ -302,6 +302,19 @@ func TaskRestart(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	a.Record(w, ss, a.ClientIP(r), k+"_restart", n, a.Mutate([]string{k, "restart", n}, ""))
 }
 
+// TaskEnable menyalakan worker/cron hasil pemulihan yang masih tersimpan mati. Meminta kata sandi ulang: sejak ini perintahnya berjalan sendiri.
+func TaskEnable(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	k, n, ok := taskName(w, r)
+	if !ok {
+		return
+	}
+	var in struct{}
+	if !core.DecodeJSON(w, r, &in) || !a.RequireStepUp(w, ss) {
+		return
+	}
+	a.Record(w, ss, a.ClientIP(r), k+"_enable", n, a.Mutate([]string{k, "enable", n}, ""))
+}
+
 func TaskRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	k, n, ok := taskName(w, r)
 	if !ok {

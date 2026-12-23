@@ -163,6 +163,7 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # script bo
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job enable <nama>                                        # turn on one that is saved off (after a restore)
 ```
 
 **Task types**
@@ -225,6 +226,8 @@ lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Com
 lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
 lab restore packages [backup] [--casks] [--yes]      # install packages from the manifest
 lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
+lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
+lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
 

@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -111,24 +112,11 @@ def cmd_create(a):
     if exists(eng, n):
         die(f"database '{n}' sudah ada di {eng}")
     pw = secrets.token_urlsafe(24).replace("-", "x").replace("_", "y")
-    if is_my(eng):
-        r = my_run(
-            f"CREATE DATABASE `{n}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; "
-            f"CREATE USER '{n}'@'127.0.0.1' IDENTIFIED BY '{pw}'; CREATE USER '{n}'@'localhost' IDENTIFIED BY '{pw}'; "
-            f"GRANT ALL ON `{n}`.* TO '{n}'@'127.0.0.1'; GRANT ALL ON `{n}`.* TO '{n}'@'localhost';",
-            eng=eng,
-        )
-        port, conn = ENG[eng]["port"], "mysql"  # driver 'mysql' juga dipahami MariaDB; sah untuk semua versi Laravel/WordPress
-    else:
-        r = pg_run(f'CREATE ROLE "{n}" LOGIN PASSWORD \'{pw}\'; GRANT "{n}" TO dev WITH SET TRUE; CREATE DATABASE "{n}" OWNER "{n}" ENCODING \'UTF8\'; REVOKE ALL ON DATABASE "{n}" FROM PUBLIC;')
-        port, conn = 5432, "pgsql"
-    if not r.returncode and eng == "pgsql":  # idempoten: user proyek tidak boleh konek ke database lain
-        for d in ("dev", "postgres"):
-            pg_run(f'REVOKE CONNECT ON DATABASE "{d}" FROM PUBLIC;')
-    if r.returncode:
+    err = make_db(eng, n, n, pw)
+    if err:
         cleanup(eng, n)
-        die("gagal: " + r.stderr.strip()[:200])
-    kv = {"DB_CONNECTION": conn, "DB_HOST": "127.0.0.1", "DB_PORT": str(port), "DB_DATABASE": n, "DB_USERNAME": n, "DB_PASSWORD": pw}
+        die("gagal: " + err)
+    kv = env_values(eng, n, n, pw)
     PROJ.mkdir(parents=True, exist_ok=True)
     os.chmod(PROJ, 0o700)
     write_env_file(PROJ / f"{n}.{eng}.env", kv)
@@ -138,11 +126,37 @@ def cmd_create(a):
         print(f"DB_* ditulis ke {a.env} (0600). Pastikan file itu ada di .gitignore.")
 
 
-def cleanup(eng, n):
+def make_db(eng, n, user, pw):
+    """Buat database dan penggunanya (hak hanya atas database itu). Mengembalikan pesan galat, kosong bila berhasil."""
     if is_my(eng):
-        my_run(f"DROP DATABASE IF EXISTS `{n}`; DROP USER IF EXISTS '{n}'@'127.0.0.1'; DROP USER IF EXISTS '{n}'@'localhost';", eng=eng)
+        r = my_run(
+            f"CREATE DATABASE `{n}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; "
+            f"CREATE USER '{user}'@'127.0.0.1' IDENTIFIED BY '{pw}'; CREATE USER '{user}'@'localhost' IDENTIFIED BY '{pw}'; "
+            f"GRANT ALL ON `{n}`.* TO '{user}'@'127.0.0.1'; GRANT ALL ON `{n}`.* TO '{user}'@'localhost';",
+            eng=eng,
+        )
     else:
-        pg_run(f'DROP DATABASE IF EXISTS "{n}"; DROP ROLE IF EXISTS "{n}";')
+        r = pg_run(
+            f'CREATE ROLE "{user}" LOGIN PASSWORD \'{pw}\'; GRANT "{user}" TO dev WITH SET TRUE; CREATE DATABASE "{n}" OWNER "{user}" ENCODING \'UTF8\'; REVOKE ALL ON DATABASE "{n}" FROM PUBLIC;'
+        )
+        if not r.returncode:  # idempoten: user proyek tidak boleh konek ke database lain
+            for d in ("dev", "postgres"):
+                pg_run(f'REVOKE CONNECT ON DATABASE "{d}" FROM PUBLIC;')
+    return (r.stderr.strip().replace(pw, "***")[:200] or f"kode {r.returncode}") if r.returncode else ""
+
+
+def env_values(eng, n, user, pw):
+    """Isi DB_* untuk .env. Driver 'mysql' juga dipahami MariaDB; sah untuk semua versi Laravel/WordPress."""
+    port, conn = (ENG[eng]["port"], "mysql") if is_my(eng) else (5432, "pgsql")
+    return {"DB_CONNECTION": conn, "DB_HOST": "127.0.0.1", "DB_PORT": str(port), "DB_DATABASE": n, "DB_USERNAME": user, "DB_PASSWORD": pw}
+
+
+def cleanup(eng, n, user=None):
+    u = user or n
+    if is_my(eng):
+        my_run(f"DROP DATABASE IF EXISTS `{n}`; DROP USER IF EXISTS '{u}'@'127.0.0.1'; DROP USER IF EXISTS '{u}'@'localhost';", eng=eng)
+    else:
+        pg_run(f'DROP DATABASE IF EXISTS "{n}"; DROP ROLE IF EXISTS "{u}";')
 
 
 def cmd_dump(a):
@@ -240,26 +254,34 @@ def line_check(eng, s, no):
                 raise Reject(f"baris {no} memuat meta-perintah psql yang tidak diizinkan (mis. shell atau copy berkas)")
 
 
-def clean_lines(path, eng):
-    """Alirkan dump per baris: periksa, hapus DEFINER (MySQL) dan OWNER/GRANT/REVOKE (PostgreSQL) yang butuh hak lebih tinggi."""
-    total = 0
-    with gzip.open(path, "rb") as g:
-        no = 0
-        while True:
-            raw = g.readline(1 << 26)
-            if not raw:
-                break
-            no += 1
-            total += len(raw)
-            if total > MAX_DUMP:
-                raise Reject("dump terlalu besar setelah dekompresi (>4 GB)")
-            s = raw.decode("latin-1")
-            line_check(eng, s, no)
-            if is_my(eng) and "DEFINER" in s.upper():
+PG_COPY = re.compile(r"^COPY .* FROM stdin;\s*$")
+
+
+def clean_iter(lines, eng):
+    """Periksa tiap baris dump; hapus DEFINER (MySQL) dan OWNER/GRANT/REVOKE (PostgreSQL) yang butuh hak lebih tinggi. Isi tabel tidak diubah."""
+    total, copy = 0, False
+    for no, raw in enumerate(lines, 1):
+        total += len(raw)
+        if total > MAX_DUMP:
+            raise Reject("dump terlalu besar setelah dekompresi (>4 GB)")
+        s = raw.decode("latin-1")
+        line_check(eng, s, no)
+        if is_my(eng):
+            if s.startswith(("CREATE ", "/*!", "/*M!")) and "DEFINER" in s.upper():  # baris data (INSERT, atau baris "(...)" MariaDB) tidak disentuh
                 s = DEFINER.sub("", s)
-            elif eng == "pgsql" and PG_STRIP.match(s):
-                s = "\n"
-            yield s.encode("latin-1")
+        elif copy:
+            copy = s.rstrip("\r\n") != "\\."
+        elif PG_COPY.match(s):
+            copy = True
+        elif PG_STRIP.match(s):
+            s = "\n"
+        yield s.encode("latin-1")
+
+
+def clean_lines(path, eng):
+    """Alirkan dump per baris lewat clean_iter."""
+    with gzip.open(path, "rb") as g:
+        yield from clean_iter(iter(lambda: g.readline(1 << 26), b""), eng)
 
 
 def scan_dump(path, eng):
@@ -270,6 +292,33 @@ def scan_dump(path, eng):
         die("dump ditolak: " + str(e))
     except (OSError, EOFError) as e:
         die("dump tidak bisa dibaca (bukan gzip yang valid?): " + str(e)[:80])
+
+
+def load_lines(eng, n, cred, lines):
+    """Alirkan baris SQL sebagai pengguna proyek (hak hanya atas database itu). Mengembalikan (kode keluar, pesan galat)."""
+    if is_my(eng):
+        g = ENG[eng]
+        e = dict(os.environ, MYSQL_PWD=cred["DB_PASSWORD"])
+        cmd = [g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-u" + cred["DB_USERNAME"], n]
+    else:
+        e = dict(os.environ, PGPASSWORD=cred["DB_PASSWORD"])
+        cmd = [PG + "psql", "-X", "-h127.0.0.1", "-U", cred["DB_USERNAME"], "-v", "ON_ERROR_STOP=1", "-q", "-d", n]
+    with tempfile.TemporaryFile() as err:  # berkas, bukan pipa: galat yang panjang tidak boleh membuat keduanya saling menunggu
+        pr = subprocess.Popen(cmd, env=e, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=err)
+        try:
+            for raw in lines:
+                pr.stdin.write(raw)
+        except BrokenPipeError:
+            pass  # klien berhenti karena galat SQL; pesannya dibaca di bawah
+        except BaseException:
+            pr.kill()
+            raise
+        finally:
+            with contextlib.suppress(OSError):
+                pr.stdin.close()
+            rc = pr.wait()
+        err.seek(0)
+        return rc, err.read().decode(errors="replace")
 
 
 def cmd_restore(a):
@@ -299,25 +348,7 @@ def cmd_restore(a):
         die(f"database '{n}' tidak kosong ({c} tabel); restore tidak menimpa data. Hapus isinya dulu atau pakai database baru")
     cred = project_cred(n, eng)  # dijalankan sebagai user proyek (hak hanya pada database itu), bukan root
     scan_dump(f, eng)  # tolak dump yang memuat perintah klien (shell, baca/tulis berkas) SEBELUM menyentuh database
-    if is_my(eng):
-        g = ENG[eng]
-        e = dict(os.environ, MYSQL_PWD=cred["DB_PASSWORD"])
-        cmd = [g["bin"] + g["cli"], "-h127.0.0.1", f"-P{g['port']}", "-u" + cred["DB_USERNAME"], n]
-    else:
-        e = dict(os.environ, PGPASSWORD=cred["DB_PASSWORD"])
-        cmd = [PG + "psql", "-X", "-h127.0.0.1", "-U", cred["DB_USERNAME"], "-v", "ON_ERROR_STOP=1", "-q", "-d", n]
-    pr = subprocess.Popen(cmd, env=e, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    try:
-        for raw in clean_lines(f, eng):
-            pr.stdin.write(raw)
-    except (BrokenPipeError, OSError, EOFError):
-        pass
-    try:
-        pr.stdin.close()
-    except OSError:
-        pass
-    err = pr.stderr.read().decode(errors="replace")
-    rc = pr.wait()
+    rc, err = load_lines(eng, n, cred, clean_lines(f, eng))
     if rc:
         die("restore gagal: " + err.strip()[:300] + f" (database '{n}' mungkin terisi sebagian; hapus lalu buat ulang)")
     print(f"OK: {f.name} dipulihkan ke '{n}' ({table_count(eng, n)} tabel)")

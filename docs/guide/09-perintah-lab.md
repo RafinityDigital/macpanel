@@ -163,6 +163,7 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
 ```
 
 **Tipe tugas**
@@ -225,6 +226,8 @@ lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Com
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
 lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifest
 lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
+lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
+lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
 

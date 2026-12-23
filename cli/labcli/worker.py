@@ -18,6 +18,11 @@ AGENTS = HOME / "Library/LaunchAgents"
 LOGS = HOME / "Library/Logs/lab"
 
 
+# Worker/cron hasil pemulihan yang belum dinyalakan. Sengaja di luar LaunchAgents (launchd tidak bisa memuatnya sendiri, juga sesudah
+# Mac dimulai ulang) dan di luar ~/MacPanel, karena env-nya bisa memuat rahasia dan ~/MacPanel masuk arsip backup polos.
+DISABLED = HOME / ".config/macminiops/disabled-tasks"
+
+
 TASK_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 
 
@@ -145,11 +150,16 @@ def _drop_script(p):
         Path(sf).unlink(missing_ok=True)
 
 
+def lint_plist(f):
+    r = subprocess.run(["plutil", "-lint", str(f)], capture_output=True, text=True)
+    return r.stdout if r.returncode else ""
+
+
 def install(kind, nm, p):
     f = plist_path(kind, nm)
     if f.exists():
         die(f"'{nm}' sudah ada (lab {kind} remove {nm})")
-    AGENTS.mkdir(exist_ok=True)
+    AGENTS.mkdir(parents=True, exist_ok=True)
     text = p.pop("_script_text", None)
     if text is not None:
         SCRIPTS.mkdir(parents=True, exist_ok=True)
@@ -160,11 +170,11 @@ def install(kind, nm, p):
     with open(f, "wb") as fh:
         plistlib.dump(p, fh)
     os.chmod(f, 0o644)
-    lint = subprocess.run(["plutil", "-lint", str(f)], capture_output=True, text=True)
-    if lint.returncode:
+    lint = lint_plist(f)
+    if lint:
         f.unlink()
         _drop_script(p)
-        die("plist tidak valid: " + lint.stdout)
+        die("plist tidak valid: " + lint)
     # job bernama sama yang baru dihapus bisa masih dilepas launchd ("Bootstrap failed: 5"): tunggu, lalu coba beberapa kali
     launchd.wait_gone(lc, f"gui/{UID}/{label(kind, nm)}")
     r = launchd.bootstrap(lc, f"gui/{UID}", f)
@@ -177,6 +187,40 @@ def install(kind, nm, p):
 
 def names(kind):
     return sorted(f.name[len(f"com.lab.{kind}.") : -6] for f in AGENTS.glob(f"com.lab.{kind}.*.plist"))
+
+
+def disabled_path(kind, nm):
+    return DISABLED / f"{label(kind, nm)}.plist"
+
+
+def disabled_names(kind):
+    return sorted(f.name[len(f"com.lab.{kind}.") : -6] for f in DISABLED.glob(f"com.lab.{kind}.*.plist"))
+
+
+def save_disabled(kind, nm, p):
+    """Simpan definisi tanpa menyalakannya. FileExistsError bila nama itu sudah tersimpan; tidak pernah menimpa."""
+    DISABLED.mkdir(parents=True, exist_ok=True)
+    os.chmod(DISABLED, 0o700)
+    fd = os.open(disabled_path(kind, nm), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        plistlib.dump(p, fh)
+
+
+def enable(kind, nm):
+    """Nyalakan worker/cron yang tersimpan mati. Gagal = tetap tersimpan, jadi bisa dicoba lagi."""
+    f = disabled_path(kind, nm)
+    if nm in names(kind) or not f.exists():
+        die(f"{kind} '{nm}' " + ("sudah aktif" if nm in names(kind) else "tidak ada di daftar nonaktif"))
+    p = plistlib.loads(f.read_bytes())
+    d = Path(p.get("WorkingDirectory", "")).resolve()
+    if not d.is_dir() or (DEV_ROOT not in d.parents and d != DEV_ROOT):
+        die(f"folder kerjanya belum ada: {p.get('WorkingDirectory')}. Pulihkan situsnya dulu")
+    exe = p["ProgramArguments"][0]
+    if not os.access(exe, os.X_OK):
+        die(f"programnya belum terpasang di Mac ini: {exe}")
+    LOGS.mkdir(parents=True, exist_ok=True)
+    install(kind, nm, p)
+    f.unlink()
 
 
 def info(kind, nm):
@@ -207,17 +251,24 @@ def targets(kind, n):
     return t
 
 
+def row(n, p, state, pid, ex):
+    sch = p.get("LabSchedule") or (f"tiap {p['StartInterval']}s" if "StartInterval" in p else ("KeepAlive" if p.get("KeepAlive") else "-"))
+    shown = p.get("LabScript") and f"[shell] {Path(p['LabScript']).name}" or " ".join(shlex.quote(x) for x in p["ProgramArguments"][:4])
+    if p.get("LabType") == "url":
+        shown = "[url] " + p["ProgramArguments"][-1]
+    print(f"{n:24}{state:14}{pid:8}{ex:6}{sch}\t{shown}")
+
+
 def run(kind, a):
     if a.act == "list":
         print(f"{'NAMA':24}{'STATUS':14}{'PID':8}{'EXIT':6}JADWAL/CMD")
         for n in names(kind):
-            p = plistlib.loads(plist_path(kind, n).read_bytes())
             s, pid, ex, _ = info(kind, n)
-            sch = p.get("LabSchedule") or (f"tiap {p['StartInterval']}s" if "StartInterval" in p else ("KeepAlive" if p.get("KeepAlive") else "-"))
-            shown = p.get("LabScript") and f"[shell] {Path(p['LabScript']).name}" or " ".join(shlex.quote(x) for x in p["ProgramArguments"][:4])
-            if p.get("LabType") == "url":
-                shown = "[url] " + p["ProgramArguments"][-1]
-            print(f"{n:24}{s:14}{pid:8}{ex:6}{sch}\t{shown}")
+            row(n, plistlib.loads(plist_path(kind, n).read_bytes()), s, pid, ex)
+        for n in disabled_names(kind):
+            row(n, plistlib.loads(disabled_path(kind, n).read_bytes()), "nonaktif", "-", "-")
+    elif a.act == "enable":
+        enable(kind, a.name)
     elif a.act == "add":
         cmd_add(kind, a)
     elif a.act == "status":
@@ -234,6 +285,10 @@ def run(kind, a):
             r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")
             print(n, "restart" if not r.returncode else r.stderr.strip())
     elif a.act == "remove":
+        if a.name in disabled_names(kind) and a.name not in names(kind):
+            disabled_path(kind, a.name).unlink()
+            print("dihapus:", a.name, "(belum pernah dinyalakan)")
+            return
         for n in targets(kind, a.name):
             lc("bootout", f"gui/{UID}/{label(kind, n)}")
             try:

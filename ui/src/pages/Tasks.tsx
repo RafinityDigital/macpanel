@@ -6,8 +6,11 @@ import AddTask, { TypeIcon } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
 import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
-import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, Tabs, statusTone, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, Tabs, sentence, statusTone, useLoad } from "../ui";
 import { useT } from "../i18n";
+
+/** Status dari `lab worker|job list` untuk hasil pemulihan yang belum dinyalakan. */
+const OFF = "nonaktif";
 
 
 interface Task {
@@ -25,7 +28,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
   useEffect(() => { if (sub === "job" || sub === "worker") setKind(sub); }, [sub]);
   const { data, error, loading, reload } = useLoad(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), [kind]);
   const tasks = data?.tasks ?? [];
-  const statusFacets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: st[0].toUpperCase() + st.slice(1), test: (x: Task) => x.status === st }));
+  const statusFacets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: sentence(st === OFF ? t("dev.task.off") : st), test: (x: Task) => x.status === st }));
   const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, statusFacets);
   const [adding, setAdding] = useState(false);
   const [rm, setRm] = useState<string | null>(null);
@@ -33,11 +36,11 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const noun = t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job");
 
-  const restart = async (n: string) => {
+  const act = async (n: string, what: "restart" | "enable") => {
     setNote(null);
     try {
-      await post(`/api/tasks/${kind}/${n}/restart`, {});
-      setNote({ tone: "ok", text: t("dev.task.restarted", { name: n }) });
+      await post(what === "enable" ? `/api/tasks/${kind}/${n}/enable` : `/api/tasks/${kind}/${n}/restart`, {});
+      setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : "dev.task.restarted", { name: n }) });
       setTimeout(reload, 600);
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
@@ -105,7 +108,7 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
                   <tr key={x.name}>
                     <td className="mono">{x.name}</td>
                     <td>
-                      <Chip tone={statusTone(x.status)}>{x.status}</Chip>
+                      <Chip tone={statusTone(x.status)}>{x.status === OFF ? t("dev.task.off") : x.status}</Chip>
                     </td>
                     <td className="mono">{x.pid}</td>
                     <td className="mono">{x.exit}</td>
@@ -118,12 +121,20 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
                     </td>
                     <td className="cell-end">
                       <div className="row">
-                        <button className="btn" onClick={() => setLog(x.name)}>
-                          {t("apps.log")}<span className="sr"> {x.name}</span>
-                        </button>
-                        <button className="btn btn-icon" onClick={() => restart(x.name)} aria-label={t("dev.docker.restartAria", { name: x.name })}>
-                          <RotateCw size={18} aria-hidden="true" />
-                        </button>
+                        {x.status === OFF ? (
+                          <button className="btn" onClick={() => act(x.name, "enable")}>
+                            {t("dev.task.enable")}<span className="sr"> {x.name}</span>
+                          </button>
+                        ) : (
+                          <>
+                            <button className="btn" onClick={() => setLog(x.name)}>
+                              {t("apps.log")}<span className="sr"> {x.name}</span>
+                            </button>
+                            <button className="btn btn-icon" onClick={() => act(x.name, "restart")} aria-label={t("dev.docker.restartAria", { name: x.name })}>
+                              <RotateCw size={18} aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
                         <button className="btn btn-danger-ghost btn-icon" onClick={() => setRm(x.name)} aria-label={t("dev.docker.rmAria", { name: x.name })}>
                           <Trash2 size={18} aria-hidden="true" />
                         </button>

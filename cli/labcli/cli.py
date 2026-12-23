@@ -183,8 +183,8 @@ def reg_worker(top):
             p.add_argument("--every")
             p.add_argument("--at")
             p.add_argument("--cron", help="5 kolom cron (menit jam tanggal bulan hari) atau @reboot/@hourly/@daily/@weekly/@monthly")
-        for x in ("status", "restart", "remove", "logs"):
-            q = s.add_parser(x)
+        for x in ("status", "restart", "remove", "logs", "enable"):
+            q = s.add_parser(x, help="nyalakan yang tersimpan mati (hasil `lab restore apply`)") if x == "enable" else s.add_parser(x)
             q.add_argument("name")
             if x == "logs":
                 q.add_argument("-n", type=int, default=40)
@@ -684,6 +684,25 @@ def reg_setup(top):
     q.add_argument("backup", nargs="?")
     q.add_argument("--yes", action="store_true")
     lang(q)
+    r.add_parser("list", help="backup di semua disk yang terpasang (JSON, hanya membaca)")
+    for nm, hp in (
+        ("check", "periksa keutuhan backup dan baca isinya: situs, database, worker, cron"),
+        ("show", "isi backup yang sudah diperiksa, keadaannya di Mac ini, dan hasil pemulihan (JSON)"),
+        ("apply", "pulihkan yang dipilih; yang sudah ada tidak ditimpa; tanpa --yes hanya rencana; aman diulang"),
+    ):
+        q = r.add_parser(nm, help=hp)
+        q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
+        q.add_argument("--loc", default="", help="lokasi backup dari `lab restore list`")
+        if nm != "show":
+            q.add_argument("--key-stdin", dest="key_stdin", action="store_true", help="baca kunci privat age dari stdin (jangan lewat argumen); tidak disimpan")
+        if nm == "apply":
+            q.add_argument("--sites", default="", help="situs dipisah koma, atau all")
+            q.add_argument("--dbs", default="", help="database dipisah koma (mis. mariadb:toko), atau all")
+            q.add_argument("--tasks", default="", help="worker dan cron dipisah koma (mis. com.lab.job.toko), atau all; dipulihkan dalam keadaan mati")
+            q.add_argument("--pair", action="append", help="database=situs bila backup tidak menyebutkannya, mis. mariadb:toko=toko")
+            q.add_argument("--no-build", dest="no_build", action="store_true", help="jangan memasang paket dan build (keduanya menjalankan kode proyek)")
+            q.add_argument("--yes", action="store_true")
+        lang(q)
 
 
 def build_parser():

@@ -21,6 +21,8 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case method != "GET" && method != "HEAD" && strings.Contains(path, "/dbusers"):
 		return false
+	case method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/restore/"): // menerima kunci privat dan menjalankan kode proyek
+		return false
 	}
 	return true
 }

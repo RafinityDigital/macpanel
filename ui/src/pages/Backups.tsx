@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Archive, DatabaseBackup } from "lucide-react";
+import { Archive, ArchiveRestore, DatabaseBackup } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { fmtBytes } from "../lib";
@@ -74,10 +74,16 @@ export default function Backups() {
         title={t("nav.backup")}
         desc={t("ops.bk.desc")}
         action={
-          <button className="btn btn-primary" disabled={busy} onClick={run}>
-            <DatabaseBackup size={18} aria-hidden="true" />
-            {busy ? t("ops.running") : t("ops.bk.runNow")}
-          </button>
+          <>
+            <a className="btn" href="#/backup/pulihkan">
+              <ArchiveRestore size={18} aria-hidden="true" />
+              {t("rst.open")}
+            </a>
+            <button className="btn btn-primary" disabled={busy} onClick={run}>
+              <DatabaseBackup size={18} aria-hidden="true" />
+              {busy ? t("ops.running") : t("ops.bk.runNow")}
+            </button>
+          </>
         }
       />
       {act && !act.mounted && <Alert tone="warn">{t("ops.bkl.missing", { name: act.id === INTERNAL ? t("ops.bkl.internal") : act.name })}</Alert>}
@@ -194,6 +200,10 @@ export default function Backups() {
       )}
       {browse && <BrowseModal name={browse} onClose={() => setBrowse(null)} />}
       <Card title={t("ops.bk.restore")}>
+        <div className="rst-off">
+          <p className="small">{t("ops.bk.restoreNew")}</p>
+          <a className="btn" href="#/backup/pulihkan">{t("rst.open")}</a>
+        </div>
         <p className="small">{t("ops.bk.restoreA")} <span className="mono">~/MacPanel/backup/restore/</span>{t("ops.bk.restoreB")}</p>
       </Card>
     </>

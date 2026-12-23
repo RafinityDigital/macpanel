@@ -50,6 +50,34 @@ jobs:
           lab backup run
           lab restore plan --lang en
           test -s "$(ls -d ~/MacPanel/backup/staging/20* | tail -1)/manifest.json"
+      - name: Backup, hapus semuanya, lalu pulihkan
+        run: |
+          brew install age
+          age-keygen -o "$RUNNER_TEMP/kunci" 2> /dev/null
+          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/kunci")"
+          W=~/MacPanel/wwwroot/citoko
+          mkdir -p "$W" && echo 'pulih utuh' > "$W/index.html"
+          lab site add citoko "$W"
+          echo 'date >> catatan' | lab job add citoko --type shell --dir "$W" --every 5m --script-stdin
+          DBS=()
+          if [ '${{ inputs.profile }}' = recommended ]; then
+            lab db create citoko --engine mariadb --env "$W/.env"
+            DBS=(--dbs mariadb:citoko)
+          else
+            echo 'CATATAN=uji' > "$W/.env"
+          fi
+          sleep 1  # nama backup berisi detik: harus berbeda dari backup langkah sebelumnya
+          lab backup run
+          B="$(ls -d ~/MacPanel/backup/staging/20* | tail -1)"
+          lab job remove citoko
+          lab site remove citoko
+          rm -rf "$W"
+          [ ${#DBS[@]} = 0 ] || echo citoko | lab db drop citoko --engine mariadb
+          lab restore apply "$B" --sites citoko --tasks com.lab.job.citoko ${DBS[@]+"${DBS[@]}"} --key-stdin --yes < "$RUNNER_TEMP/kunci"
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve citoko.lab:443:127.0.0.1 https://citoko.lab/ | grep 'pulih utuh'
+          test -s "$W/.env"
+          lab job list | grep -E '^citoko +nonaktif'
+          ! launchctl print "gui/$(id -u)/com.lab.job.citoko" > /dev/null 2>&1
       - name: Log bila gagal
         if: failure()
         run: |

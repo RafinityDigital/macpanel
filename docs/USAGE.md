@@ -342,9 +342,10 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
   - Nama berisi tanda kurung, kurung siku, atau `%` (mis. folder `(main)` atau `[id]`) bisa dibuka dan diekstrak. Nama yang memuat titik koma, tanda dolar, backtick, pipa, kurung sudut, garis miring terbalik, tanda kutip ganda, bintang, atau tanda tanya ditampilkan tetapi tidak bisa diekstrak, dan baris itu diberi penjelasan.
   - Berkas `._nama` (metadata macOS) disembunyikan dari daftar; tetap ikut saat folder induknya diekstrak.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Hanya berkas berpola dump atau ekstrak yang dihapus.
+- **Pulihkan dari backup**: untuk pindah ke Mac baru. Situs, database, worker, dan cron yang Anda centang dikembalikan sekaligus; yang sudah ada tidak ditimpa. Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda. Langkahnya ada di bab Pasang ulang.
 
 ## Penting
-Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan uji pemulihan secara berkala (mengekstrak berkas dari arsip dan memuat dump ke database sementara).
+Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama dengan data. Itu melindungi dari salah hapus, tetapi **bukan** dari kerusakan disk atau kehilangan perangkat. Pilih disk eksternal di kartu **Lokasi backup**, dan uji pemulihan secara berkala (**Pulihkan dari backup**, tombol **Periksa backup**).
 
 # Aplikasi dan layanan
 
@@ -902,6 +903,7 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
+lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
 ```
 
 **Tipe tugas**
@@ -964,6 +966,8 @@ lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Com
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
 lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifest
 lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
+lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
+lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
 
@@ -1558,9 +1562,10 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 | PHP, Redis, Composer, Node, Python, Go | hanya dengan `--with recommended` | `lab setup stack` | | daftar paket, php.ini, pool |
 | MariaDB, MySQL, PostgreSQL | satu, dengan `--with recommended` | `lab setup db <mesin>` | | dump semua database |
 | Paket Homebrew lain | | `lab restore packages` | dari tap pihak ketiga | daftar paket |
-| Situs | | | satu per satu | berkas (tanpa `node_modules`, `dist`, `.env`) |
-| Kata sandi database, `.env`, koneksi proxy | | | buka dengan kunci `age` | hanya bila kunci publik `age` diatur |
-| Worker dan cron | | `lab setup workers` (setelah uninstall tingkat 2) | dari backup | definisi dan skrip |
+| Situs | | **Pulihkan dari backup** di panel | | berkas (tanpa `node_modules`, `dist`, `.env`) |
+| Kata sandi database, `.env` | | ikut dipulihkan dengan kunci `age` | simpan kuncinya | hanya bila kunci publik `age` diatur |
+| Koneksi proxy | | | buka dengan kunci `age` | sama seperti di atas |
+| Worker dan cron | | **Pulihkan dari backup**, atau `lab setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
 | Akun panel | | | buat baru, atau 2FA baru | `panel.db`, tanpa kunci 2FA |
 | DNS `.lab`, kepercayaan sertifikat | berkasnya disiapkan | | perintah `sudo` yang dicetak | |
 | Tailscale | | `lab tailscale install` | login | tidak |
@@ -1598,38 +1603,39 @@ Blokir port dilepas di tingkat ini: pasang lagi di Sistem, tab Firewall dan port
 **Tingkat 3** (semua dihapus): perlakukan seperti Mac baru dengan backup. Backup akhir ada di folder `macpanel-final-...` yang Anda pilih saat uninstall.
 
 ## Mac baru dengan backup lama
-Urutannya penting: rahasia dulu, supaya database baru memakai kata sandi lama. Contoh memakai disk bernama `Disk`; isi `B` dengan folder backup terbaru Anda.
+Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: panel, mesin database, dan versi PHP yang dipakai situs lama.
 1. Ingin akun dan riwayat panel yang lama? Sebelum memasang, buat folder `~/.config/macminiops/panel` dan salin `panel.db` dari backup ke sana. Kalau tidak, lewati; akun baru dibuat di akhir pemasangan.
-2. Pasang seperti Mac baru, tanpa tumpukan: `./install.sh --yes`. Bila `panel.db` lama dipakai, buat kunci 2FA baru: `~/MacPanel/server/panel/panel user 2fa on <nama>`.
-3. Lihat apa yang akan dipulihkan. Perintah ini hanya membaca:
+2. Pasang seperti Mac baru, dengan tumpukan umum: `./install.sh --yes --with recommended`. Bila `panel.db` lama dipakai, buat kunci 2FA baru: `~/MacPanel/server/panel/panel user 2fa on <nama>`.
+3. Colokkan disk backup dan pasang `age` untuk membuka `.env`: `brew install age`. Siapkan kunci privat `age` yang Anda simpan di luar Mac lama.
+4. Buka **Backup**, lalu **Pulihkan dari backup**. Pilih backupnya, tempel kunci, tekan **Periksa backup**. Panel memeriksa keutuhan setiap berkas dulu; backup yang rusak atau tidak lengkap ditolak dengan alasannya.
+5. Centang situs, database, worker, dan cron yang diinginkan. Yang belum bisa dipilih menyebut sebabnya, misalnya PHP 8.2 belum terpasang, dengan tautan ke halaman pemasangannya. Bila backup tidak mencatat sebuah database milik situs mana, panel bertanya.
+6. Tekan **Lihat rencana**, baca, lalu **Pulihkan**. Hasilnya tampil per situs: berhasil, perlu tindakan, atau gagal di langkah mana dan apa yang harus dilakukan. Satu situs yang gagal tidak menghentikan yang lain. Menjalankannya lagi melewati yang sudah selesai.
+7. Buka tiap situs dan periksa. Setelah itu nyalakan worker dan cron satu per satu di **Worker dan cron**, tombol **Nyalakan**. Semuanya dipulihkan dalam keadaan mati supaya antrean dan email tidak langsung berjalan.
+8. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu Sistem, tab DNS. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
+9. Percayai sertifikat baru di setiap perangkat; CA lama sengaja tidak ada di backup.
+10. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
+
+### Yang dilakukan panel saat memulihkan
+- **Tidak menimpa.** Folder, alamat, database, worker, dan cron yang sudah ada di Mac ini dilewati, juga saat dijalankan ulang.
+- **Kunci** hanya dipakai selama pemulihan. Tidak disimpan, tidak dicatat di log atau riwayat pekerjaan. Tanpa kunci, situs tetap dipulihkan tetapi tanpa `.env`, dan ditandai.
+- **Database** dibuat bersama penggunanya sendiri, dengan kata sandi lama bila tersimpan. Bila tidak, kata sandi baru dibuat dan `.env` disesuaikan; hasilnya menyebutkan itu. Jadwal di dalam database (EVENT) ikut dimatikan.
+- **Paket dan build** (Composer, npm, pnpm, uv, pip) menjalankan kode proyek sebagai pengguna Anda. Langkah ini bisa dimatikan. Migrasi database tidak pernah dijalankan.
+- **Folder rumah atau akhiran domain yang berbeda** disesuaikan di `.env`, nginx, worker, dan cron. Nama variabel yang berubah disebut di hasil.
+- **Alamat** memakai pengaturan nginx lama bila masih sah. Bila tidak, alamat didaftarkan dengan pengaturan standar dan itu disebut. Situs berkata sandi tidak pernah didaftarkan tanpa kata sandinya.
+
+### Dari Terminal
 ```
-lab restore plan /Volumes/Disk/macmini-backup
-B=/Volumes/Disk/macmini-backup/20260101-023000
+lab restore list                             # backup di semua disk yang terpasang
+lab restore check <folder> --key-stdin < kunci-age.txt
+lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin < kunci-age.txt         # rencana saja
+lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes < kunci-age.txt
 ```
-4. Buka rahasia dengan kunci privat `age` yang Anda simpan di luar Mac lama. Tanpa kunci itu, atau bila rencana menyebut rahasia tidak ada, kata sandi dan `.env` harus dibuat ulang.
-```
-brew install age
-age -d -i kunci-age.txt "$B/secrets.tar.gz.age" | tar -xzf - -k -C ~
-```
-5. Pasang paket yang belum ada. Versinya versi terbaru, bukan versi lama. Aplikasi Mac hanya ikut dengan `--casks`.
-```
-lab restore packages "$B"
-lab restore packages "$B" --yes
-```
-6. Pulihkan database satu per satu. Dump ditolak bila mesinnya sudah berisi database. Kata sandi role PostgreSQL tidak ada di dump: jalankan `lab db passwd <nama> --engine pgsql` per proyek, lalu perbarui `.env`-nya.
-```
-lab setup db mariadb
-lab restore db mariadb "$B" --yes
-```
-7. Pulihkan situs satu per satu. `-k` tidak menimpa berkas yang sudah ada. Folder `node_modules`, `.venv`, `.next`, dan `dist` tidak ikut backup: pasang paket dan build proyeknya lagi.
-```
-tar -xzf "$B/developer.tar.gz" -k -C ~ MacPanel/wwwroot/toko
-lab site add toko ~/MacPanel/wwwroot/toko/public --php 8.4
-```
-8. Worker, cron, dan pengaturan (php.ini, my.cnf) ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf "$B/config.tar.gz" -C ~/lama`. Worker dan cron paling aman dibuat ulang dari panel.
-9. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu Sistem, tab DNS. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
-10. Percayai sertifikat baru di setiap perangkat; CA lama sengaja tidak ada di backup.
-11. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
+
+### Yang masih manual
+- Paket Homebrew lain: `lab restore plan <folder>` membandingkan, `lab restore packages <folder> --yes` memasang versi terbarunya. Aplikasi Mac hanya ikut dengan `--casks`.
+- php.ini, my.cnf, dan LaunchAgent lain ada di `config.tar.gz`. Bongkar ke folder terpisah, bandingkan, lalu salin yang Anda perlukan: `mkdir ~/lama && tar -xzf config.tar.gz -C ~/lama`.
+- Koneksi proxy ada di arsip rahasia. Volume Docker tidak ada di backup.
+- Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
 ## Yang belum terbukti
-Pemasang diuji otomatis dengan Homebrew, launchd, Keychain, dan nginx tiruan, dan memuat dump diuji dengan database asli. Pemasangan nyata dari nol hanya terbukti di Mac yang bersih atau lewat pekerjaan `install` di GitHub Actions. Jalankan `lab restore plan` sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan.
+Pemasangan dari nol lulus di Mac bersih milik GitHub (pekerjaan `install`) pada 23 Desember 2026 dengan profil minimal. Profil recommended belum dicoba di sana. Pemulihan diuji otomatis di folder terpisah dengan `backup.sh`, `age`, MariaDB, nginx, dan PHP asli: folder rumah dan akhiran domain berbeda, satu situs PHP, satu aplikasi Node, database, worker, dan cron. Memuat satu database ke mesin yang sudah berisi diuji untuk MariaDB, MySQL, dan PostgreSQL. Belum pernah dicoba: pindah ke Mac fisik lain, dan situs yang dilayani Apache. Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan.

@@ -73,6 +73,7 @@ def plain_files():
     # Agen koneksi proxy dibuat ulang dari daftar koneksi (arsip rahasia), jadi tidak ikut di sini.
     cand += [p for pat in ("com.lab.*.plist", "com.macminiops.*.plist") for p in sorted(LAUNCH.glob(pat)) if not p.name.startswith("com.macminiops.proxy.")]
     cand += [CRED / n for n in ("backup.conf", "backup-dest.conf", "db-versions.json", "php-default")]
+    cand += sorted((CRED / "disabled-tasks").glob("com.lab.*.plist"))  # hasil pemulihan yang belum dinyalakan
     cand = [p for p in cand if p.is_file()]
     skip = [p for p in cand if has_secret(p)]
     return [p for p in cand if p not in skip], skip
@@ -83,6 +84,8 @@ def secret_files():
     out = [CRED / n for n in ("db.env", "redis.env", "dbusers.json", "regproxy.json", "warp-apps.json", "catalog/sources.json", "proxy/sources.json")]
     for d in ("projects", "proxy/secrets", "proxy/mihomo"):
         out += sorted((CRED / d).rglob("*"))
+    # Worker/cron yang env-nya memuat rahasia tidak ikut arsip polos: definisinya hanya di arsip terenkripsi ini.
+    out += [p for p in plain_files()[1] if p.name.startswith(("com.lab.worker.", "com.lab.job.")) and p.is_relative_to(HOME)]
     return [p for p in out if p.is_file() and not p.is_symlink() and p.suffix not in (".log", ".lock", ".sock", ".db", ".mmdb", ".dat")]
 
 
@@ -520,6 +523,10 @@ def restore_cmd(a):
             return packages(a)
         if a.act == "db":
             return restore_db(a)
+        if a.act in ("list", "check", "show", "apply"):
+            from labcli import restorerun as rr
+
+            return {"list": rr.list_backups, "check": rr.check_backup, "show": rr.show, "apply": rr.apply_backup}[a.act](a)
         p = plan(find_backup(a.backup))
         print(json.dumps(p)) if a.json else print_plan(p)
         return 0

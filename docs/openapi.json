@@ -2788,6 +2788,54 @@
         "x-token": true
       }
     },
+    "/api/restore/backups": {
+      "get": {
+        "operationId": "get_api_restore_backups",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/restore/check": {
+      "post": {
+        "operationId": "post_api_restore_check",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
+    "/api/restore/plan": {
+      "get": {
+        "operationId": "get_api_restore_plan",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/restore/run": {
+      "post": {
+        "operationId": "post_api_restore_run",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/routes": {
       "get": {
         "operationId": "get_api_routes",
@@ -3865,6 +3913,36 @@
           {
             "in": "path",
             "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/tasks/{kind}/{name}/enable": {
+      "post": {
+        "operationId": "post_api_tasks_kind_name_enable",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
             "required": true,
             "schema": {
               "type": "string"

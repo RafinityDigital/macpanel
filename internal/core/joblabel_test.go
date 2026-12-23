@@ -21,7 +21,7 @@ type jobSink struct {
 }
 
 var jobSinks = map[string]jobSink{
-	"Record": {3, ""}, "StartAsync": {2, ""}, "StartAsyncThen": {2, ""}, "AddJob": {1, ""},
+	"Record": {3, ""}, "StartAsync": {2, ""}, "StartAsyncThen": {2, ""}, "StartAsyncLimit": {2, ""}, "AddJob": {1, ""},
 	"RunSudo": {3, ""}, "runSudo": {4, ""}, "sudoAction": {4, "warp_"}, "simple": {5, ""}, "setOnOff": {4, ""},
 }
 

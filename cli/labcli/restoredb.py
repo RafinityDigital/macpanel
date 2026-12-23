@@ -1,0 +1,166 @@
+"""Satu database proyek dari dump seluruh mesin (backup.sh: --all-databases dan pg_dumpall).
+
+Dump dimuat sebagai pengguna proyek yang hanya berhak atas database itu, bukan root, ke mesin yang boleh sudah berisi database lain.
+Nama yang sudah ada selalu ditolak. Pengguna sistem dan GRANT dari dump tidak pernah dijalankan.
+"""
+
+import gzip
+import re
+import secrets
+
+from labcli import db, dbver
+from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, exists, is_my, my_run, pg_run, write_env_file
+from labcli.dbswitch import SYS_MY
+from labcli.setup import SetupError, t
+
+MY_MARK = re.compile(rb"^-- Current Database: `((?:[^`]|``)+)`\s*$")
+PG_MARK = re.compile(rb'^\\connect (?:"([^"]+)"|([A-Za-z0-9_$.-]+))\s*$')
+PG_COPY = re.compile(rb"^COPY .* FROM stdin;\s*$")
+PG_NEXT = re.compile(rb'^-- Database ".*" dump\s*$')
+DROP_MY = re.compile(rb"^(USE `|CREATE DATABASE |SET @@|/\*!\d+ SET GLOBAL )", re.I)  # SET @@/GLOBAL butuh hak root dan mengubah seluruh mesin
+TABLE = re.compile(rb"^CREATE (?:UNLOGGED )?TABLE ")
+PASS_OK = re.compile(r"^[A-Za-z0-9._+=:,@%^~!*#/-]{8,128}$")
+SYS_PG = {"postgres", "template0", "template1"}
+
+
+def split(path, eng):
+    """(database atau None, baris) untuk seluruh dump. Isi tabel PostgreSQL (COPY) tidak pernah dibaca sebagai penanda."""
+    cur, copy = None, False
+    with gzip.open(path, "rb") as g:
+        while raw := g.readline(1 << 26):
+            if is_my(eng):
+                m = MY_MARK.match(raw) if raw.startswith(b"-- Current") else None
+                if m:
+                    cur = m.group(1).replace(b"``", b"`").decode("utf-8", "replace")
+            elif copy:
+                copy = raw.rstrip(b"\r\n") != b"\\."
+            else:
+                m = PG_MARK.match(raw) if raw.startswith(b"\\connect") else None
+                if m:
+                    cur = (m.group(1) or m.group(2)).decode("utf-8", "replace")
+                    continue
+                if PG_NEXT.match(raw):
+                    cur = None
+                copy = bool(PG_COPY.match(raw))
+            yield cur, raw
+
+
+def databases(path, eng):
+    """{nama: dict(size, tables)} database proyek di dalam dump."""
+    out, system = {}, SYS_MY if is_my(eng) else SYS_PG
+    try:
+        for name, raw in split(path, eng):
+            if name is None or name in system:
+                continue
+            d = out.setdefault(name, dict(size=0, tables=0))
+            d["size"] += len(raw)
+            d["tables"] += bool(TABLE.match(raw))
+    except (OSError, EOFError) as e:
+        raise SetupError(t(f"backup rusak: {path.name} tidak bisa dibaca", f"damaged backup: {path.name} cannot be read")) from e
+    return out
+
+
+EVENT_ON = re.compile(rb"^(/\*!50106 CREATE\*/.*?EVENT .*? ON COMPLETION (?:NOT )?PRESERVE) ENABLE\b")
+
+
+def lines_of(path, eng, name):
+    """Baris yang dijalankan untuk satu database: pembuka dump MySQL (karakter set) dan blok database itu, sudah dibersihkan.
+
+    Jadwal di dalam database (EVENT) dibuat dalam keadaan mati: MySQL menjalankannya seketika, sebelum sempat dimatikan sesudahnya.
+    """
+
+    def mine():
+        for cur, raw in split(path, eng):
+            if is_my(eng):
+                if cur in (None, name) and not DROP_MY.match(raw):
+                    yield EVENT_ON.sub(rb"\1 DISABLE", raw)
+            elif cur == name:
+                yield raw
+
+    return db.clean_iter(mine(), eng)
+
+
+def precheck(path, eng, name):
+    """Baca seluruh bagian database sekali SEBELUM menyentuh mesin; perintah klien (shell, berkas) menolak dump."""
+    try:
+        return sum(bool(TABLE.match(raw)) for raw in lines_of(path, eng, name))
+    except db.Reject as e:
+        raise SetupError(t(f"dump ditolak: {e}", f"dump refused: {e}")) from e
+
+
+def usable(cred):
+    """Kredensial tersimpan yang aman dipakai ulang; None berarti kata sandi baru dibuat."""
+    if not cred or not DBNAME_RE.match(cred.get("user") or "") or cred["user"] in RESERVED or not PASS_OK.match(cred.get("password") or ""):
+        return None
+    return cred
+
+
+def user_exists(eng, u):
+    if is_my(eng):
+        r = my_run(f"SELECT COUNT(*) FROM mysql.user WHERE user='{u}'", ["-N"], eng=eng)
+    else:
+        r = pg_run(f"SELECT COUNT(*) FROM pg_roles WHERE rolname='{u}'", ["-At"])
+    if r.returncode:
+        raise SetupError(r.stderr.strip()[:200])
+    return r.stdout.strip() != "0"
+
+
+def pick_user(eng, name, cred):
+    """(pengguna, kata sandi, berubah). Pengguna yang sudah ada di mesin ini milik proyek lain: tidak pernah dipakai atau diubah."""
+    good = usable(cred)
+    if good and not user_exists(eng, good["user"]):
+        return good["user"], good["password"], False
+    for u in [name, *(f"{name[:29]}_{i}" for i in range(2, 10))]:
+        if not user_exists(eng, u):
+            return u, secrets.token_urlsafe(24).replace("-", "x").replace("_", "y"), True
+    raise SetupError(t(f"tidak ada nama pengguna yang bebas untuk {name}", f"no free user name for {name}"))
+
+
+def count_tables(eng, n):
+    if is_my(eng):
+        r = my_run(f"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='{n}' AND table_type='BASE TABLE'", ["-N"], eng=eng)
+    else:
+        r = pg_run("SELECT COUNT(*) FROM information_schema.tables WHERE table_type='BASE TABLE' AND table_schema NOT IN ('pg_catalog','information_schema')", ["-At"], db=n)
+    return int(r.stdout.strip() or 0)
+
+
+def disable_events(eng, n):
+    """Jadwal di dalam database (EVENT) mati, sama seperti worker dan cron: yang masih menyala dimatikan. Mengembalikan semua namanya."""
+    if not is_my(eng):
+        return []
+    rows = my_run(f"SELECT status, event_name FROM information_schema.events WHERE event_schema='{n}'", ["-N", "-B"], eng=eng).stdout.splitlines()
+    events = [r.split("\t", 1) for r in rows if "\t" in r]
+    for e in (name for status, name in events if status == "ENABLED"):
+        r = my_run("ALTER EVENT `{}`.`{}` DISABLE;".format(n, e.replace("`", "``")), eng=eng)
+        if r.returncode:
+            raise SetupError(r.stderr.strip()[:200])
+    return [name for _, name in events]
+
+
+def restore_one(path, eng, name, cred):
+    """Buat database + penggunanya lalu muat isinya. Gagal = hanya yang dibuat di sini yang dihapus."""
+    label = dbver.label(eng)
+    if not DBNAME_RE.match(name) or name in RESERVED:
+        raise SetupError(t(f"nama database {name!r} tidak didukung untuk pemulihan otomatis", f"database name {name!r} is not supported for automatic restore"))
+    if exists(eng, name):
+        raise SetupError(t(f"database {name} sudah ada di {label}; tidak ditimpa", f"database {name} already exists in {label}; it is not overwritten"))
+    want = precheck(path, eng, name)
+    user, pw, changed = pick_user(eng, name, cred)
+    try:
+        err = db.make_db(eng, name, user, pw)
+        if err:
+            raise SetupError(err)
+        rc, err = db.load_lines(eng, name, dict(DB_USERNAME=user, DB_PASSWORD=pw), lines_of(path, eng, name))
+        if rc:
+            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + err.replace(pw, "***").strip()[:240])
+        got = count_tables(eng, name)
+        if got < want:
+            raise SetupError(t(f"hanya {got} dari {want} tabel yang masuk", f"only {got} of {want} tables were loaded"))
+        events = disable_events(eng, name)
+        PROJ.mkdir(parents=True, exist_ok=True)
+        PROJ.chmod(0o700)
+        write_env_file(PROJ / f"{name}.{eng}.env", db.env_values(eng, name, user, pw))
+    except BaseException:
+        db.cleanup(eng, name, user)
+        raise
+    return dict(user=user, password=pw, changed=changed, tables=got, events=events)

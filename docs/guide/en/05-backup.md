@@ -45,6 +45,7 @@ This section applies if you have not chosen a location in the **Backup location*
   - Names with parentheses, square brackets, or `%` (for example a `(main)` or `[id]` folder) can be opened and extracted. Names containing a semicolon, dollar sign, backtick, pipe, angle bracket, backslash, double quote, asterisk, or question mark are listed but cannot be extracted, and the row says why.
   - `._name` files (macOS metadata) are hidden from the list; they are still included when their parent folder is extracted.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. Only files matching the dump or extraction pattern are deleted.
+- **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.
 
 ## Important
-When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and test restoring regularly (extract a file from an archive and load a dump into a temporary database).
+When the backup location is the internal disk, backups are stored on the same disk as the data. That protects against accidental deletion, but **not** against disk failure or loss of the device. Choose an external disk in the **Backup location** card, and test your backups regularly (**Restore from backup**, the **Check backup** button).

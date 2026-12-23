@@ -244,7 +244,7 @@ func StatusOf(res Result) string {
 // Hanya aksi di PartialActions yang memakai arti ini; aksi lain tetap "gagal" untuk kode bukan 0.
 const ExitPartial = 3
 
-var PartialActions = map[string]bool{"update_apply": true}
+var PartialActions = map[string]bool{"update_apply": true, "restore_run": true}
 
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
 	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)
@@ -253,6 +253,15 @@ func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []st
 // StartAsyncThen = StartAsync dengan after (opsional) yang dipanggil setelah lab selesai dan SEBELUM job ditandai selesai,
 // mis. membuang cache bacaan supaya UI yang memuat ulang begitu job selesai mendapat data baru.
 func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args []string, stdin string, after func()) int64 {
+	return a.startAsync(ss, ip, action, detail, args, stdin, a.LongTimeout, after)
+}
+
+// StartAsyncLimit = StartAsync dengan batas waktu sendiri, untuk aksi yang sah berjalan lebih lama dari LongTimeout.
+func (a *App) StartAsyncLimit(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration) int64 {
+	return a.startAsync(ss, ip, action, detail, args, stdin, limit, nil)
+}
+
+func (a *App) startAsync(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration, after func()) int64 {
 	// Aksi panjang berbagi satu kunci: yang datang belakangan benar-benar antre, jadi statusnya "antre" sampai kunci didapat.
 	id := a.Store.AddJob(ss.User, action+" "+detail, store.JobQueued, "", 0, a.Now())
 	a.Store.Audit(ss.User, action, detail+" -> mulai", ip, a.Now())
@@ -262,7 +271,7 @@ func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args 
 		defer a.BG.Done()
 		a.Mu.Lock()
 		a.Store.MarkJobStarted(id, a.Now())
-		res := a.runLab(args, stdin, a.LongTimeout, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
+		res := a.runLab(args, stdin, limit, func(s string) { a.Store.SetJobProgress(id, store.CompactProgress(s)) })
 		a.MutGen.Add(1)
 		a.Mu.Unlock()
 		if after != nil {

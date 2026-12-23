@@ -35,6 +35,7 @@ import Tasks from "./pages/Tasks";
 import Updates from "./pages/Updates";
 import ActivityPage from "./pages/Activity";
 import Backups from "./pages/Backups";
+import RestorePage from "./features/restore/RestorePage";
 import System from "./pages/System";
 
 function useTheme() {
@@ -275,7 +276,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "docker": return <Docker goto={(id) => { location.hash = `#/${id}`; }} />;
       case "tugas": return <Tasks sub={route.sub} />;
       case "sistem": return <System sub={route.sub} />;
-      case "backup": return <Backups />;
+      case "backup": return route.sub === "pulihkan" ? <RestorePage /> : <Backups />;
       case "pembaruan": return <Updates key={route.sub} sub={route.sub} />;
       case "aktivitas": return <ActivityPage />;
       case "pengaturan": return <Settings sub={route.sub} />;

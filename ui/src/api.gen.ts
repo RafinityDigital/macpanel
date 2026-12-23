@@ -69,6 +69,8 @@ export type GetPath =
   | `/api/php/${string}/ini`
   | "/api/redis/info"
   | "/api/redis/scan"
+  | "/api/restore/backups"
+  | "/api/restore/plan"
   | "/api/routes"
   | "/api/runtime"
   | "/api/security/logins"
@@ -224,6 +226,8 @@ export type PostPath =
   | `/api/php/${string}/remove`
   | "/api/redis/del"
   | "/api/redis/get"
+  | "/api/restore/check"
+  | "/api/restore/run"
   | `/api/runtime/${string}/${string}/install`
   | `/api/runtime/${string}/${string}/remove`
   | `/api/runtime/${string}/${string}/use`
@@ -253,6 +257,7 @@ export type PostPath =
   | "/api/sys/kill"
   | "/api/sys/vol/scan"
   | `/api/tasks/${string}`
+  | `/api/tasks/${string}/${string}/enable`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`
   | `/api/tun/${string}`
@@ -328,6 +333,8 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "GET /api/notify",
   "POST /api/notify",
   "POST /api/notify/test",
+  "POST /api/restore/check",
+  "POST /api/restore/run",
   "GET /api/security/logins",
   "GET /api/security/new-logins",
   "POST /api/security/new-logins/ack",

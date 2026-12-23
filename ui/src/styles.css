@@ -1384,3 +1384,23 @@ html { text-size-adjust: 100%; }
 .px-trial { border: 1px solid var(--primary); border-radius: var(--r-ctl); padding: var(--s3); font-variant-numeric: tabular-nums; }
 .px-steps { padding-left: 1.3em; display: grid; gap: var(--s1); }
 @media (max-width: 480px) { .px-lock { text-align: left; } .px-server { flex-wrap: wrap; } .px-server-id, .px-server-act { flex: 1 1 100%; } .px-server-act .btn:last-child { margin-left: auto; } .px-facts dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Pulihkan dari backup */
+.rst-list, .rst-plain { margin: 0; display: grid; min-width: 0; }
+.rst-list { padding: 0; list-style: none; }
+.rst-plain { padding-left: 1.3em; gap: var(--s1); list-style: disc; }
+.rst-steps { margin: 0; padding-left: 1.5em; display: grid; gap: var(--s2); overflow-wrap: anywhere; }
+.rst-item { padding: var(--s2) 0 var(--s3); border-top: 1px solid var(--line-soft); min-width: 0; overflow-wrap: anywhere; }
+.rst-item:first-child { border-top: 0; }
+.rst-item > p, .rst-item > .rst-plain { margin: var(--s1) 0 0; }
+.rst-item > .check { width: 100%; }
+.rst-more { display: grid; gap: var(--s1); padding-left: calc(27px + var(--s3)); min-width: 0; }
+.rst-more .field { max-width: 420px; }
+.rst-more .field select { width: 100%; min-width: 0; }
+.rst-more a { display: flex; width: fit-content; align-items: center; min-height: 44px; }
+.rst-why { font-weight: 600; }
+.rst-cmd { overflow-wrap: anywhere; }
+.rst-off { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.rst-off > :first-child { flex: 1 1 260px; margin: 0; min-width: 0; }
+.rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
+.rst-rows .loc-opt.off strong { color: var(--muted); }
