@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Eraser, Lock, ScanSearch, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { cleanCost, cleanLabel, cleanWhy } from "../../serverText";
@@ -51,11 +51,14 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const selBytes = estimate(scan, new Set(sel.filter((id) => safeIds.includes(id)))) + sumBytes(g.detected, sel);
   const needsAck = !!review && review.ids.some((id) => g.detected.find((r) => r.id === id)?.cls === "tinjau");
 
-  // Pilihan lama tidak dibawa ke hasil analisis baru.
+  // Pilihan lama tidak dibawa ke hasil analisis baru. Dikosongkan saat render, bukan di useEffect: efek berjalan sesudah barisnya tampil,
+  // jadi centang yang ditekan tepat saat daftar muncul ikut terhapus.
   const at = scan?.at;
-  useEffect(() => {
+  const [pickedAt, setPickedAt] = useState(at);
+  if (pickedAt !== at) {
+    setPickedAt(at);
     setPicked(new Set());
-  }, [at]);
+  }
 
   const setProtect = async (id: string, on: boolean) => {
     setErr("");
