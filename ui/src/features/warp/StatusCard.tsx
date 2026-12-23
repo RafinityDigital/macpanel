@@ -44,7 +44,10 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   const toggle = () =>
     v.on ? run("sys", () => turnOff(w, tun), t("warp.sys.turnedOff"))
     : sel === "all" ? run("trial", () => post("/api/tun/trial", {}))
-    : run("sys", () => post("/api/warp/sysproxy", { enabled: true }), t("warp.sys.turnedOn"));
+    : run("sys", async () => {
+        await post("/api/warp/sysproxy", { enabled: true });
+        if (lastWord(tun)) await post("/api/tun/off", {}).catch(() => undefined); // sudah memilih cara lain: pesan percobaan lama ikut ditutup
+      }, t("warp.sys.turnedOn"));
   const reconnect = () => act("again", () => post(v.chosen?.kind === "warp" ? "/api/warp/connect" : `/api/egress/${v.chosen?.id}/start`, {}), t("proxy.held.sent"));
   const toConnections = () => {
     const h = document.getElementById("px-connections");

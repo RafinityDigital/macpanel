@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The message about a failed "All apps" trial now goes away by itself after 10 minutes, or when you turn the proxy on another way. A failed trial no longer adds a bell alert; only a mode you kept that later stops does.
 - Fix: "All apps" could not start on a Mac with IPv6 turned off, or in strict mode on a Mac without Tailscale.
 - Fix: with strict mode on, "All apps" cut off Tailscale, the VPN and itself, so the trial always failed. The routes that hold traffic no longer block programs that must go out directly. Set it up again from the Proxy tab to get this version.
 - "All apps" coverage is now set up and removed from the Proxy tab with your Mac password, like encrypted DNS. Terminal is optional. New: `lab tun setup` and `lab tun remove`.

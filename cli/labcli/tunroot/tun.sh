@@ -27,6 +27,7 @@ SETTLE=@SETTLE@        # detik menunggu rute dan DNS kembali seperti semula
 URLS="https://www.gstatic.com/generate_204 https://cp.cloudflare.com/generate_204"
 NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
 
+KEPT=false # yang gagal adalah mode yang sudah dipertahankan, bukan percobaan
 PHASE="" STATE=off REASON="" PORT=0 STRICT=0 NONCE="" CHANGED="" SINCE=0
 CORE_PID="" FUSE_PID="" PROBE_PID="" UP=0 GW4="" GW6="" TS_IF=""
 WHY="" BAD=0 GOOD=0 ANSWERS=true CRASHES=0 RETRY=0 T=0 LEFT=0
@@ -38,7 +39,7 @@ log() { echo "$(date '+%F %T') $*" >>"$DIR/events.log"; }
 
 status() { # status.json diganti utuh; pembacanya tidak pernah melihat separuh isi
   cat >"$RUN/status.new" <<EOF
-{"v":1,"state":"$STATE","reason":"$REASON","port":$PORT,"strict":$([ "$STRICT" = 1 ] && echo true || echo false),"answers":$ANSWERS,"left":$LEFT,"since":$SINCE,"beat":$(date +%s),"nonce":"$NONCE","changed":"$CHANGED"}
+{"v":1,"state":"$STATE","reason":"$REASON","port":$PORT,"strict":$([ "$STRICT" = 1 ] && echo true || echo false),"answers":$ANSWERS,"left":$LEFT,"since":$SINCE,"beat":$(date +%s),"nonce":"$NONCE","changed":"$CHANGED","kept":$KEPT}
 EOF
   chmod 644 "$RUN/status.new" && mv -f "$RUN/status.new" "$BOX/status.json"
 }
@@ -345,6 +346,7 @@ finish() { # finish KEADAAN ALASAN: semua dikembalikan dan tidak menyala lagi se
   rm -f "$RUN/kept"
   lower
   compare
+  [ "$1/$PHASE" = failed/kept ] && KEPT=true
   PHASE="" LEFT=0
   to "$1" "$2"
   exit 0

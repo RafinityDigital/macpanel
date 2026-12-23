@@ -88,7 +88,7 @@ func TestAlertsForAllAppsCoverage(t *testing.T) {
 	warp.TunStatusFile = filepath.Join(t.TempDir(), "status.json")
 	now := o.App.Now()
 	for state, code := range map[string]string{"held": "tun.held", "waiting": "tun.waiting", "failed": "tun.failed", "on": "", "trial": "", "off": "", "<b>": ""} {
-		if err := os.WriteFile(warp.TunStatusFile, []byte(fmt.Sprintf(`{"state":%q,"since":%d}`, state, now.Unix()-60)), 0o600); err != nil {
+		if err := os.WriteFile(warp.TunStatusFile, []byte(fmt.Sprintf(`{"state":%q,"since":%d,"kept":true}`, state, now.Unix()-60)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		got := warp.TunFindings(now)
@@ -96,7 +96,8 @@ func TestAlertsForAllAppsCoverage(t *testing.T) {
 			t.Errorf("%s: %+v", state, got)
 		}
 	}
-	for _, bad := range []string{"", "bukan json", `{"state":"held"}`, fmt.Sprintf(`{"state":"held","since":%d}`, now.Unix()+3600)} {
+	// Percobaan yang gagal hanya tampil di tab Proxy, tidak menempel di lonceng.
+	for _, bad := range []string{fmt.Sprintf(`{"state":"failed","since":%d}`, now.Unix()-60), "", "bukan json", `{"state":"held"}`, fmt.Sprintf(`{"state":"held","since":%d}`, now.Unix()+3600)} {
 		if err := os.WriteFile(warp.TunStatusFile, []byte(bad), 0o600); err != nil {
 			t.Fatal(err)
 		}

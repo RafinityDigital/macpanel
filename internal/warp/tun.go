@@ -70,6 +70,7 @@ func TunFindings(now time.Time) []Finding {
 	var st struct {
 		State string `json:"state"`
 		Since int64  `json:"since"`
+		Kept  bool   `json:"kept"`
 	}
 	if json.Unmarshal(b, &st) != nil || st.Since <= 0 || st.Since > now.Unix()+60 {
 		return nil
@@ -82,6 +83,9 @@ func TunFindings(now time.Time) []Finding {
 	case "waiting":
 		return []Finding{{"tun-waiting", "warn", "Cakupan Semua aplikasi terjeda", "sejak " + t + "; koneksi tidak menjawab, jadi aplikasi keluar tanpa proxy", "tun.waiting", args}}
 	case "failed":
+		if !st.Kept { // percobaan yang gagal sudah terlihat di tab Proxy oleh yang mencobanya
+			return nil
+		}
 		return []Finding{{"tun-failed", "warn", "Cakupan Semua aplikasi berhenti", "sejak " + t + "; aplikasi keluar tanpa proxy", "tun.failed", args}}
 	}
 	return nil

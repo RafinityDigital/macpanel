@@ -15,6 +15,8 @@ export interface TunStatus {
   answers?: boolean;
   left?: number;
   changed?: string;
+  /** Yang gagal adalah mode yang sudah dipertahankan, bukan percobaan. */
+  kept?: boolean;
   /** Id koneksi yang dipakai. */
   source?: string | null;
   outdated?: boolean;

@@ -557,6 +557,14 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(sw().getAttribute("aria-checked")).toBe("false");
   });
 
+  it("menyalakan proxy cara lain ikut menutup pesan percobaan yang gagal", async () => {
+    ready({ state: "failed", reason: "no_internet" });
+    await show();
+    fireEvent.click(opt(/mengikuti proxy macOS/));
+    fireEvent.click(sw());
+    await waitFor(() => expect(posts.map((p) => p.path)).toEqual(["/api/warp/sysproxy", "/api/tun/off"]));
+  });
+
   it("pesan gagal bisa ditutup, dan pilihannya kembali", async () => {
     ready({ state: "failed", reason: "no_internet" });
     await show();

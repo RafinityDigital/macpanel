@@ -260,7 +260,7 @@ def test_the_reason_the_internet_test_failed_is_logged(root):
     root.put().set(late="999")
     root.ask("trial")
     root.start().wait("failed", "no_internet").ended()
-    assert "curl 7, HTTP 000" in (root.dir / "events.log").read_text() and root.clean()
+    assert "curl 7, HTTP 000" in (root.dir / "events.log").read_text() and root.clean() and root.status()["kept"] is False
 
 
 @pytest.mark.macos
@@ -385,7 +385,7 @@ def test_without_strict_mode_repeated_crashes_give_up(root):
     os.kill(root.tun_pid(), signal.SIGKILL)
     root.wait("waiting", "crash")
     root.wait("failed", s=25).ended(15)
-    assert root.clean() and not (root.dir / "run" / "kept").exists()
+    assert root.clean() and not (root.dir / "run" / "kept").exists() and root.status()["kept"] is True
 
 
 @pytest.mark.macos
@@ -623,7 +623,7 @@ def test_shell_scripts_pass_shellcheck(tmp_path):
 # ---- sisi lab (tanpa root)
 
 
-def write_status(state="off", reason="", port=40300, strict=False, nonce="", beat=None):
+def write_status(state="off", reason="", port=40300, strict=False, nonce="", beat=None, **more):
     b = tun.DIR / "box"
     b.mkdir(parents=True, exist_ok=True)
     d = {
@@ -638,6 +638,7 @@ def write_status(state="off", reason="", port=40300, strict=False, nonce="", bea
         "beat": int(time.time() if beat is None else beat),
         "nonce": nonce,
         "changed": "",
+        **more,
     }
     (b / "status.json").write_text(json.dumps(d))
     (b / "request").touch()
@@ -665,6 +666,19 @@ def lab(monkeypatch):
         return asked
 
     return answer
+
+
+def test_the_message_of_a_trial_goes_away_by_itself_but_a_kept_mode_that_failed_stays(lab):
+    now = int(time.time())
+    for state, reason in (("failed", "no_internet"), ("off", "timeout")):
+        write_status(state, reason, since=now - 60)
+        assert tun.status()["reason"] == reason
+        write_status(state, reason, since=now - tun.MESSAGE_S - 5)
+        assert (tun.status()["state"], tun.status()["reason"]) == ("off", "")
+    write_status("failed", "crash", since=now - 9999, kept=True)
+    assert tun.status()["state"] == "failed"
+    write_status("failed", "crash", since=now - 9999, changed="dns")
+    assert tun.status()["state"] == "failed"
 
 
 def test_off_clears_the_message_of_a_failed_or_expired_trial(lab, monkeypatch):

@@ -40,6 +40,7 @@ PINS = {
 }
 FAKE_NET = ipaddress.ip_network("198.18.0.0/15")
 
+MESSAGE_S = 600  # detik pesan hasil percobaan tampil di panel
 ACTIVE = ("starting", "trial", "on", "held")
 STATES = (*ACTIVE, "off", "waiting", "failed")
 # Alasan dari tun.sh dan dari preflight(). Panel menerjemahkannya lewat katalog galat (err.tun.<kode>).
@@ -158,7 +159,13 @@ def raw_status():
     num = lambda k: d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) else 0  # noqa: E731
     out = {k: num(k) for k in ("port", "left", "since", "beat")}
     out |= {"state": d["state"], "reason": str(d.get("reason", "")), "strict": d.get("strict") is True, "answers": d.get("answers") is not False}
-    return out | {"nonce": str(d.get("nonce", "")), "changed": str(d.get("changed", ""))}
+    return out | {"nonce": str(d.get("nonce", "")), "changed": str(d.get("changed", "")), "kept": d.get("kept") is True}
+
+
+def _expired(st):
+    """Pesan percobaan yang gagal atau habis waktunya hilang sendiri. Mode yang sudah dipertahankan lalu gagal, dan jaringan yang belum kembali, tidak."""
+    told = st["state"] == "failed" or (st["state"] == "off" and st["reason"] not in ("", "stopped"))
+    return told and not st["kept"] and not st["changed"] and time.time() - st["since"] > MESSAGE_S
 
 
 def loaded():
@@ -190,6 +197,8 @@ def status():
         return {"installed": False, "state": "absent", "trial": TRIAL_S}
     st.pop("nonce")
     beat = st.pop("beat")
+    if _expired(st):
+        st |= {"state": "off", "reason": ""}
     st["state"] = "unknown" if st["state"] in (*ACTIVE, "waiting") and abs(time.time() - beat) > STALE_S else st["state"]
     return {"installed": True, **st, "source": source_of(st["port"]), "outdated": _read("version").strip() != revision(), "loaded": loaded(), "trial": TRIAL_S, "folder": str(DIR)}
 
