@@ -11,13 +11,16 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [ok, setOk] = useState("");
   const [rm, setRm] = useState<string | null>(null);
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr("");
+    setOk("");
     try {
       await post(`/api/sites/${name}/auth/users`, { user, password: pw });
+      setOk(t("manage.auth.saved", { user }));
       setUser("");
       setPw("");
       q.reload();
@@ -30,7 +33,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
   return (
     <Card title={t("dev.auth.title")}>
       <p className="small muted">{enabled ? t("dev.auth.on") : t("dev.auth.off")} {t("dev.auth.note")}</p>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!q.data && q.data.users.length === 0} emptyState={{ kind: "start", compact: true, icon: UserRound, title: t("dev.auth.none"), desc: t("empty.auth.d") }} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && q.data.users.length === 0} emptyState={{ kind: "start", compact: true, icon: UserRound, title: t("dev.auth.none"), desc: t("empty.auth.d") }} onRetry={q.reload}>
         <ul className="list">
           {q.data?.users.map((u) => (
             <li key={u} className="list-row">
@@ -49,6 +52,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
           <Field label={t("login.pw")} hint={t("dev.auth.pwHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="password" placeholder={t("dev.auth.pwHint")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />}</Field>
         </div>
         {err && <Alert>{err}</Alert>}
+        {ok && <Alert tone="ok">{ok}</Alert>}
         <div>
           <button className="btn" disabled={busy || !user || pw.length < 8}>{busy ? t("dev.php.saving") : t("dev.auth.addOrReplace")}</button>
         </div>
@@ -61,6 +65,8 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
           body={<p>{t("dev.auth.rmBody")}</p>}
           onConfirm={async () => {
             await post(`/api/sites/${name}/auth/users/${rm}/remove`, {});
+            setErr("");
+            setOk(t("manage.auth.removed", { user: rm }));
             q.reload();
           }}
           onClose={() => setRm(null)}

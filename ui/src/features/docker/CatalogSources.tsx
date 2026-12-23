@@ -38,7 +38,7 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
 
   return (
     <Card title={<span className="with-icon"><GitBranch size={18} aria-hidden="true" /> {t("dev.docker.src.title")}</span>}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload} skeleton="cards">
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload} skeleton="cards">
         <div className="stack">
           <p className="small muted">{t("dev.docker.src.intro")}</p>
           {note && <Alert tone={note.tone}>{note.text}</Alert>}

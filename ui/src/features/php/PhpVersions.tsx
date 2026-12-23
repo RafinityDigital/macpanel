@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
@@ -23,22 +23,21 @@ export function webSummary(sites: { site: string; version: string | null }[]): {
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([version, n]) => ({ version, n }));
 }
 
-export function PhpVersions({ onChanged }: { onChanged?: () => void }) {
+/** `rev`: naikkan untuk memuat ulang setelah versi PHP dipasang atau dihapus di kartu lain. */
+export function PhpVersions({ onChanged, rev = 0 }: { onChanged?: () => void; rev?: number }) {
   const t = useT();
-  const { data, error, loading, reload } = useLoad(() => get<Info>("/api/php/default"));
-  const [pick, setPick] = useState("");
+  const { data, error, loading, reload } = useLoad(() => get<Info>("/api/php/default"), [rev]);
+  // Pilihan pengguna disimpan terpisah dari data: muat ulang tidak boleh mengembalikannya ke versi aktif.
+  const [own, setOwn] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-  useEffect(() => {
-    if (data) {
-      setPick(data.default || data.brew_linked || data.installed[0] || "");
-    }
-  }, [data]);
+  const pick = data?.installed.includes(own) ? own : data?.default || data?.brew_linked || data?.installed[0] || "";
   const save = async () => {
     setBusy(true);
     setMsg(null);
     try {
       await post("/api/php/default", { version: pick });
+      setOwn("");
       setMsg({ tone: "ok", text: t("phpv.saved", { v: pick }) });
       reload();
       onChanged?.();
@@ -52,7 +51,7 @@ export function PhpVersions({ onChanged }: { onChanged?: () => void }) {
   const effective = data?.default || data?.brew_linked || "";
   return (
     <Card title={t("phpv.title")}>
-      <State loading={loading && !data} error={error} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
         {data && (
           <>
             <p className="small muted">{t("phpv.intro")}</p>
@@ -74,7 +73,7 @@ export function PhpVersions({ onChanged }: { onChanged?: () => void }) {
             </dl>
             <Field label={t("phpv.pick")} hint={t("phpv.pickHint")}>
               {(id, dd) => (
-                <select id={id} aria-describedby={dd} value={pick} onChange={(e) => setPick(e.target.value)} disabled={busy}>
+                <select id={id} aria-describedby={dd} value={pick} onChange={(e) => setOwn(e.target.value)} disabled={busy}>
                   {data.installed.map((v) => <option key={v} value={v}>PHP {v}</option>)}
                 </select>
               )}

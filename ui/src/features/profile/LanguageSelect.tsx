@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import { Languages } from "lucide-react";
 import { errText, post } from "../../api";
 import { LOCALES, setLang, useLang, useT } from "../../i18n";
@@ -8,9 +8,11 @@ export default function LanguageSelect({ signedIn = true, compact = false }: { s
   const lang = useLang();
   const t = useT();
   const id = useId();
+  const [err, setErr] = useState("");
   const change = (l: string) => {
     setLang(l);
-    if (signedIn) void post("/api/me/lang", { lang: l }).catch((e) => console.warn(errText(e)));
+    setErr("");
+    if (signedIn) void post("/api/me/lang", { lang: l }).catch((e) => setErr(errText(e)));
   };
   return (
     <div className={`langsel ${compact ? "langsel-compact" : ""}`}>
@@ -21,6 +23,7 @@ export default function LanguageSelect({ signedIn = true, compact = false }: { s
           {Object.entries(LOCALES).map(([code, l]) => <option key={code} value={code} lang={code}>{l.native}</option>)}
         </select>
       </span>
+      {err && <p className="small muted" role="alert">{t("manage.lang.fail", { err })}</p>}
     </div>
   );
 }

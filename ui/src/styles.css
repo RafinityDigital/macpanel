@@ -1404,3 +1404,8 @@ html { text-size-adjust: 100%; }
 .rst-off > :first-child { flex: 1 1 260px; margin: 0; min-width: 0; }
 .rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */
 .rst-rows .loc-opt.off strong { color: var(--muted); }
+/* Daftar Website: nama situs yang sangat panjang membungkus, supaya tombol di kanan tidak terdorong keluar tabel. */
+.tbl tbody th.site-cell { min-width: 180px; overflow-wrap: anywhere; }
+.tbl tbody th.site-cell .row-link { white-space: normal; }
+/* Pemberitahuan akun hanya-baca di atas judul halaman: judul sudah membawa jarak atasnya sendiri. */
+.viewer-note { margin-top: var(--s4); margin-bottom: calc(-1 * var(--s4)); }

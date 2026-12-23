@@ -24,7 +24,7 @@ export function Ssl({ name }: { name: string }) {
   };
   return (
     <Card title={t("dev.ssl.title")}>
-      <State loading={loading && !data} error={error} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
         {data && !data.exists && <EmptyState kind="start" compact icon={LockKeyhole} title={t("dev.ssl.none", { host: data.host })} desc={t("empty.ssl.d")} action={{ label: busy ? t("dev.ssl.renewing") : t("empty.ssl.a"), onClick: renew, disabled: busy }} />}
         {data?.exists && (
           <dl className="kv">
@@ -36,10 +36,11 @@ export function Ssl({ name }: { name: string }) {
             </div>
           </dl>
         )}
-        {data?.note && <p className="small muted">{data.note}</p>}
+        {data?.note && <p className="small muted">{t("manage.ssl.note")}</p>}
       </State>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-      {data?.exists !== false && (
+      {/* Saat sertifikat rusak/tidak terbaca (galat), menerbitkan ulang justru jalan keluarnya. */}
+      {(data ? data.exists : !!error) && (
         <div>
           <button className="btn" onClick={renew} disabled={busy}>{busy ? t("dev.ssl.renewing") : t("dev.ssl.renew")}</button>
         </div>

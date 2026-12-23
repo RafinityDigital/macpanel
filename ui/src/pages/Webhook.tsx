@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
+import { stepLabel } from "../features/manage/text";
+import { jobStatusText } from "../serverText";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 
@@ -13,6 +15,10 @@ interface Hook {
   last_result?: string;
 }
 
+/** Sama dengan branchRE di internal/deploy/webhook.go. */
+const BRANCH = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+export const MAX_STEPS = 8;
+
 export default function Webhook({ name, steps }: { name: string; steps: { id: string; label: string }[] }) {
   const t = useT();
   const q = useLoad(() => get<Hook>(`/api/sites/${name}/hook`), [name]);
@@ -23,10 +29,14 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState<"" | "ok" | "bad">("");
   const [rotate, setRotate] = useState(false);
   const [del, setDel] = useState(false);
   const br = branch ?? h?.branch ?? "main";
   const chosen = sel ?? new Set(h?.steps ?? ["git_pull"]);
+  // Hanya langkah yang benar-benar ada di proyek ini: git_pull bawaan tidak berlaku untuk folder tanpa git.
+  const picked = steps.map((s) => s.id).filter((i) => chosen.has(i));
+  const brOk = BRANCH.test(br);
   const en = enabled ?? h?.enabled ?? true;
   const toggle = (id: string) => {
     const n = new Set(chosen);
@@ -38,23 +48,33 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
     setBusy(true);
     setMsg(null);
     try {
-      const r = await post<{ secret?: string }>(`/api/sites/${name}/hook`, { enabled: en, branch: br, steps: steps.map((s) => s.id).filter((i) => chosen.has(i)), rotate: rot });
-      if (r.secret) setSecret(r.secret);
-      else setMsg({ tone: "ok", text: t("ops.wh.saved") });
+      const r = await post<{ secret?: string }>(`/api/sites/${name}/hook`, { enabled: en, branch: br, steps: picked, rotate: rot });
+      if (r.secret) {
+        setCopied("");
+        setSecret(r.secret);
+      } else setMsg({ tone: "ok", text: t("ops.wh.saved") });
+      await q.reload();
       setBranch(null);
       setSel(null);
       setEnabled(null);
-      q.reload();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
     } finally {
       setBusy(false);
     }
   };
+  const copy = async (v: string) => {
+    try {
+      await navigator.clipboard.writeText(v);
+      setCopied("ok");
+    } catch {
+      setCopied("bad");
+    }
+  };
   return (
     <Card title={t("ops.wh.title")}>
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
-        <div className="stack">
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
+        <form className="stack" onSubmit={(e) => { e.preventDefault(); void save(false); }}>
           <p className="small muted">
             {t("ops.wh.A")} <span className="mono">127.0.0.1:9101</span> {t("ops.wh.B")}
           </p>
@@ -62,25 +82,26 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
           <div className="checks">
             <label className="check"><input type="checkbox" checked={en} onChange={(e) => setEnabled(e.target.checked)} />{t("ops.enabled")}</label>
           </div>
-          <Field label={t("ops.wh.branch")} hint={t("ops.wh.branchHint")}>{(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="main" required pattern="[A-Za-z0-9._/\-]{1,100}" title={t("ops.wh.branchTitle")} value={br} onChange={(e) => setBranch(e.target.value)} spellCheck={false} maxLength={100} />}</Field>
+          <Field label={t("ops.wh.branch")} hint={brOk ? t("ops.wh.branchHint") : t("manage.wh.branchBad")}>{(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={!brOk} className="mono" placeholder="main" required value={br} onChange={(e) => setBranch(e.target.value)} spellCheck={false} maxLength={100} />}</Field>
           <fieldset className="fieldset">
             <legend className="small">{t("ops.dp.steps")}</legend>
             <ul className="list">
               {steps.map((s) => (
                 <li key={s.id} className="list-row">
-                  <label className="check"><input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />{s.label}</label>
+                  <label className="check"><input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />{stepLabel(s)}</label>
                   <span className="mono small muted">{s.id}</span>
                 </li>
               ))}
             </ul>
           </fieldset>
-          {h?.configured && <p className="small muted">{t("ops.wh.last", { value: h.last_at ? `${fmtTime(h.last_at)} (${h.last_result})` : t("ops.wh.never") })}</p>}
+          {picked.length > MAX_STEPS && <Alert tone="warn">{t("manage.dp.max")}</Alert>}
+          {h?.configured && <p className="small muted">{t("ops.wh.last", { value: h.last_at ? `${fmtTime(h.last_at)} (${jobStatusText(h.last_result ?? "")})` : t("ops.wh.never") })}</p>}
           <div className="row-end">
-            {h?.configured && <button className="btn btn-danger-ghost" onClick={() => setDel(true)}>{t("ops.wh.delete")}</button>}
-            {h?.configured && <button className="btn" onClick={() => setRotate(true)}>{t("ops.wh.rotate")}</button>}
-            <button className="btn btn-primary" disabled={busy || chosen.size === 0} onClick={() => save(false)}>{busy ? t("ops.saving") : h?.configured ? t("common.save") : t("ops.wh.enable")}</button>
+            {h?.configured && <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>{t("ops.wh.delete")}</button>}
+            {h?.configured && <button type="button" className="btn" disabled={busy || !brOk || picked.length === 0 || picked.length > MAX_STEPS} onClick={() => setRotate(true)}>{t("ops.wh.rotate")}</button>}
+            <button className="btn btn-primary" disabled={busy || !brOk || picked.length === 0 || picked.length > MAX_STEPS}>{busy ? t("ops.saving") : h?.configured ? t("common.save") : t("ops.wh.enable")}</button>
           </div>
-        </div>
+        </form>
       </State>
       {secret && (
         <Modal title={t("ops.wh.secretTitle")} onClose={() => setSecret(null)}>
@@ -93,8 +114,9 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
               <li className="list-row"><span>Events</span><span className="mono">Just the push event</span></li>
             </ul>
             <p className="mono ellip-wrap" aria-label="Secret">{secret}</p>
+            {copied && <p className="small muted" role="status">{t(copied === "ok" ? "db.copied" : "manage.copyFail")}</p>}
             <div className="row-end">
-              <button className="btn" onClick={() => navigator.clipboard?.writeText(secret)}><Copy size={16} aria-hidden="true" />{t("ops.wh.copy")}</button>
+              <button className="btn" onClick={() => void copy(secret)}><Copy size={16} aria-hidden="true" />{t("ops.wh.copy")}</button>
               <button className="btn btn-primary" onClick={() => setSecret(null)}>{t("ops.wh.copied")}</button>
             </div>
           </div>
@@ -104,7 +126,7 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
         <ConfirmDialog title={t("ops.wh.rotate")} word={name} verb={t("ops.wh.rotate")} body={<p>{t("ops.wh.rotateBody")}</p>} onConfirm={async () => { await save(true); }} onClose={() => setRotate(false)} />
       )}
       {del && (
-        <ConfirmDialog title={t("ops.wh.delete")} word={name} verb={t("ops.wh.delete")} body={<p>{t("ops.wh.deleteBody")}</p>} onConfirm={async () => { await post(`/api/sites/${name}/hook/remove`, {}); q.reload(); }} onClose={() => setDel(false)} />
+        <ConfirmDialog title={t("ops.wh.delete")} word={name} verb={t("ops.wh.delete")} body={<p>{t("ops.wh.deleteBody")}</p>} onConfirm={async () => { await post(`/api/sites/${name}/hook/remove`, {}); setMsg(null); q.reload(); }} onClose={() => setDel(false)} />
       )}
     </Card>
   );

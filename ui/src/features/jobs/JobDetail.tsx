@@ -40,6 +40,16 @@ export function durationOf(j: Pick<Job, "status" | "started" | "ended">): string
 export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
+  const [copyFail, setCopyFail] = useState(false);
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setCopyFail(false);
+    } catch {
+      setCopyFail(true);
+    }
+  };
   const d = usePoll(() => get<Job & { output: string }>(`/api/jobs/${id}`), 2000, [id]);
   const j = d.data;
   const live = !!j && isActive(j.status);
@@ -51,7 +61,7 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
   }, [copied]);
   return (
     <Modal title={t("ops.job.detail")} onClose={onClose} wide>
-      <State loading={d.loading && !j} error={d.error} onRetry={d.reload} skeleton="rows">
+      <State loading={d.loading && !j} error={d.error} stale={!!j} onRetry={d.reload} skeleton="rows">
         {j && (
           <div className="stack">
             <p className="mono">{jobLabel(j.action)}</p>
@@ -73,10 +83,11 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
             {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{j.output}</pre> : live ? <p className="muted">{t("ops.job.waitOut")}</p> : <EmptyState kind="start" compact title={t("ops.job.noOutput")} />}
             <div className="row">
               {j.output && (
-                <button type="button" className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(j.output).then(() => setCopied(true))}>
+                <button type="button" className="btn btn-sm" onClick={() => void copy(j.output)}>
                   <Copy size={16} aria-hidden="true" /> {copied ? t("ops.job.copied") : t("ops.job.copy")}
                 </button>
               )}
+              {copyFail && <span className="small muted" role="status">{t("manage.copyFail")}</span>}
             </div>
           </div>
         )}

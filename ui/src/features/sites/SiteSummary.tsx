@@ -1,5 +1,5 @@
 import { get } from "../../api";
-import { Card, Chip, useLoad } from "../../ui";
+import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { MODE_LABEL, health, type Site } from "./types";
 
@@ -8,6 +8,12 @@ export function SiteSummary({ name }: { name: string }) {
   const t = useT();
   const q = useLoad(() => get<{ sites: Site[] }>("/api/sites"), [name]);
   const s = q.data?.sites.find((x) => x.name === name);
+  if (!q.data)
+    return (
+      <Card title={t("dev.sd.summary")}>
+        <State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State>
+      </Card>
+    );
   if (!s) return null;
   const h = health(s);
   const source = s.mode === "proxy" ? `127.0.0.1:${s.target}` : s.target || "-";

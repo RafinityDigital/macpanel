@@ -12,7 +12,8 @@ import { useNetmon } from "./useNetmon";
 export default function NetSection({ range }: { range: RangeKey }) {
   const t = useT();
   const nm = useNetmon(range);
-  const d = nm.data;
+  // Data rentang lama tidak boleh tampil di bawah judul rentang yang baru dipilih.
+  const d = nm.data?.range === range ? nm.data : null;
   const label = RANGES.find((r) => r.key === range)?.label ?? "";
   const now = Math.floor(Date.now() / 1000);
   const fresh = netFreshness(d, now);
@@ -27,7 +28,7 @@ export default function NetSection({ range }: { range: RangeKey }) {
       <h2 className="card-title" style={{ marginTop: 8 }}>
         <Network size={18} className="icon" aria-hidden="true" /> {t("system.net.title")}
       </h2>
-      <State loading={nm.loading && !d} error={nm.error} onRetry={nm.reload}>
+      <State loading={!d} error={nm.error} stale={!!d} onRetry={nm.reload}>
         {d && (
           <>
             <p className="small muted">
@@ -48,7 +49,7 @@ export default function NetSection({ range }: { range: RangeKey }) {
                   </div>
                   <div>
                     <dt>{t("system.net.down", { label })}</dt>
-                    <dd>{d.ts_down === 0 ? t("system.net.none") : t("system.net.downVal", { n: d.ts_down, samples: d.samples })}</dd>
+                    <dd>{d.samples === 0 ? t("fmt.na") : d.ts_down === 0 ? t("system.net.none") : t("system.net.downVal", { n: d.ts_down, samples: d.samples })}</dd>
                   </div>
                   {s?.tailscale && s.tailscale.health.length > 0 && (
                     <div>

@@ -5,6 +5,7 @@ import { serviceView, useServices, type ServiceInfo } from "../data";
 import { trackJob } from "../jobs";
 import { FacetBar } from "../features/list/ListTools";
 import { applyFacet, countFacets, type Facet } from "../features/list/paging";
+import { useBusy, useJobActive } from "../features/manage/busy";
 import { useT, type Key } from "../i18n";
 import { svcDesc } from "../serverText";
 import DockerDependents from "../features/docker/DockerDependents";
@@ -30,7 +31,8 @@ export default function Apps({ sub = "" }: { sub?: string }) {
     row?.focus({ preventScroll: true });
   }, [sub, ready]);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
-  const [busy, setBusy] = useState("");
+  const busy = useBusy();
+  const jobActive = useJobActive();
   const [confirm, setConfirm] = useState<{ s: ServiceInfo; act: "stop" | "restart" | "remove" } | null>(null);
   const [log, setLog] = useState<ServiceInfo | null>(null);
 
@@ -41,20 +43,17 @@ export default function Apps({ sub = "" }: { sub?: string }) {
   const services = applyFacet(all, APP_FACETS, active);
   const groups = ORDER.map((g) => ({ g, items: services.filter((s) => s.group === g) })).filter((x) => x.items.length);
 
-  const start = async (s: ServiceInfo) => {
-    setBusy(s.id);
+  const start = (s: ServiceInfo) => busy.run(s.id, async () => {
     setNote(null);
     try {
       await post(`/api/services/${s.id}/start`, {});
       setNote({ tone: "ok", text: t("apps.started", { name: s.label }) });
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
-    } finally {
-      setBusy("");
-      void reload();
     }
-  };
-  const install = async (s: ServiceInfo) => {
+    await reload();
+  });
+  const install = (s: ServiceInfo) => busy.run(s.id, async () => {
     setNote(null);
     try {
       const r = await post<{ job: number }>(`/api/apps/${s.id}/install`, {});
@@ -62,7 +61,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
-  };
+  });
   const bad = services.filter((s) => s.installed && !s.optional && s.state !== "running");
 
   return (
@@ -71,7 +70,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       {bad.length > 0 && <Alert tone="warn">{t("apps.down", { names: bad.map((b) => b.label).join(", ") })}</Alert>}
       <FacetBar facets={facets.map((f) => ({ ...f, label: t(f.label as Key) }))} value={active} onChange={setFacet} label={t("apps.filter.label")} />
-      <State loading={loading && !data} error={error} empty={!!data && groups.length === 0} emptyState={active !== "all" ? searchEmpty(t, "", () => setFacet("all")) : { kind: "start", icon: Boxes, title: t("empty.apps.t"), desc: t("empty.apps.d") }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && groups.length === 0} emptyState={active !== "all" ? searchEmpty(t, "", () => setFacet("all")) : { kind: "start", icon: Boxes, title: t("empty.apps.t"), desc: t("empty.apps.d") }} onRetry={reload}>
         {groups.map(({ g, items }) => (
           <Card key={g} title={t(`svc.group.${g}` as Key)}>
             <div className="tbl-wrap">
@@ -99,13 +98,13 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                       <td className="cell-end">
                         <div className="row">
                           {!s.installed && s.optional && (
-                            <button className="btn btn-sm" onClick={() => install(s)}>
+                            <button className="btn btn-sm" disabled={busy.has(s.id) || jobActive(t("apps.job.install", { name: s.label }))} onClick={() => void install(s)}>
                               <Download size={16} aria-hidden="true" /> {t("apps.install")}<span className="sr"> {s.label}</span>
                             </button>
                           )}
                           {s.installed && s.ctl && s.state !== "running" && (
-                            <button className="btn btn-sm" disabled={busy === s.id} onClick={() => start(s)}>
-                              <Play size={16} aria-hidden="true" /> {busy === s.id ? t("apps.starting") : t("apps.start")}<span className="sr"> {s.label}</span>
+                            <button className="btn btn-sm" disabled={busy.has(s.id)} onClick={() => void start(s)}>
+                              <Play size={16} aria-hidden="true" /> {busy.has(s.id) ? t("apps.starting") : t("apps.start")}<span className="sr"> {s.label}</span>
                             </button>
                           )}
                           {s.installed && s.ctl && s.state === "running" && (
@@ -125,7 +124,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                             </button>
                           )}
                           {s.installed && s.optional && (
-                            <button className="btn btn-sm btn-danger-ghost" onClick={() => setConfirm({ s, act: "remove" })}>
+                            <button className="btn btn-sm btn-danger-ghost" disabled={jobActive(t("apps.job.remove", { name: s.label }))} onClick={() => setConfirm({ s, act: "remove" })}>
                               <Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {s.label}</span>
                             </button>
                           )}

@@ -4,17 +4,20 @@ import { Plus, Route, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field } from "../../ui";
 import { Rewrite, Model } from "./types";
-import { usePhpVersions } from "./usePhpVersions";
+import { sortVersions, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
 import { useT, currentTld } from "../../i18n";
 
 export function SettingsForm({ name, kind, initial, system, section, onSaved }: { name: string; kind: string; initial: Model; system: boolean; section: string; onSaved: () => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
+  const preferred = usePhpPreferred();
   const [m, setM] = useState<Model>({ ...initial, rewrites: initial.rewrites ?? [] });
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
   const [aliasText, setAliasText] = useState((initial.aliases ?? []).join("\n"));
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  // Versi yang dipakai situs selalu ada di pilihan, walau sudah dihapus dari server: tanpa ini <select> menampilkan versi lain yang tidak pernah dipilih.
+  const phpOptions = sortVersions([...phpVersions, m.php ?? ""].filter(Boolean));
   const set = <K extends keyof Model>(k: K, v: Model[K]) => setM((p) => ({ ...p, [k]: v }));
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
   const kindLabel: Record<string, string> = { template: t("dev.set.kind.template"), legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
@@ -94,7 +97,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
             <div className="grid2">
               <Field label={t("dev.site.kind")}>
                 {(id) => (
-                  <select id={id} value={m.mode} onChange={(e) => setM({ ...m, mode: e.target.value, preset: e.target.value === "php" ? "laravel" : e.target.value === "statis" ? "static" : "", php: e.target.value === "php" ? m.php || "8.4" : "" })}>
+                  <select id={id} value={m.mode} onChange={(e) => setM({ ...m, mode: e.target.value, preset: e.target.value === "php" ? "laravel" : e.target.value === "statis" ? "static" : "", php: e.target.value === "php" ? m.php || preferred : "" })}>
                     <option value="php">PHP</option>
                     <option value="statis">{t("dev.site.mode.statis")}</option>
                     <option value="proxy">Proxy</option>
@@ -108,7 +111,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
                 <Field label={t("dev.site.phpVer")} hint={t("dev.set.phpHint")}>
                   {(id, d) => (
                     <select id={id} aria-describedby={d} value={m.php} onChange={(e) => set("php", e.target.value)}>
-                      {phpVersions.map((v) => <option key={v}>{v}</option>)}
+                      {phpOptions.map((v) => <option key={v} value={v}>{v}{phpVersions.length > 0 && !phpVersions.includes(v) ? ` (${t("svc.state.not_installed")})` : ""}</option>)}
                     </select>
                   )}
                 </Field>
@@ -145,7 +148,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
               <EmptyState kind="start" compact icon={Route} title={t("dev.set.noRules")} desc={t("empty.rw.d")} action={{ label: t("dev.set.addRule"), icon: Plus, onClick: addRule }} />
             ) : (
               <div className="tbl-wrap">
-                <table className="tbl">
+                <table className="tbl tbl-stack">
                   <thead>
                     <tr>
                       <th scope="col">{t("dev.set.fromRegex")}</th>
@@ -157,9 +160,9 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
                   <tbody>
                     {m.rewrites.map((r, i) => (
                       <tr key={i}>
-                        <td><input aria-label={t("dev.set.ruleFrom", { n: i + 1 })} className="mono" placeholder="^/old/(.*)$" maxLength={200} value={r.from} onChange={(e) => editRule(i, "from", e.target.value)} required /></td>
-                        <td><input aria-label={t("dev.set.ruleTo", { n: i + 1 })} className="mono" placeholder="/new/$1" maxLength={200} value={r.to} onChange={(e) => editRule(i, "to", e.target.value)} required /></td>
-                        <td>
+                        <td data-label={t("dev.set.fromRegex")}><input aria-label={t("dev.set.ruleFrom", { n: i + 1 })} className="mono" placeholder="^/old/(.*)$" maxLength={200} value={r.from} onChange={(e) => editRule(i, "from", e.target.value)} required /></td>
+                        <td data-label={t("dev.set.to")}><input aria-label={t("dev.set.ruleTo", { n: i + 1 })} className="mono" placeholder="/new/$1" maxLength={200} value={r.to} onChange={(e) => editRule(i, "to", e.target.value)} required /></td>
+                        <td data-label={t("dev.set.flag")}>
                           <select aria-label={t("dev.set.ruleFlag", { n: i + 1 })} value={r.flag} onChange={(e) => editRule(i, "flag", e.target.value)}>
                             <option value="">{t("dev.set.noFlag")}</option>
                             {["last", "break", "redirect", "permanent"].map((f) => <option key={f}>{f}</option>)}

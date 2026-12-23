@@ -25,7 +25,7 @@ vi.mock("../api", () => ({
   errText: (e: unknown) => (e instanceof Error ? e.message : String(e)),
   fmtTime: String,
 }));
-vi.mock("../jobs", () => ({ trackJob: () => {} }));
+vi.mock("../jobs", () => ({ trackJob: () => {}, useTrackedJobs: () => [], isActive: () => false }));
 vi.mock("../features/docker/AppCatalog", () => ({ AppCatalog: () => null }));
 
 import Docker from "./Docker";

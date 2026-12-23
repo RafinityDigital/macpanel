@@ -8,6 +8,7 @@ import { Site, MODE_LABEL, health } from "./types";
 import { SITE_FACETS } from "./facets";
 import { AddSite } from "./AddSite";
 import { useT } from "../../i18n";
+import { useBusy } from "../manage/busy";
 
 export function SiteList() {
   const t = useT();
@@ -16,11 +17,12 @@ export function SiteList() {
   const [installing, setInstalling] = useState(false);
   const [pause, setPause] = useState<Site | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const busy = useBusy();
   const sites = data?.sites ?? [];
   const mine = sites.filter((s) => !s.system);
   const lv = useListView(sites, (s) => `${s.host} ${s.name} ${s.mode} ${s.php ?? ""} ${s.target ?? ""} ${s.system ? "sistem system" : ""} ${s.enabled ? "aktif active" : "jeda paused"}`, undefined, SITE_FACETS);
 
-  const resume = async (s: Site) => {
+  const resume = (s: Site) => busy.run(s.name, async () => {
     setNote(null);
     try {
       await post(`/api/sites/${s.name}/enable`, {});
@@ -31,7 +33,7 @@ export function SiteList() {
       reload();
       setTimeout(reload, 1500); // nginx butuh sekitar 0,2-0,4 detik untuk memuat ulang; periksa lagi setelahnya
     }
-  };
+  });
 
   return (
     <>
@@ -53,6 +55,7 @@ export function SiteList() {
         <State
           loading={loading && !data}
           error={error}
+          stale={!!data}
           empty={!!data && sites.length === 0}
           emptyState={{ kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
           onRetry={reload}
@@ -78,7 +81,7 @@ export function SiteList() {
                   const h = health(s);
                   return (
                     <tr key={`${s.name}:${s.enabled ? "on" : "off"}`} className={s.enabled ? "" : "row-off"}>
-                      <th scope="row">
+                      <th scope="row" className="site-cell">
                         <a className="row-link mono" href={`#/website/${s.name}`}>{s.host}</a>
                         {s.system && <> <Chip tone="mute">{t("nav.system")}</Chip></>}
                       </th>
@@ -98,7 +101,7 @@ export function SiteList() {
                             </button>
                           )}
                           {!s.system && !s.enabled && (
-                            <button className="btn btn-sm" onClick={() => resume(s)}>
+                            <button className="btn btn-sm" disabled={busy.has(s.name)} onClick={() => void resume(s)}>
                               <Play size={16} aria-hidden="true" /> {t("dev.sl.resume")}<span className="sr"> {s.host}</span>
                             </button>
                           )}

@@ -72,7 +72,7 @@ export default function AlertMenu() {
   const counts = { all: n, bad: nBad, warn: n - nBad };
   const shown = filterAlerts(list, tab);
   const nk = notifyKey(q.data?.notify_code, q.data?.notify);
-  const label = n > 0 ? t("common.alerts", { n }) : t("alerts.none.btn");
+  const label = q.error && !q.data ? t("manage.alerts.unknown") : n > 0 ? t("common.alerts", { n }) : t("alerts.none.btn");
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     let k = i;
@@ -170,7 +170,8 @@ export default function AlertMenu() {
             {!q.error && !q.data && (
               <p className="muted small proc-empty">{t("state.loading")}</p>
             )}
-            {q.data && n === 0 && <EmptyState kind="ok" compact title={t("alerts.none.title")} desc={t("alerts.none.body")} />}
+            {q.error && q.data && <p className="muted small proc-empty">{t("manage.alerts.stale")}</p>}
+            {q.data && n === 0 && !q.error && <EmptyState kind="ok" compact title={t("alerts.none.title")} desc={t("alerts.none.body")} />}
             {shown.map((a) => (
               <a
                 key={a.id}

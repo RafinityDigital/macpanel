@@ -10,10 +10,11 @@ import { fromDatabases, fromDocs, fromServices, fromSites, fromTasks, GROUP_ORDE
 const ICON: Record<Group, typeof Globe> = { Halaman: Compass, Website: Globe, Layanan: Server, Database: Database, Tugas: Cog, Dokumen: BookOpen };
 
 const TTL = 60_000;
-let cache: { at: number; items: Item[]; failed: number } | null = null;
+let cache: { at: number; lang: string; items: Item[]; failed: number } | null = null;
 
 async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
-  if (cache && Date.now() - cache.at < TTL) return cache;
+  // Hasil yang sebagian gagal tidak dipakai ulang (buka lagi = coba lagi), dan keterangan tiap baris mengikuti bahasa saat dimuat.
+  if (cache && cache.failed === 0 && cache.lang === currentLang() && Date.now() - cache.at < TTL) return cache;
   const src = await Promise.allSettled([
     get<{ sites: Parameters<typeof fromSites>[0] }>("/api/sites").then((d) => fromSites(d.sites)),
     get<{ services: Parameters<typeof fromServices>[0] }>("/api/services").then((d) => fromServices(d.services)),
@@ -23,7 +24,7 @@ async function loadIndex(): Promise<{ items: Item[]; failed: number }> {
     get<{ docs: Parameters<typeof fromDocs>[0] }>(`/api/docs?lang=${encodeURIComponent(currentLang())}`).then((d) => fromDocs(d.docs)),
   ]);
   const items = src.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
-  cache = { at: Date.now(), items, failed: src.filter((r) => r.status === "rejected").length };
+  cache = { at: Date.now(), lang: currentLang(), items, failed: src.filter((r) => r.status === "rejected").length };
   return cache;
 }
 

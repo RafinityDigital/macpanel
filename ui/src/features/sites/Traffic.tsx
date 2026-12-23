@@ -4,6 +4,7 @@ import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
 import { Stats } from "./types";
 import { localeTag, useT } from "../../i18n";
+import { trafficNote } from "../manage/text";
 
 export function Traffic({ name }: { name: string }) {
   const t = useT();
@@ -11,11 +12,11 @@ export function Traffic({ name }: { name: string }) {
   const d = q.data;
   const max = Math.max(1, ...(d?.days?.map((x) => x.n) ?? [1]));
   return (
-    <Card title={t("dev.traffic.title")} action={<button className="btn" onClick={q.reload}>{t("dev.traffic.refresh")}</button>}>
-      <State loading={q.loading && !q.data} error={q.error} empty={!!d && !d.exists} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t("dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
+    <Card title={t("dev.traffic.title")} action={<button className="btn" onClick={q.reload} disabled={q.loading}>{t("dev.traffic.refresh")}</button>}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!d} empty={!!d && !d.exists} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t("dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
         {d?.exists && (
           <div className="stack">
-            <p className="small muted">{t("dev.traffic.note", { note: d.note })}</p>
+            <p className="small muted">{t("dev.traffic.note", { note: trafficNote(d.note) })}</p>
             <dl className="kpis">
               <div><dt>{t("dev.traffic.requests")}</dt><dd>{d.requests.toLocaleString(localeTag())}</dd></div>
               <div><dt>{t("dev.traffic.sent")}</dt><dd>{fmtBytes(d.bytes)}</dd></div>

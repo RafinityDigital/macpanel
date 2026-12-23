@@ -4,12 +4,14 @@ import { errText, get, post } from "../api";
 import type { GetUrl } from "../api.gen";
 import { trackJob } from "../jobs";
 import { useServices } from "../data";
-import { FacetBar } from "../features/list/ListTools";
-import { applyFacet, countFacets, type Facet } from "../features/list/paging";
+import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { useBusy, useJobActive } from "../features/manage/busy";
+import { ctrState } from "../features/manage/text";
+import type { Facet } from "../features/list/paging";
 import { Autostart } from "../features/docker/Autostart";
 import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
-import { Alert, Card, Chip, ConfirmDialog, EmptySearch, EmptyState, Field, Modal, PageHead, State, Tabs, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ctr { id: string; name: string; image: string; state: string; status: string; ports: string; project: string }
@@ -36,7 +38,11 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   // docker stats butuh ~2 detik per panggilan: hanya diminta saat tab Container terbuka, tiap 30 detik.
   const wantStats = !!ov.data?.status.running && tab === "container";
   const stats = usePoll(() => (wantStats ? get<{ stats: Stat[] }>("/api/docker/stats") : Promise.resolve({ stats: [] })), 30000, [wantStats]);
-  const [cf, setCf] = useState("all");
+  const ctrs = useListView(ov.data?.containers ?? [], (c) => `${c.name} ${c.image} ${c.project}`, undefined, ctrFacets());
+  const imgs = useListView(ov.data?.images ?? [], (i) => `${i.repo}:${i.tag}`);
+  const projs = useListView(ov.data?.projects ?? [], (p) => p.name);
+  const busy = useBusy();
+  const jobActive = useJobActive();
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [logOf, setLogOf] = useState<{ title: string; url: GetUrl } | null>(null);
   const [rm, setRm] = useState<{ kind: "ctr" | "img"; ref: string } | null>(null);
@@ -44,14 +50,14 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const st = ov.data?.status;
   const statMap = new Map((stats.data?.stats ?? []).map((s) => [s.name, s]));
 
-  const act = async (c: Ctr, a: "start" | "stop" | "restart") => {
+  const act = (c: Ctr, a: "start" | "stop" | "restart") => busy.run(c.name, async () => {
     setNote(null);
     try {
       await post(`/api/docker/containers/${encodeURIComponent(c.name)}/${a}`, {});
-      setNote({ tone: "ok", text: t("dev.docker.actOk", { name: c.name, a }) });
-      ov.reload();
+      setNote({ tone: "ok", text: t(`manage.dk.ok.${a}`, { name: c.name }) });
+      await ov.reload();
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
-  };
+  });
   const setAuto = async (enabled: boolean) => {
     setNote(null);
     setAutoBusy(true);
@@ -63,7 +69,8 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     setAutoBusy(false);
   };
   // Nyalakan/matikan VM Colima sebagai job di latar: boot bisa 1 sampai 5 menit, jadi tidak terikat batas request.
-  const [power, setPower] = useState<"start" | "stop" | null>(null);
+  const [sent, setPower] = useState<"start" | "stop" | null>(null);
+  const power = sent ?? (jobActive(t("dev.docker.start")) ? "start" : jobActive(t("dev.docker.stop")) ? "stop" : null);
   const [askStop, setAskStop] = useState(false);
   const starting = power === "start";
   const runPower = async (action: "start" | "stop") => {
@@ -82,26 +89,27 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
     }
   };
   const startDocker = () => runPower("start");
-  const compose = async (p: Proj, a: "up" | "down") => {
+  const compose = (p: Proj, a: "up" | "down") => busy.run(`compose ${p.name}`, async () => {
     setNote(null);
     try {
       const r = await post<{ job: number }>(`/api/docker/compose/${p.name}/${a}`, {});
       trackJob(r.job, t("dev.docker.composeJob", { a, name: p.name }), ov.reload);
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
-  };
-  const prune = async () => {
+  });
+  const projBusy = (p: Proj) => busy.has(`compose ${p.name}`) || ["up", "down"].some((a) => jobActive(t("dev.docker.composeJob", { a, name: p.name })));
+  const prune = () => busy.run("prune", async () => {
     setNote(null);
     try {
       await post("/api/docker/images/prune", {});
       setNote({ tone: "ok", text: t("dev.docker.pruned") });
-      ov.reload();
+      await ov.reload();
     } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
-  };
+  });
 
   return (
     <>
       <PageHead title="Docker" desc={t("dev.docker.desc")} />
-      <State loading={ov.loading && !ov.data} error={ov.error} onRetry={ov.reload}>
+      <State loading={ov.loading && !ov.data} error={ov.error} stale={!!ov.data} onRetry={ov.reload}>
         {st && !st.installed && (
           <EmptyState kind="off" icon={Container} title={t("dev.docker.notInstalled")} desc={t("dev.docker.colima")} action={{ label: t("dev.docker.openAppsInstall"), onClick: () => goto?.("aplikasi"), primary: true }} />
         )}
@@ -149,14 +157,16 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
               </Modal>
             )}
             <Tabs label={t("dev.docker.sections")} value={tab} onChange={setTab} tabs={[{ id: "apps", label: t("dev.docker.tab.apps") }, { id: "container", label: t("dev.docker.tab.ctr") }, { id: "compose", label: t("dev.docker.tab.compose") }, { id: "image", label: t("dev.docker.tab.img") }]} />
+            <TabPanel id={tab}>
             {tab === "apps" && <AppCatalog dockerRunning={!!st?.running} />}
             {tab === "container" && (
               <Card>
-                <FacetBar label={t("dev.docker.filterStatus")} value={cf} onChange={setCf} facets={countFacets(ov.data.containers, ctrFacets())} />
+                <FacetBar label={t("dev.docker.filterStatus")} value={ctrs.facet} onChange={ctrs.setFacet} facets={ctrs.facets} />
+                <ListSearch lv={ctrs} label={t("manage.dk.searchCtr")} hint={t("manage.dk.searchCtrHint")} />
                 {ov.data.containers.length === 0 ? (
                   <EmptyState kind="start" icon={Container} title={t("empty.docker.ctr.t")} desc={t("empty.docker.ctr.d")} action={{ label: t("dev.docker.tab.compose"), onClick: () => setTab("compose") }} />
-                ) : applyFacet(ov.data.containers, ctrFacets(), cf).length === 0 ? (
-                  <EmptySearch q="" onClear={() => setCf("all")} compact />
+                ) : ctrs.filteredCount === 0 ? (
+                  <ListEmpty lv={ctrs} />
                 ) : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table docker-table">
@@ -170,7 +180,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {applyFacet(ov.data.containers, ctrFacets(), cf).map((c) => {
+                        {ctrs.view.rows.map((c) => {
                           const s = statMap.get(c.name);
                           return (
                             <tr key={c.id}>
@@ -180,7 +190,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                 {c.project && <span className="small muted ctr-sub" style={{ fontWeight: 400 }}>{t("dev.docker.project", { name: c.project })}</span>}
                               </th>
                               <td>
-                                <Chip tone={stateTone(c.state)}>{c.state}</Chip>
+                                <Chip tone={stateTone(c.state)}>{ctrState(c.state)}</Chip>
                                 <span className="small muted ctr-sub" style={{ fontWeight: 400 }}>{c.status}</span>
                                 {s && <span className="mono small ctr-sub">{s.cpu} · {s.mem.split(" / ")[0]}</span>}
                               </td>
@@ -190,13 +200,13 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                               <td className="cell-end">
                                 <div className="docker-actions">
                                   {c.state === "running" ? (
-                                    <button className="btn btn-sm" onClick={() => act(c, "stop")}><Square size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {c.name}</span></button>
+                                    <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "stop")}><Square size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {c.name}</span></button>
                                   ) : (
-                                    <button className="btn btn-sm" onClick={() => act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>
+                                    <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>
                                   )}
-                                  <button className="btn btn-sm" onClick={() => act(c, "restart")}><RotateCw size={16} aria-hidden="true" /> {t("apps.restart")}<span className="sr"> {c.name}</span></button>
+                                  <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "restart")}><RotateCw size={16} aria-hidden="true" /> {t("apps.restart")}<span className="sr"> {c.name}</span></button>
                                   <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), url: `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=200` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>
-                                  <button className="btn btn-sm btn-danger-ghost" onClick={() => setRm({ kind: "ctr", ref: c.name })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {c.name}</span></button>
+                                  <button className="btn btn-sm btn-danger-ghost" disabled={busy.has(c.name)} onClick={() => setRm({ kind: "ctr", ref: c.name })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {c.name}</span></button>
                                 </div>
                               </td>
                             </tr>
@@ -206,12 +216,14 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                     </table>
                   </div>
                 )}
+                <Pager lv={ctrs} />
               </Card>
             )}
             {tab === "compose" && (
               <Card>
                 <p className="muted small">{t("dev.docker.composeNote1")} <span className="mono">compose.yaml</span> {t("dev.docker.composeOr")} <span className="mono">docker-compose.yml</span> {t("dev.docker.composeNote2")}</p>
-                {ov.data.projects.length === 0 ? <EmptyState kind="start" compact icon={FolderGit2} title={t("empty.docker.proj.t")} desc={t("empty.docker.proj.d")} /> : (
+                <ListSearch lv={projs} label={t("manage.dk.searchProj")} hint={t("list.hint")} />
+                {ov.data.projects.length === 0 ? <EmptyState kind="start" compact icon={FolderGit2} title={t("empty.docker.proj.t")} desc={t("empty.docker.proj.d")} /> : projs.filteredCount === 0 ? <ListEmpty lv={projs} /> : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table">
                       <colgroup><col style={{ width: "28%" }} /><col style={{ width: "22%" }} /><col style={{ width: "180px" }} /><col style={{ width: "1%" }} /></colgroup>
@@ -224,7 +236,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {ov.data.projects.map((p) => {
+                        {projs.view.rows.map((p) => {
                           const cs = ov.data!.containers.filter((c) => c.project === p.name);
                           const up = cs.filter((c) => c.state === "running").length;
                           return (
@@ -234,8 +246,8 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                               <td>{cs.length ? <Chip tone={up === cs.length ? "ok" : "warn"}>{t("dev.docker.activeCtr", { up, total: cs.length })}</Chip> : <Chip tone="mute">{t("dev.docker.notStarted")}</Chip>}</td>
                               <td className="cell-end">
                                 <div className="row">
-                                  <button className="btn btn-sm" onClick={() => compose(p, "up")}><ArrowUp size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
-                                  <button className="btn btn-sm" onClick={() => compose(p, "down")}><ArrowDown size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
+                                  <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "up")}><ArrowUp size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
+                                  <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "down")}><ArrowDown size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
                                   <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), url: `/api/docker/compose/${p.name}/logs?n=200` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>
                                 </div>
                               </td>
@@ -246,11 +258,13 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                     </table>
                   </div>
                 )}
+                <Pager lv={projs} />
               </Card>
             )}
             {tab === "image" && (
-              <Card title={t("dev.docker.tab.img")} action={<div className="row-end"><button className="btn" onClick={prune}>{t("dev.docker.prune")}</button><button className="btn btn-primary" onClick={() => setPull(true)}><Download size={16} aria-hidden /> {t("dev.docker.pull")}</button></div>}>
-                {ov.data.images.length === 0 ? <EmptyState kind="start" icon={Layers} title={t("empty.docker.img.t")} desc={t("empty.docker.img.d")} action={{ label: t("dev.docker.pull"), icon: Download, onClick: () => setPull(true) }} /> : (
+              <Card title={t("dev.docker.tab.img")} action={<div className="row-end"><button className="btn" disabled={busy.has("prune")} onClick={() => void prune()}>{t("dev.docker.prune")}</button><button className="btn btn-primary" onClick={() => setPull(true)}><Download size={16} aria-hidden /> {t("dev.docker.pull")}</button></div>}>
+                <ListSearch lv={imgs} label={t("manage.dk.searchImg")} hint={t("manage.dk.searchImgHint")} />
+                {ov.data.images.length === 0 ? <EmptyState kind="start" icon={Layers} title={t("empty.docker.img.t")} desc={t("empty.docker.img.d")} action={{ label: t("dev.docker.pull"), icon: Download, onClick: () => setPull(true) }} /> : imgs.filteredCount === 0 ? <ListEmpty lv={imgs} /> : (
                   <div className="tbl-wrap">
                     <table className="tbl tbl-fixed svc-table">
                       <colgroup><col style={{ width: "32%" }} /><col style={{ width: "18%" }} /><col style={{ width: "110px" }} /><col /><col style={{ width: "1%" }} /></colgroup>
@@ -264,7 +278,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {ov.data.images.map((i) => (
+                        {imgs.view.rows.map((i) => (
                           <tr key={i.id + i.tag}>
                             <th scope="row"><span className="mono">{i.repo}</span></th>
                             <td className="mono small" data-label="Tag">{i.tag}</td>
@@ -279,8 +293,10 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                     </table>
                   </div>
                 )}
+                <Pager lv={imgs} />
               </Card>
             )}
+            </TabPanel>
           </>
         )}
         {/* Pengaturan Docker di bawah: status dan isi (container, aplikasi) lebih sering dipakai */}
@@ -299,6 +315,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
           onConfirm={async () => {
             if (rm.kind === "ctr") await post(`/api/docker/containers/${encodeURIComponent(rm.ref)}/remove`, { confirm: rm.ref });
             else await post("/api/docker/images/remove", { ref: rm.ref, confirm: rm.ref });
+            setNote({ tone: "ok", text: t("manage.dk.removed", { name: rm.ref }) });
             setRm(null);
             ov.reload();
           }}
@@ -313,7 +330,7 @@ function LogDialog({ title, url, onClose }: { title: string; url: GetUrl; onClos
   const { data, error, loading, reload } = usePoll(() => get<{ log: string }>(url), 5000);
   return (
     <Modal title={title} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
         <pre className="logbox mono">{data?.log}</pre>
       </State>
       <div className="row-end"><button className="btn" onClick={onClose}>{t("common.close")}</button></div>
@@ -325,15 +342,20 @@ function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const t = useT();
   const [ref, setRef] = useState("");
   const [err, setErr] = useState("");
+  const [sending, setSending] = useState(false);
   const ok = /^[a-z0-9][a-z0-9._/:@-]{0,200}$/.test(ref);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
+    setSending(true);
     try {
       const r = await post<{ job: number }>("/api/docker/images/pull", { ref });
       trackJob(r.job, t("dev.docker.pullJob", { ref }), onDone);
       onClose();
-    } catch (x) { setErr(errText(x)); }
+    } catch (x) {
+      setErr(errText(x));
+      setSending(false);
+    }
   };
   return (
     <Modal title={t("dev.docker.pull")} onClose={onClose}>
@@ -344,7 +366,7 @@ function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
         </Field>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={!ok}>{t("dev.docker.pullBtn")}</button>
+          <button className="btn btn-primary" disabled={!ok || sending}>{t("dev.docker.pullBtn")}</button>
         </div>
       </form>
     </Modal>

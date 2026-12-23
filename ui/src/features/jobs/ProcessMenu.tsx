@@ -167,7 +167,7 @@ export default function ProcessMenu() {
           <p className="small muted proc-foot">{t("proc.foot", { n: WINDOW })}</p>
         </div>
       )}
-      {detail !== null && <JobDetail id={detail} onClose={() => setDetail(null)} />}
+      {detail !== null && <JobDetail id={detail} onClose={() => { setDetail(null); requestAnimationFrame(() => btn.current?.focus()); }} />}
     </div>
   );
 }

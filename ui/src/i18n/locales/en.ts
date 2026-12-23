@@ -143,7 +143,7 @@ const en: Record<string, string> = {
   "ov.tailnet": "Tailnet IP",
   "ov.notconn": "not connected",
   "ov.load": "Load (1 min)",
-  "ov.tile.web": "`.{tld}` sites, rewrites, SSL, nginx config",
+  "ov.tile.web": ".{tld} sites, rewrites, SSL, nginx config",
   "ov.tile.apps": "nginx, PHP-FPM, databases, cache",
   "ov.tile.db": "MariaDB, MySQL and PostgreSQL per project",
   "ov.tile.tasks": "A replacement for Supervisor and crontab",

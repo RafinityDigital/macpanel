@@ -14,7 +14,6 @@ export default function LaravelHints({ onChanged }: { onChanged: () => void }) {
   const [pick, setPick] = useState<{ make: Make; p: LaravelProject } | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const projects = sortProjects(data?.projects ?? []);
-  if (!loading && !error && projects.length === 0) return null;
   const attn = projects.filter(needsAttention).length;
 
   const cell = (make: Make, p: LaravelProject) => {
@@ -42,7 +41,7 @@ export default function LaravelHints({ onChanged }: { onChanged: () => void }) {
 
   return (
     <Card title={t("dev.lv.title")}>
-      <State loading={loading && !data} error={error} onRetry={reload} skeleton="rows">
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && projects.length === 0} emptyState={{ kind: "off", compact: true, icon: Cog, title: t("manage.lv.off.t"), desc: t("manage.lv.off.d") }} onRetry={reload} skeleton="rows">
         <p className="small muted">{t("dev.lv.desc")}</p>
         {attn > 0 && <Alert tone="warn">{t("dev.lv.attn", { n: attn })}</Alert>}
         {note && <Alert tone={note.tone}>{note.text}</Alert>}

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Eye, KeyRound, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { useT } from "../i18n";
+import { Pager, useListView } from "../features/list/ListTools";
+import { useLatest } from "../features/manage/busy";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, searchEmpty, useLoad } from "../ui";
 
 interface KeyRow {
@@ -24,7 +26,11 @@ export default function RedisBrowser() {
   const [pattern, setPattern] = useState("*");
   const [applied, setApplied] = useState("*");
   const info = useLoad(() => get<{ dbsize: number; used_memory: string; maxmemory: string }>(`/api/redis/info?db=${db}`), [db]);
-  const scan = useLoad(() => get<{ keys: KeyRow[]; more: boolean }>(`/api/redis/scan?db=${db}&pattern=${encodeURIComponent(applied)}`), [db, applied]);
+  const latest = useLatest(`${db} ${applied}`);
+  const scanQ = useLoad(() => latest(get<{ keys: KeyRow[]; more: boolean }>(`/api/redis/scan?db=${db}&pattern=${encodeURIComponent(applied)}`).then((r) => ({ ...r, db }))), [db, applied]);
+  // Kunci dari db sebelumnya tidak boleh tampil setelah db diganti: tombol Hapus mengirim db yang baru dipilih.
+  const scan = { ...scanQ, data: scanQ.data?.db === db ? scanQ.data : null };
+  const lv = useListView(scan.data?.keys ?? [], (k) => k.key);
   const [view, setView] = useState<Val | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const [err, setErr] = useState("");
@@ -48,8 +54,9 @@ export default function RedisBrowser() {
       </form>
       {err && <Alert>{err}</Alert>}
       <State
-        loading={scan.loading && !scan.data}
+        loading={!scan.data}
         error={scan.error}
+        stale={!!scan.data}
         empty={!!scan.data && scan.data.keys.length === 0}
         emptyState={
           applied !== "*"
@@ -62,7 +69,7 @@ export default function RedisBrowser() {
         onRetry={scan.reload}
       >
         <ul className="list">
-          {scan.data?.keys.map((k) => (
+          {lv.view.rows.map((k) => (
             <li key={k.key} className="list-row">
               <div className="grow">
                 <p className="mono ellip-wrap">{k.key}</p>
@@ -73,6 +80,7 @@ export default function RedisBrowser() {
             </li>
           ))}
         </ul>
+        <Pager lv={lv} />
         {scan.data?.more && <p className="small muted">{t("db.rd.more")}</p>}
       </State>
       {view && (

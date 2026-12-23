@@ -21,6 +21,7 @@ export function Autostart({ on, busy, onChange }: Props) {
         <Power size={18} aria-hidden="true" />
         {t("dev.docker.auto.label")}
       </label>
+      {on === null && <p className="small muted">{t("manage.dk.autoUnknown")}</p>}
     </Card>
   );
 }

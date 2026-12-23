@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
+import { cfgHint } from "../features/manage/text";
 import { useT } from "../i18n";
 import { Alert, Card, Field, Modal, State, TabPanel, Tabs, useLoad } from "../ui";
 
@@ -50,7 +51,8 @@ function Form({ engine }: { engine: string }) {
       trackJob(r.job, t("db.cfg.job", { engine }), (j) => {
         setBusy(false);
         setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: j.output || t("db.cfg.fail") });
-        setEdit({});
+        // Gagal: isian tetap ada supaya bisa diperbaiki, tidak diketik ulang.
+        if (j.status === "ok") setEdit({});
         q.reload();
       });
     } catch (x) {
@@ -71,10 +73,10 @@ function Form({ engine }: { engine: string }) {
         {t("db.cfg.intro", { file: isMy ? "my.cnf" : "redis.conf", engine: { mariadb: "MariaDB", mysql: "MySQL" }[engine] ?? "Redis" })}
       </p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+      <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="grid-form">
           {q.data?.keys.map((k) => (
-            <Field key={k.key} label={k.key} hint={t("db.cfg.live", { hint: k.hint, live: k.live || "?" })}>
+            <Field key={k.key} label={k.key} hint={t("db.cfg.live", { hint: cfgHint(k.key, k.hint), live: k.live || "?" })}>
               {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={edit[k.key] ?? ""} placeholder={t("db.cfg.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
             </Field>
           ))}

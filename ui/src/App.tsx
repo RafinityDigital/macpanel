@@ -346,6 +346,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           </div>
         </header>
         <main id="main" className="main" tabIndex={-1}>
+          {role !== "admin" && <div className="viewer-note"><Alert tone="warn">{t("manage.viewer")}</Alert></div>}
           <ErrorBoundary resetKey={`${route.page}/${route.sub ?? ""}`}>{page}</ErrorBoundary>
         </main>
       </div>

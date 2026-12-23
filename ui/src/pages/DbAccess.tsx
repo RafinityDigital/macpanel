@@ -13,28 +13,33 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
   const [creds, setCreds] = useState<Creds | null>(null);
   const [show, setShow] = useState(false);
   const [err, setErr] = useState("");
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
   const [rotate, setRotate] = useState(false);
   const load = async () => {
     setErr("");
+    setNote(null);
+    setBusy(true);
     try {
       setCreds(await post<Creds>(`/api/db/${engine}/${name}/creds`, {}));
     } catch (x) {
       setErr(errText(x));
+    } finally {
+      setBusy(false);
     }
   };
   const copy = async (v: string, what: string) => {
     try {
       await navigator.clipboard.writeText(v);
-      setNote(t("db.ac.copied", { what }));
+      setNote({ tone: "ok", text: t("db.ac.copied", { what }) });
     } catch {
-      setNote(t("db.ac.noClip"));
+      setNote({ tone: "bad", text: t("db.ac.noClip") });
     }
   };
   return (
     <Modal title={t("db.ac.title", { name, engine: { mariadb: "MariaDB", mysql: "MySQL", pgsql: "PostgreSQL" }[engine] ?? engine })} onClose={onClose} wide>
       <div className="stack">
-        <State loading={q.loading && !q.data} error={q.error} onRetry={q.reload}>
+        <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
           <ul className="list">
             {q.data?.users.map((u, i) => (
               <li key={i} className="list-row">
@@ -48,7 +53,8 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
           <p className="small muted">{t("db.ac.rotated", { time: q.data?.rotated ? fmtTime(q.data.rotated) : "-", path: "~/.config/macminiops/projects/" })}</p>
         </State>
         {err && <Alert>{err}</Alert>}
-        {note && <Alert tone="ok">{note}</Alert>}
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {q.data && !q.data.cred && <Alert tone="warn">{t("manage.db.noCred")}</Alert>}
         {creds ? (
           <dl className="kv">
             {Object.entries(creds).map(([k, v]) => (
@@ -69,8 +75,8 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
               {show ? t("db.ac.hide") : t("db.ac.show")}
             </button>
           )}
-          {!creds && (
-            <button className="btn" onClick={load}>
+          {!creds && q.data?.cred !== false && (
+            <button className="btn" onClick={load} disabled={busy}>
               <Eye size={18} aria-hidden="true" />
               {t("db.ac.view")}
             </button>
@@ -96,7 +102,8 @@ export default function DbAccess({ engine, name, onClose }: { engine: string; na
             setCreds(null);
             setShow(false);
             q.reload();
-            setNote(t("db.ac.changed"));
+            setErr("");
+            setNote({ tone: "ok", text: t("db.ac.changed") });
           }}
         />
       )}

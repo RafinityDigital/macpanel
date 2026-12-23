@@ -5,6 +5,7 @@ import { trackJob } from "../jobs";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../ui";
 import PhpManage from "./PhpManage";
 import { PhpVersions } from "../features/php/PhpVersions";
+import { useBusy, useJobActive } from "../features/manage/busy";
 import { useT } from "../i18n";
 
 interface PHP {
@@ -45,16 +46,24 @@ export default function Runtimes() {
   const [rmRt, setRmRt] = useState<RT | null>(null);
   const [ver, setVer] = useState<Record<string, string>>({});
 
-  const installPhp = async (v: string) => {
+  const busy = useBusy();
+  const jobActive = useJobActive();
+  const [phpRev, setPhpRev] = useState(0);
+  const phpChanged = () => {
+    void php.reload();
+    setPhpRev((n) => n + 1);
+  };
+
+  const installPhp = (v: string) => busy.run(`php ${v}`, async () => {
     setNote(null);
     try {
       const r = await post<{ job: number }>(`/api/php/${v}/install`, {});
-      trackJob(r.job, t("dev.rt.installPhp", { v }), php.reload);
+      trackJob(r.job, t("dev.rt.installPhp", { v }), phpChanged);
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
-  };
-  const composerAct = async (a: "install" | "update") => {
+  });
+  const composerAct = (a: "install" | "update") => busy.run("composer", async () => {
     setNote(null);
     try {
       const r = await post<{ job: number }>(`/api/composer/${a}`, {});
@@ -62,8 +71,9 @@ export default function Runtimes() {
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
-  };
-  const installRt = async (tool: string) => {
+  });
+  const compBusy = busy.has("composer") || jobActive(t("dev.rt.composerInstall")) || jobActive(t("dev.rt.composerUpdate"));
+  const installRt = (tool: string) => busy.run(tool, async () => {
     const v = (ver[tool] ?? "").trim();
     if (!v) return;
     setNote(null);
@@ -74,24 +84,24 @@ export default function Runtimes() {
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
-  };
-  const useRt = async (r: RT) => {
+  });
+  const makeDefault = (r: RT) => busy.run(`use ${r.tool}`, async () => {
     setNote(null);
     try {
       await post(`/api/runtime/${r.tool}/${r.version}/use`, {});
       setNote({ tone: "ok", text: t("dev.rt.madeDefault", { tool: r.tool, v: r.version }) });
-      rt.reload();
+      await rt.reload();
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
-  };
+  });
   return (
     <>
       <PageHead title={t("nav.runtimes")} desc={t("dev.rt.desc")} />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <PhpVersions />
+      <PhpVersions rev={phpRev} />
       <Card title="PHP">
-        <State loading={php.loading && !php.data} error={php.error} onRetry={php.reload}>
+        <State loading={php.loading && !php.data} error={php.error} stale={!!php.data} onRetry={php.reload}>
           <ul className="list">
             {php.data?.php.map((p) => (
               <li key={p.version} className="list-row">
@@ -109,14 +119,14 @@ export default function Runtimes() {
                         <Settings2 size={18} aria-hidden="true" />
                         {t("dev.rt.manage")}<span className="sr"> PHP {p.version}</span>
                       </button>
-                      <button className="btn btn-danger-ghost" onClick={() => setRmPhp(p.version)}>
+                      <button className="btn btn-danger-ghost" disabled={jobActive(t("dev.rt.rmPhpTitle", { v: p.version }))} onClick={() => setRmPhp(p.version)}>
                         <Trash2 size={18} aria-hidden="true" />
                         {t("apps.remove")}
                         <span className="sr"> PHP {p.version}</span>
                       </button>
                     </>
                   ) : (
-                    <button className="btn" onClick={() => installPhp(p.version)}>
+                    <button className="btn" disabled={busy.has(`php ${p.version}`) || jobActive(t("dev.rt.installPhp", { v: p.version }))} onClick={() => void installPhp(p.version)}>
                       <Download size={18} aria-hidden="true" />
                       {t("apps.install")}
                       <span className="sr"> PHP {p.version}</span>
@@ -129,7 +139,7 @@ export default function Runtimes() {
         </State>
       </Card>
       <Card title="Composer">
-        <State loading={comp.loading && !comp.data} error={comp.error} onRetry={comp.reload}>
+        <State loading={comp.loading && !comp.data} error={comp.error} stale={!!comp.data} onRetry={comp.reload}>
           <div className="list-row">
             <div>
               <p>
@@ -141,12 +151,12 @@ export default function Runtimes() {
             </div>
             <div className="row">
               {!comp.data?.installed ? (
-                <button className="btn" onClick={() => composerAct("install")}>
+                <button className="btn" disabled={compBusy} onClick={() => void composerAct("install")}>
                   <Download size={18} aria-hidden="true" />
                   {t("dev.rt.composerInstall")}
                 </button>
               ) : (
-                <button className="btn" disabled={!comp.data.outdated} onClick={() => composerAct("update")}>
+                <button className="btn" disabled={compBusy || !comp.data.outdated} onClick={() => void composerAct("update")}>
                   <Download size={18} aria-hidden="true" />
                   {t("dev.rt.composerUpdate")}
                 </button>
@@ -159,18 +169,18 @@ export default function Runtimes() {
         const items = rt.data?.runtimes.filter((r) => r.tool === tl.id) ?? [];
         return (
           <Card key={tl.id} title={tl.label}>
-            <State loading={rt.loading && !rt.data} error={rt.error} empty={!!rt.data && items.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.rt.t", { label: tl.label }), desc: t("empty.rt.d") }} onRetry={rt.reload}>
+            <State loading={rt.loading && !rt.data} error={rt.error} stale={!!rt.data} empty={!!rt.data && items.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.rt.t", { label: tl.label }), desc: t("empty.rt.d") }} onRetry={rt.reload}>
               <ul className="list">
                 {items.map((r) => (
                   <li key={r.version} className="list-row">
                     <span className="mono">{r.version}</span>
                     <div className="row">
                       {r.default && (
-                        <Chip tone="info">{t("dev.php.builtin")}</Chip>
+                        <Chip tone="info">{t("manage.rt.default")}</Chip>
                       )}
                       {r.pruned && <Chip tone="warn">{t("dev.rt.willPrune")}</Chip>}
                       {!r.default && (
-                        <button className="btn" onClick={() => useRt(r)}>
+                        <button className="btn" disabled={busy.has(`use ${r.tool}`)} onClick={() => void makeDefault(r)}>
                           {t("dev.rt.makeDefault")}
                           <span className="sr">
                             {" "}
@@ -195,14 +205,14 @@ export default function Runtimes() {
               className="inline-form"
               onSubmit={(e) => {
                 e.preventDefault();
-                installRt(tl.id);
+                void installRt(tl.id);
               }}
             >
               <label className="sr" htmlFor={`v-${tl.id}`}>
                 {t("dev.rt.verInstalled", { label: tl.label })}
               </label>
               <input id={`v-${tl.id}`} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} pattern="(latest|lts|[0-9]+(\.[0-9]+){0,2})" />
-              <button className="btn" disabled={!(ver[tl.id] ?? "").trim()}>
+              <button className="btn" disabled={busy.has(tl.id) || !(ver[tl.id] ?? "").trim()}>
                 <Download size={18} aria-hidden="true" />
                 {t("dev.rt.installVer")}
               </button>
@@ -219,7 +229,7 @@ export default function Runtimes() {
           body={<p>{t("dev.rt.rmPhpBody")}</p>}
           onConfirm={async () => {
             const r = await post<{ job: number }>(`/api/php/${rmPhp}/remove`, { confirm: rmPhp });
-            trackJob(r.job, t("dev.rt.rmPhpTitle", { v: rmPhp }), php.reload);
+            trackJob(r.job, t("dev.rt.rmPhpTitle", { v: rmPhp }), phpChanged);
           }}
           onClose={() => setRmPhp(null)}
         />
@@ -232,6 +242,7 @@ export default function Runtimes() {
           body={<p>{t("dev.rt.rmRtBody")}</p>}
           onConfirm={async () => {
             await post(`/api/runtime/${rmRt.tool}/${rmRt.version}/remove`, { confirm: `${rmRt.tool}@${rmRt.version}` });
+            setNote({ tone: "ok", text: t("manage.rt.removed", { tool: rmRt.tool, v: rmRt.version }) });
             rt.reload();
           }}
           onClose={() => setRmRt(null)}

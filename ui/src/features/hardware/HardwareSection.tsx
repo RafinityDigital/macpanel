@@ -13,7 +13,8 @@ import { PowerStats, powerParts } from "./PowerBreakdown";
 export default function HardwareSection({ range }: { range: RangeKey }) {
   const t = useT();
   const hw = useHw(range);
-  const d = hw.data;
+  // Data rentang lama tidak boleh tampil di bawah judul rentang yang baru dipilih.
+  const d = hw.data?.range === range ? hw.data : null;
   const label = RANGES.find((r) => r.key === range)?.label ?? "";
   const now = Math.floor(Date.now() / 1000);
   const fresh = freshness(d, now);
@@ -35,7 +36,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
       <h2 className="card-title" style={{ marginTop: 8 }}>
         <Thermometer size={18} className="icon" aria-hidden="true" /> {t("system.hw.title")}
       </h2>
-      <State loading={hw.loading && !d} error={hw.error} onRetry={hw.reload}>
+      <State loading={!d} error={hw.error} stale={!!d} onRetry={hw.reload}>
         {d && (
           <>
             <p className="small muted">
