@@ -236,7 +236,7 @@ def bk_default_plist():
     log = str(HOME / "Library/Logs/macminiops-backup.log")
     return {
         "Label": BK_LABEL,
-        "ProgramArguments": ["/bin/bash", str(OPS / "scripts/backup.sh")],
+        "ProgramArguments": launchd.via_panel("backup", ["/bin/bash", str(OPS / "scripts/backup.sh")]),
         "EnvironmentVariables": env,
         "StartCalendarInterval": {"Hour": 2, "Minute": 30},
         "Nice": 10,

@@ -113,6 +113,14 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_panel_binary(tmp_path, monkeypatch):
+    """Tes tidak boleh bergantung pada ada tidaknya biner panel di mesin ini."""
+    from labcli import launchd
+
+    monkeypatch.setattr(launchd, "panel_bin", lambda: tmp_path / "tidak-ada" / "panel")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_tun(tmp_path, monkeypatch):
     """Tes tidak boleh membaca keadaan atau menulis permintaan ke bagian root cakupan "Semua aplikasi" yang mungkin terpasang di mesin ini."""
     from labcli import tun

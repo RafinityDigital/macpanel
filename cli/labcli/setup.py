@@ -2,7 +2,7 @@
 
   lab setup check            periksa tiap bagian yang dibutuhkan panel; keluar 1 bila panel tidak bisa dipakai
   lab setup agents           jadwal backup dan rotasi log (install.sh lama tidak pernah memasangnya)
-  lab setup upgrade          perubahan rilis di luar biner panel: batas tunggu nginx situs panel, pengejar backup terlewat
+  lab setup upgrade          perubahan rilis di luar biner panel: batas tunggu nginx situs panel, jadwal lewat panel, pengejar backup terlewat
   lab setup certs            buat ulang sertifikat situs yang berkasnya hilang (mis. situs dari backup)
   lab setup workers          pasang lagi worker dan cron yang disimpan `lab uninstall --level 2`
   lab setup db MESIN         pasang satu database, buat kata sandi root, jalankan di loopback
@@ -158,9 +158,34 @@ def panel_site():
     print("  " + t("situs panel: batas tunggu nginx menjadi 1 jam", "panel site: nginx now waits up to 1 hour"))
 
 
+def jobs_via_panel():
+    """Jadwal yang dipasang versi lama menjalankan bash atau python langsung, dan ditolak macOS di disk eksternal. Jam dan keadaan mati dipertahankan."""
+    from labcli import autoupdate, backuploc
+
+    for job, path in (("backup", backup.BK_PLIST), ("backup-mount", backuploc.MOUNT_PLIST), ("backup-catchup", backupcatch.PLIST), ("auto-update", autoupdate.AGENTS / f"{autoupdate.LABEL}.plist")):
+        try:
+            pl = plistlib.loads(path.read_bytes())
+        except (OSError, ValueError, plistlib.InvalidFileException):
+            continue
+        old = pl.get("ProgramArguments") or []
+        new = launchd.via_panel(job, old)
+        if new == old or not any(str(x).endswith(("/backup.sh", "/lab")) for x in old):
+            continue
+        shutil.copy2(path, f"{path}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+        pl["ProgramArguments"] = new
+        path.write_bytes(plistlib.dumps(pl))
+        label = pl["Label"]
+        if not disabled(label):
+            r = launchd.reload_job(lc, f"gui/{UID}", label, path)
+            if r.returncode:
+                raise SetupError(f"launchctl {label}: " + (r.stderr or r.stdout).strip()[-200:])
+        print("  " + t(f"{label}: kini dijalankan lewat panel, supaya bisa membaca disk eksternal", f"{label}: now runs through the panel, so it can read external disks"))
+
+
 def upgrade():
     """Perubahan rilis yang tidak ikut `go build`. Dipanggil scripts/deploy.sh dan install.sh; mengulang tidak mengubah apa pun."""
     panel_site()
+    jobs_via_panel()
     if backup.BK_PLIST.exists():  # tanpa jadwal backup tidak ada yang dikejar
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
 

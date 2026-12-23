@@ -7,6 +7,7 @@ argumen launchctl tanpa nama programnya dan mengembalikan objek dengan `returnco
 Helper tidak melempar galat: pemanggil memeriksa `returncode` hasil akhir dan memakai jenis/pesan galatnya sendiri.
 Hanya pustaka standar; tidak mengimpor modul labcli lain."""
 
+import os
 import time
 
 BOOTSTRAP_TRIES = 4
@@ -47,3 +48,16 @@ def reload_job(lc, domain, label, plist, sleep=None):
     lc("bootout", target)
     wait_gone(lc, target, sleep=sleep)
     return bootstrap(lc, domain, plist, sleep=sleep)
+
+
+def panel_bin():
+    from labcli.core import OPS
+
+    return OPS / "panel/panel"
+
+
+def via_panel(job, argv):
+    """argv LaunchAgent untuk pekerjaan yang menyentuh lokasi backup. macOS menolak bash dan python dari launchd membaca disk eksternal tanpa
+    bertanya; biner panel sudah diizinkan pengguna, jadi pekerjaannya dijalankan sebagai anaknya (`panel job`, cmd/panel/job.go)."""
+    panel = panel_bin()
+    return [str(panel), "job", job] if os.access(panel, os.X_OK) else argv

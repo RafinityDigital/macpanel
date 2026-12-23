@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fix: scheduled backups to an external disk never ran. macOS refuses scripts started by a schedule access to external disks, and the backup stopped without a message. Schedules now run through the panel, which has that permission, and a refusal is reported.
 - Fix: a server error or a dropped connection no longer shows the login form. The panel says so, retries by itself, and returns to the same page after a real sign-in.
 - Fix: a slow old answer could replace newer data on screen.
 - Fix: long actions (installing tools, encrypted DNS, setup) were cut off by nginx after 5 minutes although they went on. Only the panel's own site waits longer now. `lab setup upgrade` applies this and runs on every deploy.

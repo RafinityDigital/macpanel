@@ -67,6 +67,27 @@ def test_no_conf_means_daily_enabled(tmp_path):
     assert "dilewati" not in r.stdout and "dimatikan" not in r.stdout
 
 
+def test_first_scheduled_backup_runs_and_a_refused_folder_is_reported(tmp_path):
+    """Regresi 2026-12-24: folder kosong atau yang ditolak macOS menghentikan skrip tanpa pesan."""
+    r = run_script(tmp_path, "ENABLED=1\nEVERY_DAYS=7\n")  # belum ada backup sama sekali
+    assert "dilewati" not in r.stdout and (tmp_path / "mp/backup/.lock").exists(), "harus sampai mulai bekerja"
+    if os.getuid() == 0:
+        return
+    (tmp_path / "x").mkdir()
+    st = tmp_path / "x/mp/backup/staging"
+    st.mkdir(parents=True)
+    home = tmp_path / "x/h/.config/macminiops"
+    home.mkdir(parents=True)
+    (home / "backup.conf").write_text("ENABLED=1\nEVERY_DAYS=7\n")
+    st.chmod(0)
+    try:
+        env = {k: v for k, v in os.environ.items() if k != "BACKUP_FORCE"}
+        r = subprocess.run(["/bin/bash", SCRIPT], env=dict(env, HOME=str(tmp_path / "x/h"), MACPANEL_HOME=str(tmp_path / "x/mp")), capture_output=True, text=True, timeout=60)
+    finally:
+        st.chmod(0o700)
+    assert r.returncode == 4 and "menolak akses" in r.stdout and '"ok":false' in (home / "backup-last.json").read_text()
+
+
 @pytest.fixture
 def cfg(tmp_path, monkeypatch):
     plist = tmp_path / "bk.plist"

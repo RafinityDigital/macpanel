@@ -66,3 +66,60 @@ def test_the_panel_snippet_differs_from_the_shared_one_only_in_its_timeout():
 
     a, b = rules("proxy.conf"), rules("panel_proxy.conf")
     assert set(a) - set(b) == {"proxy_read_timeout 300s;"} and set(b) - set(a) == {"proxy_read_timeout 3600s;"}
+
+
+@pytest.fixture
+def agents(site, tmp_path, monkeypatch):
+    """Empat jadwal seperti yang dipasang versi lama, dan biner panel tiruan."""
+    import plistlib
+
+    from labcli import autoupdate, backup, backupcatch, backuploc
+
+    panel = site.ops / "panel/panel"
+    panel.write_text("")
+    panel.chmod(0o755)
+    monkeypatch.setattr(S.launchd, "panel_bin", lambda: panel)
+    old = {
+        "backup": ("com.macminiops.backup", ["/bin/bash", f"{site.ops}/scripts/backup.sh"], (backup, "BK_PLIST")),
+        "backup-mount": ("com.macminiops.backup-mount", ["/bin/bash", f"{site.ops}/scripts/backup.sh"], (backuploc, "MOUNT_PLIST")),
+        "backup-catchup": ("com.macminiops.backup-catchup", [f"{site.ops}/scripts/lab", "backup", "catchup"], (backupcatch, "PLIST")),
+        "auto-update": ("com.macminiops.auto-update", ["/usr/bin/python3", f"{site.ops}/scripts/lab", "update", "auto", "tick"], None),
+    }
+    files = {}
+    for job, (label, args, target) in old.items():
+        mod, name = target or (None, "")
+        files[job] = tmp_path / f"{label}.plist"
+        files[job].write_bytes(plistlib.dumps({"Label": label, "ProgramArguments": args, "StartCalendarInterval": {"Hour": 4, "Minute": 20}}))
+        if name:
+            monkeypatch.setattr(mod, name, files[job])
+    monkeypatch.setattr(autoupdate, "AGENTS", tmp_path)
+    b = types.SimpleNamespace(files=files, panel=panel, loaded=[], off=set(), read=lambda job: plistlib.loads(files[job].read_bytes()))
+    monkeypatch.setattr(S, "disabled", lambda label: label in b.off)
+    monkeypatch.setattr(S.launchd, "reload_job", lambda lc, dom, label, path: b.loaded.append(label) or subprocess.CompletedProcess([], 0, "", ""))
+    return b
+
+
+def test_old_schedules_move_to_the_panel_binary_and_keep_their_time(agents):
+    """Regresi 2026-12-24: bash dari launchd ditolak macOS di disk eksternal, jadi backup terjadwal tidak pernah jalan."""
+    agents.off = {"com.macminiops.auto-update"}
+    S.jobs_via_panel()
+    for job in agents.files:
+        p = agents.read(job)
+        assert p["ProgramArguments"] == [str(agents.panel), "job", job] and p["StartCalendarInterval"] == {"Hour": 4, "Minute": 20}
+    assert agents.loaded == ["com.macminiops.backup", "com.macminiops.backup-mount", "com.macminiops.backup-catchup"], "yang dimatikan tetap mati"
+    agents.loaded.clear()
+    S.jobs_via_panel()
+    assert agents.loaded == []
+
+
+def test_schedules_without_a_panel_binary_or_edited_by_hand_are_left_alone(agents):
+    import plistlib
+
+    agents.files["backup"].write_bytes(plistlib.dumps({"Label": "com.macminiops.backup", "ProgramArguments": ["/opt/keys/punya-saya.sh"]}))
+    agents.files["backup-mount"].unlink()
+    agents.panel.chmod(0o644)
+    S.jobs_via_panel()
+    assert agents.loaded == []
+    agents.panel.chmod(0o755)
+    S.jobs_via_panel()
+    assert agents.read("backup")["ProgramArguments"] == ["/opt/keys/punya-saya.sh"] and not agents.files["backup-mount"].exists()

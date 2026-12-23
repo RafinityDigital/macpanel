@@ -71,7 +71,7 @@ func fatal(m string) { fmt.Fprintln(os.Stderr, "panel:", m); os.Exit(1) }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf")
+		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("panel", flag.ExitOnError)
@@ -99,6 +99,8 @@ func main() {
 	_ = fs.Parse(rest)
 
 	switch {
+	case cmd == "job" && len(pos) == 1:
+		os.Exit(runJob(rootDir(), pos[0]))
 	case cmd == "init-key":
 		if err := keychainInit(*svc); err != nil {
 			fatal(err.Error())

@@ -248,7 +248,7 @@ def sync_mount_agent(on):
     MOUNT_PLIST.parent.mkdir(parents=True, exist_ok=True)
     pl = {
         "Label": MOUNT_LABEL,
-        "ProgramArguments": ["/bin/bash", str(OPS / "scripts/backup.sh")],
+        "ProgramArguments": launchd.via_panel("backup-mount", ["/bin/bash", str(OPS / "scripts/backup.sh")]),
         "EnvironmentVariables": {"HOME": str(HOME), "PATH": ENV["PATH"], "BACKUP_ON_MOUNT": "1"},
         "StartOnMount": True,
         "Nice": 10,

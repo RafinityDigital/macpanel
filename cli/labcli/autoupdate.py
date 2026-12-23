@@ -166,7 +166,7 @@ def _launchctl(*a):
 def agent_plist():
     return {
         "Label": LABEL,
-        "ProgramArguments": [sys.executable, str(ROOT / "server/scripts/lab"), "update", "auto", "tick"],
+        "ProgramArguments": launchd.via_panel("auto-update", [sys.executable, str(ROOT / "server/scripts/lab"), "update", "auto", "tick"]),
         "RunAtLoad": True,
         "StartInterval": TICK,
         "ProcessType": "Background",

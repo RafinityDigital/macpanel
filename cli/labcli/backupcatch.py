@@ -25,7 +25,7 @@ def agent_plist():
     log = str(HOME / "Library/Logs/macminiops-backup.log")
     return {
         "Label": LABEL,
-        "ProgramArguments": [LABBIN, "backup", "catchup"],
+        "ProgramArguments": launchd.via_panel("backup-catchup", [LABBIN, "backup", "catchup"]),
         "EnvironmentVariables": {"HOME": str(HOME), "PATH": ENV["PATH"], "MACPANEL_HOME": str(ROOT)},
         "RunAtLoad": True,
         "Nice": 10,

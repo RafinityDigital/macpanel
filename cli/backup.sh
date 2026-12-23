@@ -28,6 +28,12 @@ else
   ROOTDIR="$MP/backup/staging"
   [ -n "${BACKUP_ON_MOUNT:-}" ] && exit 0   # pemicu saat disk dicolok hanya untuk lokasi eksternal
 fi
+# Folder ada tetapi isinya ditolak: izin macOS. Dulu skrip berhenti di sini tanpa pesan.
+if [ -d "$ROOTDIR" ] && ! ls "$ROOTDIR" >/dev/null 2>&1; then
+  printf '{"ok":false,"loc":"%s","at":%s,"error":"macOS menolak akses ke lokasi backup"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
+  echo "GAGAL: macOS menolak akses ke $ROOTDIR. Jalankan backup dari panel, atau perbaiki jadwalnya: lab setup upgrade"
+  exit 4
+fi
 if [ -f "$CONF" ]; then K=$(sed -n 's/^KEEP=\([0-9]\{1,3\}\)$/\1/p' "$CONF" | head -1); [ -n "$K" ] && [ "$K" -ge 1 ] && KEEP=$K; fi
 # Jadwal otomatis (bukan manual `lab backup run`, yang mengirim BACKUP_FORCE=1): hormati ENABLED dan EVERY_DAYS
 if [ -z "${BACKUP_FORCE:-}" ]; then
@@ -39,7 +45,7 @@ if [ -z "${BACKUP_FORCE:-}" ]; then
   # mode "disk dicolok" (BACKUP_ON_MOUNT): hanya bila backup memang sudah waktunya, jadi mencolok disk tidak memicu backup tiap kali
   if [ "${EV:-1}" -gt 1 ] 2>/dev/null || [ -n "${BACKUP_ON_MOUNT:-}" ]; then
     EV=${EV:-1}
-    LAST=$(ls -1d "$ROOTDIR"/20* 2>/dev/null | tail -1)
+    LAST=$(ls -1d "$ROOTDIR"/20* 2>/dev/null | tail -1) || true   # belum ada backup = backup pertama, bukan kegagalan
     if [ -n "$LAST" ] && [ $(( $(date +%s) - $(stat -f %m "$LAST") )) -lt $(( EV * 86400 - 7200 )) ]; then echo "backup terakhir kurang dari $EV hari; dilewati"; exit 0; fi
   fi
 fi
