@@ -272,13 +272,16 @@ def engine_of(folder):
     return m[1] if m else ""
 
 
-def undumped_dirs(var, folders, db_env):
-    """Folder berisi data milik mesin yang kata sandi root-nya tidak ada di db.env. MacPanel tidak mengelolanya dan `lab backup` melewatinya."""
+def undumped_dirs(var, folders, db_env, pg):
+    """Folder berisi data yang tidak pernah ikut `lab backup`: milik mesin yang kata sandi root-nya tidak ada di db.env, dan klaster PostgreSQL lain.
+    Homebrew memberi tiap versi PostgreSQL foldernya sendiri: postgresql@14 di samping versi yang dikelola panel (`pg`) adalah milik Anda, dan dump
+    `postgres-all.sql.gz` tidak memuatnya."""
     try:
         known = {k.strip() for k, _, v in (ln.partition("=") for ln in Path(db_env).read_text().splitlines()) if v.strip().strip("'\"")}
     except OSError:
         known = set()
-    return [d for d in folders if DB_DUMP[engine_of(d)][0] not in known and any((var / d).iterdir())]
+    other = lambda d: re.fullmatch(r"postgresql@\d+", d) and d not in (*DATA_DIRS, f"postgresql@{pg}")
+    return [d for d in folders if (DB_DUMP[engine_of(d)][0] not in known or other(d)) and any((var / d).iterdir())]
 
 
 def panel_conf(mp):
@@ -287,6 +290,7 @@ def panel_conf(mp):
 
 def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS), libexec=Path("/usr/local/libexec"), tun=TUN_DIR):
     """Komponen di luar daftar paket: helper firewall, blokir pf, jalur internet, tunnel, worker, resolver. Hanya membaca."""
+    from labcli import dbver
     from labcli.core import active_tlds
 
     la, cfg = home / "Library/LaunchAgents", home / ".config/macminiops"
@@ -296,7 +300,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
     return {
         "strangers": strangers(mp),
         "db_dirs": db_dirs,
-        "undumped": undumped_dirs(var, db_dirs, cfg / "db.env"),
+        "undumped": undumped_dirs(var, db_dirs, cfg / "db.env", dbver.load(cfg / "db-versions.json")["pgsql"]),
         "fw_helper": (daemons / "com.macminiops.fw-helper.plist").exists() or (libexec / "macminiops-fwhelper").exists(),
         "fw_ports": blocked_ports(etc / "macminiops-pf.ports"),
         "pf_backups": sorted(str(p) for p in etc.glob("pf.macminiops.conf.bak*")),
@@ -482,7 +486,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
     agent_steps(unknown_agents(env), 2, "L2 aplikasi")
-    for s in ours(env.services, USER_SERVICES):
+    for s in ours(env.services - set(env.undumped), USER_SERVICES):  # layanan dan paket klaster milik Anda ikut dibiarkan
         web = s in ("nginx", "httpd") or s.startswith("php")
         P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
     if env.nginx_link:  # setelah nginx berhenti. Di tingkat 1 tautan ini tetap: tanpa itu situs hilang begitu nginx atau Mac dimulai ulang
@@ -512,7 +516,7 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     # tingkat 3
     bd = Path(os.path.abspath(backup_dir))
     P.append(step(3, "L3 backup", "backup", f"backup akhir ke {bd} (backup DB, situs tanpa node_modules, backup lama, konfigurasi, catatan) lalu verifikasi", dest=str(bd)))
-    for f in ours(env.formulas, FORMULAS + (DOCKER_FORMULAS if with_docker else [])):
+    for f in ours(env.formulas - set(env.undumped), FORMULAS + (DOCKER_FORMULAS if with_docker else [])):
         P.append(step(3, "L3 hapus", "exec", f"brew uninstall {f}", argv=[str(env.brew / "bin/brew"), "uninstall", "--formula", f], tolerate=True))
     for d in data_dirs(env):
         P.append(step(3, "L3 hapus", "rm", f"hapus data {d}", path=str(env.brew / "var" / d), missing_ok=True))

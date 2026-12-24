@@ -102,6 +102,32 @@ def test_a_database_macpanel_never_managed_is_left_alone(tmp_path):
     assert rc == 0 and (env.brew / "var/mysql/data").read_text() == "db", out
 
 
+def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
+    """postgresql@14 milik pengguna di samping 17 milik panel. pg_dumpall hanya memuat 17, jadi berkas dumpnya ada tetapi bukan salinan klaster 14."""
+    env = tu.make_env(tmp_path)
+    for v in ("14", "17"):
+        (env.brew / f"var/postgresql@{v}").mkdir(parents=True, exist_ok=True)
+        (env.brew / f"var/postgresql@{v}/PG_VERSION").write_text(v)
+    (env.home / ".config/macminiops/db.env").write_text("POSTGRES_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nMARIADB_ROOT_PASSWORD=x\n")
+    d = extra(env, tmp_path)
+    assert d["undumped"] == ["postgresql@14"]
+    env.undumped, env.db_dirs = d["undumped"], d["db_dirs"]
+    env.formulas.add("postgresql@14")
+    env.services.add("postgresql@14")
+    plan = U.build_plan(env, 3, str(tmp_path / "o"))
+    assert not [s for s in plan if "postgresql@14" in json.dumps(s)], "layanan, paket, dan datanya tidak disentuh"
+    assert str(env.brew / "var/postgresql@14") in tu.show(env, 3, plan).split("Tetap ada")[1]
+    rc, out = level3(env, tmp_path, lab_backup(env))
+    assert rc == 0 and (env.brew / "var/postgresql@14/PG_VERSION").read_text() == "14", out
+    # sesudah `lab db switch pgsql 18`, klaster 18 milik panel dan ikut dump
+    (env.brew / "var/postgresql@18").mkdir()
+    (env.brew / "var/postgresql@18/PG_VERSION").write_text("18")
+    (env.home / ".config/macminiops").mkdir(parents=True, exist_ok=True)
+    (env.home / ".config/macminiops/db.env").write_text("POSTGRES_PASSWORD=x\n")
+    (env.home / ".config/macminiops/db-versions.json").write_text('{"pgsql": "18"}')
+    assert [x for x in extra(env, tmp_path)["undumped"] if x.startswith("postgresql")] == ["postgresql@14"]
+
+
 # ---------------------------------------------------------------- versi lain
 
 
