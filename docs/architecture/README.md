@@ -132,7 +132,7 @@ cli/*.sh             skrip yang dipanggil launchd (backup, logrotate, penjaga Po
 ```
 
 Aturan CLI:
-1. `core` tidak mengimpor domain, dan tidak ada siklus impor di tingkat modul. Modul boleh memakai modul lain sekelompoknya (mis. `dbcore`, `phpenv`); yang dipakai dua kelompok dipindah ke modul di bawah keduanya. Beberapa modul masih saling mengimpor di dalam fungsi; jangan menambah yang baru.
+1. `core` tidak mengimpor domain, dan tidak ada siklus impor di tingkat modul. Modul boleh memakai modul lain sekelompoknya (mis. `dbcore`, `phpenv`); yang dipakai dua kelompok dipindah ke modul di bawah keduanya. Delapan siklus lama tersembunyi di impor dalam fungsi: `cli/tests/test_import_graph.py` mencatatnya dan menolak yang baru.
 2. Perintah dijalankan dengan list argumen lewat `core.sh` / `core.stream` (tanpa shell). Rahasia hanya lewat stdin atau berkas 0600, tidak pernah argumen.
 3. Bentuk perintah adalah kontrak dengan panel (Go) dan agen AI. `cli/tests/test_help_golden.py` membandingkan seluruh pohon bantuan dengan snapshot; ubah snapshot (`python3 cli/tests/update_golden.py`) hanya untuk perubahan yang disengaja.
 4. Perintah baru: fungsi di modul domain, parser di fungsi `reg_*` pada `cli.py`, entri di `HANDLERS`, tes, lalu dokumentasi.
