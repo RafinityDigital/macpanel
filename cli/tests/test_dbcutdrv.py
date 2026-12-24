@@ -1,4 +1,5 @@
 import plistlib
+import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,6 +15,7 @@ REAL_CNF = Path("/opt/homebrew/etc/mariadb/my.cnf")
 @pytest.fixture(autouse=True)
 def cfg(tmp_path, monkeypatch):
     monkeypatch.setenv("MACPANEL_DB_VERSIONS", str(tmp_path / "v.json"))
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
 
     def forbidden(*a, **k):
         raise AssertionError("tes unit tidak boleh menginisialisasi atau menyalakan database sungguhan (pakai tiruan)")

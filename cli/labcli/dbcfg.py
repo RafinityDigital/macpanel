@@ -12,13 +12,13 @@ from pathlib import Path
 from labcli import dbver, launchd
 from labcli.core import BREW, ENV, HOME, die, sh
 
-MY_SIZE = re.compile(r"^\d{1,5}[MG]$")
+MY_SIZE = re.compile(r"\d{1,5}[MG]")
 
 
 MYSQL_KEYS = {
     "max_connections": (lambda s: re.fullmatch(r"\d{2,4}", s) and 10 <= int(s) <= 2000, "10-2000"),
-    "innodb_buffer_pool_size": (lambda s: MY_SIZE.match(s) and 64 <= (int(s[:-1]) * (1024 if s[-1] == "G" else 1)) <= 8192, "64M-8G, mis. 512M"),
-    "max_allowed_packet": (lambda s: MY_SIZE.match(s) and 1 <= (int(s[:-1]) * (1024 if s[-1] == "G" else 1)) <= 1024, "1M-1G, mis. 64M"),
+    "innodb_buffer_pool_size": (lambda s: MY_SIZE.fullmatch(s) and 64 <= (int(s[:-1]) * (1024 if s[-1] == "G" else 1)) <= 8192, "64M-8G, mis. 512M"),
+    "max_allowed_packet": (lambda s: MY_SIZE.fullmatch(s) and 1 <= (int(s[:-1]) * (1024 if s[-1] == "G" else 1)) <= 1024, "1M-1G, mis. 64M"),
     "slow_query_log": (lambda s: s in ("0", "1"), "0 / 1"),
     "long_query_time": (lambda s: re.fullmatch(r"\d{1,2}(\.\d)?", s) and float(s) <= 60, "detik, 0-60"),
 }
@@ -59,6 +59,9 @@ REDIS_CONF = Path("/opt/homebrew/etc/redis.conf")
 REDIS_INC = Path("/opt/homebrew/etc/redis.d/macpanel.conf")
 
 
+MAX_BAK = 5  # cadangan konfigurasi yang disimpan per berkas
+
+
 def _kv_file(path, keys):
     cur = {}
     if path.exists():
@@ -66,7 +69,26 @@ def _kv_file(path, keys):
             m = re.match(r"^([a-z_-]+)\s+(.*?)\s*$", l) if path == REDIS_INC else re.match(r"^([a-z_]+)\s*=\s*(.*?)\s*$", l)
             if m and m.group(1) in keys:
                 cur[m.group(1)] = m.group(2).strip('"')
+    if "save" in cur:  # di berkas berupa sintaks Redis; pilihan yang dikenal form dan `set` hanya off dan default
+        cur["save"] = "default" if cur["save"] else "off"
     return cur
+
+
+def _write(p, text):
+    """Tulis lewat berkas sementara lalu ganti nama: disk penuh tidak boleh memotong konfigurasi yang sedang dipakai."""
+    tmp = p.with_name(f".{p.name}.tmp")
+    try:
+        tmp.write_text(text)
+        os.chmod(tmp, p.stat().st_mode & 0o777 if p.exists() else 0o644)
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _backup(p):
+    shutil.copy2(p, f"{p}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
+    for old in sorted(p.parent.glob(f"{p.name}.bak.*"))[:-MAX_BAK]:
+        old.unlink(missing_ok=True)
 
 
 def restart_db(eng, svc):
@@ -93,7 +115,7 @@ def my_live(eng, k):
         cli, key = dbver.bindir("mysql") + "mysql", "MYSQL_ROOT_PASSWORD"
     e = dict(ENV, MYSQL_PWD=root.get(key, ""))
     r = subprocess.run([cli, "-h127.0.0.1", f"-P{DBPORT[eng]}", "-uroot", "-N", "-e", f"SELECT @@{k}"], env=e, text=True, capture_output=True)
-    return r.stdout.strip() if r.returncode == 0 else ""
+    return r.stdout.strip() if r.returncode == 0 else None
 
 
 def restart_launchd(label, wait=90):
@@ -107,9 +129,34 @@ def restart_launchd(label, wait=90):
 
 
 def redis_live(k):
-    r = sh(["/opt/homebrew/bin/redis-cli", "-h", "127.0.0.1", "CONFIG", "GET", k])
+    """Nilai yang sedang dipakai Redis, None bila tidak terbaca. Snapshot mati dijawab Redis dengan nilai kosong, bukan tanpa jawaban."""
+    from labcli import redis
+
+    r = sh([redis.RCLI, "-h", "127.0.0.1", "CONFIG", "GET", k], env=redis._env())
     l = r.stdout.splitlines()
-    return l[1] if r.returncode == 0 and len(l) >= 2 else ""
+    if r.returncode or len(l) < 2 or l[0] != k:
+        return None
+    return (l[1] or "off") if k == "save" else l[1]
+
+
+def _restart(eng, svc):
+    """Pesan galat, kosong bila perintahnya diterima."""
+    try:
+        r = restart_db(eng, svc)
+    except (OSError, subprocess.SubprocessError) as e:
+        return str(e)[-200:]
+    return (r.stderr or r.stdout or "").strip()[-200:] or f"kode {r.returncode}" if r.returncode else ""
+
+
+def _answers(port, tries=40):
+    for _ in range(tries):
+        time.sleep(0.5)
+        try:
+            socket.create_connection(("127.0.0.1", port), 1).close()
+            return True
+        except OSError:
+            pass
+    return False
 
 
 def dbcfg(a):
@@ -118,7 +165,7 @@ def dbcfg(a):
     live = (lambda k: my_live(eng, k)) if eng in DBPORT else redis_live
     if a.act == "get":
         cur = _kv_file(path, keys)
-        print(json.dumps(dict(engine=eng, keys=[dict(key=k, value=cur.get(k, ""), live=live(k), hint=h) for k, (_, h) in keys.items()])))
+        print(json.dumps(dict(engine=eng, keys=[dict(key=k, value=cur.get(k, ""), live=live(k) or "", hint=h) for k, (_, h) in keys.items()])))
         return
     if a.act == "slow":
         if eng not in DBPORT:
@@ -140,23 +187,31 @@ def dbcfg(a):
         die("tidak ada nilai")
     cur = _kv_file(path, keys)
     cur.update(pairs)
-    old = path.read_text() if path.exists() else None
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if old is not None:
-        shutil.copy2(path, f"{path}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
+    undo = {}  # berkas -> isi lama (None = belum ada). Dikembalikan SEMUA: `include` ke berkas yang sudah dihapus membuat Redis menolak naik
+
+    def put(p, text):
+        old = p.read_text() if p.exists() else None
+        if old is not None:
+            _backup(p)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        _write(p, text)
+        undo[p] = old
+
+    def restore():
+        for p, text in reversed(undo.items()):
+            if text is None:
+                p.unlink(missing_ok=True)
+            else:
+                _write(p, text)
+
     if eng in DBPORT:
         slow = MARIADB_SLOW if eng == "mariadb" else MYSQL_SLOW
         body = "# Dikelola MacPanel (`lab dbcfg`). Jangan edit manual.\n[mysqld]\n" + "".join(f"{k} = {v}\n" for k, v in cur.items())
         if cur.get("slow_query_log") == "1":
             body += f"slow_query_log_file = {slow}\n"
         svc, port = ("mariadb", 3306) if eng == "mariadb" else (dbver.formula("mysql"), 3307)
-        if eng == "mariadb":  # my.cnf MariaDB hanya dibaca lewat --defaults-file; pastikan folder include-nya dimuat
-            mc = MARIADB_DIR / "my.cnf"
-            inc = f"!includedir {MARIADB_DIR}/my.cnf.d"
-            t = mc.read_text()
-            if inc not in t:
-                shutil.copy2(mc, f"{mc}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
-                mc.write_text(t.rstrip("\n") + f"\n\n{inc}\n")
+        # my.cnf MariaDB hanya dibaca lewat --defaults-file; pastikan folder include-nya dimuat
+        main, line = (MARIADB_DIR / "my.cnf", f"!includedir {MARIADB_DIR}/my.cnf.d") if eng == "mariadb" else (None, "")
     else:
         body = "# Dikelola MacPanel (`lab dbcfg`). Jangan edit manual.\n"
         for k, v in cur.items():
@@ -165,29 +220,23 @@ def dbcfg(a):
             else:
                 body += f"{k} {v}\n"
         svc, port = "redis", 6379
-        inc = f"include {REDIS_INC}"
-        t = REDIS_CONF.read_text()
-        if inc not in t:
-            shutil.copy2(REDIS_CONF, f"{REDIS_CONF}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
-            REDIS_CONF.write_text(t.rstrip("\n") + f"\n\n# MacPanel\n{inc}\n")
-    path.write_text(body)
-    restart_db(eng, svc)
-    ok = False
-    for _ in range(40):
-        time.sleep(0.5)
-        try:
-            c = socket.create_connection(("127.0.0.1", port), 1)
-            c.close()
-            ok = True
-            break
-        except OSError:
-            pass
-    good = ok and all(live(k) != "" for k in pairs)
-    if not good:
-        if old is None:
-            path.unlink(missing_ok=True)
-        else:
-            path.write_text(old)
-        restart_db(eng, svc)
-        die(f"{eng} tidak naik dengan pengaturan baru; dikembalikan")
-    print("OK: " + ", ".join(f"{k}={pairs[k]} (aktif: {live(k)})" for k in pairs))
+        main, line = REDIS_CONF, f"include {REDIS_INC}"
+    if main and not main.exists():
+        die(f"{main} tidak ada; pasang {eng} dulu")
+    try:
+        put(path, body)  # berkasnya dulu, baru baris yang menunjuknya: berhenti di antaranya tidak boleh meninggalkan include ke berkas yang tidak ada
+        if main and line not in main.read_text():
+            put(main, main.read_text().rstrip("\n") + "\n\n" + ("# MacPanel\n" if eng == "redis" else "") + line + "\n")
+    except OSError as e:
+        restore()
+        die(f"pengaturan {eng} tidak bisa ditulis: {e.strerror or e}. Tidak ada yang diubah")
+    err = _restart(eng, svc)
+    if not err and _answers(port) and all(live(k) is not None for k in pairs):
+        print("OK: " + ", ".join(f"{k}={pairs[k]} (aktif: {live(k)})" for k in pairs))
+        return
+    restore()
+    again = _restart(eng, svc)
+    msg = f"{eng} tidak naik dengan pengaturan baru; dikembalikan" + (f" ({err})" if err else "")
+    if again or not _answers(port):
+        msg += f". PERHATIAN: layanannya masih mati{f' ({again})' if again else ''}. Lihat lognya: lab service logs {eng}, lalu lab service start {eng}"
+    die(msg)

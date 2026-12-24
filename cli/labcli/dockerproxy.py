@@ -41,8 +41,20 @@ def is_ours(url):
     return bool(m) and panel_port(int(m[1]))
 
 
+UP_SECS = 100  # panel menunggu 150 detik; sisanya untuk mengembalikan
+
+
 def _dk(args, timeout=30):
-    return subprocess.run([dkr.DOCKER, *args], env=dkr.DOCKER_ENV, text=True, capture_output=True, timeout=timeout)
+    return subprocess.run([dkr.DOCKER, *args], env=dkr.DOCKER_ENV, encoding="utf-8", errors="replace", capture_output=True, timeout=timeout)
+
+
+def _up(args, services, timeout=UP_SECS):
+    """`compose up` untuk service itu saja; "" bila berhasil, selain itu sebabnya."""
+    try:
+        r = _dk([*args, "up", "-d", "--no-build", "--no-deps", *services], timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return f"belum selesai dalam {timeout} detik"
+    return (r.stderr or r.stdout).strip()[-200:] or f"kode {r.returncode}" if r.returncode else ""
 
 
 def safe_path(p):
@@ -211,11 +223,13 @@ def set_project(name, on):
         if not ov.exists():
             return "tidak ada yang perlu dikembalikan"  # bukan buatan panel: jangan disentuh
         args = compose_args(p)
-    r = _dk([*args, "up", "-d", "--no-build", "--no-deps", *run], timeout=240)
-    if r.returncode:
-        if on:
-            ov.unlink(missing_ok=True)  # gagal: jangan tinggalkan file tambahan yang tidak pernah berlaku
-        raise WarpError("compose up gagal: " + (r.stderr or r.stdout).strip()[-200:])
+    err = _up(args, run)
+    if err:
+        if on:  # container lama bisa sudah dihentikan: nyalakan lagi dari berkas aslinya, dan jangan tinggalkan file tambahan yang tidak pernah berlaku
+            ov.unlink(missing_ok=True)
+            again = _up(compose_args(p), run, 40)
+            err += f". Pengaturan asli BELUM berjalan lagi: {again}" if again else ". Pengaturan asli dikembalikan"
+        raise WarpError("compose up gagal: " + err)
     if not on:
         ov.unlink(missing_ok=True)
     return "menyala" if on else "dimatikan"

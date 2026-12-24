@@ -8,6 +8,7 @@ Aturan yang dijaga di sini:
   - Kunci dan isi rahasia hanya di memori: tidak dicetak, tidak masuk argumen, tidak masuk catatan hasil.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -162,7 +163,8 @@ class Restore:
         return r
 
     def say(self, who, text):
-        print(f"[{who}] {text}", flush=True)
+        with contextlib.suppress(OSError):  # panel dimuat ulang di tengah jalan: pipanya tertutup, pekerjaannya diteruskan dan hasilnya ada di catatan
+            print(f"[{who}] {text}", flush=True)
 
     # ---- berkas
 
@@ -796,8 +798,9 @@ def apply_backup(a):
         want, free = plan.space_needed(info, {s["folder"] for s in sites if s["folder"] and not plan.ours(st, s["folder"])}, {d["id"] for d in dbs}), plan.free_space()
         if want > free:
             raise SetupError(t(f"ruang disk kurang: butuh sekitar {want >> 20} MB, tersisa {free >> 20} MB", f"not enough disk space: about {want >> 20} MB needed, {free >> 20} MB free"))
-        for old in APPS_DIR.glob(f".pulih-{info['id']}-*"):  # sisa jalan sebelumnya yang terputus; namanya memuat id backup ini dan kunci sedang dipegang
-            shutil.rmtree(old, ignore_errors=True)
+        for old in APPS_DIR.glob(".pulih-*"):  # sisa pemulihan mana pun yang terputus: hanya satu yang bisa berjalan, dan kuncinya sedang dipegang
+            if re.fullmatch(r"\.pulih-[0-9a-f]{16}-\d+", old.name):
+                shutil.rmtree(old, ignore_errors=True)
         st["run"] = dict(at=int(time.time()), sites=[s["id"] for s in sites], dbs=[d["id"] for d in dbs], tasks=[k["id"] for k in tasks], ended=0)
         for kind, rows in (("site", sites), ("db", dbs), ("task", tasks)):
             for r in rows:

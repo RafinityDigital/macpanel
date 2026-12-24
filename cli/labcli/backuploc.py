@@ -9,6 +9,7 @@ Model:
 Memilih lokasi mematikan salinan offsite lama (OFFSITE_DIR): modelnya kini satu lokasi.
 """
 
+import fcntl
 import json
 import os
 import plistlib
@@ -25,7 +26,7 @@ INTERNAL = "internal"
 SUBDIR = "macmini-backup"
 INTERNAL_ROOT = ROOT / "backup/staging"
 CATALOG = HOME / ".config/macminiops/backup-catalog.json"
-NAME_RE = re.compile(r"^\d{8}-\d{6}$")
+NAME_RE = re.compile(r"^\d{8}-\d{6}\Z")
 MOUNT_LABEL = "com.macminiops.backup-mount"
 MOUNT_PLIST = HOME / "Library/LaunchAgents" / f"{MOUNT_LABEL}.plist"
 MOUNT_LOG = HOME / "Library/Logs/macminiops-backup.log"
@@ -59,7 +60,14 @@ def root_of(loc):
 
 
 def is_mounted(loc):
-    return True if loc == INTERNAL else bd.mounted(loc)
+    """Lokasi itu bisa dipakai sekarang. Disk eksternal: terpasang DAN berisi folder backup kita (dibuat saat lokasinya dipilih). Nama disk bukan
+    identitas: disk lain yang juga bernama "Untitled" tidak boleh menerima backup, atau membuat katalog mengira isinya kosong."""
+    if loc == INTERNAL:
+        return True
+    try:
+        return bd.mounted(loc) and root_of(loc).is_dir()
+    except OSError:
+        return False
 
 
 def tilde(p):
@@ -71,6 +79,16 @@ def tilde(p):
 
 def display_name(loc):
     return "" if loc == INTERNAL else loc[len("/Volumes/") :]
+
+
+def backup_running(pid_file=ROOT / "backup/.lock/pid"):
+    """backup.sh sedang berjalan? Dinilai dari pid DAN perintahnya, sama seperti lock_live di backup.sh: kunci tertinggal bila backup gagal, dan nomor
+    pid-nya bisa dipakai ulang proses lain."""
+    try:
+        pid = int(pid_file.read_text())
+    except (OSError, ValueError):
+        return False
+    return pid > 0 and "backup.sh" in subprocess.run(["/bin/ps", "-ww", "-o", "command=", "-p", str(pid)], capture_output=True, text=True).stdout
 
 
 # ---------------------------------------------------------------- disk yang terbaca
@@ -92,7 +110,7 @@ def volumes(run=None):
         try:
             info = plistlib.loads(run(["/usr/sbin/diskutil", "info", "-plist", mp]).stdout.encode() or b"")
             internal = bool(info["Internal"]) if "Internal" in info else None
-        except (plistlib.InvalidFileException, ValueError, KeyError, TypeError, AttributeError):
+        except (*bd.PLIST_ERRORS, KeyError, TypeError, AttributeError):
             internal = None
         try:
             du = shutil.disk_usage(mp)
@@ -148,6 +166,19 @@ def save_catalog(cat):
     with os.fdopen(fd, "w") as f:
         json.dump(cat, f)
     os.replace(tmp, CATALOG)
+
+
+def incomplete(folder):
+    """Salinan yang terputus (disk dicabut atau Mac mati di tengah menyalin): SHA256SUMS belum ada, atau menyebut berkas yang tidak ada. Tidak terbaca
+    BUKAN bukti tidak lengkap; hasilnya False, supaya tidak ada yang dihapus karenanya."""
+    try:
+        have = {f.name for f in folder.iterdir()}
+        if "SHA256SUMS" not in have:
+            return True
+        want = {ln.split(None, 1)[1].lstrip("*") for ln in (folder / "SHA256SUMS").read_text().splitlines() if len(ln.split(None, 1)) == 2}
+    except (OSError, ValueError):
+        return False
+    return not want or not want <= have
 
 
 def scan_root(loc):
@@ -228,7 +259,7 @@ def locations(run=None):
                 "id": loc,
                 "name": display_name(loc),
                 "kind": "internal" if loc == INTERNAL else "external",
-                "mounted": is_mounted(loc),
+                "mounted": is_mounted(loc) if loc in (act, INTERNAL) else bd.mounted(loc),  # lokasi lain cukup terpasang supaya bisa dipilih
                 "active": loc == act,
                 "count": count,
                 "path": tilde(root_of(loc)),
@@ -300,6 +331,18 @@ def _verify(folder):
     return r.returncode == 0
 
 
+def _flush(src, copy):
+    """Paksa salinannya benar-benar tertulis ke disk. Checksum sesudah menyalin membaca dari cache, jadi disk yang dicabut tepat sesudah sumbernya
+    dihapus bisa kehilangan salinan satu-satunya."""
+    for p in src.rglob("*"):
+        if p.is_file() and not p.is_symlink():
+            with open(copy / p.relative_to(src), "rb") as f:
+                try:
+                    fcntl.fcntl(f, getattr(fcntl, "F_FULLFSYNC", 51))
+                except OSError:  # tidak semua sistem berkas mendukungnya
+                    os.fsync(f)
+
+
 def move(names):
     """Salin backup dari lokasi lama ke lokasi aktif, verifikasi checksum, baru hapus sumbernya."""
     if not names or len(names) > MAX_MOVE:
@@ -319,21 +362,39 @@ def move(names):
             die(f"backup {n} sudah ada di lokasi aktif")
         if (dst_root / n).exists():
             die(f"backup {n} sudah ada di lokasi aktif")
+        if incomplete(src):
+            die(f"backup {n} tidak lengkap (salinan yang terputus); tidak dipindahkan")
         plan.append((n, src, sum(f.stat().st_size for f in src.iterdir() if f.is_file())))
     need = sum(s for _, _, s in plan)
     if shutil.disk_usage(dst_root).free < need * 1.1 + 64 * 1024 * 1024:
         die("ruang kosong di lokasi aktif tidak cukup")
-    for n, src, _ in plan:
-        tmp = dst_root / f".moving-{n}"
-        shutil.rmtree(tmp, ignore_errors=True)
-        shutil.copytree(src, tmp, symlinks=False)
-        if not _verify(tmp):
+    kept = []
+    try:
+        for n, src, _ in plan:
+            tmp = dst_root / f".moving-{n}"
             shutil.rmtree(tmp, ignore_errors=True)
-            die(f"verifikasi checksum {n} gagal; sumber tidak dihapus")
-        os.replace(tmp, dst_root / n)
-        shutil.rmtree(src)
-        print(f"dipindahkan: {n} -> {display_name(act) or 'internal'}")
-    refresh()
+            try:
+                shutil.copytree(src, tmp, symlinks=False)
+                good = _verify(tmp)
+                if good:
+                    _flush(src, tmp)
+                    os.replace(tmp, dst_root / n)
+            except OSError as e:  # disk penuh, dicabut, atau rusak di tengah menyalin (shutil.Error juga OSError)
+                shutil.rmtree(tmp, ignore_errors=True)
+                why = e.strerror or (e.args[0][0][2] if e.args and isinstance(e.args[0], list) else e)
+                die(f"backup {n} gagal disalin: {why}; sumber tidak dihapus")
+            if not good:
+                shutil.rmtree(tmp, ignore_errors=True)
+                die(f"verifikasi checksum {n} gagal; sumber tidak dihapus")
+            try:
+                shutil.rmtree(src)
+            except OSError as e:
+                kept.append(f"{n} ({e.strerror or e})")
+            print(f"dipindahkan: {n} -> {display_name(act) or 'internal'}")
+    finally:
+        refresh()  # yang sudah pindah sebelum kegagalan tetap tercatat
+    if kept:
+        die("backup sudah tersalin dan terverifikasi, tetapi sumbernya tidak bisa dihapus: " + ", ".join(kept))
     print(f"OK: {len(plan)} backup dipindahkan ({need // (1024 * 1024)} MB), checksum terverifikasi sebelum sumber dihapus")
 
 

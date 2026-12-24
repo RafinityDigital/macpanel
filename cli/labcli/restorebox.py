@@ -18,6 +18,7 @@ import threading
 from pathlib import Path
 
 from labcli import setup
+from labcli.backupidx import DAMAGED
 from labcli.setup import SetupError, t
 
 CHUNK = 1 << 20
@@ -27,7 +28,7 @@ MAX_SECRETS = 50 << 20
 DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}
 KEY_LINE = re.compile(r"^AGE-SECRET-KEY-(PQ-)?1[0-9A-Z]{40,1000}$")
 SUM_LINE = re.compile(r"^([0-9a-f]{64}) [ *]([A-Za-z0-9._@+-]{1,120})$")
-PREFIX_RE = re.compile(r"^[A-Za-z0-9._@+-]+(/[A-Za-z0-9._@+-]+){0,12}$")
+PREFIX_RE = re.compile(r"^[A-Za-z0-9._@+-]+(/[A-Za-z0-9._@+-]+){0,12}\Z")
 TASK_FILE = re.compile(r"(?:^|/)(?:Library/LaunchAgents|\.config/macminiops/disabled-tasks)/(com\.lab\.(?:worker|job)\.[a-z][a-z0-9-]{0,45})\.plist$")
 MARKERS = {"composer.json", "composer.lock", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb", "uv.lock", "requirements.txt"}
 MARKERS |= {"artisan", "go.mod", ".macpanel.json", ".macpanel-app.json", "docker-compose.yml", "wp-config.php", ".nvmrc", ".node-version", "autoload.php", ".env.example"}
@@ -148,7 +149,7 @@ def scan(folder):
         with opened(f) as tf:
             for m, name in members(tf, roots):
                 _scan_one(out, tf, m, name, seen)
-    except (tarfile.TarError, OSError, EOFError) as e:
+    except DAMAGED as e:
         raise damaged(f.name, e) from e
     if seen:
         out["prefix"] = seen[0]
@@ -212,7 +213,7 @@ def config_tasks(folder):
                 hit = TASK_FILE.search(name)
                 if hit and m.isfile() and m.size <= SMALL:
                     out[hit.group(1)] = tf.extractfile(m).read().hex()
-    except (tarfile.TarError, OSError, EOFError) as e:
+    except DAMAGED as e:
         raise damaged(f.name, e) from e
     return out
 
@@ -265,7 +266,7 @@ def secrets(folder, key, prefix):
     except Unsafe:
         p.kill()
         raise
-    except (tarfile.TarError, OSError, EOFError) as e:
+    except DAMAGED as e:
         broken = e
     finally:
         p.stdout.close()
@@ -323,7 +324,7 @@ def extract(folder, prefix, jobs, old_root):
                     _put(tf, m, rel, Path(jobs[top]), links[top], res[top], f"{head}{top}/")
                 except OSError as e:
                     res[top]["error"] = e.strerror or str(e)
-    except (tarfile.TarError, EOFError, OSError) as e:
+    except DAMAGED as e:
         raise damaged("developer.tar.gz", e) from e
     for n, dest in jobs.items():
         if not res[n]["error"]:

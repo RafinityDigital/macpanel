@@ -11,6 +11,8 @@ import re
 import shutil
 import subprocess
 
+from labcli.core import die
+
 DISKUTIL = "/usr/sbin/diskutil"
 MOUNT = "/sbin/mount"
 DATA = "/System/Volumes/Data"
@@ -90,11 +92,8 @@ def entry(mnt, info, usage):
 
 
 def diskutil_info(mp):
-    r = subprocess.run([DISKUTIL, "info", "-plist", mp], capture_output=True, timeout=15)
-    if r.returncode != 0 or not r.stdout:
-        return {}
-    try:
-        return plistlib.loads(r.stdout)
+    try:  # disk yang tidur bisa melewati batas waktu: volumenya tetap tampil, hanya tanpa keterangan tambahan
+        return plistlib.loads(subprocess.run([DISKUTIL, "info", "-plist", mp], capture_output=True, timeout=15).stdout)
     except Exception:
         return {}
 
@@ -102,7 +101,10 @@ def diskutil_info(mp):
 def collect(mount_text=None, info_fn=diskutil_info, disk_usage=shutil.disk_usage):
     """Semua volume pengguna. Satu volume yang tidak terbaca tidak boleh menggagalkan seluruh daftar."""
     if mount_text is None:
-        mount_text = subprocess.run([MOUNT], capture_output=True, text=True, timeout=15).stdout
+        r = subprocess.run([MOUNT], capture_output=True, text=True, timeout=15)
+        if r.returncode or not r.stdout:  # disk internal selalu ada: daftar kosong berarti gagal membaca
+            die("daftar disk tidak terbaca: perintah mount gagal")
+        mount_text = r.stdout
     rows, seen = [], set()
     for mnt in parse_mount(mount_text):
         if is_system_mount(mnt["mp"]) or mnt["mp"] in seen:

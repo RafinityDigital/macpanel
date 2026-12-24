@@ -1,0 +1,243 @@
+"""`lab dbcfg set`: nilai yang sah harus tersimpan, dan yang gagal harus benar-benar dikembalikan. Redis dan MariaDB-nya tiruan: ia membaca berkas
+konfigurasi yang ditulis kode, menolak naik bila berkas itu rusak atau `include`-nya hilang, dan menjawab CONFIG GET seperti aslinya."""
+
+import json
+import os
+import subprocess
+import types
+
+import pytest
+from labcli import dbcfg as G
+
+
+class Redis:
+    """Redis tiruan: `up` hanya bila redis.conf dan semua `include` terbaca (aslinya: "Fatal error, can't open config file")."""
+
+    def __init__(self, conf, password=None):
+        self.conf, self.password, self.up, self.refuse, self.restarts, self.tmp = conf, password, True, None, 0, conf.parent
+
+    def values(self):
+        v = {"maxmemory": "0", "maxmemory-policy": "noeviction", "appendonly": "no", "save": "3600 1 300 100 60 10000"}
+
+        def read(p):
+            for ln in p.read_text().splitlines():
+                k, _, x = ln.strip().partition(" ")
+                if k == "include":
+                    read(type(p)(x))
+                elif k in v:
+                    v[k] = x.strip().strip('"')
+
+        read(self.conf)
+        return v
+
+    def restart(self):
+        self.restarts += 1
+        try:
+            v = self.values()
+        except FileNotFoundError:
+            self.up = False
+            return
+        self.up = not (self.refuse and self.refuse(v))
+
+    def cli(self, cmd, env):
+        done = lambda rc, out: subprocess.CompletedProcess(cmd, rc, out, "")
+        if not self.up:
+            return done(1, "")
+        if self.password and env.get("REDISCLI_AUTH") != self.password:
+            return done(0, "NOAUTH Authentication required.\n")
+        k = cmd[-1]
+        return done(0, f"{k}\n{self.values()[k]}\n")
+
+
+@pytest.fixture
+def redis(tmp_path, monkeypatch):
+    conf = tmp_path / "redis.conf"
+    conf.write_text("bind 127.0.0.1\n")
+    r = Redis(conf)
+
+    def sh(cmd, **kw):
+        if "redis-cli" in cmd[0]:
+            return r.cli(cmd, kw.get("env") or {})
+        assert cmd[1:3] == ["services", "restart"], cmd
+        r.restart()
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    class Sock:
+        def close(self):
+            pass
+
+    def connect(addr, timeout=None):
+        if not r.up:
+            raise ConnectionRefusedError
+        return Sock()
+
+    monkeypatch.setattr(G, "REDIS_CONF", conf)
+    monkeypatch.setattr(G, "REDIS_INC", tmp_path / "redis.d/macpanel.conf")
+    monkeypatch.setattr(G, "sh", sh)
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G.socket, "create_connection", connect)
+    monkeypatch.setattr(G, "HOME", tmp_path)
+    return r
+
+
+def put(*pairs, engine="redis"):
+    G.dbcfg(types.SimpleNamespace(engine=engine, act="set", pairs=list(pairs)))
+
+
+def shown(capsys):
+    capsys.readouterr()
+    G.dbcfg(types.SimpleNamespace(engine="redis", act="get"))
+    return {k["key"]: (k["value"], k["live"]) for k in json.loads(capsys.readouterr().out)["keys"]}
+
+
+def test_turning_redis_snapshots_off_works(redis):
+    """CONFIG GET save menjawab nilai KOSONG bila snapshot mati. Dulu dibaca sebagai "tidak naik", jadi nilai yang sah selalu dikembalikan."""
+    put("save=off")
+    assert redis.up and redis.values()["save"] == ""
+
+
+def test_snapshots_stay_off_when_another_setting_is_saved(redis, capsys):
+    put("save=off")
+    put("maxmemory=256mb")
+    assert redis.values() == {"maxmemory": "256mb", "maxmemory-policy": "noeviction", "appendonly": "no", "save": ""}
+    assert shown(capsys)["save"][0] == "off", "form harus menampilkan nilai yang tersimpan"
+
+
+def test_default_snapshots_are_shown_as_default(redis, capsys):
+    put("save=default")
+    assert shown(capsys)["save"][0] == "default"
+
+
+def test_settings_can_be_saved_when_redis_has_a_password(redis, monkeypatch):
+    from labcli import redis as R
+
+    redis.password = "sandi"
+    monkeypatch.setattr(R, "REDIS_ENV", redis.tmp / "redis.env")
+    (redis.tmp / "redis.env").write_text("REDIS_PASSWORD=sandi\n")
+    put("maxmemory=256mb")
+    assert redis.up and redis.values()["maxmemory"] == "256mb"
+
+
+def test_a_failed_first_change_brings_redis_back(redis, capsys):
+    """Pertama kali: berkas panel belum ada. Pengembalian dulu menghapus berkasnya tetapi meninggalkan baris include, jadi Redis tidak bisa naik lagi."""
+    redis.refuse = lambda v: v["maxmemory"] != "0"
+    before = redis.conf.read_text()
+    with pytest.raises(SystemExit):
+        put("maxmemory=1mb")
+    assert redis.up, "Redis mati setelah pengaturan dikembalikan"
+    assert redis.conf.read_text() == before and "dikembalikan" in capsys.readouterr().err
+
+
+def test_a_failed_later_change_brings_the_previous_values_back(redis):
+    put("maxmemory=256mb")
+    redis.refuse = lambda v: v["maxmemory"] == "1mb"
+    with pytest.raises(SystemExit):
+        put("maxmemory=1mb")
+    assert redis.up and redis.values()["maxmemory"] == "256mb"
+
+
+def test_it_says_so_when_the_service_stays_down_after_the_rollback(redis, capsys):
+    redis.refuse = lambda v: True
+    with pytest.raises(SystemExit):
+        put("maxmemory=256mb")
+    err = capsys.readouterr().err
+    assert "masih mati" in err, f"layanan mati, tetapi pesannya: {err!r}"
+
+
+def test_a_restart_that_times_out_still_rolls_back(redis, monkeypatch):
+    real, n = G.restart_db, []
+
+    def flaky(eng, svc):
+        n.append(1)
+        if len(n) == 1:
+            raise subprocess.TimeoutExpired("brew", 100)
+        return real(eng, svc)
+
+    monkeypatch.setattr(G, "restart_db", flaky)
+    before = redis.conf.read_text()
+    with pytest.raises(SystemExit):
+        put("maxmemory=256mb")
+    assert redis.conf.read_text() == before and len(n) == 2
+
+
+@pytest.mark.parametrize("victim", ["macpanel.conf", "redis.conf"])
+def test_a_full_disk_changes_nothing(redis, monkeypatch, capsys, victim):
+    """Baris include tidak boleh terpasang tanpa berkasnya: Redis yang sedang jalan akan menolak naik pada restart berikutnya."""
+    from pathlib import Path
+
+    before, real = redis.conf.read_text(), Path.write_text
+
+    def write(self, data, *a, **kw):
+        if victim in self.name:
+            real(self, data[:5])
+            raise OSError(28, "No space left on device")
+        return real(self, data, *a, **kw)
+
+    monkeypatch.setattr(Path, "write_text", write)
+    with pytest.raises(SystemExit):
+        put("maxmemory=256mb")
+    assert redis.conf.read_text() == before and not (redis.tmp / "redis.d/macpanel.conf").exists() and redis.restarts == 0
+    assert "No space left" in capsys.readouterr().err
+
+
+def test_a_refused_restart_is_not_success(redis, monkeypatch, capsys):
+    """brew menolak restart, server lama tetap menjawab dengan nilai lama: itu bukan "OK"."""
+    monkeypatch.setattr(G, "restart_db", lambda eng, svc: subprocess.CompletedProcess([], 1, "", "Error: brew sedang dipakai proses lain"))
+    before = redis.conf.read_text()
+    with pytest.raises(SystemExit):
+        put("maxmemory=256mb")
+    err = capsys.readouterr().err
+    assert redis.conf.read_text() == before and not (redis.tmp / "redis.d/macpanel.conf").exists() and "sedang dipakai" in err
+
+
+@pytest.fixture
+def maria(tmp_path, monkeypatch):
+    d = tmp_path / "mariadb"
+    (d / "my.cnf.d").mkdir(parents=True)
+    (d / "my.cnf").write_text("[mysqld]\nport = 3306\n")
+    s = types.SimpleNamespace(up=True, dir=d, restarts=0, bad=lambda text: False)
+    f = d / "my.cnf.d/20-macpanel.cnf"
+
+    def restart(eng, svc):
+        s.restarts += 1
+        s.up = not s.bad(f.read_text() if f.exists() else "")
+        return subprocess.CompletedProcess([], 0, "", "")
+
+    def connect(addr, timeout=None):
+        if not s.up:
+            raise ConnectionRefusedError
+        return types.SimpleNamespace(close=lambda: None)
+
+    monkeypatch.setattr(G, "MARIADB_DIR", d)
+    monkeypatch.setattr(G, "MARIADB_FILE", f)
+    monkeypatch.setattr(G, "restart_db", restart)
+    monkeypatch.setattr(G.time, "sleep", lambda s: None)
+    monkeypatch.setattr(G.socket, "create_connection", connect)
+    monkeypatch.setattr(G, "my_live", lambda eng, k: "1" if s.up else None)
+    s.file = f
+    return s
+
+
+def test_mariadb_goes_back_when_a_value_stops_it_from_starting(maria, capsys):
+    put("max_connections=200", engine="mariadb")
+    before = maria.file.read_text()
+    maria.bad = lambda t: "8192M" in t
+    with pytest.raises(SystemExit):
+        put("innodb_buffer_pool_size=8192M", engine="mariadb")
+    assert maria.up and maria.file.read_text() == before and "dikembalikan" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("pair", ["max_connections=9", "max_connections=200\n", "innodb_buffer_pool_size=1T", "innodb_buffer_pool_size=64M\n", "port=1", "max_connections"])
+def test_bad_values_change_nothing(maria, pair):
+    with pytest.raises(SystemExit):
+        put(pair, engine="mariadb")
+    assert not maria.file.exists() and maria.restarts == 0
+
+
+def test_backups_of_the_settings_file_do_not_pile_up(redis):
+    for i in range(12):
+        put(f"maxmemory={i + 1}mb")
+        for f in redis.tmp.glob("redis.d/*.bak.*"):  # nama cadangan memakai detik; beri nama unik supaya tidak saling timpa
+            if len(f.name.split(".")[-1]) == 15:
+                os.rename(f, f"{f}{i:02d}")
+    assert len(list(redis.tmp.glob("redis.d/*.bak.*"))) <= 5

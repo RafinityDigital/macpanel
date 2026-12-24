@@ -68,7 +68,11 @@ def mask(value):
 
 
 def _dk(args, input=None, timeout=30):
-    return subprocess.run([dkr.DOCKER, *args], env=dkr.DOCKER_ENV, text=True, input=input, capture_output=True, timeout=timeout)
+    cmd = [dkr.DOCKER, *args]
+    try:
+        return subprocess.run(cmd, env=dkr.DOCKER_ENV, encoding="utf-8", errors="replace", input=input, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"docker {args[0]} belum selesai dalam {timeout} detik")
 
 
 def find_container(m, service):
@@ -238,14 +242,19 @@ def app_set(app_id, on):
         if value == ours:
             return "sudah menyala"
         if value and not is_ours(value):
-            state[app_id] = {"prev": value}  # proxy milik pengguna sendiri: simpan, kembalikan saat dimatikan
-            save_state(state)
+            if not PREV_RE.fullmatch(value):
+                raise WarpError("proxy yang terpasang di aplikasi ini berisi karakter yang tidak bisa dikembalikan nanti; catat lalu kosongkan dulu di aplikasinya")
+            save_state(dict(state, **{app_id: {"prev": value}}))  # proxy milik pengguna sendiri: simpan, kembalikan saat dimatikan
         write_value(m, pg, ours)
     else:
         if not is_ours(value):
             return "tidak ada yang perlu dikembalikan"  # bukan proxy kita: jangan disentuh
         write_value(m, pg, restore_value(state.get(app_id)), restoring=True)
-        state.pop(app_id, None)
+        save_state({k: v for k, v in state.items() if k != app_id})
+    try:
+        _restart(m)
+    except WarpError:  # aplikasinya masih berjalan dengan nilai lama: catatannya harus sama, supaya percobaan berikutnya merestart lagi
+        write_value(m, pg, value, restoring=True)
         save_state(state)
-    _restart(m)
+        raise
     return "menyala" if on else "dimatikan"

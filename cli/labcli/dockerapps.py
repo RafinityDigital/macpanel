@@ -5,6 +5,7 @@ Manifest ada di labcli/dockerapps/*.json. Alur pasang: pilih versi (daftar tertu
 Hapus: container dan situs dihapus, data disimpan; --delete-data juga menghapus volume, image, dan folder.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -101,9 +102,12 @@ def marker(d):
 
 
 def write_marker(d, **kw):
-    cur = marker(d)
-    cur.update(kw)
-    (d / MARKER).write_text(json.dumps(cur))
+    tmp = d / (MARKER + ".tmp")
+    try:
+        tmp.write_text(json.dumps(dict(marker(d), **kw)))
+        os.replace(tmp, d / MARKER)  # disk penuh tidak boleh memotongnya: aplikasi yang berjalan tampil "belum terpasang" dan foldernya dianggap milik orang
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def remote_ok(d, m):
@@ -116,8 +120,24 @@ def current_ref(d):
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def own_site(m):
+    """Situs bernama m['site']: True = meneruskan ke port aplikasi ini, False = milik proyek lain, None = tidak ada. Situs yang dijeda ikut dilihat."""
+    f = dkr.compose_file(www() / m["dir"])
+    ports = {str(m["port"]), *re.findall(r"127\.0\.0\.1:(\d+):", f.read_text(errors="replace") if f else "")}  # port di manifest bisa berganti versi
+    for ext in (".conf", ".conf.disabled"):
+        with contextlib.suppress(FileNotFoundError):
+            text = (OPS / "nginx/sites" / f"{m['site']}{ext}").read_text(errors="replace")
+            return bool(ports & set(re.findall(r"proxy_pass\s+http://127\.0\.0\.1:(\d+)", text)))
+    return None
+
+
 def site_exists(m):
-    return (OPS / "nginx/sites" / f"{m['site']}.conf").exists()
+    return (OPS / "nginx/sites" / f"{m['site']}.conf").exists() and own_site(m) is True
+
+
+def need_free_site(m):
+    if own_site(m) is False:
+        die(f"nama situs {m['site']}.{tld()} sudah dipakai proyek lain. Hapus atau ganti nama situs itu dulu; tidak ada yang diubah")
 
 
 def containers(m):
@@ -136,10 +156,12 @@ def is_image(m):
 
 
 def status(m):
-    d = app_dir(m)
+    d = www() / m["dir"]
     mk = marker(d) if d.is_dir() else {}
     total, up = (0, 0)
-    if is_image(m):
+    if d.is_symlink():  # proyek pengguna yang kebetulan bernama sama: bukan milik katalog, dan tidak boleh menggagalkan seluruh daftarnya
+        has = False
+    elif is_image(m):
         has = d.is_dir() and dkr.compose_file(d) is not None and mk.get("id") == m["id"]
     else:
         has = d.is_dir() and dkr.compose_file(d) is not None and remote_ok(d, m)
@@ -150,8 +172,8 @@ def status(m):
     else:
         total, up = containers(m)
         state = "running" if up else "stopped"
-        if mk.get("state") == "installing" and not total:  # pemasangan gagal sebelum ada container: boleh dipasang lagi
-            state, has = "not_installed", False
+        if mk.get("state") == "installing" and not total:
+            state = "removed"  # pemasangan gagal sebelum ada container: folder, .env, dan volumenya ada, jadi bisa dipasang lagi atau dihapus datanya
     if state == "removed":
         total, up = (0, 0)
     return dict(
@@ -226,7 +248,7 @@ def compose_base(d, f):
 
 def compose_up(d, log=print):
     f = dkr.compose_file(d)
-    errs = dkr.policy_errors(dkr.compose_cfg(d, f))
+    errs = dkr.policy_errors(dkr.compose_cfg(d, f), d.resolve())
     if errs:
         die("ditolak oleh kebijakan keamanan: " + "; ".join(errs))
     for i in range(1, RETRIES + 1):
@@ -259,7 +281,7 @@ def wait_http(port, tries=40):
 
 
 def site_add(m):
-    if not site_exists(m):
+    if own_site(m) is None:
         r = subprocess.run([str(OPS / "scripts/lab"), "site", "add", m["site"], str(m["port"])], text=True, capture_output=True, timeout=120)
         if r.returncode:
             die("situs nginx gagal dibuat: " + (r.stderr or r.stdout).strip()[-200:])
@@ -267,8 +289,8 @@ def site_add(m):
 
 def site_remove(m):
     # Situs yang dijeda hanya punya <nama>.conf.disabled; cek keduanya supaya hapus aplikasi tidak meninggalkannya
-    # (sisa itu dulu muncul ganda di daftar Website setelah aplikasi dipasang lagi).
-    if core_site_exists(m["site"]):
+    # (sisa itu dulu muncul ganda di daftar Website setelah aplikasi dipasang lagi). Situs orang lain dengan nama itu tidak disentuh.
+    if core_site_exists(m["site"]) and own_site(m):
         r = subprocess.run([str(OPS / "scripts/lab"), "site", "remove", m["site"]], text=True, capture_output=True, timeout=120)
         if r.returncode:
             die("situs nginx gagal dihapus: " + (r.stderr or r.stdout).strip()[-200:])
@@ -304,6 +326,7 @@ def install_image(a, m, log=print):
         die(f"{m['name']} sudah terpasang; hapus dulu bila ingin memasang versi lain")
     if d.exists() and st != "removed" and not resume and any(d.iterdir()):
         die(f"folder {d.name} sudah ada tetapi bukan {m['name']}; tidak ditimpa")
+    need_free_site(m)
     need = m.get("min_free_gb", 3)
     if free_gb(www()) < need:
         die(f"ruang disk kurang dari {need} GB")
@@ -327,7 +350,7 @@ def install_image(a, m, log=print):
 
 def compose_up_image(d, log=print):
     f = dkr.compose_file(d)
-    errs = dkr.policy_errors(dkr.compose_cfg(d, f))
+    errs = dkr.policy_errors(dkr.compose_cfg(d, f), d.resolve())
     if errs:
         die("ditolak oleh kebijakan keamanan: " + "; ".join(errs))
     for i in range(1, RETRIES + 1):
@@ -355,9 +378,10 @@ def inspect_app(m):
         return out
     dkr.need_running()
     with tempfile.TemporaryDirectory() as td:
-        f = Path(td) / "docker-compose.yml"
+        d = Path(td).resolve()
+        f = d / "docker-compose.yml"
         f.write_text(render_compose(m, tag))
-        cfg = dkr.compose_cfg(Path(td), f)
+        cfg = dkr.compose_cfg(d, f)
     for name, sv in (cfg.get("services") or {}).items():
         out["services"].append(
             dict(
@@ -367,7 +391,7 @@ def inspect_app(m):
                 volumes=[str(v.get("source", "")) + ":" + str(v.get("target", "")) for v in sv.get("volumes") or [] if isinstance(v, dict)],
             )
         )
-    out["policy_errors"] = dkr.policy_errors(cfg)
+    out["policy_errors"] = dkr.policy_errors(cfg, d)
     return out
 
 
@@ -391,6 +415,7 @@ def install(a, log=print):
         die(f"{m['name']} sudah terpasang; hapus dulu bila ingin memasang versi lain")
     if d.exists() and not (dkr.compose_file(d) and remote_ok(d, m)):
         die(f"folder {d.name} sudah ada tetapi bukan {m['name']}; tidak ditimpa")
+    need_free_site(m)
     need = m.get("min_free_gb", 5)
     if free_gb(www()) < need:
         die(f"ruang disk kurang dari {need} GB")
@@ -423,6 +448,12 @@ def install(a, log=print):
     print(f"OK: {m['name']} {a.ref} terpasang di https://{m['site']}.{tld()}")
 
 
+def drop_volumes(project):
+    r = dkr.dk("volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={project}")
+    names = r.stdout.split()
+    return r.returncode == 0 and (not names or dkr.dk("volume", "rm", *names).returncode == 0)
+
+
 def remove(a, log=print):
     m = manifest(a.id)
     if a.delete_data and not a.yes:
@@ -431,18 +462,24 @@ def remove(a, log=print):
     st = status(m)
     if st["state"] == "not_installed":
         die(f"{m['name']} belum terpasang")
-    if st["state"] != "removed":
+    if st["state"] != "removed" or a.delete_data:
+        # Juga saat containernya sudah dihapus: volume dan image hanya bisa dibuang lewat compose, dan compose-nya ada di folder yang akan dihapus.
         dkr.need_running()
         f = dkr.compose_file(d)
-        base = compose_base(d, f)
+        refused = dkr.host_programs(dkr.compose_cfg(d, f))
+        if refused and st["containers"]:
+            die("ditolak oleh kebijakan keamanan: " + "; ".join(refused))
         log("menghentikan dan menghapus container" + (" beserta volume data" if a.delete_data else " (data disimpan)"))
         extra = (["-v", "--rmi", "all"] if is_image(m) else ["-v"]) if a.delete_data else []
-        if dkr.dk(*base, "down", *extra, stream=True) != 0:
+        if refused:  # pemasangannya ditolak, jadi tidak ada container; volume dari versi sebelumnya masih mungkin ada
+            if a.delete_data and not drop_volumes(d.name):
+                die("volume data gagal dihapus")
+        elif dkr.dk(*compose_base(d, f), "down", *extra, stream=True) != 0:
             die("compose down gagal")
         site_remove(m)
         write_marker(d, state="removed")
     if a.delete_data:
-        if dkr.running() and not is_image(m):
+        if not is_image(m):
             dkr.dk("image", "rm", "-f", f"{m['id']}:local")
         if d.resolve().parent != www() or d.is_symlink() or d.name != m["dir"]:
             die("folder aplikasi tidak aman untuk dihapus")

@@ -14,6 +14,7 @@ from labcli import backuploc, dbver, deploy, restoredb, worker
 from labcli import restoreplan as P
 from labcli import restorerun as R
 from labcli.setup import SetupError
+from test_backup_schedule import running_backup
 from test_restorebox import backup, entry, folder, pack, seal
 
 OLD = "/Users/example/MacPanel"
@@ -387,10 +388,26 @@ def test_a_backup_still_being_written_is_not_called_broken(tmp_path, monkeypatch
     monkeypatch.setattr(P, "ROOT", tmp_path)
     (tmp_path / "backup/.lock").mkdir(parents=True)
     pid = tmp_path / "backup/.lock/pid"
-    pid.write_text(str(os.getpid()))
-    assert [(b["making"], b["complete"]) for b in P.listing()["backups"]] == [(True, False), (False, False)]
-    pid.write_text("999999")
-    assert not any(b["making"] for b in P.listing()["backups"])
+    with running_backup() as running:
+        pid.write_text(str(running))
+        assert [(b["making"], b["complete"]) for b in P.listing()["backups"]] == [(True, False), (False, False)]
+    for stale in ("999999", str(os.getpid()), "", "0"):  # mati, dipakai ulang proses lain, kosong
+        pid.write_text(stale)
+        assert not any(b["making"] for b in P.listing()["backups"]), stale
+
+
+def test_a_cut_off_copy_is_shown_as_incomplete(tmp_path, monkeypatch):
+    """SHA256SUMS dan arsip situsnya sudah tersalin, dump databasenya belum: jangan tampil siap dipulihkan."""
+    d = tmp_path / "staging/20261223-180800"
+    d.mkdir(parents=True)
+    (d / "developer.tar.gz").write_bytes(b"x")
+    monkeypatch.setattr(backuploc, "INTERNAL_ROOT", d.parent)
+    monkeypatch.setattr(backuploc, "volumes", lambda run=None: [])
+    monkeypatch.setattr(backuploc, "active", lambda: backuploc.INTERNAL)
+    monkeypatch.setattr(backuploc, "load_catalog", lambda: {"items": []})
+    for sums, want in (("a  developer.tar.gz\nb  mariadb-all.sql.gz\n", False), ("a  developer.tar.gz\n", True)):
+        (d / "SHA256SUMS").write_text(sums)
+        assert [b["complete"] for b in P.listing()["backups"]] == [want]
 
 
 def test_the_list_names_the_disk_that_is_not_connected(monkeypatch):

@@ -695,4 +695,9 @@ var ErrTexts = []ErrText{
 	{"err.px.switch_dead", "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai"},
 	{"err.px.stop_in_use", "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan"},
 	{"err.core.busy", "aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai"},
+	{"err.redis.wrong_saved_password", "Redis meminta kata sandi tetapi ~/.config/macminiops/redis.env tidak ada atau salah. Periksa: lab redis password status"},
+	{"err.redis.client_missing", "redis-cli tidak ada di Mac ini. Pasang Redis dulu: brew install redis"},
+	{"err.redis.timed_out", "Redis tidak menjawab dalam {n} detik"},
+	{"err.redis.refused", "redis-cli gagal: {detail}"},
+	{"err.redis.key_missing", "kunci tidak ada"},
 }

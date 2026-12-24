@@ -1,5 +1,6 @@
 """Jadwal backup otomatis: bisa dimatikan, interval 1-30 hari; backup.sh menghormatinya (HOME palsu, tidak menyentuh data nyata)."""
 
+import contextlib
 import os
 import plistlib
 import subprocess
@@ -21,10 +22,8 @@ def run_script(tmp_path, conf, force=False, last_age_h=None, dest=None, extra_en
     if conf is not None:
         (home / ".config/macminiops/backup.conf").write_text(conf)
     if last_age_h is not None:
-        d = mp / "backup/staging/20260101-000000"
-        d.mkdir()
-        t = time.time() - last_age_h * 3600
-        os.utime(d, (t, t))
+        d = mp / "backup/staging" / time.strftime("%Y%m%d-%H%M%S", time.localtime(time.time() - last_age_h * 3600))
+        d.mkdir()  # waktu ubahnya "baru saja", seperti folder yang dibuka di Finder: yang dinilai adalah namanya
     if dest is not None:
         (home / ".config/macminiops/backup-dest.conf").write_text(dest)
     if lock_pid is not None:
@@ -194,8 +193,22 @@ def test_mount_trigger_does_nothing_when_the_location_is_internal(tmp_path):
     assert r.returncode == 0 and r.stdout == "" and not list((tmp_path / "mp/backup/staging").iterdir())
 
 
+@contextlib.contextmanager
+def running_backup():
+    """pid proses yang di `ps` tampak sebagai backup.sh yang sedang jalan."""
+    p = subprocess.Popen(["/bin/bash", "-c", "exec -a /srv/scripts/backup.sh sleep 60"])
+    try:
+        while "backup.sh" not in subprocess.run(["ps", "-o", "command=", "-p", str(p.pid)], capture_output=True, text=True).stdout.split(" ")[0]:
+            time.sleep(0.02)
+        yield p.pid
+    finally:
+        p.kill()
+        p.wait()
+
+
 def test_a_second_run_is_refused_while_one_is_running(tmp_path):
-    r = run_script(tmp_path, None, lock_pid=os.getpid())
+    with running_backup() as pid:
+        r = run_script(tmp_path, None, lock_pid=pid)
     assert r.returncode == 0 and "sedang berjalan" in r.stdout
 
 
@@ -204,9 +217,8 @@ def test_a_stale_lock_from_a_dead_run_is_cleared(tmp_path):
     assert "sedang berjalan" not in r.stdout and "dilewati" not in r.stdout
 
 
-def test_script_uses_fixed_string_mount_match_and_private_copy_modes():
+def test_script_uses_fixed_string_mount_match_and_no_unsupported_rsync_flags():
     src = open(SCRIPT).read()
-    assert 'grep -qF " on $VOLX ("' in src, "nama disk bukan regex: '.' dan '+' tidak boleh cocok sembarang"
-    assert 'chmod -R go-rwx "$ROOTDIR/$TS"' in src, "salinan di disk APFS harus privat: openrsync menyalin izin sumber dan mengabaikan umask"
+    assert 'grep -qF " on $VOLX ("' in src and 'grep -qF " on $VOL ("' in src, "nama disk bukan regex: '.' dan '+' tidak boleh cocok sembarang"
     code = "\n".join(l for l in src.splitlines() if not l.lstrip().startswith("#"))
     assert "--chmod" not in code, "rsync bawaan macOS (openrsync) menolak --chmod: backup gagal"

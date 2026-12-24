@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from labcli import dbver
@@ -38,7 +39,7 @@ def is_my(e):
 PG = dbver.bindir("pgsql")
 
 
-DBNAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}$")
+DBNAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,31}\Z")  # \Z, bukan $: $ juga cocok sebelum baris baru di akhir
 
 
 RESERVED = {"mysql", "sys", "information_schema", "performance_schema", "postgres", "template0", "template1", "root", "dev", "admin"}
@@ -101,15 +102,42 @@ def exists(engine, n):
     return r.stdout.strip() == "1"
 
 
-def write_env_file(path, kv):
+def user_exists(eng, u):
+    r = my_run(f"SELECT COUNT(*) FROM mysql.user WHERE user='{u}'", ["-N"], eng=eng) if is_my(eng) else pg_run(f"SELECT COUNT(*) FROM pg_roles WHERE rolname='{u}'", ["-At"])
+    if r.returncode:
+        die("gagal membaca user: " + r.stderr.strip()[:200])
+    return r.stdout.strip() != "0"
+
+
+def write_private(p, text):
+    """Tulis berkas rahasia (0600 sejak dibuat) lewat berkas sementara lalu ganti nama: disk penuh di tengah jalan tidak boleh memotong berkas lama."""
+    tmp = p.with_name(p.name + ".tmp")
+    try:
+        tmp.unlink(missing_ok=True)
+        os.close(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))
+        tmp.write_text(text, encoding="utf-8", errors="surrogateescape")
+        os.replace(tmp, p)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+ENV_KEY = re.compile(r"\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
+
+
+def write_env_file(path, kv, keep=0):
+    """Ganti atau tambah kunci di berkas .env (izin 0600); baris lain tidak disentuh.
+    keep > 0: isi lama disalin dulu ke <berkas>.bak.<waktu> (paling banyak `keep` salinan), sama seperti editor .env di panel."""
     p = Path(path).expanduser()
-    lines = p.read_text().splitlines() if p.exists() else []
-    keys = {k for k in kv}
-    lines = [l for l in lines if l.split("=", 1)[0] not in keys]
-    lines += [f"{k}={v}" for k, v in kv.items()]
+    p = p.resolve() if p.is_symlink() else p
+    old = p.read_text(encoding="utf-8", errors="surrogateescape") if p.exists() else ""
+    lines = [l for l in old.splitlines() if not ((m := ENV_KEY.match(l)) and m.group(1) in kv)]
+    new = "\n".join(lines + [f"{k}={v}" for k, v in kv.items()]) + "\n"
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("\n".join(lines) + "\n")
-    os.chmod(p, 0o600)
+    if keep and old and old != new:
+        write_private(p.with_name(f"{p.name}.bak.{time.strftime('%Y%m%d-%H%M%S')}"), old)
+        for b in sorted(p.parent.glob(f"{p.name}.bak.*"))[:-keep]:
+            b.unlink(missing_ok=True)
+    write_private(p, new)
 
 
 def project_cred(n, eng):
@@ -124,3 +152,16 @@ def project_cred(n, eng):
     if not kv.get("DB_USERNAME") or not kv.get("DB_PASSWORD"):
         die("kredensial proyek tidak lengkap")
     return kv
+
+
+def db_user(n, eng):
+    """User pemilik database proyek. Biasanya bernama sama; database hasil pemulihan bisa memakai nama lain (restoredb.pick_user)."""
+    try:
+        for ln in (PROJ / f"{n}.{eng}.env").read_text().splitlines():
+            k, _, v = ln.partition("=")
+            v = v.strip().strip("'\"")
+            if k.strip() == "DB_USERNAME" and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,62}", v):
+                return v
+    except OSError:
+        pass
+    return n

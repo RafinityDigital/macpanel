@@ -34,6 +34,29 @@ func redisAdmin(w http.ResponseWriter, ss *store.Session) bool {
 	return true
 }
 
+// labError: penolakan `lab` yang satu baris (kata sandi tidak cocok, Redis masih memuat data, belum terpasang) apa adanya, karena tindakannya berbeda-beda.
+// Keluaran lain (mis. traceback) diganti pesan umum.
+func labError(res core.Result, fallback string) string {
+	why, ok := strings.CutPrefix(strings.TrimSpace(res.Out), "lab: ")
+	if !ok || res.Code != 1 || strings.Contains(why, "\n") || len(why) > 400 {
+		return fallback
+	}
+	return why
+}
+
+func pass(w http.ResponseWriter, res core.Result, fail string) {
+	var raw map[string]any
+	if res.Code == 0 && core.ParseLabJSON(res.Out, &raw) {
+		core.WriteJSON(w, 200, raw)
+		return
+	}
+	code, why := 422, labError(res, fail)
+	if why == fail {
+		code = 502
+	}
+	core.WriteError(w, code, why)
+}
+
 func RedisInfo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	if !redisAdmin(w, ss) {
 		return
@@ -42,7 +65,7 @@ func RedisInfo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !ok {
 		return
 	}
-	core.LabJSON(a, w, []string{"redis", "info", "--db", db}, 15e9, "Redis tidak menjawab")
+	pass(w, a.RunLabTimeout([]string{"redis", "info", "--db", db}, "", 15e9), "Redis tidak menjawab")
 }
 
 func RedisScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -62,7 +85,7 @@ func RedisScan(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		core.WriteError(w, 400, "pola: huruf, angka, : _ . - * ?")
 		return
 	}
-	core.LabJSON(a, w, []string{"redis", "scan", "--db", db, pat}, 40e9, "gagal memindai kunci")
+	pass(w, a.RunLabTimeout([]string{"redis", "scan", "--db", db, pat}, "", 40e9), "gagal memindai kunci")
 }
 
 func RedisGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -85,7 +108,7 @@ func RedisGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	a.Store.Audit(ss.User, "redis_view", "db"+db+" "+store.Clean(in.Key, 80), a.ClientIP(r), a.Now())
-	core.LabJSON(a, w, []string{"redis", "get", "--db", db, in.Key}, 15e9, "kunci tidak ada atau tidak terbaca")
+	pass(w, a.RunLabTimeout([]string{"redis", "get", "--db", db, in.Key}, "", 15e9), "kunci tidak ada atau tidak terbaca")
 }
 
 func RedisDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

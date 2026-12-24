@@ -16,13 +16,16 @@ from labcli.dbcore import (
     PROJ,
     RESERVED,
     check_name,
+    db_user,
     exists,
     is_my,
     load_root,
     my_run,
     pg_run,
     project_cred,
+    user_exists,
     write_env_file,
+    write_private,
 )
 
 
@@ -31,10 +34,11 @@ def cmd_users(a):
     check_name(n)
     if not exists(eng, n):
         die("database tidak ada")
+    owner = db_user(n, eng)
     if is_my(eng):
-        r = my_run(f"SELECT user,host FROM mysql.user WHERE user='{n}'", ["-N", "-B"], eng=eng)
+        r = my_run(f"SELECT user,host FROM mysql.user WHERE user='{owner}'", ["-N", "-B"], eng=eng)
     else:
-        r = pg_run(f"SELECT rolname FROM pg_roles WHERE rolname='{n}'", ["-At"])
+        r = pg_run(f"SELECT rolname FROM pg_roles WHERE rolname='{owner}'", ["-At"])
     if r.returncode:
         die("gagal membaca user: " + r.stderr.strip()[:200])
     rows = [ln.split("\t") for ln in r.stdout.splitlines() if ln.strip()]
@@ -48,16 +52,32 @@ def cmd_passwd(a):
     if not exists(eng, n):
         die("database tidak ada")
     kv = project_cred(n, eng)
+    user, old = kv["DB_USERNAME"], kv["DB_PASSWORD"]
     chosen, pw = read_pw(a)
-    if is_my(eng):
-        r = my_run(f"ALTER USER '{n}'@'127.0.0.1' IDENTIFIED BY '{pw}'; ALTER USER '{n}'@'localhost' IDENTIFIED BY '{pw}'; FLUSH PRIVILEGES;", eng=eng)
-    else:
-        r = pg_run(f"ALTER ROLE \"{n}\" PASSWORD '{pw}';")
+    r = set_password(eng, user, pw)
     if r.returncode:
         die("ganti kata sandi gagal: " + scrub_pw(r.stderr.strip()[:200], pw))
     kv["DB_PASSWORD"] = pw
-    write_env_file(PROJ / f"{n}.{eng}.env", kv)
-    print(f"OK: kata sandi user '{n}' ({eng}) diganti dan disimpan di {PROJ}/{n}.{eng}.env. Perbarui .env aplikasi yang memakainya.")
+    try:
+        write_env_file(PROJ / f"{n}.{eng}.env", kv)
+    except OSError as e:  # server sudah memakai sandi baru yang tidak tersimpan di mana pun: kembalikan
+        back = set_password(eng, user, old).returncode
+        die(
+            f"kredensial tidak bisa disimpan ({e.strerror or e}); "
+            + ("kata sandi di server juga GAGAL dikembalikan, ulangi perintah ini setelah masalahnya diperbaiki" if back else "kata sandi lama dipasang lagi, tidak ada yang berubah")
+        )
+    print(f"OK: kata sandi user '{user}' ({eng}) diganti dan disimpan di {PROJ}/{n}.{eng}.env. Perbarui .env aplikasi yang memakainya.")
+
+
+def lit(eng, v):
+    """Literal SQL dalam tanda kutip. Sandi buatan sendiri dari masa lalu bisa memuat kutip atau garis miring terbalik."""
+    return "'" + (v.replace("\\", "\\\\") if is_my(eng) else v).replace("'", "''") + "'"
+
+
+def set_password(eng, u, pw):
+    if is_my(eng):
+        return my_run("".join(f"ALTER USER '{u}'@'{h}' IDENTIFIED BY {lit(eng, pw)}; " for h in ("127.0.0.1", "localhost")) + "FLUSH PRIVILEGES;", eng=eng)
+    return pg_run(f'ALTER ROLE "{u}" PASSWORD {lit(eng, pw)};')
 
 
 def cmd_creds(a):
@@ -71,10 +91,10 @@ def cmd_creds(a):
 USERS_F = CRED / "dbusers.json"
 
 
-UNAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,31}$")
+UNAME_RE = re.compile(r"^[a-z][a-z0-9_]{2,31}\Z")
 
 
-PW_RE = re.compile(r"^[A-Za-z0-9._+=:,@%^-]{12,100}$")  # aman untuk SQL, db.env yang di-source shell, dan argumen
+PW_RE = re.compile(r"^[A-Za-z0-9._+=:,@%^-]{12,100}\Z")  # aman untuk SQL, db.env yang di-source shell, dan argumen
 
 
 PRIVS = ("ro", "rw", "all")
@@ -104,17 +124,20 @@ def scrub_pw(text, pw):
 
 
 def users_load():
+    """Daftar user tambahan. Berkas yang ada tetapi tidak terbaca BUKAN daftar kosong: menulisnya ulang akan melupakan semua user lain."""
     try:
-        return json.loads(USERS_F.read_text())
-    except (OSError, ValueError):
+        d = json.loads(USERS_F.read_text())
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError):
+        d = None
+    if not isinstance(d, dict):
+        die(f"daftar user database ({USERS_F}) tidak terbaca atau rusak; tidak ada yang diubah. Pulihkan dari backup, atau pindahkan berkas itu")
+    return d
 
 
 def users_save(d):
-    tmp = USERS_F.with_suffix(".tmp")
-    tmp.write_text(json.dumps(d, indent=1))
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, USERS_F)
+    write_private(USERS_F, json.dumps(d, indent=1))
 
 
 def my_priv_sql(p):
@@ -123,22 +146,23 @@ def my_priv_sql(p):
 
 def pg_apply(db, u, p):
     """Atur ulang hak user PostgreSQL pada satu database (sebagai superuser dev)."""
+    o = db_user(db, "pgsql")  # pemilik tabelnya
     sq = (
         f'REVOKE ALL ON ALL TABLES IN SCHEMA public FROM "{u}"; REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM "{u}"; '
-        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{db}" IN SCHEMA public REVOKE ALL ON TABLES FROM "{u}"; '
-        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{db}" IN SCHEMA public REVOKE ALL ON SEQUENCES FROM "{u}"; '
-        f'REVOKE "{db}" FROM "{u}"; GRANT CONNECT ON DATABASE "{db}" TO "{u}"; GRANT USAGE ON SCHEMA public TO "{u}"; '
+        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public REVOKE ALL ON TABLES FROM "{u}"; '
+        f'ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public REVOKE ALL ON SEQUENCES FROM "{u}"; '
+        f'REVOKE "{o}" FROM "{u}"; GRANT CONNECT ON DATABASE "{db}" TO "{u}"; GRANT USAGE ON SCHEMA public TO "{u}"; '
     )
     if p == "ro":
-        sq += f'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "{u}"; ALTER DEFAULT PRIVILEGES FOR ROLE "{db}" IN SCHEMA public GRANT SELECT ON TABLES TO "{u}";'
+        sq += f'GRANT SELECT ON ALL TABLES IN SCHEMA public TO "{u}"; ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public GRANT SELECT ON TABLES TO "{u}";'
     elif p == "rw":
         sq += (
             f'GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO "{u}"; GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO "{u}"; '
-            f'ALTER DEFAULT PRIVILEGES FOR ROLE "{db}" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{u}"; '
-            f'ALTER DEFAULT PRIVILEGES FOR ROLE "{db}" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO "{u}";'
+            f'ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "{u}"; '
+            f'ALTER DEFAULT PRIVILEGES FOR ROLE "{o}" IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO "{u}";'
         )
     else:
-        sq += f'GRANT "{db}" TO "{u}" WITH INHERIT TRUE, SET TRUE;'
+        sq += f'GRANT "{o}" TO "{u}" WITH INHERIT TRUE, SET TRUE;'
     return pg_run(sq, db=db)
 
 
@@ -160,7 +184,7 @@ def cmd_user_list(a):
     check_name(n)
     if not exists(eng, n):
         die("database tidak ada")
-    out = [dict(user=n, host="127.0.0.1, localhost" if is_my(eng) else "127.0.0.1", privs="all", primary=True)]
+    out = [dict(user=db_user(n, eng), host="127.0.0.1, localhost" if is_my(eng) else "127.0.0.1", privs="all", primary=True)]
     for k, v in sorted(users_load().items()):
         e, u = k.split("/", 1)
         if e == eng and v["db"] == n:
@@ -176,8 +200,7 @@ def cmd_user_add(a):
         die("nama itu dipakai database proyek lain")
     chosen, pw = read_pw(a)
     if is_my(eng):
-        r = my_run(f"SELECT COUNT(*) FROM mysql.user WHERE user='{u}'", ["-N"], eng=eng)
-        if r.returncode or r.stdout.strip() != "0":
+        if user_exists(eng, u):
             die("user dengan nama itu sudah ada di server (bukan buatan panel)")
         g = my_priv_sql(p)
         r = my_run(
@@ -186,14 +209,13 @@ def cmd_user_add(a):
             eng=eng,
         )
     else:
-        r = pg_run(f"SELECT COUNT(*) FROM pg_roles WHERE rolname='{u}'", ["-At"])
-        if r.returncode or r.stdout.strip() != "0":
+        if user_exists(eng, u):
             die("role dengan nama itu sudah ada di server (bukan buatan panel)")
         r = pg_run(f'CREATE ROLE "{u}" LOGIN PASSWORD \'{pw}\'; GRANT "{u}" TO dev WITH SET TRUE;')  # dev bukan superuser: butuh keanggotaan agar bisa mengelola/menghapusnya
         if not r.returncode:
             r = pg_apply(n, u, p)
     if r.returncode:
-        (my_run(f"DROP USER IF EXISTS '{u}'@'127.0.0.1'; DROP USER IF EXISTS '{u}'@'localhost';", eng=eng) if is_my(eng) else pg_run(f'DROP ROLE IF EXISTS "{u}";'))
+        drop_user(eng, n, u)  # lengkap dengan haknya: role yang masih memegang hak tidak bisa dihapus dan memblokir percobaan berikutnya
         die("gagal membuat user: " + scrub_pw(r.stderr.strip()[:200], pw))
     d = users_load()
     d[f"{eng}/{u}"] = dict(db=n, privs=p, created=int(time.time()))
@@ -208,10 +230,7 @@ def cmd_user_passwd(a):
     n, eng, u = a.name, a.engine, a.user
     user_gate(eng, n, u, True)
     chosen, pw = read_pw(a)
-    if is_my(eng):
-        r = my_run(f"ALTER USER '{u}'@'127.0.0.1' IDENTIFIED BY '{pw}'; ALTER USER '{u}'@'localhost' IDENTIFIED BY '{pw}'; FLUSH PRIVILEGES;", eng=eng)
-    else:
-        r = pg_run(f"ALTER ROLE \"{u}\" PASSWORD '{pw}';")
+    r = set_password(eng, u, pw)
     if r.returncode:
         die("gagal mengganti kata sandi: " + scrub_pw(r.stderr.strip()[:200], pw))
     res = dict(ok=True, user=u)
@@ -262,17 +281,18 @@ def cmd_user_remove(a):
 
 
 def purge_users(eng, db):
+    """Hapus user tambahan milik database yang SUDAH dihapus. Mengembalikan nama yang gagal; yang gagal tetap tercatat."""
     d = users_load()
-    ch = False
-    for k, v in list(d.items()):
-        e, u = k.split("/", 1)
-        if e == eng and v["db"] == db:
-            if drop_user(eng, db, u).returncode:
-                die(f"gagal menghapus user '{u}'; database tidak dihapus")
+    mine = [(k, k.split("/", 1)[1]) for k, v in d.items() if k.startswith(eng + "/") and v["db"] == db]
+    bad = []
+    for k, u in mine:
+        if drop_user(eng, "postgres", u).returncode:  # haknya di dalam database itu sudah ikut hilang; DROP OWNED BY dijalankan dari database yang masih ada
+            bad.append(u)
+        else:
             d.pop(k)
-            ch = True
-    if ch:
+    if mine:
         users_save(d)
+    return bad
 
 
 def sql_as(eng, pw, sql):
@@ -286,16 +306,19 @@ def sql_as(eng, pw, sql):
 def write_root_env(key, val):
     p = CRED / "db.env"
     old = p.read_text()
-    bak = CRED / f"db.env.bak.{time.strftime('%Y%m%d-%H%M%S')}"
-    bak.write_text(old)
-    os.chmod(bak, 0o600)
+    write_private(CRED / f"db.env.bak.{time.strftime('%Y%m%d-%H%M%S')}", old)
     for b in sorted(CRED.glob("db.env.bak.*"))[:-2]:
         b.unlink()  # simpan 2 terakhir saja (memuat sandi lama)
-    lines = [l for l in old.splitlines() if l.split("=", 1)[0] != key] + [f"{key}={val}"]
-    tmp = CRED / "db.env.tmp"
-    tmp.write_text("\n".join(lines) + "\n")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    write_private(p, "\n".join([l for l in old.splitlines() if l.split("=", 1)[0] != key] + [f"{key}={val}"]) + "\n")
+
+
+def alter_root(eng, login, pw):
+    """Ganti sandi semua akun root yang dipakai lab, masuk dengan sandi `login`. 'root'@'127.0.0.1' ada di pemasangan buatan lab (setup dan
+    pindah versi) tetapi tidak di pemasangan Homebrew polos; panel masuk lewat 127.0.0.1, jadi akun itulah yang menentukan bila ada."""
+    if not is_my(eng):
+        return sql_as(eng, login, f"ALTER ROLE dev PASSWORD {lit(eng, pw)}")
+    q = f"IDENTIFIED BY {lit(eng, pw)}; "
+    return sql_as(eng, login, f"ALTER USER 'root'@'localhost' {q}ALTER USER IF EXISTS 'root'@'127.0.0.1' {q}FLUSH PRIVILEGES;")
 
 
 def cmd_root_passwd(a):
@@ -309,16 +332,22 @@ def cmd_root_passwd(a):
     chosen, pw = read_pw(a)
     if pw == cur:
         die("kata sandi baru sama dengan yang lama")
-    if is_my(eng):
-        r = sql_as(eng, cur, f"ALTER USER 'root'@'localhost' IDENTIFIED BY '{pw}'; " + ("ALTER USER 'root'@'127.0.0.1' IDENTIFIED BY '%s'; " % pw if eng == "mariadb" else "") + "FLUSH PRIVILEGES;")
-    else:
-        r = sql_as(eng, cur, f"ALTER ROLE dev PASSWORD '{pw}'")
+    r = alter_root(eng, cur, pw)
     if r.returncode:
         die("gagal mengganti kata sandi root (tidak berubah): " + scrub_pw(r.stderr.strip()[:200], pw))
-    write_root_env(key, pw)
-    if sql_as(eng, pw, "SELECT 1").returncode:  # tidak bisa masuk dengan sandi baru: kembalikan
-        write_root_env(key, cur)
-        die("verifikasi sandi baru gagal; db.env dikembalikan. Periksa server database sebelum mencoba lagi")
+    try:
+        write_root_env(key, pw)
+        bad = "verifikasi sandi baru gagal" if sql_as(eng, pw, "SELECT 1").returncode else ""
+    except OSError as e:
+        bad = f"db.env tidak bisa ditulis ({e.strerror or e})"
+    if bad:  # sandi acak yang baru belum pernah ditampilkan: tanpa dikembalikan, root terkunci dan backup malam ikut gagal
+        back = any(not alter_root(eng, login, cur).returncode for login in (pw, cur))
+        if load_root().get(key) != cur:
+            write_root_env(key, cur)
+        die(
+            f"{bad}; "
+            + ("sandi lama dipasang lagi, tidak ada yang berubah" if back else "db.env dikembalikan, tetapi sandi di server GAGAL dikembalikan. Periksa server database sebelum mencoba lagi")
+        )
     res = dict(ok=True, engine=eng)
     if not chosen:
         res["password"] = pw

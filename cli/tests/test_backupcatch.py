@@ -1,7 +1,6 @@
 """Mengejar satu backup terjadwal yang terlewat karena Mac mati (backupcatch.py). Tanpa launchd, database, atau backup sungguhan."""
 
 import json
-import os
 import plistlib
 import time
 import types
@@ -130,7 +129,7 @@ def test_gives_up_after_about_twelve_hours(box, capsys):
 
 @pytest.mark.macos
 def test_backup_script_records_that_it_started_and_refuses_a_forced_run_while_busy(tmp_path):
-    from test_backup_schedule import run_script
+    from test_backup_schedule import run_script, running_backup
 
     a, b, c = (tmp_path / n for n in "abc")
     for d in (a, b, c):
@@ -138,9 +137,10 @@ def test_backup_script_records_that_it_started_and_refuses_a_forced_run_while_bu
     t0 = int(time.time())
     run_script(a, None)
     assert int((a / "h/.config/macminiops/backup-attempt").read_text()) >= t0
-    r = run_script(b, None, force=True, lock_pid=os.getpid())
-    assert r.returncode == 5 and "sedang berjalan" in r.stdout, "diminta orang, tetapi tidak ada backup baru: bukan sukses"
-    assert run_script(c, None, lock_pid=os.getpid()).returncode == 0, "jadwal tetap diam"
+    with running_backup() as pid:
+        r = run_script(b, None, force=True, lock_pid=pid)
+        assert r.returncode == 5 and "sedang berjalan" in r.stdout, "diminta orang, tetapi tidak ada backup baru: bukan sukses"
+        assert run_script(c, None, lock_pid=pid).returncode == 0, "jadwal tetap diam"
 
 
 def test_agent_is_installed_by_upgrade_only_where_backups_are_scheduled(tmp_path, monkeypatch):

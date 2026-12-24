@@ -12,7 +12,8 @@ import (
 
 var dockerNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$`)
 
-var dockerRefRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._/:@-]{0,200}$`)
+// [host[:port]/]nama[:tag][@digest]; hanya tag yang boleh berhuruf besar (minio/minio:RELEASE.2025-...). Sama dengan REF_RE di cli/labcli/docker.py.
+var dockerRefRE = regexp.MustCompile(`^[a-z0-9][a-z0-9._/-]{0,200}(:[0-9]{1,5}/[a-z0-9._/-]{1,200})?(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[a-f0-9]{64})?$`)
 
 var dockerProjRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,60}$`)
 
