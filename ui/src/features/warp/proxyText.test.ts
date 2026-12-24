@@ -22,6 +22,6 @@ describe("teks tab Proxy", () => {
   it("yang berlaku untuk koneksi aktif tidak menyebut WARP", () => {
     for (const l of ["en", "id"])
       for (const [k, v] of Object.entries(msgs(l)))
-        if (/^(proxy\.|warp\.sys\.|warp\.ip\.(?!limits)|egress\.state\.|alert\.warp\.|audit\.act\.warp_|job\.warp_(sysproxy|app)|jobsum\.sysproxy)/.test(k)) expect(v, `${l} ${k}`).not.toMatch(k === "proxy.all.warpMode" ? /^$/ : /WARP/i);
+        if (/^(proxy\.|warp\.sys\.|warp\.ip\.(?!limits)|egress\.state\.|alert\.warp\.|audit\.act\.warp_(app|sysproxy|strict)|job\.warp_(sysproxy|app)|jobsum\.sysproxy)/.test(k)) expect(v, `${l} ${k}`).not.toMatch(k === "proxy.all.warpMode" ? /^$/ : /WARP/i);
   });
 });

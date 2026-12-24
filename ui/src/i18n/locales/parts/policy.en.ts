@@ -32,9 +32,9 @@ const policy: Record<string, string> = {
   "policy.src_compose": "the .compose.yml file is missing, not a normal file, or too large",
   "policy.add_url": "invalid source URL (https only, no credentials, no raw IP address)",
   "policy.add_id": "invalid source id",
-  "policy.add_exists": "source '{id}' already exists",
+  "policy.add_exists": "'{id}' already exists",
   "policy.add_listed": "that URL is already listed",
-  "policy.src_gone": "source '{id}' does not exist",
+  "policy.src_gone": "'{id}' does not exist",
   "policy.clone": "clone failed: {out}",
   "policy.sync": "sync failed; the old copy was kept: {out}",
 };

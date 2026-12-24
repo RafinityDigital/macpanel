@@ -19,7 +19,7 @@ describe("pencarian global", () => {
     expect(labels("crontab")).toContain("Cron job (terjadwal)");
     expect(labels("bersihkan cache")[0]).toBe("Ruang disk");
     expect(labels("swap")[0]).toBe("Memori");
-    expect(labels("uninstall")).toContain("Lepas MacPanel (uninstall)");
+    expect(labels("uninstall")).toContain("Hapus MacPanel (uninstall)");
     expect(labels("favicon")).toContain("Pengaturan");
   });
   it("DNS terenkripsi menuju tab DNS, pekerjaan panel ke Aktivitas, proses ke tab macOS", () => {

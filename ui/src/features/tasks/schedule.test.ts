@@ -49,7 +49,7 @@ d("describe", () => {
     ["0 9 * * 1,3", "Pukul 09:00, hari Senin, Rabu"],
     ["0 0 1 * *", "Pukul 00:00, tanggal 1"],
     ["0 6 * jan *", "Setiap hari pukul 06:00, bulan Januari"],
-    ["@reboot", "Saat Mac mini menyala (setelah login)"],
+    ["@reboot", "Saat Mac ini menyala (setelah login)"],
     ["@weekly", "Pukul 00:00, hari Minggu"],
   ])("%s", (spec, text) => expect(describe(spec)).toBe(text));
   it("tidak melempar untuk masukan aneh", () => {
