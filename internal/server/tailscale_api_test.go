@@ -8,6 +8,23 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
+// Tailscale.app yang sedang tertutup: server harus meneruskan `app`, kalau tidak tab menulis "belum terpasang".
+func TestTailscaleAppReachesTheBrowser(t *testing.T) {
+	const closed = `"tailscale status") printf '{"formula":false,"app":true,"daemon_plist":false,"tailnet":null,"error":"tidak menjawab"}';;` + "\n"
+	o := testenv.NewOpsEnv(t, strings.Replace(testenv.FakeSys, `"tailscale status")`, closed+`"tailscale status")`, 1))
+	code, body := o.As(o.Cookie, o.Csrf, "GET", "/api/tailscale", "")
+	var d struct {
+		Formula bool `json:"formula"`
+		App     bool `json:"app"`
+	}
+	if err := json.Unmarshal([]byte(body), &d); code != 200 || err != nil {
+		t.Fatalf("%d %v %s", code, err, body)
+	}
+	if d.Formula || !d.App {
+		t.Fatalf("app tidak diteruskan: %s", body)
+	}
+}
+
 // Tab Tailscale menampilkan perangkat; daftar yang gagal dibaca harus bisa dibedakan dari "tidak ada perangkat".
 func TestTailscaleDevicesFollowStatus(t *testing.T) {
 	const running = `"tailscale status") printf '{"formula":true,"daemon_plist":true,"tailnet":{"state":"Running","self_online":true,"peers":1,"peers_online":0,"health":[]},"error":null}';;` + "\n"

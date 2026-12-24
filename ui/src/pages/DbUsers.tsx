@@ -4,6 +4,7 @@ import { errText, fmtTime, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { t as tr, useT } from "../i18n";
 import { OK_MS, useExpire } from "../features/ui/useExpire";
+import { useOnceGuard } from "../features/ui/useOnceGuard";
 import { useServices } from "../data";
 import { ENGINES, engineOff } from "../features/db/engines";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, Tag, useLoad } from "../ui";
@@ -21,12 +22,13 @@ const PRIV_LABEL: Record<string, string> = {
 };
 const ENGINE_LABEL: Record<string, string> = { mariadb: "MariaDB", mysql: "MySQL", pgsql: "PostgreSQL" };
 
-/** Tampilkan rahasia sekali (kata sandi acak). */
+/** Tampilkan rahasia sekali (kata sandi acak). Selama belum disalin, sentuhan di luar dialog dan Escape hanya memperingatkan. */
 export function SecretDialog({ title, label, value, note, onClose }: { title: string; label: string; value: string; note?: string; onClose: () => void }) {
   const t = useT();
   const [msg, setMsg] = useState("");
+  const once = useOnceGuard(onClose);
   return (
-    <Modal title={title} onClose={onClose}>
+    <Modal title={title} onClose={once.tryClose}>
       <div className="stack">
         <Alert tone="warn">{t("db.secret.once")}</Alert>
         <span className="field-label">{label}</span>
@@ -34,10 +36,12 @@ export function SecretDialog({ title, label, value, note, onClose }: { title: st
           <code className="mono" style={{ wordBreak: "break-all" }}>{value}</code>
           <button
             className="btn btn-ghost btn-icon"
+            data-autofocus
             aria-label={t("db.copy", { label })}
             onClick={async () => {
               try {
                 await navigator.clipboard.writeText(value);
+                once.onCopied();
                 setMsg(t("db.copied"));
               } catch {
                 setMsg(t("db.copyFail"));
@@ -48,6 +52,7 @@ export function SecretDialog({ title, label, value, note, onClose }: { title: st
           </button>
         </div>
         {msg && <p className="small muted" role="status">{msg}</p>}
+        {once.warn && <Alert>{t("settings.once.unsaved")}</Alert>}
         {note && <p className="small muted">{note}</p>}
         <div className="row-end">
           <button className="btn btn-primary" onClick={onClose}>

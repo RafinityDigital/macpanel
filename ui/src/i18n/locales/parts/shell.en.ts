@@ -36,7 +36,7 @@ const shell: Record<string, string> = {
   "proc.tab.antre": "Queued",
   "proc.tab.selesai": "Done",
   "proc.tab.gagal": "Failed",
-  "proc.tab.timeout": "Timeout",
+  "proc.tab.timeout": "Timed out",
   "proc.empty.all": "No jobs yet.",
   "proc.empty.berjalan": "Nothing is running.",
   "proc.empty.antre": "Nothing is waiting in the queue.",

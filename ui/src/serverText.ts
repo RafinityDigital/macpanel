@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { localeTag, t } from "./i18n";
 import { LOCALES, currentLang, currentTld, DEFAULT_LANG } from "./i18n";
 
 /** Teks yang dibuat server: terjemahkan lewat kunci stabil (id layanan, kode peringatan); bila belum ada terjemahannya pakai teks server apa adanya. */
@@ -10,7 +10,15 @@ export const svcDesc = (id: string, fallback: string) => (has(`svc.desc.${id}`) 
 
 export interface AlertLike { title: string; detail: string; code?: string; args?: Record<string, string | number> }
 export const alertTitle = (a: AlertLike) => (a.code && has(`alert.${a.code}.t`) ? t(`alert.${a.code}.t`, a.args) : a.title);
-export const alertDetail = (a: AlertLike) => (a.code && has(`alert.${a.code}.d`) ? t(`alert.${a.code}.d`, a.args && typeof a.args.err === "string" ? { ...a.args, err: errMsg(a.args.err) } : a.args) : a.detail);
+/** Sisa ruang dari server ("58.2") mengikuti desimal bahasa UI. Hanya `free`: argumen lain bisa berupa versi ("8.4"), yang titiknya bukan desimal. */
+const alertArgs = (args: AlertLike["args"]) => {
+  if (!args) return args;
+  const out = { ...args };
+  if (typeof args.err === "string") out.err = errMsg(args.err);
+  if (/^\d+\.\d+$/.test(String(args.free))) out.free = Number(args.free).toLocaleString(localeTag());
+  return out;
+};
+export const alertDetail = (a: AlertLike) => (a.code && has(`alert.${a.code}.d`) ? t(`alert.${a.code}.d`, alertArgs(a.args)) : a.detail);
 
 export interface CleanRow { id: string; label: string; why?: string; cost?: string }
 const ck = (id: string, s: "l" | "w" | "c") => `clean.cat.${id.replace(/:/g, "-")}.${s}`;

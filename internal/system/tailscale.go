@@ -23,7 +23,9 @@ type Tailnet struct {
 }
 
 type TailscaleInfo struct {
-	Formula     bool     `json:"formula"`
+	Formula bool `json:"formula"`
+	// Tailscale.app terpasang (bukan paket Homebrew), juga saat sedang tertutup.
+	App         bool     `json:"app"`
 	DaemonPlist bool     `json:"daemon_plist"`
 	Tailnet     *Tailnet `json:"tailnet"`
 	Error       *string  `json:"error"`

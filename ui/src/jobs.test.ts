@@ -117,15 +117,21 @@ describe("sinkronisasi job aktif", () => {
     expect(snapshotJobs().find((j) => j.id === 6)?.status).toBe("gagal");
   });
 
-  it("setelah 35 menit masih aktif: berhenti memantau tanpa memanggil onDone", async () => {
+  it("setelah 35 menit masih aktif: tetap dipantau lebih jarang, dan onDone dipanggil saat selesai", async () => {
+    // Ganti versi database dan pindah data Docker boleh berjalan sampai 3 jam (CutoverLimit di server).
     const { trackJob } = await load();
-    getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? { jobs: [], now: 0 } : { status: "berjalan", output: "x" }));
+    let status = "berjalan";
+    getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? { jobs: [], now: 0 } : { status, output: "x" }));
+    const calls = () => getMock.mock.calls.filter((c) => c[0] === "/api/jobs/11").length;
     const done = vi.fn();
     trackJob(11, "Lama", done);
     await vi.advanceTimersByTimeAsync(36 * 60 * 1000);
     expect(done).not.toHaveBeenCalled();
-    const calls = getMock.mock.calls.filter((c) => c[0] === "/api/jobs/11").length;
+    const before = calls();
     await vi.advanceTimersByTimeAsync(60 * 1000);
-    expect(getMock.mock.calls.filter((c) => c[0] === "/api/jobs/11").length).toBe(calls);
+    expect(calls() - before).toBe(4);
+    status = "ok";
+    await vi.advanceTimersByTimeAsync(15 * 1000);
+    expect(done).toHaveBeenCalledTimes(1);
   });
 });

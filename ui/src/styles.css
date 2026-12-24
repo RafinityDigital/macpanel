@@ -101,6 +101,7 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 .btn-ghost:disabled:not(.refresh-btn) { background: none; border-color: transparent; }
 input:disabled, select:disabled, textarea:disabled { background: var(--raised); color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; cursor: not-allowed; }
 input, select, textarea { font: inherit; font-size: var(--t-s); color: var(--text); background: var(--surface); border: 1px solid var(--field-line); border-radius: var(--r-ctl); min-height: var(--ctl); padding: 6px 12px; width: 100%; }
+:root :is(input, select, textarea)[aria-invalid="true"] { border-color: var(--bad); } /* :root supaya menang atas garis kolom milik gaya di skins.css */
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 input.mono, textarea.mono { font-family: var(--mono); }
 textarea { padding: 12px; min-height: 120px; resize: vertical; line-height: 1.5; }
@@ -1505,6 +1506,10 @@ html { text-size-adjust: 100%; }
 /* Kelompok centang langkah deploy di kartu Webhook: judulnya seperti label isian lain, tanpa bingkai bawaan browser. */
 .fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .fieldset legend { padding: 0; font-size: var(--t-s); font-weight: 600; color: var(--muted); }
+/* Pilihan jenis proyek di Pasang cepat: kolom sama lebar, 3 di ponsel dan 5 di desktop, bukan 4 + 1. */
+.seg-kinds { display: grid; grid-template-columns: repeat(3, 1fr); }
+.seg-kinds .seg-btn { justify-content: center; text-align: center; padding-inline: 4px; }
+@media (min-width: 560px) { .seg-kinds { grid-template-columns: repeat(5, 1fr); } }
 /* Tautan di tengah kalimat: bidang sentuhnya 44 px tanpa merenggangkan barisnya. */
 @media (pointer: coarse) { .site-quick .linklike { min-height: 44px; margin-block: -12px; } }
 /* Empat tombol per database: 2 x 2 di ponsel, bukan 3 + "Hapus" sendirian di baris kedua. */

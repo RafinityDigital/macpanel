@@ -36,7 +36,7 @@ const shell: Record<string, string> = {
   "proc.tab.antre": "Antre",
   "proc.tab.selesai": "Selesai",
   "proc.tab.gagal": "Gagal",
-  "proc.tab.timeout": "Timeout",
+  "proc.tab.timeout": "Waktu habis",
   "proc.empty.all": "Belum ada pekerjaan.",
   "proc.empty.berjalan": "Tidak ada yang berjalan.",
   "proc.empty.antre": "Tidak ada yang menunggu antrean.",

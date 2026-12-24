@@ -5,15 +5,13 @@ import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
-import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { useExpire } from "../ui/useExpire";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
-import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow, type AppState } from "./model";
+import { LockedWhy } from "./LockedWhy";
+import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow } from "./model";
 
 export const APPS_PAGE = 8;
-
-const TONE: Record<Exclude<AppState, "cask">, Tone> = { ok: "ok", root: "mute", protected: "info", unknown: "mute", procs: "warn", running: "info" };
 
 /** Aplikasi macOS milik pengguna. Klien hanya mengirim id; CLI memindai ulang dan menolak yang tidak layak. */
 export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
@@ -88,7 +86,7 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">
-                      <label className={`clean-pick ${r.state === "cask" ? "is-locked" : ""}`}>
+                      <label className={`clean-pick ${r.state === "ok" ? "" : "is-locked"}`}>
                         <input type="checkbox" checked={r.state === "ok" && picked.has(r.id)} disabled={r.state !== "ok" || (!picked.has(r.id) && picked.size >= MAX_APP_PICK)} onChange={() => toggle(r.id)} aria-label={t("system.cl.ap.pick", { label: r.name })} />
                         <span>
                           <span className="clean-name wrap-any">{r.name}</span>
@@ -96,7 +94,7 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
                             {r.version ? `${t("system.cl.ap.version", { v: r.version })} · ` : ""}
                             {r.path}
                           </span>
-                          {r.state !== "cask" && <Chip tone={TONE[r.state]}>{t(`system.cl.ap.st.${r.state}` as never)}</Chip>}
+                          {r.state === "ok" ? <Chip tone="ok">{t("system.cl.ap.st.ok")}</Chip> : r.state !== "cask" && <LockedWhy>{t(`system.cl.ap.st.${r.state}` as never)}</LockedWhy>}
                         </span>
                       </label>
                       <span className="mono csize">{fmtBytes(r.bytes)}</span>

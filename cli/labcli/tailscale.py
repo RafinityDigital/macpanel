@@ -75,7 +75,7 @@ def status():
     if data and seen:
         data.update(_self_info(seen[-1]))
     env = detect()
-    return {"formula": env.formula, "daemon_plist": env.daemon, "tailnet": data, "error": err}
+    return {"formula": env.formula, "app": env.app, "daemon_plist": env.daemon, "tailnet": data, "error": err}
 
 
 def plan_service(env, act):

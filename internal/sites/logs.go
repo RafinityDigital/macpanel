@@ -2,6 +2,7 @@ package sites
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -88,7 +89,12 @@ func Logs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session)
 		core.WriteError(w, 400, "kind: access atau error")
 		return
 	}
-	if err != nil || lines == nil {
+	// Berkas yang belum ada berarti belum ada baris. Galat lain (izin, disk) harus terlihat: daftar kosong dibaca UI sebagai "Tidak ada error".
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		core.WriteError(w, 500, "gagal membaca log situs")
+		return
+	}
+	if lines == nil {
 		lines = []string{}
 	}
 	for i := range lines {

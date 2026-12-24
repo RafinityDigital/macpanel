@@ -147,6 +147,8 @@ def test_scan_rows_report_running_processes(monkeypatch, tmp_path):
         clean.E("go", "Go", "safe", [tmp_path / "y"], "w", busy=["go"]),
         clean.E("v", "V", "show", [tmp_path / "z"], "w"),
     ]
+    for d in "xyz":  # yang tidak ada di Mac ini tidak dilaporkan
+        (tmp_path / d).mkdir()
     rows = {r["id"]: r for r in clean.scan(cat)["rows"]}
     assert rows["chrome-cache"]["busy"] == ["Google Chrome"]
     assert rows["go"]["busy"] == []

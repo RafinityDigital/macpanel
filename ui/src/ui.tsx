@@ -294,9 +294,9 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
       document.removeEventListener("focusin", onFocus);
       openModals.splice(openModals.indexOf(node), 1);
       if (!openModals.length) document.body.classList.remove("modal-open");
-      // Pemicunya bisa ikut terhapus (baris yang baru dihapus): fokus ke isi halaman, bukan ke awal dokumen.
+      // Pemicunya bisa ikut terhapus (baris yang baru dihapus) atau sedang dimatikan (aksinya masih berjalan): fokus ke isi halaman, bukan ke awal dokumen.
       if (prev?.isConnected) prev.focus?.();
-      else document.getElementById("main")?.focus({ preventScroll: true });
+      if (document.activeElement !== prev) document.getElementById("main")?.focus({ preventScroll: true });
     };
   }, []);
   // Tombol yang tadi dimatikan sudah hidup lagi (aksi gagal): kembalikan fokus ke sana supaya bisa langsung diulang.

@@ -180,6 +180,15 @@ def test_status_includes_self_info_from_same_call(monkeypatch):
     monkeypatch.setattr(subprocess, "run", lambda argv, **k: types.SimpleNamespace(stdout=raw, returncode=0))
     s = T.status()
     assert s["tailnet"]["ip"] == "100.64.0.10" and s["tailnet"]["name"] == "mesin.tailx.ts.net" and s["tailnet"]["version"] == "1.9"
+    assert s["app"] is False
+
+
+def test_status_reports_the_tailscale_app_even_when_it_is_closed(monkeypatch):
+    # Aplikasi yang tertutup tidak menjawab; tanpa `app` panel menulis "belum terpasang" dan menyarankan memasang paket Homebrew.
+    monkeypatch.setattr(T, "tailscale_status", lambda run: (None, "tidak menjawab"))
+    monkeypatch.setattr(T, "detect", lambda: T.TsEnv(False, False, app=True))
+    s = T.status()
+    assert (s["formula"], s["app"], s["tailnet"]) == (False, True, None)
 
 
 TS_JSON = """{"BackendState":"Running","Self":{"HostName":"mini","DNSName":"mini.tail1.ts.net.","OS":"macOS","TailscaleIPs":["100.64.0.10","fd7a:115c:a1e0::a"],"Online":true,"PublicKey":"rahasia"},

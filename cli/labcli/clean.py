@@ -359,6 +359,14 @@ def detected_entry(id_, home=None, apps=None, comms=None):
     return E(id_, d.name, "detected", [d], why, "", [], kind="contents", cls=cls, src=src, orphan=orphan)
 
 
+def present(e):
+    """Entri yang tidak pernah ada di Mac ini (cache Hermes tanpa Hermes, Docker yang tidak dipasang) tidak dilaporkan: "sudah kosong" atau
+    "Docker tidak menjawab" menyesatkan untuk sesuatu yang memang tidak dipasang."""
+    if e["kind"] in ("docker", "docker-all"):
+        return shutil.which("docker") is not None
+    return e["kind"] == "brew" or any(os.path.lexists(p) for p in e["paths"])
+
+
 def scan(cat=None, out=None):
     detect = cat is None
     cat = cat or catalog()
@@ -368,7 +376,7 @@ def scan(cat=None, out=None):
         wl = set(load_whitelist())
     except CleanError as x:
         wl, wl_err = set(), str(x)
-    for e in cat:
+    for e in filter(present, cat):
         size, ok = entry_size(e)
         row = dict(id=e["id"], label=e["label"], tier=e["tier"], bytes=size, complete=ok, why=e["why"], cost=e["cost"], paths=[p.replace(str(HOME), "~") for p in e["paths"]])
         if e["tier"] != "show":

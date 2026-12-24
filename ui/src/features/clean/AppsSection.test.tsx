@@ -68,6 +68,9 @@ describe("AppsSection", () => {
     expect(boxes().map((b) => b.checked)).toEqual([false, false, false, false, false, false]);
     const txt = document.querySelector(".fold")!.textContent ?? "";
     for (const w of ["Can be removed|Bisa dihapus", "Needs admin|Butuh admin", "Protected|Dilindungi", "Cannot read app|Aplikasi tidak terbaca", "Processes unchecked|Proses belum diperiksa", "Running now|Sedang berjalan"]) expect(txt).toMatch(new RegExp(w));
+    // Yang terkunci bergembok dengan sebabnya; chip hanya untuk yang bisa dihapus.
+    expect(document.querySelectorAll(".crow .chip").length).toBe(1);
+    expect(document.querySelectorAll(".crow .is-locked svg.lucide-lock").length).toBe(5);
   });
 
   it("aplikasi yang dipasang lewat Homebrew terkunci dengan sebab dan tautan ke halaman Paket", async () => {

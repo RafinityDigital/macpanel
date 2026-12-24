@@ -123,7 +123,8 @@ export function lastLine(out: string): string {
 
 const trackedPoll = new Set<number>();
 
-/** Pantau job asinkron sampai selesai (polling 1,5 detik, maksimal 35 menit), lalu panggil onDone. */
+/** Pantau job asinkron sampai selesai, lalu panggil onDone: tiap 1,5 detik, dan setelah 35 menit tiap 15 detik.
+ *  Tidak pernah berhenti selama job masih aktif, karena tombol yang menunggunya tidak akan pulih. */
 export function trackJob(id: number, label: string, onDone?: (j: TrackedJob) => void) {
   const j: TrackedJob = { id, label, status: "antre", output: "", dismissed: false, at: 0, started: 0 };
   jobs = [j, ...jobs.filter((x) => x.id !== id)];
@@ -150,11 +151,11 @@ function poll(j: TrackedJob, onDone?: (j: TrackedJob) => void) {
     }
     emit();
     if (j.status === "ok") setTimeout(() => dismissJob(j.id), 8000); // yang sukses hilang sendiri; gagal/timeout tetap sampai ditutup
-    if (isActive(j.status) && Date.now() - started < 35 * 60 * 1000) {
-      setTimeout(tick, 1500);
+    if (isActive(j.status)) {
+      setTimeout(tick, Date.now() - started < 35 * 60 * 1000 ? 1500 : 15_000);
     } else {
       trackedPoll.delete(j.id);
-      if (!isActive(j.status)) onDone?.(j);
+      onDone?.(j);
     }
   };
   setTimeout(tick, 600);

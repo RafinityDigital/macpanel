@@ -36,7 +36,7 @@ describe("ProcessMenu", () => {
     await waitFor(() => expect(names().length).toBe(5));
     fireEvent.click(screen.getByRole("tab", { name: /Gagal|Failed/ }));
     expect(names().sort()).toEqual(["Deploy s2", "Deploy s4"].sort());
-    fireEvent.click(screen.getByRole("tab", { name: /Timeout/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /Waktu habis/ }));
     expect(names()).toEqual(["Deploy s3"]);
     fireEvent.click(screen.getByRole("tab", { name: /Berjalan|Running/ }));
     expect(names()).toEqual([]);

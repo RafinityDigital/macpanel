@@ -79,7 +79,7 @@ function Report({ d }: { d: DnsReport }) {
       <Fix title={t("system.dns.fix.net")} s={net} />
 
       <div className="row">
-        <a className="btn" href="#/pengaturan">{t("system.dns.toSuffix")}</a>
+        <a className="btn" href="#/pengaturan/domain">{t("system.dns.toSuffix")}</a>
       </div>
 
       <Fold title={t("proxy.more")}>

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { errText, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { trackJob } from "../jobs";
-import { stateText, useServices } from "../data";
+import { useServices } from "../data";
+import { engineOff, engineOption, usableEngine, type Engine } from "../features/db/engines";
 import { Alert, Field, Modal, useLoad } from "../ui";
 import { useT } from "../i18n";
 import { jobFail } from "../features/php/reason";
@@ -14,7 +15,7 @@ export const NAME = "[a-z0-9]([a-z0-9\\-]{0,28}[a-z0-9])?";
 export const APP_NAME = "[a-z]([a-z0-9\\-]{0,28}[a-z0-9])?";
 /** 1024-65535. */
 const PORT = "102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]";
-const DBS = ["mariadb", "mysql"] as const;
+const DBS: Engine[] = ["mariadb", "mysql"];
 
 /** Nama salinan yang selalu sah: paling panjang 30 huruf, tidak berakhir tanda hubung, dan bukan nama sumbernya. */
 export function stagingName(src: string): string {
@@ -80,9 +81,8 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const [phpPick, setPhpPick] = useState("");
   const php = phpPick || preferred;
   const svcs = useServices().data?.services;
-  const engine = (id: string) => svcs?.find((s) => s.id === id);
   const [dbPick, setDbPick] = useState("");
-  const db = dbPick || DBS.find((d) => engine(d)?.installed) || DBS[0];
+  const db = (dbPick || usableEngine(svcs, DBS)) as Engine; // yang berjalan, bukan sekadar terpasang: pemasangan gagal bila servernya mati
   const { busy, err, run } = useRun(onDone);
   const meta = KINDS.find((k) => k.id === kind)!;
   const isApp = !!meta.tool;
@@ -93,13 +93,15 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const rv = runtime || (def ? "" : (versions[0]?.version ?? ""));
   // Yang pasti ditolak server dikatakan sekarang, bukan setelah nama dan kata sandi diketik.
   const missing = !isApp || !rts.data ? "" : versions.length === 0 ? tool : kind === "nextjs" && !rts.data.runtimes.some((r) => r.tool === "pnpm") ? "pnpm" : "";
-  const blocked = isApp ? missing !== "" : noPhp;
+  const noRt = isApp ? missing !== "" : noPhp;
+  const noDb = !isApp && !!engineOff(svcs, db);
+  const blocked = noRt || noDb;
   const portNum = Number(port);
   return (
     <Modal title={t("ops.in.title")} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy && !blocked) run("/api/installer", isApp ? { kind, name, ...(rv ? { runtime: rv } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind: meta.label, name }), name); }}>
         <p className="small muted">{isApp ? t(APP_HINT[kind]) : <>{t("ops.in.A")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.B")} <span className="mono">{t("ops.in.siteHost")}</span>{t("ops.in.C")}</>} {t("ops.in.D")}</p>
-        <div className="seg" role="group" aria-label={t("ops.in.kindAria")} style={{ flexWrap: "wrap" }}>
+        <div className="seg seg-kinds" role="group" aria-label={t("ops.in.kindAria")}>
           {KINDS.map((k) => (
             <button key={k.id} type="button" className={`seg-btn ${kind === k.id ? "on" : ""}`} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setRuntime(""); }}>{k.label}</button>
           ))}
@@ -124,17 +126,15 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
         <Field label={t("ops.in.database")}>
           {(id) => (
             <select id={id} value={db} onChange={(e) => setDbPick(e.target.value)}>
-              {DBS.map((d) => {
-                const s = engine(d);
-                return <option key={d} value={d} disabled={s?.installed === false}>{t(`ops.in.${d}`)}{s && s.state !== "running" ? ` · ${t(stateText[s.state])}` : ""}</option>;
-              })}
+              {DBS.map((d) => <option key={d} value={d} disabled={!!engineOff(svcs, d)}>{engineOption(svcs, d)}</option>)}
             </select>
           )}
         </Field>
         <Field label={t("ops.in.phpVersion")}>{(id) => <select id={id} value={php} onChange={(e) => setPhpPick(e.target.value)}>{phpVersions.map((v) => <option key={v}>{v}</option>)}</select>}</Field>
           </>
         )}
-        {blocked && <Alert tone="warn">{isApp ? t("ops.in.noRt", { tool: missing }) : t("manage.site.noPhp")} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
+        {noRt && <Alert tone="warn">{isApp ? t("ops.in.noRt", { tool: missing }) : t("manage.site.noPhp")} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
+        {noDb && <Alert tone="warn">{t("ops.in.noDb")} <a href="#/aplikasi">{t("manage.db.openApps")}</a></Alert>}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>

@@ -75,7 +75,7 @@ In **Settings > Phone notifications**, important alerts can be sent to your phon
 
 1. In Settings, click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
 2. Click **Send test message** to confirm it reaches your phone, then **Enable**.
-3. Choose the level: important only, or important and warning.
+3. Choose the level: important only, or important and attention.
 4. Choose the **Message language**: Bahasa Indonesia or English. It can differ from the panel language.
 
 Good to know:
@@ -87,10 +87,10 @@ Good to know:
 
 ## Setting alert thresholds
 
-In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "critical" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
+In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
 - Changes are used immediately by the bell in the top bar and by phone notifications, without restarting the panel.
-- The "attention" limit must be lower than the "critical" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
+- The "attention" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
 - A decimal comma may be used (72,5).
 - The "Restore defaults" button resets everything.
 - Only an admin can change them. Read-only users and API tokens can only view. Every change is recorded in Activity.

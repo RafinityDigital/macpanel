@@ -128,8 +128,18 @@ def test_old_logs_only_rotated(tmp_path):
     assert names == {"a.log.1", "b.gz", "c.log.2024-01-01"}
 
 
+def test_scan_leaves_out_what_this_mac_never_had(env, monkeypatch):
+    h, r, cat = env
+    monkeypatch.setattr(clean.shutil, "which", lambda n: None)
+    ids = {x["id"] for x in clean.scan(cat)["rows"]}
+    assert {"go-build", "homebrew-cache"} <= ids
+    assert not ids & {"hermes-pnpm", "hermes-uv", "composer-cache", "docker-prune", "docker-build-all", "colima-cache", "colima-data"}
+
+
 def test_scan_reports_unreadable_and_free(env, monkeypatch):
     h, r, cat = env
+    monkeypatch.setattr(clean.shutil, "which", lambda n: "/opt/homebrew/bin/" + n)
+    monkeypatch.setattr(clean, "docker_ready", lambda: False)
     real = clean.du_bytes
     monkeypatch.setattr(clean, "du_bytes", lambda p, timeout=180: (0, False) if "Homebrew" in str(p) else real(p, timeout))
     d = clean.scan(cat)

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { ConfirmDialog, Modal } from "./ui";
 import { setLang } from "./i18n";
@@ -121,6 +121,25 @@ describe("Modal: keyboard tidak pernah lepas", () => {
     fireEvent.click(go);
     act(() => (document.activeElement as HTMLElement).blur()); // yang dilakukan browser pada tombol yang dimatikan
     await screen.findByRole("alert");
-    expect(document.activeElement).toBe(go);
+    await waitFor(() => expect(document.activeElement).toBe(go)); // fokus dikembalikan oleh efek sesudah pesannya terpasang
+  });
+
+  it("pemicu yang sedang dimatikan (aksinya masih berjalan): fokus ke isi halaman, bukan ke awal dokumen", () => {
+    function Busy() {
+      const [open, setOpen] = useState(false);
+      const [busy, setBusy] = useState(false);
+      return (
+        <main id="main" tabIndex={-1}>
+          <button id="opener" disabled={busy} onClick={() => setOpen(true)}>buka</button>
+          {open && <Modal title="T" onClose={() => { setBusy(true); setOpen(false); }}><input placeholder="a" /></Modal>}
+        </main>
+      );
+    }
+    render(<Busy />);
+    const opener = document.getElementById("opener")!;
+    opener.focus();
+    fireEvent.click(opener);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(document.activeElement).toBe(document.getElementById("main"));
   });
 });

@@ -96,12 +96,12 @@ describe("Pasang cepat", () => {
     expect(screen.getByText(/^pnpm belum terpasang/)).toBeTruthy();
   });
 
-  it("database: mesin yang belum terpasang tidak bisa dipilih, yang berhenti diberi tahu", async () => {
+  it("database: mesin yang belum terpasang atau berhenti tidak bisa dipilih, dan alasannya tertulis", async () => {
     engines = [{ id: "mariadb", installed: false, state: "not_installed" }, { id: "mysql", installed: true, state: "stopped" }];
     render(<InstallModal onClose={none} onDone={none} />);
     const db = screen.getByLabelText("Database") as HTMLSelectElement;
     expect(db.value).toBe("mysql");
-    expect([...db.options].map((o) => [o.textContent, o.disabled])).toEqual([["MariaDB (port 3306) · Belum terpasang", true], ["MySQL (port 3307) · Berhenti", false]]);
+    expect([...db.options].map((o) => [o.textContent, o.disabled])).toEqual([["MariaDB (port 3306) · Belum terpasang", true], ["MySQL (port 3307) · Berhenti", true]]);
     await screen.findByRole("option", { name: "8.4" });
   });
 
