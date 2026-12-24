@@ -23,8 +23,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, dan pemulihan dari backup;
-- menghapus riwayat pekerjaan, audit, dan peringatan, mengubah masa simpannya, melepas disk eksternal, dan memindahkan data Docker.
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dari backup, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 

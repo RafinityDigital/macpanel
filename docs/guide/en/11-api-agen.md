@@ -23,8 +23,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, and restore from backup;
-- deleting the job, audit, and alert history, changing how long it is kept, unmounting external disks, and moving Docker data.
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restore from backup, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 
