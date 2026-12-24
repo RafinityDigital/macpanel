@@ -4,6 +4,7 @@ import { errText, get, post } from "../../api";
 import { currentTld, useT } from "../../i18n";
 import { Alert, Card, Chip, Field, Modal, State, useLoad, type Tone } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { canReview, confirmMatches, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
 
 const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad" };
@@ -325,14 +326,13 @@ export default function DomainSection() {
               <div><dt>{t("settings.dom.row.panel")}</dt><dd className="mono">{d.panel_origins.join(", ") || "-"}</dd></div>
             </dl>
             {d.env_hits.length > 0 && (
-              <details className="dom-env">
-                <summary>{t("settings.dom.attn.env", { n: d.env_hits.length })}</summary>
+              <Fold title={t("settings.dom.attn.env", { n: d.env_hits.length })}>
                 <ul className="list">
                   {d.env_hits.map((h) => (
                     <li key={`${h.file}:${h.key}`} className="mono small">{h.file} · {h.key}</li>
                   ))}
                 </ul>
-              </details>
+              </Fold>
             )}
             {d.compose_apps.length > 0 && <p className="small muted">{t("settings.dom.attn.apps", { apps: d.compose_apps.join(", ") })}</p>}
             {d.job_hits.length > 0 && <p className="small muted">{t("settings.dom.attn.jobs", { jobs: d.job_hits.join(", ") })}</p>}

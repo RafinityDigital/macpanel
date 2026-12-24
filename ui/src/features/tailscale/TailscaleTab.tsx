@@ -56,14 +56,13 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
       )}
       {n?.ip && <CommandRow label={t("system.ts.ip")} cmd={n.ip} />}
       {n && (
-        <details className="px-more">
-          <summary>{t("system.ts.details")}</summary>
+        <Fold title={t("system.ts.details")}>
           <ul className="list">
             {n.name && <li className="list-row"><span>{t("system.ts.name")}</span><span className="mono wrap-any">{n.name}</span></li>}
             {n.version && <li className="list-row"><span>{t("apps.col.version")}</span><span className="mono wrap-any">{n.version}</span></li>}
             <li className="list-row"><span>{t("system.ts.boot")}</span><span>{t(d.daemon_plist ? "system.ts.yes" : "system.ts.no")}</span></li>
           </ul>
-        </details>
+        </Fold>
       )}
     </div>
   );

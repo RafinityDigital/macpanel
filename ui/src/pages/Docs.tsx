@@ -4,6 +4,7 @@ import { get } from "../api";
 import { EmptySearch, PageHead, State, useLoad } from "../ui";
 import { currentLang, useT } from "../i18n";
 import { docIconKey, extractHeadings, makeSlugger, neighbors, plain, readMinutes, searchDocs } from "../features/docs/docsModel";
+import { Fold } from "../features/ui/Fold";
 
 interface Doc { name: string; title: string; content: string }
 
@@ -256,10 +257,9 @@ export default function Docs({ sub }: { sub: string }) {
                   </div>
                 </header>
                 {heads.length > 1 && (
-                  <details className="docs-toc-m">
-                    <summary>{t("ops.dc.toc")}</summary>
+                  <Fold title={t("ops.dc.toc")} className="docs-toc-m">
                     {toc("docs-toc-list")}
-                  </details>
+                  </Fold>
                 )}
                 <div className="docs-body">{body}</div>
                 {(nb.prev || nb.next) && (

@@ -4,6 +4,7 @@ import { fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
 import Coverage, { AllAppsMore, warpBlocks } from "./Coverage";
 import { sameIp, type EgressStatus } from "./egressModel";
@@ -153,23 +154,20 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
         {back && !all && <Alert tone="warn">{t("warp.sys.backOn", { from: fmtTime(back.from), to: fmtTime(back.to) })}</Alert>}
         {foreign.length > 0 && <Alert tone="warn">{t("warp.sys.foreignNote", { names: foreign.join(", ") })}</Alert>}
 
-        {sel === "all" ? <AllAppsMore tun={tun} busy={busy} act={run} /> : <details className="px-more">
-          <summary>{t("proxy.more")}</summary>
-          <div className="stack">
-            <p className="small">{t(sp.strict ? "proxy.guardStrict" : "warp.sys.guard")}</p>
-            <p className="small">{t("warp.sys.safari")}</p>
-            <p className="small">{t("warp.sys.limits")}</p>
-            <p className="small">{t("warp.sys.bypass")} <span className="mono">{sp.bypass.join(", ")}</span></p>
-            <ul className="list">
-              {sp.services.map((s) => (
-                <li key={s.service} className="list-row">
-                  <span className="small">{s.service}</span>
-                  <span className="small muted mono">{s.enabled ? `${s.server}:${s.port}` : s.foreign ? t("warp.sys.foreign", { addr: `${s.server}:${s.port}` }) : t("warp.sys.noProxy")}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </details>}
+        {sel === "all" ? <AllAppsMore tun={tun} busy={busy} act={run} /> : <Fold title={t("proxy.more")}>
+          <p className="small">{t(sp.strict ? "proxy.guardStrict" : "warp.sys.guard")}</p>
+          <p className="small">{t("warp.sys.safari")}</p>
+          <p className="small">{t("warp.sys.limits")}</p>
+          <p className="small">{t("warp.sys.bypass")} <span className="mono">{sp.bypass.join(", ")}</span></p>
+          <ul className="list">
+            {sp.services.map((s) => (
+              <li key={s.service} className="list-row">
+                <span className="small">{s.service}</span>
+                <span className="small muted mono">{s.enabled ? `${s.server}:${s.port}` : s.foreign ? t("warp.sys.foreign", { addr: `${s.server}:${s.port}` }) : t("warp.sys.noProxy")}</span>
+              </li>
+            ))}
+          </ul>
+        </Fold>}
       </div>
     </Card>
   );

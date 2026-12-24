@@ -1,6 +1,7 @@
 import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, State, usePoll } from "../../ui";
+import { Fold } from "../ui/Fold";
 import { useAct } from "./useAct";
 
 export interface Browser {
@@ -42,20 +43,17 @@ export default function WebrtcGuard({ covered }: { covered: boolean }) {
                     <p className="small muted">{t("proxy.rtc.ffHint")}</p>
                   </>
                 ) : STEPS[b.id] ? (
-                  <details className="px-more">
-                    <summary>{t("proxy.rtc.steps", { name: b.name })}</summary>
-                    <div className="stack">
-                      {b.why && b.why !== "missing" && <p className="small">{t(`proxy.rtc.why.${b.why}`)}</p>}
-                      <ol className="px-steps small">
-                        {Array.from({ length: STEPS[b.id] }, (_, i) => (
-                          <li key={i}>
-                            {t(`proxy.rtc.${b.id}.${i + 1}`)}
-                            {i === 0 && (b.id === "chrome" || b.id === "edge") && <> <a href={LIMITER} target="_blank" rel="noreferrer">WebRTC Network Limiter</a>.</>}
-                          </li>
-                        ))}
-                      </ol>
-                    </div>
-                  </details>
+                  <Fold title={t("proxy.rtc.steps", { name: b.name })}>
+                    {b.why && b.why !== "missing" && <p className="small">{t(`proxy.rtc.why.${b.why}`)}</p>}
+                    <ol className="px-steps small">
+                      {Array.from({ length: STEPS[b.id] }, (_, i) => (
+                        <li key={i}>
+                          {t(`proxy.rtc.${b.id}.${i + 1}`)}
+                          {i === 0 && (b.id === "chrome" || b.id === "edge") && <> <a href={LIMITER} target="_blank" rel="noreferrer">WebRTC Network Limiter</a>.</>}
+                        </li>
+                      ))}
+                    </ol>
+                  </Fold>
                 ) : (
                   <>
                     <strong>{b.name}</strong>
@@ -68,14 +66,11 @@ export default function WebrtcGuard({ covered }: { covered: boolean }) {
         )}
       </State>
       <p className="small muted">{t("proxy.rtc.calls")}</p>
-      <details className="px-more">
-        <summary>{t("proxy.more")}</summary>
-        <div className="stack">
-          <p className="small">{t("proxy.rtc.more.why")}</p>
-          <p className="small">{t("proxy.rtc.more.left")}</p>
-          <p className="small">{t("proxy.rtc.more.list")}</p>
-        </div>
-      </details>
+      <Fold title={t("proxy.more")}>
+        <p className="small">{t("proxy.rtc.more.why")}</p>
+        <p className="small">{t("proxy.rtc.more.left")}</p>
+        <p className="small">{t("proxy.rtc.more.list")}</p>
+      </Fold>
     </section>
   );
 }

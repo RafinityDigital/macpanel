@@ -5,6 +5,7 @@ import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, State } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { useNoteExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { helperReady, parsePort, protectedReason, revertFor, ruleState, secondsLeft, type FwMode, type FwStatus } from "./model";
 
 // Ikon: ShieldBan = port diblokir, BrickWallShield = helper firewall, Check = pertahankan perubahan.
@@ -116,21 +117,18 @@ export default function BlockedPortsCard({ q }: Props) {
                   </button>
                 </div>
               ))}
-            <details className="px-more">
-              <summary>{t("proxy.more")}</summary>
-              <div className="stack">
-                <p className="small">{t("fw.intro")}</p>
-                <p className="small">{t("fw.notProven")}</p>
-                {ready && (
-                  <div className="row">
-                    <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={() => setUninst(true)}>
-                      <Trash2 size={18} aria-hidden="true" />
-                      {t("fw.uninstall")}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </details>
+            <Fold title={t("proxy.more")}>
+              <p className="small">{t("fw.intro")}</p>
+              <p className="small">{t("fw.notProven")}</p>
+              {ready && (
+                <div className="row">
+                  <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={() => setUninst(true)}>
+                    <Trash2 size={18} aria-hidden="true" />
+                    {t("fw.uninstall")}
+                  </button>
+                </div>
+              )}
+            </Fold>
           </div>
         )}
       </State>

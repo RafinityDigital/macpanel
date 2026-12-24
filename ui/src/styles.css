@@ -301,8 +301,6 @@ select:not([multiple]) {
 
 /* ---- P6: kelola PHP, deploy, formulir berkolom ---- */
 .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
-.builtin { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); }
-.builtin summary { cursor: pointer; min-height: var(--tap); display: flex; align-items: center; }
 .chips-wrap { overflow-wrap: anywhere; line-height: 1.7; margin: var(--s2) 0 0; }
 .check { display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--tap); cursor: pointer; }
 .check input { width: 20px; height: 20px; flex: none; }
@@ -851,11 +849,9 @@ textarea.mono { width: 100%; }
 .docs-toc-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; margin-left: -1px; padding: 6px var(--s3); min-height: var(--ctl); color: var(--muted); font: inherit; font-size: var(--t-s); cursor: pointer; overflow-wrap: anywhere; }
 @media (hover: hover) and (pointer: fine) { .docs-toc-list button:hover { color: var(--text); } }
 .docs-toc-list button[aria-current="location"] { color: var(--primary); border-left-color: var(--primary); font-weight: 600; }
-.docs-toc-m { margin-bottom: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl, 10px); padding: 0 var(--s3); }
-.docs-toc-m summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.docs-toc-m { margin-bottom: var(--s3); }
 .docs-toc-m .docs-toc-list { margin-bottom: var(--s2); }
 .docs-toc-m .docs-toc-list button { min-height: 44px; display: flex; align-items: center; } /* target sentuh 44 px di HP */
-.clean-empty summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .docs-pager { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .docs-pg { display: flex; align-items: center; gap: var(--s2); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-card); color: var(--text); text-decoration: none; min-height: 64px; }
 @media (hover: hover) and (pointer: fine) { .docs-pg:hover { background: var(--raised); } }
@@ -911,7 +907,6 @@ textarea.mono { width: 100%; }
 .dom-copy { display: inline-flex; align-items: center; gap: 4px; vertical-align: middle; }
 .dom-now { display: inline-block; padding: 2px var(--s2); border: 1px solid var(--line); border-radius: var(--r-s); }
 .dom-now.old { margin-left: var(--s2); color: var(--muted); }
-.dom-env summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 @media (pointer: coarse) { .dom-copy .btn, .dom-pick { min-height: 44px; min-width: 44px; } }
 
 
@@ -1025,8 +1020,6 @@ tr.row-off td { color: var(--muted); }
   :where(label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { min-height: 44px; display: inline-flex; align-items: center; gap: var(--s2); }
   .langsel-box select { min-height: 44px; }
 }
-.audit-prune { margin-top: var(--s4, 16px); }
-.audit-prune summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .job-acts { display: flex; gap: var(--s2, 8px); justify-content: flex-end; flex-wrap: nowrap; }
 /* Rincian memori di Ringkasan: bilah bertumpuk seperti Activity Monitor; cache berkas diarsir karena bisa dilepas kapan saja. */
 .mem-detail { display: grid; gap: var(--s2, 8px); margin-top: var(--s3, 12px); }
@@ -1310,7 +1303,8 @@ html { text-size-adjust: 100%; }
 .inv-pkg { font-weight: 600; color: var(--text); min-width: 0; overflow-wrap: break-word; }
 .inv-ver .mono { display: block; }
 .inv-link { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; font-weight: 600; text-decoration: none; }
-.inv-more { display: grid; gap: var(--s2); margin: var(--s2) 0 0; }
+/* Rincian paket memakai bingkai yang sama dengan rincian koneksi (.px-detail), supaya jelas mana yang baru terbuka. */
+.inv-more { display: grid; gap: var(--s2); margin: var(--s2) 0 0; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .inv-more dt { color: var(--muted); font-size: var(--t-xs); font-weight: 600; }
 .inv-more dd { margin: 0; overflow-wrap: break-word; }
 .inv-acts { justify-content: space-between; }
@@ -1343,9 +1337,30 @@ html { text-size-adjust: 100%; }
 /* Tujuan tautan di tengah halaman (swap, uninstall): jarak supaya judul tidak tertutup bilah atas yang lengket. */
 .swap-anchor { scroll-margin-top: 72px; }
 /* Bagian tertutup di dalam kartu: judul di kiri, ringkasannya di sebelahnya; garis memisahkan bagian yang berurutan. */
-.fold { border-top: 1px solid var(--line-soft); }
-.fold > .stack { padding: var(--s1) 0 var(--s3); }
-.fold-meta { margin-left: var(--s2); font-weight: 400; }
+/* Bagian lipat (Fold): bilah judul berwarna, isinya di bawah garis dalam bingkai yang sama, supaya jelas mana yang baru terbuka. */
+.fold { border: 1px solid var(--line); border-radius: var(--r-ctl); min-width: 0; }
+.fold > summary { display: flex; align-items: center; gap: var(--s1) var(--s2); min-height: 44px; padding: 10px var(--s3); list-style: none; cursor: pointer; font-weight: 600; font-size: var(--t-s); line-height: 22px; background: color-mix(in srgb, var(--raised) 55%, transparent); border-radius: calc(var(--r-ctl) - 1px); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold-title { min-width: 0; overflow-wrap: anywhere; }
+.fold-meta { margin-left: auto; text-align: right; font-weight: 400; }
+.fold-mark { margin-left: auto; color: var(--muted); transition: transform .15s; }
+.fold-meta + .fold-mark { margin-left: 0; }
+.fold[open] > summary { border-bottom: 1px solid var(--line); border-end-start-radius: 0; border-end-end-radius: 0; }
+.fold[open] > summary > .fold-mark { transform: rotate(180deg); }
+.fold-body { padding: var(--s3); }
+/* Tabel di dalam lipatan melebar sampai tepi bingkainya, bukan sampai tepi kartu (aturan dasar .tbl-wrap memakai jarak kartu). */
+.fold-body .tbl-wrap { margin-inline: calc(var(--s3) * -1); padding-inline: var(--s3); }
+@media (hover: hover) and (pointer: fine) { .fold > summary:hover { background: var(--raised); } .fold > summary:hover > .fold-mark { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .fold-mark { transition: none; } }
+/* Isi membuka dan menutup dengan gerak singkat supaya terlihat dari bilah mana ia keluar. Hanya di browser yang bisa menganimasikan tinggi "auto";
+   browser lain langsung berganti. */
+@supports (interpolate-size: allow-keywords) {
+  @media (prefers-reduced-motion: no-preference) {
+    .fold { interpolate-size: allow-keywords; }
+    .fold::details-content { block-size: 0; overflow-y: clip; transition: block-size .18s ease, content-visibility .18s allow-discrete; }
+    .fold[open]::details-content { block-size: auto; }
+  }
+}
 /* Perangkat Tailscale: nama dan jenisnya menumpuk, alamatnya di kanan. */
 .ts-dev > :first-child { display: grid; min-width: 0; }
 /* Lepas MacPanel: dua daftar berdampingan bila muat. */
@@ -1361,7 +1376,6 @@ html { text-size-adjust: 100%; }
 .px-exit { display: grid; gap: var(--s1); min-width: 0; flex: 1 1 260px; }
 .px-line { font-size: var(--t-l); font-weight: 700; overflow-wrap: anywhere; }
 .px-switch { display: flex; align-items: center; gap: var(--s3); min-height: 44px; font-weight: 600; }
-.px-more summary { cursor: pointer; padding: 11px 0; line-height: 22px; font-weight: 600; font-size: var(--t-s); }
 .px-app { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
 .px-conns { list-style: none; margin: 0; padding: 0; }
 .px-conn { padding: var(--s3) 0; border-top: 1px solid var(--line-soft); }
@@ -1369,7 +1383,7 @@ html { text-size-adjust: 100%; }
 .px-conn-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; }
 .px-conn-id { display: grid; gap: var(--s1); min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
 .px-toggle svg { transition: transform .15s; } .px-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.px-detail { padding: var(--s3) 0 0; }
+.px-detail { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .px-add { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 @media (max-width: 480px) { .px-switch { flex: 1 1 100%; justify-content: space-between; } .px-conn-act { flex: 1 1 100%; } .px-conn-act .btn { flex: 1 1 0; } }
 @media (prefers-reduced-motion: reduce) { .px-toggle svg { transition: none; } }

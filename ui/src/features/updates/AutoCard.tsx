@@ -3,6 +3,7 @@ import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Field, State } from "../../ui";
 import { useExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { DAYS, groupSkipped, runText, type AutoItem, type AutoRun, type AutoStatus } from "./auto";
 
 interface Props {
@@ -186,8 +187,7 @@ function ScheduleForm({ s, busy, onSave, onCancel }: { s: AutoStatus; busy: bool
 function LastRun({ r }: { r: AutoRun }) {
   const t = useT();
   return (
-    <details className="px-more">
-      <summary>{t("ops.au.detail")}</summary>
+    <Fold title={t("ops.au.detail")}>
       <dl className="kv au-run">
         {r.failed && (
           <div>
@@ -211,6 +211,6 @@ function LastRun({ r }: { r: AutoRun }) {
         ))}
       </dl>
       {r.errors.length > 0 && <p className="small muted">{t("ops.au.errors", { list: r.errors.join(", ") })}</p>}
-    </details>
+    </Fold>
   );
 }

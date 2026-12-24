@@ -3,6 +3,7 @@ import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Chip, Field } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
+import { Fold } from "../ui/Fold";
 import type { WarpStatus } from "./model";
 import { isOff, moving } from "./moving";
 import { udpWith, type Cover, type ProxyView } from "./proxyModel";
@@ -163,13 +164,12 @@ function Setup({ again, busy, act }: Act & { again: string }) {
       {again && <p className="small">{again}</p>}
       <p className="small">{t("proxy.all.setupWhy")}</p>
       <SudoForm id="setup" path="/api/tun/setup" label={t("proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={t("proxy.all.setupDone")} busy={busy} act={act} />
-      <details className="px-more">
-        <summary>{t("proxy.all.setupTerm")}</summary>
+      <Fold title={t("proxy.all.setupTerm")}>
         <ol className="px-setup">
           {SETUP.map((cmd, i) => <li key={cmd}><CommandRow label={t(`proxy.all.step${i + 1}`)} cmd={cmd} /></li>)}
           <li><p className="small">{t("proxy.all.step4")}</p></li>
         </ol>
-      </details>
+      </Fold>
     </div>
   );
 }
@@ -193,18 +193,15 @@ export function AllAppsMore({ tun, busy, act }: Act & { tun: TunStatus | null })
   const [form, setForm] = useState(false);
   const installed = !!tun?.installed;
   return (
-    <details className="px-more">
-      <summary>{t(tun?.folder ? "proxy.all.more" : "proxy.more")}</summary>
-      <div className="stack">
-        {["layers", "gap", "udp", "dns", "how"].map((k) => <p key={k} className="small">{t(`proxy.all.more.${k}`)}</p>)}
-        {tun?.folder && <CommandRow label={t("proxy.all.more.emergency")} cmd={`sudo /bin/bash ${tun.folder}/stop.sh`} />}
-        {installed && tunEngaged(tun) && <p className="small">{t("proxy.all.removeFirst")}</p>}
-        {installed && !tunEngaged(tun) && (form ? (
-          <SudoForm id="remove" path="/api/tun/remove" label={t("proxy.all.more.remove")} working={t("proxy.all.removing")} ok={t("proxy.all.removed")} danger busy={busy} act={act} />
-        ) : (
-          <div className="row"><button type="button" className="btn" disabled={!!busy} onClick={() => setForm(true)}>{t("proxy.all.more.remove")}</button></div>
-        ))}
-      </div>
-    </details>
+    <Fold title={t(tun?.folder ? "proxy.all.more" : "proxy.more")}>
+      {["layers", "gap", "udp", "dns", "how"].map((k) => <p key={k} className="small">{t(`proxy.all.more.${k}`)}</p>)}
+      {tun?.folder && <CommandRow label={t("proxy.all.more.emergency")} cmd={`sudo /bin/bash ${tun.folder}/stop.sh`} />}
+      {installed && tunEngaged(tun) && <p className="small">{t("proxy.all.removeFirst")}</p>}
+      {installed && !tunEngaged(tun) && (form ? (
+        <SudoForm id="remove" path="/api/tun/remove" label={t("proxy.all.more.remove")} working={t("proxy.all.removing")} ok={t("proxy.all.removed")} danger busy={busy} act={act} />
+      ) : (
+        <div className="row"><button type="button" className="btn" disabled={!!busy} onClick={() => setForm(true)}>{t("proxy.all.more.remove")}</button></div>
+      ))}
+    </Fold>
   );
 }
