@@ -37,13 +37,6 @@ def test_stream_returns_exit_code():
     assert core.stream([sys.executable, "-c", "import sys; sys.exit(5)"]) == 5
 
 
-def test_site_name_regex():
-    ok = ["toko", "a", "my-site", "a1", "x" * 30]
-    bad = ["", "-a", "a-", "UP", "a_b", "a.b", "a b", "x" * 40, "../etc", "a;b"]
-    assert all(core.SITE_NAME_RE.match(n) for n in ok), [n for n in ok if not core.SITE_NAME_RE.match(n)]
-    assert not any(core.SITE_NAME_RE.match(n) for n in bad), [n for n in bad if core.SITE_NAME_RE.match(n)]
-
-
 def test_env_has_no_surprises():
     assert core.ENV["PATH"].startswith("/opt/homebrew/bin")
     assert core.ENV["HOMEBREW_NO_AUTO_UPDATE"] == "1"

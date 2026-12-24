@@ -125,9 +125,6 @@ APPS_DIR = ROOT / "wwwroot"
 LABBIN = str(OPS / "scripts/lab")
 
 
-SITE_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?\Z")
-
-
 def lab(*args, inp=None, timeout=900):
     r = subprocess.run([LABBIN, *args], env=ENV, text=True, capture_output=True, input=inp, timeout=timeout)
     return r

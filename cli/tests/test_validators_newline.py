@@ -4,11 +4,10 @@ meloloskan "api\\n". Nama seperti itu berakhir di nama berkas plist, label launc
 import argparse
 
 import pytest
-from labcli import apache, autoupdate, clean, cleandetect, core, domain, laravel, pkg, regproxy, restore, updatecheck, worker
+from labcli import apache, autoupdate, clean, cleandetect, domain, laravel, pkg, regproxy, restore, updatecheck, worker
 
 CASES = [
     (worker.TASK_NAME_RE, "api"),
-    (core.SITE_NAME_RE, "toko"),
     (pkg.NAME_RE, "wget"),
     (pkg.FULL_RE, "oven-sh/bun/bun"),
     (pkg.DB_RE, "mysql@8.4"),
