@@ -25,6 +25,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "genapi:", err)
 		os.Exit(2)
 	}
+	fillInputs(ops, server.Routes())
 	spec, err := apispec.OpenAPI(ops)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "genapi:", err)

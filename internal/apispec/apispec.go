@@ -1,9 +1,9 @@
 // Package apispec menurunkan spesifikasi OpenAPI dan tipe path TypeScript dari tabel rute Go (satu sumber kebenaran).
 // Keluarannya deterministik (diurutkan) supaya bisa dibandingkan byte per byte di gerbang `make check`.
 //
-// Cakupan yang jujur: path, metode, tingkat akses, parameter path, dan apakah token API boleh memanggil.
-// BUKAN skema badan permintaan/respons: handler menulis map dinamis, jadi skemanya tidak dapat diturunkan tanpa
-// mengubah handler. Tipe respons tetap ditulis di sisi UI.
+// Cakupan yang jujur: path, metode, tingkat akses, parameter path dan query, isian JSON, dan apakah token API boleh memanggil. Isian dan query dibaca
+// cmd/genapi dari struct di handler. BUKAN isian mana yang wajib (diperiksa di badan handler) dan bukan skema respons: handler menulis map dinamis.
+// Tipe respons tetap ditulis di sisi UI.
 package apispec
 
 import (
@@ -28,6 +28,8 @@ type Op struct {
 	Scope  string // tingkat token terendah: read, operate, full; kosong bila tertutup
 	Only   []string
 	Params []string
+	Query  []string       // parameter query yang dibaca handler
+	Body   map[string]any // skema isian JSON; nil bila rute tidak membaca JSON
 }
 
 func levelName(l core.Level) string {
@@ -104,12 +106,20 @@ func OpenAPI(ops []Op) ([]byte, error) {
 				op["x-token-scope-actions"] = o.Only // aksi lain di rute ini butuh "full"
 			}
 		}
-		if len(o.Params) > 0 {
-			var ps []map[string]any
-			for _, n := range o.Params {
-				ps = append(ps, map[string]any{"name": n, "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
-			}
+		var ps []map[string]any
+		for _, n := range o.Params {
+			ps = append(ps, map[string]any{"name": n, "in": "path", "required": true, "schema": map[string]any{"type": "string"}})
+		}
+		for _, n := range o.Query {
+			ps = append(ps, map[string]any{"name": n, "in": "query", "schema": map[string]any{"type": "string"}})
+		}
+		if len(ps) > 0 {
 			op["parameters"] = ps
+		}
+		if o.Body != nil {
+			op["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": o.Body}}}
+		} else if strings.HasSuffix(o.Path, "/upload") {
+			op["requestBody"] = map[string]any{"required": true, "content": map[string]any{"application/octet-stream": map[string]any{}}}
 		}
 		item[strings.ToLower(o.Method)] = op
 	}
@@ -118,7 +128,7 @@ func OpenAPI(ops []Op) ([]byte, error) {
 		"info": map[string]any{
 			"title":       "MacPanel API",
 			"version":     "1",
-			"description": "Diturunkan otomatis dari tabel rute Go (cmd/genapi). Hanya path, metode, tingkat akses (x-level), dan ketersediaan lewat token API (x-token). Skema badan permintaan dan respons tidak disertakan.",
+			"description": "Diturunkan otomatis dari tabel rute Go (cmd/genapi). Path, metode, parameter, isian JSON, tingkat akses (x-level), dan ketersediaan lewat token API (x-token). Isian yang wajib tidak ditandai dan skema jawaban tidak disertakan. Galat selalu berbentuk {error, code, args}; aksi latar belakang menjawab 202 dengan {job, status}, pantau di /api/jobs/{id}.",
 		},
 		"paths": paths,
 	}
