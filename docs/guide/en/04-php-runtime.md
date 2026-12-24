@@ -25,7 +25,7 @@ Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed 
 
 ## Workers and cron
 The **Workers and cron** menu replaces Supervisor and crontab, and runs on top of launchd.
-- **Workers**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
+- **Worker**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
 - **Cron**: scheduled tasks: every N minutes or hours, daily, weekly, monthly, when the Mac starts (after login), or a 5-field cron expression.
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
 - Tasks restored from a backup are saved turned off until you press **Turn on**.

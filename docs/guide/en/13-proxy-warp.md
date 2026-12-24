@@ -60,7 +60,7 @@ When you add a connection, **Name** is filled from the account you pasted. If it
 
 **Edit** under **Details** changes the name or the settings:
 
-- **Account or subscription:** paste a new link, subscription URL or YAML. The field is always empty because what is stored is never sent to the browser; leave it empty to keep it.
+- **Accounts or subscription:** paste a new link, subscription URL or YAML. The field is always empty because what is stored is never sent to the browser; leave it empty to keep it.
 - **Custom proxy:** scheme, address, port and login. If you change the address, the login must be entered again or removed, so the old login is never sent to a new address.
 - **Tor:** name only. WARP cannot be renamed.
 
@@ -78,7 +78,7 @@ Every connection can be removed from its **Details**, including the chosen one.
 
 ## Account or subscription (Trojan, VLESS, VMess, Shadowsocks, Hysteria2)
 
-Choose **Add connection**, type **Account or subscription**, then paste one of these:
+Choose **Add connection**, type **Accounts or subscription**, then paste one of these:
 
 - **Account links**, one per line: `trojan://`, `vless://`, `vmess://`, `ss://`, `hysteria2://` or `hy2://`.
 - **One subscription URL.** The answer may be Clash YAML, a list of links, or a base64 list of links.
@@ -238,7 +238,7 @@ The **Encrypted DNS** card under **System > DNS** sets up a local chain: the mac
 - **Safe against misconfiguration:** system DNS is only changed after the chain is proven to answer and `*.lab` names still resolve. If any stage fails, everything is rolled back and system DNS is not touched.
 - **Guard and fallback:** dnsmasq tries DoH first and only falls back to the same provider's ordinary DNS if DoH does not answer (e.g. after a reboot, before login, while the DoH agent is not running yet), so the internet and Tailscale do not drop. If the whole chain stays down for about a minute while the internet works, the original DNS is used **for the time being** and the card shows "On, on hold"; once the chain recovers, DNS is encrypted again by itself. A network that is not ready yet (the Mac just started, the internet is down) changes nothing. While the fallback path or the original DNS is in use, DNS is unencrypted.
 - **Turning off:** one button, no password. The DNS of each network service is restored exactly as it was (including "automatic").
-- **Interception test:** compares the resolver that outside sites see through ordinary DNS and through DoH. If they differ, your DNS is being intercepted. If either path does not answer, the result is "cannot conclude yet", not a guess.
+- **Test for interception:** compares the resolver that outside sites see through ordinary DNS and through DoH. If they differ, your DNS is being intercepted. If either path does not answer, the result is "cannot conclude", not a guess.
 
 Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and an existing dnsmasq now also forwards non-`.lab` names to DoH for devices that use it as DNS over the tailnet. Test sites may show the old resolver for a while because of caching.
 

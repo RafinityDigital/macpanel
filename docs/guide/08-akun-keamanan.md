@@ -13,9 +13,9 @@ Menu **Pengaturan** (grup Sistem) memuat:
   - **Ruang Mesin**: bernuansa instrumen.
   - **Kaca Dingin**: modern, lembut.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
-- **Logo dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
+- **Logo panel dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
 - **Domain lokal**: akhiran alamat situs (lihat bab Website).
-- **Notifikasi ke ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
+- **Notifikasi ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
 - **Token API** (lihat bab API dan agen AI) dan cara melepas MacPanel (paling bawah).
 
 Nama tampilan, avatar, kata sandi, dan 2FA ada di **Profil saya** (menu profil di pojok kanan atas). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
@@ -81,7 +81,7 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Viewer** (hanya-baca): hanya melihat; tidak dapat mengubah apa pun dan tidak melihat kredensial. Viewer tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun dan tidak melihat kredensial. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):

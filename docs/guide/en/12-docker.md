@@ -99,6 +99,6 @@ The Containers tab shows name, image, status, uptime, CPU/RAM, and ports; the St
 ## Troubleshooting
 
 - **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself at login or reboot. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From the terminal: `lab service autostart docker on|off|status`.
-- **Docker is not running yet**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
+- **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
 - **VM disk full**: Images tab, **Clean up unused**.

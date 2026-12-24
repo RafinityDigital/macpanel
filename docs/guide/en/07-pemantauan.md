@@ -16,12 +16,12 @@ The **Machine health** card in Overview and the **Hardware** section in Monitor 
 - **Power** is read only from macmon. Besides system power, the panel splits it per component: CPU, GPU, Neural Engine, and RAM from the chip sensors, plus **Other**, the rest of system power with no sensor of its own (the rest of the chip such as I/O and controllers, SSD, USB disks, Wi-Fi, fan, power supply loss). When the machine is idle, Other is the largest part. In Overview the breakdown is the **System power** tile in the Machine health card (after Fan; no good/bad status because there is no threshold). In Monitor the Power card shows the total, one block per component with watts and share, the breakdown bar, and a system power chart plus a per-component chart on its own scale. Per-component history only starts from when this feature was installed. **Impossible values** (temperatures outside 5 to 125 degrees, negative fan speed, and the like) are discarded, not replaced with another figure.
 - **Memory pressure** is more meaningful than the percentage of memory used: high pressure means macOS is forced to compress or swap memory contents to disk.
 - **SSD health** is only the SMART status (Healthy or Problem). The wear percentage is not available without sudo, so it is not shown.
-- **The disk-full forecast** uses a linear trend and only appears once there is at least 24 hours of data. If usage fluctuates irregularly, the forecast is marked "rough" and does not trigger a warning.
+- **Estimated disk full** uses a linear trend and only appears once there is at least 24 hours of data. If usage fluctuates irregularly, the forecast is marked "rough" and does not trigger a warning.
 - **Stale data.** If the latest sample is older than 2 minutes, the screen marks it stale and does not show old figures as the current condition.
 
 ### Load, disk activity, and extra sensors
 
-- **CPU and GPU load.** This chart separates performance cores, efficiency cores, and the GPU, so you can see which part heats the machine (for example the GPU during a game).
+- **CPU core and GPU load.** This chart separates performance cores, efficiency cores, and the GPU, so you can see which part heats the machine (for example the GPU during a game).
 - **Disk activity.** Combined read and write rate of all disks, internal and extra. It is sampled for a moment every 30 seconds, so short bursts in between can be missed.
 - **Memory and air-inside-case temperature** are drawn in the temperature chart when their sensor provides data. Air inside case is measured inside the machine, not room temperature.
 

@@ -81,7 +81,7 @@ Actions such as deleting a site or database, viewing credentials, changing confi
 
 ## Roles
 - **Admin**: all actions.
-- **Viewer** (read-only): can only view; cannot change anything and cannot see credentials. A Viewer can still manage their own account: password, 2FA, and trusted devices.
+- **Read-only** (`viewer` in Terminal): can only view; cannot change anything and cannot see credentials. A read-only account can still manage its own account: password, 2FA, and trusted devices.
 
 ## Managing users
 The **Users** menu (admin only):

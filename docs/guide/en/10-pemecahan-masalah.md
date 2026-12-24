@@ -38,4 +38,4 @@ Open **System > Proxy**. If it says the internet is on hold, strict mode is hold
 After a restart on an encrypted disk, the full set of services only comes up once someone logs in at the screen. Avoid restarting while away from the machine, unless you are sure the private network connection comes up before login.
 
 ## An agent or script gets 401/403 from the API
-Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "requires a 'full' token": the action requires a `full` token. 403 "not available via API token": that route is intentionally closed to tokens.
+Check the token with `panelctl whoami`. 401: the token is wrong, expired, or revoked (create a new one in Settings). 403 "this action needs a 'full' level token": the action requires a `full` token. 403 "not available through an API token": that route is intentionally closed to tokens.

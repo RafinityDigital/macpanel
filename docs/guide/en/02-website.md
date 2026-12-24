@@ -23,7 +23,7 @@ In **Quick install**, choose **Go**, **Python**, or **Next.js**. The panel creat
 
 The runtime version (Go, Python, Node) can be chosen; leaving it empty means the default version from the **Runtimes** menu. The app listens only on `127.0.0.1`; the only way in is nginx. If any step fails (for example the build, or the app does not respond), the newly created folder, worker, and site are cleaned up automatically.
 
-The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart app** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
+The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
 
 For an existing project, use **Add site** with the Proxy type and create its worker yourself in **Workers and cron**.
 
