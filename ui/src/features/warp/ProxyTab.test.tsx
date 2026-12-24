@@ -184,8 +184,8 @@ describe("kartu Koneksi", () => {
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "disconnected" };
     await show();
     const r = row("Cloudflare WARP");
-    expect(within(r).getByText("Terowongan penuh")).toBeTruthy();
-    expect(within(r).getByRole("alert").textContent).toMatch(/Tailscale/);
+    expect(within(r).getByText("Tidak diatur panel")).toBeTruthy();
+    expect(within(r).getByText(/bisa memutus Tailscale/)).toBeTruthy();
     expect((within(r).getByRole("button", { name: "Sambungkan WARP" }) as HTMLButtonElement).disabled).toBe(true);
     expect(statusCard().textContent).not.toMatch(/WARP/);
   });
@@ -684,10 +684,63 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     eg.active = "warp";
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
     await show();
-    expect(sw().disabled).toBe(true);
-    expect(within(statusCard()).getByText(/Pilih Semua aplikasi, atau ganti modenya/)).toBeTruthy();
-    allApps();
+    expect(within(statusCard()).getByText("Semua aplikasi keluar lewat: Cloudflare WARP")).toBeTruthy();
+    expect(within(statusCard()).queryByText("Langsung, tanpa proxy")).toBeNull();
+    expect(within(statusCard()).getByText(/dinyalakan dari aplikasinya, bukan dari panel ini/)).toBeTruthy();
+    expect((screen.getByRole("radio", { name: /^Semua aplikasi/ }) as HTMLInputElement).checked).toBe(true);
     expect(sw().disabled).toBe(false);
+    fireEvent.click(screen.getByRole("radio", { name: /mengikuti proxy macOS/ }));
+    expect(sw().disabled).toBe(true);
+    click("Ganti WARP ke mode Proxy", statusCard());
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/mode", body: { mode: "proxy" } }]));
+  });
+
+  it("daftar mode WARP menampilkan mode yang sebenarnya, dan mode Penuh mengantar ke Semua aplikasi", async () => {
+    ready();
+    eg.active = "warp";
+    await show();
+    openRow("Cloudflare WARP");
+    const mode = screen.getByLabelText("Mode WARP") as HTMLSelectElement;
+    expect(mode.value).toBe("proxy");
+    fireEvent.change(mode, { target: { value: "warp" } });
+    expect(screen.queryByRole("button", { name: "Terapkan mode" })).toBeNull();
+    click("Buka Semua aplikasi");
+    expect((screen.getByRole("radio", { name: /^Semua aplikasi/ }) as HTMLInputElement).checked).toBe(true);
+    expect(posts).toEqual([]);
+    cleanup();
+    warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
+    await show();
+    expect((screen.getByLabelText("Mode WARP") as HTMLSelectElement).value).toBe("warp");
+    expect(screen.queryByText("Alamat proxy (SOCKS5)")).toBeNull();
+    expect(within(row("Cloudflare WARP")).queryByRole("button", { name: "Uji" })).toBeNull();
+  });
+
+  it("mode Penuh untuk WARP yang tidak dipilih: diminta memilihnya dulu, bukan menyalakan koneksi lain", async () => {
+    ready();
+    await show();
+    openRow("Cloudflare WARP");
+    fireEvent.change(screen.getByLabelText("Mode WARP"), { target: { value: "warp" } });
+    expect(screen.queryByRole("button", { name: "Buka Semua aplikasi" })).toBeNull();
+    expect(screen.getByText(/Pilih Cloudflare WARP sebagai koneksi dulu/)).toBeTruthy();
+  });
+
+  it("perlu disiapkan ulang: terlihat tanpa harus memilih Semua aplikasi dulu", async () => {
+    ready();
+    tun = { ...tun, outdated: true };
+    await show();
+    click("Siapkan ulang", statusCard());
+    expect(within(statusCard()).getByRole("button", { name: "Siapkan" })).toBeTruthy();
+  });
+
+  it("Cek IP saat WARP penuh dari luar panel: satu baris, tidak disebut tanpa proxy", async () => {
+    eg.active = "warp";
+    warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
+    ip = { ...ip, source: "warp", proxy: { ip: "", colo: "", warp: "", error: "x" }, hidden: false, unknown: true };
+    await show();
+    click("Cek IP");
+    await within(statusCard()).findByText("Lewat Cloudflare WARP");
+    expect(within(statusCard()).queryByText("Tanpa proxy")).toBeNull();
+    expect(within(statusCard()).queryByText("Tidak bisa dipastikan")).toBeNull();
   });
 
   it("selama WARP membawa semua aplikasi, modenya tidak ditawarkan untuk diganti", async () => {

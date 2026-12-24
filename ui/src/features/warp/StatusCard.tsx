@@ -15,30 +15,31 @@ import { useAct } from "./useAct";
 
 // Ikon: Laptop = lalu lintas Mac ini.
 
-export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; tunFailed?: boolean; reload: () => Promise<unknown> }) {
+export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; tunFailed?: boolean; want: Cover | null; setWant: (c: Cover | null) => void; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy: own, note, setNote, act } = useAct(reload);
   const turning = useTurningOn();
   const busy = own || (turning ? "trial" : "");
   // Hasil cek hanya berlaku untuk cakupan saat diukur: selama Semua aplikasi menyala, jalur tanpa proxy memang tidak terukur.
   const [measured, setMeasured] = useState<{ ip: IpCheck; all: boolean } | null>(null);
-  const [want, setWant] = useState<Cover | null>(null);
   const v = proxyView(w, e, tun);
   const all = v.cover === "all";
+  const outside = v.exit === "outside";
   const now = Date.now() / 1000;
   const ip = measured && measured.all === all && freshIp(measured.ip.at, now) ? measured.ip : null;
   /** Pilihan di layar: yang baru ditekan, selain itu yang sedang berlaku. */
-  const sel: Cover = want ?? v.cover ?? (lastWord(tun) ? "all" : "system");
+  const sel: Cover = want ?? v.cover ?? (lastWord(tun) || outside ? "all" : "system");
   const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w, v));
   const noPort = sel === "system" && v.ready && !sysReady(v, w);
   const sp = w.sysproxy;
   const name = v.chosen ? sourceName(v.chosen) : t("proxy.noConnection");
+  const exitName = outside ? sourceName({ id: "warp", kind: "warp" }) : name;
   const back = recentOutage(sp, now);
   const foreign = foreignServices(w);
   const known = knownIp(v, ip);
   // Hasil cek untuk koneksi yang sudah diganti tidak lagi berlaku.
   const result = ip && ip.source === (v.chosen?.id ?? null) ? ip : null;
-  const verdict = result && v.chosen && !all ? ipVerdict(result) : null;
+  const verdict = result && v.chosen && !all && !outside ? ipVerdict(result) : null;
 
   /** Pesan lama dan pilihan yang sudah diterapkan tidak dibawa ke keadaan berikutnya. */
   const run: typeof act = async (key, call, ok) => {
@@ -60,6 +61,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
         if (lastWord(tun)) await post("/api/tun/off", {}).catch(() => undefined); // sudah memilih cara lain: pesan percobaan lama ikut ditutup
       }, t("warp.sys.turnedOn"));
   const reconnect = () => act("again", () => post(v.chosen?.kind === "warp" ? "/api/warp/connect" : `/api/egress/${v.chosen?.id}/start`, {}), t("proxy.held.sent"));
+  const toProxyMode = () => run("mode", () => post("/api/warp/mode", { mode: "proxy" }), t("warp.modeSet", { mode: t("warp.modeName.proxy") }));
   const toConnections = () => {
     const h = document.getElementById("px-connections");
     h?.scrollIntoView({ block: "start" });
@@ -68,20 +70,20 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   // Kegagalan yang sama sudah tertulis di bawah pilihannya; satu kejadian, satu pesan.
   const told = note?.tone === "bad" && sel === "all" && tun?.state === "failed" && note.text.toLowerCase().includes(t(`err.tun.${tun.reason}`).toLowerCase());
   const why = all && tun ? problem(tun) : "";
-  const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : `proxy.exit.${v.exit}`;
+  const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : outside ? "proxy.exit.all" : `proxy.exit.${v.exit}`;
   const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : noPort ? "warp.hintFull" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
   const check = () => act("ip", async () => setMeasured({ ip: await post<IpCheck>("/api/warp/ip", {}), all }));
 
   return (
-    <Card title={<span className="with-icon"><Laptop size={18} aria-hidden="true" /> {t("proxy.status")}</span>}>
+    <Card title={<span className="with-icon" id="px-status" tabIndex={-1}><Laptop size={18} aria-hidden="true" /> {t("proxy.status")}</span>}>
       <div className="stack">
         {note && !told && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="px-now">
           <div className="px-exit">
             <p className="px-line">
-              {t(exitKey, { name })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
+              {t(exitKey, { name: exitName })} {v.exit === "down" && <Chip tone="bad">{t("proxy.notAnswering")}</Chip>}
             </p>
-            {!result && (v.exit === "via" || v.exit === "direct") && (
+            {!result && (v.exit === "via" || v.exit === "direct" || outside) && (
               <p className="small muted">{known && !freshIp(known.at, now) ? t("proxy.ip.old", { ago: fmtAgo(now - known.at) }) : known ? <>{t("proxy.f.ip")} <span className="mono">{known.ip}</span>, {t("proxy.ip.measured", { ago: fmtAgo(now - known.at) })}</> : t("proxy.ip.unmeasured")}</p>
             )}
           </div>
@@ -99,9 +101,9 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
         {result && (
           <div className="stack" role="status">
             <ul className="list">
-              {(all ? (["proxy"] as const) : v.chosen ? (["direct", "proxy"] as const) : (["direct"] as const)).map((k) => (
+              {(all ? (["proxy"] as const) : v.chosen && !outside ? (["direct", "proxy"] as const) : (["direct"] as const)).map((k) => (
                 <li key={k} className="list-row">
-                  <span>{k === "direct" ? t("warp.ip.direct") : t("warp.ip.proxy", { name })}</span>
+                  <span>{outside ? t("warp.ip.proxy", { name: exitName }) : k === "direct" ? t("warp.ip.direct") : t("warp.ip.proxy", { name })}</span>
                   {result[k].ip ? <span className="mono">{result[k].ip}{result[k].colo && ` · ${result[k].colo}`}</span> : <span className="small">{result[k].error || t("warp.ip.failed")}</span>}
                 </li>
               ))}
@@ -117,8 +119,23 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
           </div>
         )}
 
+        {outside && !w.full && <p className="small">{t("proxy.outside", { name: exitName })}</p>}
         {!v.on && busy !== "trial" && hint && <p id="px-sw-hint" className="small">{t(hint, { name })}</p>}
         <Coverage w={w} tun={tun} failed={tunFailed} v={v} name={name} sel={sel} onSel={(c) => { setNote(null); setWant(c); }} busy={busy} act={run} />
+        {(noPort || (sel === "all" && !v.on && warpBlocks(w, v))) && (
+          <div className="stack">
+            <div className="row">
+              <button type="button" className="btn" disabled={!!busy} onClick={() => void toProxyMode()}>{busy === "mode" ? t("common.processing") : t("warp.toProxyMode")}</button>
+            </div>
+            <p className="small">{t("warp.toProxyModeHint")}</p>
+          </div>
+        )}
+        {sel !== "all" && tun?.installed && needsSetup(tun) && (
+          <div className="alert alert-warn px-app" role="status">
+            <span>{t("proxy.all.setupAgain")}</span>
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setWant("all"); }}>{t("proxy.all.setupTitleAgain")}</button>
+          </div>
+        )}
         {v.exit === "down" && !all && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}
         {v.exit === "held" && (
           <div className="alert alert-warn stack" role="alert">

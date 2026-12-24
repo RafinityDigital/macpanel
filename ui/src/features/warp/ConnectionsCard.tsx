@@ -9,7 +9,7 @@ import ServerPicker from "./ServerPicker";
 import SourceFacts from "./SourceFacts";
 import WarpDetail from "./WarpDetail";
 import { liveState, sameIp, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
-import { phase, PHASE_TONE, type WarpStatus } from "./model";
+import { fullTunnel, phase, PHASE_TONE, type WarpStatus } from "./model";
 import { carriesProxy, isReady, needsAttention, proxyView, rowState, sourceName } from "./proxyModel";
 import { typeList } from "./serverModel";
 import type { TunStatus } from "./tunModel";
@@ -24,7 +24,7 @@ const TONE = { ready: "ok", starting: "warn", connecting: "warn", stopped: "mute
 const ROW_TONE = { old: "mute", exposed: "warn", used: "ok", chosen: "info", ready: "mute" } as const;
 
 /** Semua koneksi dalam satu daftar; jenis baru cukup menambah satu cabang di describe() dan isi rinciannya. */
-export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; reload: () => Promise<unknown> }) {
+export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: WarpStatus; e: EgressStatus; tun: TunStatus | null; onAllApps: () => void; reload: () => Promise<unknown> }) {
   const t = useT();
   const { busy: own, note, setNote, act } = useAct(reload);
   // Koneksi tidak diganti selama Semua aplikasi sedang dinyalakan dan diperiksa lewat koneksi yang sekarang.
@@ -154,10 +154,10 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
                   {busy === `run-${s.id}` ? t("common.processing") : t(s.running ? "egress.stop" : "egress.start")}
                 </button>
               )}
-              <button type="button" className="btn btn-sm" disabled={!!busy || !s.alive} onClick={() => void run(s, "test", async () => setTest(await post<EgressTest>(`/api/egress/${s.id}/test`, {})))}>
+              {!(warp && fullTunnel(w)) && <button type="button" className="btn btn-sm" disabled={!!busy || !s.alive} onClick={() => void run(s, "test", async () => setTest(await post<EgressTest>(`/api/egress/${s.id}/test`, {})))}>
                 <FlaskConical size={16} aria-hidden="true" />
                 {busy === `test-${s.id}` ? t("warp.ip.checking") : t("egress.test")}
-              </button>
+              </button>}
               {!warp && (
                 <button type="button" className="btn btn-sm" disabled={!!busy} aria-label={t("proxy.editAria", { name })} onClick={() => setEdit(s)}>
                   <Pencil size={16} aria-hidden="true" />
@@ -177,7 +177,7 @@ export default function ConnectionsCard({ w, e, tun, reload }: { w: WarpStatus; 
             )}
             <SourceFacts s={s} />
             {s.kind === "proxy" && <ServerPicker s={s} busy={busy} reload={reload} run={(key, call, ok) => run(s, key, call, ok)} />}
-            {warp && <WarpDetail w={w} busy={busy} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode }))} />}
+            {warp && <WarpDetail w={w} busy={busy} chosen={chosen} onAllApps={onAllApps} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode: t(`warp.modeName.${mode}`) }))} />}
           </div>
         )}
       </li>

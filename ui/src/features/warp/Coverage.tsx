@@ -4,7 +4,7 @@ import { useT } from "../../i18n";
 import { Alert, Chip, Field } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import type { WarpStatus } from "./model";
-import type { Cover, ProxyView } from "./proxyModel";
+import { udpWith, type Cover, type ProxyView } from "./proxyModel";
 import { turnOnAll } from "./turnOnAll";
 import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
 
@@ -46,7 +46,7 @@ export default function Coverage(p: Props) {
             <input type="radio" name="px-cover" value={c} checked={sel === c} disabled={!!busy || !tun || tun.state === "starting"} onChange={() => p.onSel(c)} aria-describedby={`px-cover-${c}`} />
             <span className="loc-main">
               <span className="loc-head"><strong>{t(`proxy.cover.${c}`)}</strong>{chip(c)}</span>
-              <span className="small" id={`px-cover-${c}`}>{t(c === "all" ? "proxy.cover.allHint" : "proxy.limits")}</span>
+              <span className="small" id={`px-cover-${c}`}>{t(c === "all" ? `proxy.cover.all.${udpWith(v.chosen)}` : "proxy.limits")}</span>
             </span>
           </label>
         ))}
@@ -101,20 +101,22 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         {!tun.strict && <p className="small">{t("proxy.all.notStrict")}</p>}
       </div>
     );
+  // WARP dari luar panel memang memegang rute; perbedaannya bukan sisa yang perlu dibereskan.
+  const changed = !!tun.changed && v.exit !== "outside";
   const pending = v.cover === "system" && <p className="small">{t("proxy.cover.toAllWhy")}</p>;
   return (
     <div className="stack">
       {tun.state === "failed" && <Alert tone="bad">{t("proxy.all.failed", { reason })}</Alert>}
       {tun.state === "off" && tun.reason === "timeout" && <Alert tone="warn">{t("proxy.all.timeout")}</Alert>}
-      {!!tun.changed && <Alert tone="warn">{t("proxy.all.changed")}</Alert>}
-      {(lastWord(tun) || !!tun.changed) && tun.loaded !== false && (
+      {changed && <Alert tone="warn">{t("proxy.all.changed")}</Alert>}
+      {(lastWord(tun) || changed) && tun.loaded !== false && (
         <div className="row">
           <button type="button" className="btn" disabled={!!busy} onClick={() => void act("dismiss", () => post("/api/tun/off", {}))}>{busy === "dismiss" ? t("common.processing") : t("proxy.all.dismiss")}</button>
         </div>
       )}
       {pending}
       {needsSetup(tun) ? (
-        <Setup again={tun.installed ? t(tun.outdated ? "err.tun.outdated" : "err.tun.unloaded") : ""} busy={busy} act={act} />
+        <Setup again={!tun.installed ? "" : tun.outdated ? t("proxy.all.againUpdated") : t("proxy.all.again", { reason: t("err.tun.unloaded") })} busy={busy} act={act} />
       ) : warpBlocks(w, v) ? (
         <Alert tone="warn">{t("proxy.all.warpMode")}</Alert>
       ) : v.cover === "system" && (
@@ -157,7 +159,7 @@ function Setup({ again, busy, act }: Act & { again: string }) {
   return (
     <div className="stack">
       <h3 className="h3">{t(again ? "proxy.all.setupTitleAgain" : "proxy.all.setupTitle")}</h3>
-      {again && <p className="small">{t("proxy.all.again", { reason: again })}</p>}
+      {again && <p className="small">{again}</p>}
       <p className="small">{t("proxy.all.setupWhy")}</p>
       <SudoForm id="setup" path="/api/tun/setup" label={t("proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={t("proxy.all.setupDone")} busy={busy} act={act} />
       <details className="px-more">

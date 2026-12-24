@@ -1430,11 +1430,17 @@ Penyedia akun bisa melihat situs mana yang Anda tuju. Lewat proxy sistem hanya l
 
 Mode, alamat proxy, sambung, putus, dan hapus WARP ada di **Rincian** baris Cloudflare WARP. IP Cloudflare dipakai bersama dan sering dikenali sebagai WARP.
 
-### Kenapa mode Proxy
+### Mode WARP
 
 WARP punya dua cara kerja. Mode **terowongan penuh** mengambil alih rute dan DNS seluruh komputer. Bila komputer juga memakai Tailscale, keduanya bertabrakan: Tailscale kehilangan UDP dan menjadi offline, sehingga akses jarak jauh (termasuk RustDesk lewat alamat Tailscale) ikut putus. Mode **Proxy** hanya membuat terowongan untuk aplikasi yang diarahkan ke proxy SOCKS5 lokal, tanpa menyentuh rute atau DNS sistem, jadi Tailscale tetap normal.
 
-Karena itu panel dan `lab` **menolak** mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Mode yang diizinkan: `proxy` (disarankan), `doh`, `dot` (dua terakhir hanya DNS, IP tidak disembunyikan). Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
+| Mode di Rincian | Yang lewat WARP | Cara menyalakan |
+| --- | --- | --- |
+| Penuh | TCP dan UDP, semua aplikasi | **Buka Semua aplikasi**, lalu nyalakan di kartu Status |
+| Proxy | TCP saja, aplikasi yang mengikuti proxy | **Terapkan mode** |
+| Hanya DNS (DoH, DoT) | Pertanyaan DNS saja, IP tidak disembunyikan | **Terapkan mode** |
+
+`lab warp mode` hanya menerima `proxy`, `doh`, dan `dot`; mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) **ditolak** di sana. Bila mode Penuh dinyalakan langsung dari aplikasi WARP, kartu Status menulis bahwa semua aplikasi lewat WARP, sakelar **Proxy** tetap mati, dan Mode ketat tidak menjaganya. Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
 
 ### Pasang dan hapus WARP
 

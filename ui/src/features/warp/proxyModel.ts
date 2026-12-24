@@ -7,8 +7,8 @@ import { tunEngaged, type TunStatus } from "./tunModel";
 export const sourceName = (s: Pick<EgressSource, "id" | "kind" | "label">) => s.label || (s.kind === "warp" ? "Cloudflare WARP" : s.kind === "tor" ? "Tor" : s.id);
 
 /** via = keluar lewat koneksi terpilih; down = menyala tetapi koneksinya tidak menjawab; held = sama, tetapi mode ketat menahannya; foreign = macOS memakai proxy lain; direct = tanpa proxy;
- *  starting, paused, unknown = hanya cakupan Semua aplikasi. */
-export type Exit = "via" | "down" | "held" | "foreign" | "direct" | "starting" | "paused" | "unknown";
+ *  outside = proxy panel mati, tetapi WARP memegang semua lalu lintas karena dinyalakan dari aplikasinya; starting, paused, unknown = hanya cakupan Semua aplikasi. */
+export type Exit = "via" | "down" | "held" | "foreign" | "direct" | "outside" | "starting" | "paused" | "unknown";
 /** Aplikasi mana yang lewat proxy. "all" selalu menang: selama menyala, proxy sistem di bawahnya tidak mengubah apa pun. */
 export type Cover = "system" | "all";
 
@@ -38,8 +38,11 @@ export function proxyView(w: WarpStatus, e: EgressStatus, tun?: TunStatus | null
   const chosen = e.sources.find((s) => s.id === e.active) ?? null;
   const on = w.sysproxy.enabled;
   const ready = !!chosen && isReady(chosen, w);
-  return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : "direct", cover: on ? "system" : null };
+  return { chosen, on, ready, exit: on ? (ready ? "via" : w.sysproxy.strict ? "held" : "down") : foreignServices(w).length ? "foreign" : fullTunnel(w) ? "outside" : "direct", cover: on ? "system" : null };
 }
+
+/** Apa yang ikut pada cakupan Semua aplikasi. maybe = baru diketahui sesudah panel mengujinya saat dinyalakan. */
+export const udpWith = (s: EgressSource | null): "both" | "tcp" | "maybe" => (s?.kind === "warp" ? "both" : s?.kind === "tor" ? "tcp" : "maybe");
 
 /** Satu keadaan per baris. Urutan: yang rusak, yang tidak mengubah IP, lalu tanda pilihan. */
 export type RowState = "old" | "live" | "exposed" | "used" | "chosen" | "ready";
@@ -47,6 +50,7 @@ export type RowState = "old" | "live" | "exposed" | "used" | "chosen" | "ready";
 export function rowState(s: EgressSource, w: WarpStatus, v: ProxyView): RowState {
   if (s.kind === "old") return "old";
   if (!isReady(s, w)) return "live";
+  if (s.kind === "warp" && v.exit === "outside") return "used";
   if (sameIp(s)) return "exposed";
   if (s.id !== v.chosen?.id) return "ready";
   // Menyala tetapi terjeda, ditahan, atau tidak menjawab: Status mengatakan itu, jadi barisnya tidak boleh mengaku sedang dipakai.
@@ -68,7 +72,7 @@ export function needsAttention(s: EgressSource, w: WarpStatus, e: EgressStatus):
 
 /** IP keluar terakhir yang diketahui untuk jalur yang sedang dipakai; tidak pernah diukur sendiri saat halaman disegarkan. */
 export function knownIp(v: ProxyView, ip: IpCheck | null): { ip: string; at: number } | null {
-  if (v.exit === "direct") return ip?.direct.ip ? { ip: ip.direct.ip, at: ip.at } : null;
+  if (v.exit === "direct" || v.exit === "outside") return ip?.direct.ip ? { ip: ip.direct.ip, at: ip.at } : null;
   if (v.exit !== "via" || !v.chosen) return null;
   const c = v.chosen.check;
   const last = c ? { ip: c.via, at: c.at } : null;

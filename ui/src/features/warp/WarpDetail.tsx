@@ -4,22 +4,23 @@ import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
 import { useExpire } from "../ui/useExpire";
-import { phase, type WarpStatus } from "./model";
+import { fullTunnel, phase, type WarpStatus } from "./model";
 import { useAct, type Note } from "./useAct";
 
 // Ikon: Copy/Check = salin alamat, Download = pasang.
 
 /** Hal yang hanya ada pada WARP: mode, alamat proxy, dan peringatan modenya. */
-export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: string; onMode: (mode: string) => void }) {
+export default function WarpDetail({ w, busy, chosen, onAllApps, onMode }: { w: WarpStatus; busy: string; chosen: boolean; onAllApps: () => void; onMode: (mode: string) => void }) {
   const t = useT();
-  const [mode, setMode] = useState("proxy");
+  // "warp" (penuh) tidak pernah diterapkan dari sini: jalannya lewat Semua aplikasi, yang menjaga Tailscale.
+  const current = w.mode === "warp" || w.safe_modes.includes(w.mode) ? w.mode : "proxy";
+  const [mode, setMode] = useState(current);
   const [copied, setCopied] = useState<"" | "ok" | "fail">("");
   useExpire(copied, () => setCopied(""), 2000);
   const ph = phase(w);
   useEffect(() => {
-    setMode(w.safe_modes.includes(w.mode) ? w.mode : "proxy");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [w.mode]);
+    setMode(current);
+  }, [current]);
   const copy = () => navigator.clipboard.writeText(w.proxy_url).then(() => setCopied("ok"), () => setCopied("fail"));
 
   if (ph === "unregistered") return <Alert tone="warn">{t("warp.unregistered")}</Alert>;
@@ -27,19 +28,24 @@ export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: s
   if (ph === "full") return <p className="small">{t("warp.fullNow")}</p>;
   return (
     <div className="stack">
-      {ph === "unsafe" && <Alert tone="bad">{t("warp.unsafe", { mode: w.mode_raw || w.mode })}</Alert>}
+      {ph === "unsafe" && <Alert tone="warn">{t(fullTunnel(w) ? "warp.outside" : "warp.unsafe", { mode: w.mode_raw || w.mode })}</Alert>}
       {ph === "dns" && <Alert tone="warn">{t("warp.dnsOnly")}</Alert>}
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (mode !== w.mode && !busy) onMode(mode); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (mode !== w.mode && mode !== "warp" && !busy) onMode(mode); }}>
         <Field label={t("warp.modeLabel")} hint={t(`warp.modeHint.${mode}`)}>
           {(id, d) => (
             <select id={id} aria-describedby={d} value={mode} disabled={!!busy} onChange={(e) => setMode(e.target.value)}>
-              {w.safe_modes.map((m) => <option key={m} value={m}>{t(`warp.modeName.${m}`)}</option>)}
+              {["warp", ...w.safe_modes].map((m) => <option key={m} value={m}>{t(`warp.modeName.${m}`)}</option>)}
             </select>
           )}
         </Field>
-        {mode !== w.mode && <div className="row"><button className="btn btn-sm btn-primary" disabled={!!busy}>{t("warp.applyMode")}</button></div>}
+        {mode === "warp" && (chosen ? (
+          <div className="row"><button type="button" className="btn btn-sm" onClick={onAllApps}>{t("warp.openAll")}</button></div>
+        ) : (
+          <p className="small">{t("warp.pickFirst")}</p>
+        ))}
+        {mode !== w.mode && mode !== "warp" && <div className="row"><button className="btn btn-sm btn-primary" disabled={!!busy}>{t("warp.applyMode")}</button></div>}
       </form>
-      <div className="row">
+      {w.mode === "proxy" && <div className="row">
         <span className="small">{t("warp.proxyAddr")}</span>
         <code className="mono">{w.proxy_url}</code>
         <button type="button" className="btn btn-sm" onClick={() => void copy()}>
@@ -47,12 +53,11 @@ export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: s
           {t(copied === "ok" ? "cmd.copied" : "cmd.copy")}
         </button>
         {copied === "fail" && <span className="small" role="alert">{t("system.clipFail")}</span>}
-      </div>
+      </div>}
       <details className="px-more">
         <summary>{t("warp.about")}</summary>
         <div className="stack">
           <p className="small">{t("warp.intro")}</p>
-          <p className="small">{t("warp.fullTunnelRefused")}</p>
           <p className="small">{t("warp.ip.limits")}</p>
         </div>
       </details>

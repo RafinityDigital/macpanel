@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Proxy tab is clearer: the Status card now says when WARP already carries all apps from its own app instead of claiming there is no proxy, the WARP mode list shows the real mode and offers Full (TCP and UDP), each coverage says what happens to TCP and UDP, and a set up that has to be repeated is visible right away.
 - All apps now carries UDP, so video calls and games go through the connection. The panel measures whether a VPN server really carries UDP; if it does not, UDP stays closed and the panel says so. Cloudflare WARP uses its full tunnel for this, with the Tailscale servers excluded so remote access stays up, and returns to Proxy mode afterwards. All apps has to be set up once more from the Proxy tab.
 - Fix: scheduled backups to an external disk never ran. macOS refuses scripts started by a schedule access to external disks, and the backup stopped without a message. Schedules now run through the panel, which has that permission, and a refusal is reported.
 - Fix: a server error or a dropped connection no longer shows the login form. The panel says so, retries by itself, and returns to the same page after a real sign-in.

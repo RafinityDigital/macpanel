@@ -7,13 +7,22 @@ import ProtectionCard from "./ProtectionCard";
 import StatusCard from "./StatusCard";
 import type { EgressStatus } from "./egressModel";
 import type { WarpStatus } from "./model";
+import type { Cover } from "./proxyModel";
 import { tunActive, type TunStatus } from "./tunModel";
+
+const toStatus = () => {
+  const h = document.getElementById("px-status");
+  h?.scrollIntoView?.({ block: "start" });
+  h?.focus({ preventScroll: true });
+};
 
 /** Tab Proxy: apa yang terjadi sekarang (Status), lewat mana (Koneksi), dan pengaman tambahan (Perlindungan). */
 export default function ProxyTab() {
   const wq = usePoll(() => get<WarpStatus>("/api/warp"), 20000);
   const eq = usePoll(() => get<EgressStatus>("/api/egress"), 10000);
   // Percobaan dan penyalaan berjalan dalam hitungan detik, jadi keadaannya dibaca lebih sering selama itu.
+  // Pilihan cakupan yang baru ditekan. Di sini karena rincian WARP juga bisa membukanya.
+  const [want, setWant] = useState<Cover | null>(null);
   const [fast, setFast] = useState(false);
   const tq = usePoll(async () => {
     const s = await get<TunStatus>("/api/tun");
@@ -32,9 +41,9 @@ export default function ProxyTab() {
       <State loading={!ready && !error} error={error} stale={ready} onRetry={() => void reload()} skeleton="cards">
         {w && e && (
           <div className="stack-l">
-            <StatusCard w={w} e={e} tun={tun} tunFailed={!tq.data && !!tq.error} reload={reload} />
+            <StatusCard w={w} e={e} tun={tun} tunFailed={!tq.data && !!tq.error} want={want} setWant={setWant} reload={reload} />
             <AppsStillOn />
-            <ConnectionsCard w={w} e={e} tun={tun} reload={reload} />
+            <ConnectionsCard w={w} e={e} tun={tun} onAllApps={() => { setWant("all"); toStatus(); }} reload={reload} />
           </div>
         )}
       </State>

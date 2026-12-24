@@ -1430,11 +1430,17 @@ The account provider can see which sites you visit. With the system proxy only w
 
 WARP's mode, proxy address, connect, disconnect and remove are under **Details** on the Cloudflare WARP row. The Cloudflare IP is shared and often recognized as WARP.
 
-### Why Proxy mode
+### WARP mode
 
 WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS of the entire computer. If the computer also uses Tailscale, the two collide: Tailscale loses UDP and goes offline, so remote access (including RustDesk over the Tailscale address) is cut as well. **Proxy** mode only creates a tunnel for apps that are pointed at a local SOCKS5 proxy, without touching system routes or DNS, so Tailscale stays normal.
 
-For that reason the panel and `lab` **refuse** full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Allowed modes: `proxy` (recommended), `doh`, `dot` (the last two are DNS only; your IP is not hidden). Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
+| Mode in Details | What goes through WARP | How to turn it on |
+| --- | --- | --- |
+| Full | TCP and UDP, all apps | **Open All apps**, then turn it on in the Status card |
+| Proxy | TCP only, apps that follow the proxy | **Apply mode** |
+| DNS only (DoH, DoT) | DNS queries only, your IP is not hidden | **Apply mode** |
+
+`lab warp mode` only accepts `proxy`, `doh`, and `dot`; full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`) are **refused** there. If Full mode is turned on directly from the WARP app, the Status card says that all apps go through WARP, the **Proxy** switch stays off, and Strict mode does not guard it. Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
 
 ### Installing and removing WARP
 
