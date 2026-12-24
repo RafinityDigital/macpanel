@@ -223,7 +223,7 @@ Driver `mysql` dipakai untuk MariaDB maupun MySQL.
 ## Aksi per database
 - **Ukuran** tiap database tampil di sebelah namanya (data + indeks, dibaca langsung dari mesin; bila gagal dibaca, daftar tetap tampil tanpa ukuran).
 - **Dump**: menyimpan `<nama>-<mesin>-<waktu>.sql.gz` di `backup/db`.
-- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Perintah klien berbahaya di dalam dump ditolak.
+- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Perintah klien di dalam dump (shell, berkas, pindah server) tidak pernah dijalankan. Hak untuk user lain di dalam dump dilewati: buat lagi user tambahannya di **Akses**.
 - **Akses**: melihat kredensial (membutuhkan verifikasi ulang), mengganti kata sandi user proyek (acak, atau pilihan sendiri), dan mengelola user database tambahan (lihat di bawah).
 - **Hapus**: menghapus database dan penggunanya; dump terakhir dibuat dulu. Anda harus mengetik ulang nama.
 
@@ -338,6 +338,7 @@ Backup ditulis ke **satu lokasi** dalam satu waktu. Di kartu **Lokasi backup** (
 - **Disk internal bukan backup sungguhan**: bila Mac rusak atau hilang, backup ikut hilang. Panel memberi peringatan saat Anda memilihnya. Pilih disk eksternal bila ada.
 - **Format exFAT, FAT, dan NTFS tidak punya izin berkas.** Backup berisi dump database, jadi siapa pun yang mencolok disk itu ke komputer lain bisa membacanya. Panel memperingatkan format ini. APFS (sebaiknya terenkripsi) lebih aman.
 - Disk eksternal menyimpan backup di folder `macmini-backup/<tanggal-jam>/`. Panel menyusun backup di disk internal, menyalinnya ke disk, **memverifikasi checksum**, baru menganggapnya selesai.
+- **Nama disk bukan penanda.** Folder `macmini-backup` dibuat saat Anda memilih disk itu, dan backup hanya ditulis bila folder itu ada. Disk lain yang kebetulan bernama sama tidak akan ditulisi. Bila disknya baru diformat ulang, pilih lokasinya lagi (disk internal dulu, lalu disk itu).
 - **Disk dicabut**: barisnya tetap ada di daftar dengan label *Tidak ditemukan*, dan tombol Jelajahi/pilih dinonaktifkan. Ringkasan menampilkan peringatan lokasi tidak ditemukan. Saat jadwal tiba dan disk tidak ada, backup **dilewati dengan peringatan** (bukan gagal diam-diam) dan berjalan sendiri begitu disk dicolok, hanya bila memang sudah waktunya. `lab backup run` manual gagal dengan pesan jelas.
 - **Mengganti lokasi** tidak memindahkan backup lama: backup lama tetap di tempatnya dan tetap tampil di daftar dengan lokasinya. Pilih backup lalu **Pindahkan ke lokasi yang dipakai** untuk membawanya: tiap backup disalin, checksum diverifikasi, baru aslinya dihapus (gagal verifikasi = aslinya tetap).
 - Retensi (jumlah dan umur) hanya berlaku di lokasi yang dipakai. Backup di lokasi lama tidak dipangkas otomatis; hapus manual bila perlu.
@@ -352,7 +353,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Panel baru menyatakan offsite aman bila salinan terakhir lolos verifikasi, berumur kurang dari 14 hari, dan masih ada di disk. Bila disk belum dicolok atau penyalinan gagal, muncul **peringatan** di panel, bukan diam-diam.
 
 ## Jadwal dan retensi
-- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan. Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login.
+- Backup otomatis dijalankan oleh launchd. Di halaman **Backup** Anda bisa mengatur jam, **interval (1 sampai 30 hari)**, retensi, dan **mematikan backup otomatis** sama sekali bila disk terasa penuh. Saat dimatikan tidak ada salinan baru sampai dinyalakan lagi atau "Jalankan sekarang" ditekan; backup manual tetap berjalan. Backup yang terlewat karena Mac mati dikejar sekali, sekitar lima menit setelah login. Semua database yang terpasang wajib ikut: bila salah satu mesinnya mati, seluruh backup itu dibatalkan dan pesannya menyebut mesin yang mana.
 - Dari terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) dan `--enabled no` (matikan). `lab backup run` selalu menjalankan backup walau jadwal mati.
 - Retensi menurut jumlah arsip (`KEEP`) dan umur (`DAYS`). Arsip terbaru tidak pernah dihapus.
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
@@ -1240,16 +1241,17 @@ Tab **Container** menampilkan status, image, port, serta pemakaian CPU dan RAM. 
 ## Proyek Compose
 Taruh `compose.yaml` (atau `docker-compose.yml`) di folder situs, misalnya `wwwroot/<nama>`. Tab **Proyek Compose** menampilkannya; **Jalankan** menjalankan `docker compose up -d`, **Hentikan** menjalankan `down`.
 
-Agar tetap aman, berkas diperiksa sebelum dijalankan dan **ditolak** bila memuat:
-- `privileged`, `network_mode: host`, `pid: host`, `ipc: host`, `cap_add`, atau `devices`;
-- `security_opt` dengan `unconfined`;
-- mount di luar wwwroot atau yang memuat `docker.sock`;
-- port yang tidak diikat ke `127.0.0.1`. Tulis `"127.0.0.1:8080:80"`, bukan `"8080:80"`.
+Agar tetap aman, berkas diperiksa sebelum dijalankan. Hanya opsi yang dikenal panel yang diterima; yang **ditolak** antara lain:
+- `privileged` (juga di `post_start` dan `pre_stop`), `cap_add`, `devices`, `sysctls`, `provider`, dan `use_api_socket`;
+- `network_mode`, `pid`, atau `ipc` yang memakai host atau container lain (`service:<nama>` di berkas yang sama boleh);
+- `security_opt` selain `no-new-privileges`;
+- mount, `env_file`, `secrets`, `configs`, dan folder build di luar wwwroot, atau yang memuat `docker.sock`;
+- port yang tidak diikat ke `127.0.0.1`. Tulis `"127.0.0.1:8080:80"`, bukan `"8080:80"` atau `"80"`.
 
 Untuk membuka aplikasi container lewat HTTPS, buat situs **Proxy** ke port tersebut di menu Website.
 
 ## Image
-Tab **Image**: tarik image (nama huruf kecil, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
+Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
 
 ## Lokasi data Docker
 
@@ -1310,7 +1312,7 @@ Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambaha
 - Alamat wajib `https`, tanpa nama pengguna atau password, bukan IP mentah.
 - Hanya jenis **image** (tanpa kode untuk dibangun dan tanpa tambalan). Aplikasi bawaan tidak bisa ditimpa.
 - Folder dan situs dipaksa sama dengan id, port 1024 sampai 65535, nama variabel dibatasi, ukuran berkas dibatasi. Entri yang melanggar ditolak dan ditampilkan alasannya.
-- Aplikasinya ditandai **belum diverifikasi**. Sebelum memasang, dialog menampilkan image, port, volume, dan nama variabel `.env`, dan Anda harus mencentang persetujuan. Kebijakan keamanan panel tetap diperiksa saat memasang (port hanya `127.0.0.1`, tanpa privileged, tanpa `docker.sock`).
+- Aplikasinya ditandai **belum diverifikasi**. Sebelum memasang, dialog menampilkan image, port, volume, dan nama variabel `.env`, dan Anda harus mencentang persetujuan. Kebijakan keamanan panel tetap diperiksa saat memasang (port hanya `127.0.0.1`, tanpa privileged, tanpa `docker.sock`), dan aplikasi katalog hanya boleh memakai folder, volume, dan jaringannya sendiri.
 - Menghapus sumber tidak menyentuh aplikasi yang sudah terpasang darinya.
 
 Percayai hanya repo yang Anda kenal atau sudah Anda baca isinya. Image yang dipanggil manifest tetap berasal dari registry publik.

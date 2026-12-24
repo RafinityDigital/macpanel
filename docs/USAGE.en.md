@@ -223,7 +223,7 @@ The `mysql` driver is used for both MariaDB and MySQL.
 ## Per-database actions
 - **Size** of each database appears next to its name (data plus indexes, read from the engine; if it cannot be read the list still shows, without sizes).
 - **Dump**: saves `<name>-<engine>-<time>.sql.gz` in `backup/db`.
-- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Dangerous client commands inside the dump are rejected.
+- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Client commands inside the dump (shell, files, switching servers) are never run. Grants for other users in the dump are skipped: create the extra users again under **Access**.
 - **Access**: view credentials (requires re-verification), change the project user's password (random, or one of your choosing), and manage additional database users (see below).
 - **Delete**: deletes the database and its user; a final dump is made first. You must retype the name.
 
@@ -338,6 +338,7 @@ Backups are written to **one location** at a time. In the **Backup location** ca
 - **The internal disk is not a real backup**: if the Mac fails or is lost, the backups go with it. The panel warns you when you pick it. Choose an external disk when you have one.
 - **exFAT, FAT, and NTFS have no file permissions.** Backups contain database dumps, so anyone who plugs that disk into another computer can read them. The panel warns about these formats. APFS (preferably encrypted) is safer.
 - An external disk keeps backups in `macmini-backup/<date-time>/`. The panel assembles a backup on the internal disk, copies it to the disk, **verifies the checksum**, and only then counts it as done.
+- **The disk name is not the marker.** The `macmini-backup` folder is created when you choose the disk, and backups are only written if that folder is there. Another disk that happens to have the same name is never written to. If the disk was reformatted, choose the location again (the internal disk first, then that disk).
 - **Disk unplugged**: its rows stay in the list labelled *Not found*, with Browse and select disabled. The overview shows a backup-location-not-found warning. If a scheduled backup is due while the disk is missing, it is **skipped with a warning** (not a silent failure) and runs by itself once the disk is plugged in, only if one is actually due. A manual `lab backup run` fails with a clear message.
 - **Changing the location** does not move old backups: they stay where they are and stay in the list with their location. Select backups and use **Move to the location in use** to bring them over: each backup is copied, its checksum is verified, and only then the original is deleted (failed verification = the original stays).
 - Retention (count and age) only applies to the location in use. Backups at an old location are not pruned automatically; delete them by hand if needed.
@@ -352,7 +353,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The panel only declares the offsite copy safe if the latest copy passed verification, is less than 14 days old, and is still on the disk. If the disk is not plugged in or the copy fails, a **warning** appears in the panel rather than failing silently.
 
 ## Schedule and retention
-- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work. A backup missed because the Mac was off is made up once, about five minutes after login.
+- Automatic backups are run by launchd. On the **Backups** page you can set the time, the **interval (1 to 30 days)**, the retention, and **turn automatic backup off** entirely if the disk feels full. While it is off, no new copies are made until it is turned on again or "Run now" is clicked; manual backups still work. A backup missed because the Mac was off is made up once, about five minutes after login. Every installed database must be included: if one of the engines is off, that whole backup is cancelled and the message names the engine.
 - From the terminal: `lab backup config set --time 02:30 --keep 7 --every-days 2` (interval) and `--enabled no` (turn off). `lab backup run` always runs a backup even if the schedule is off.
 - Retention is by number of archives (`KEEP`) and age (`DAYS`). The newest archive is never deleted.
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
@@ -1240,16 +1241,17 @@ The **Containers** tab shows status, image, ports, and CPU and RAM usage. You ca
 ## Compose projects
 Put `compose.yaml` (or `docker-compose.yml`) in a site folder, for example `wwwroot/<name>`. The **Compose projects** tab lists it; **Start** runs `docker compose up -d`, **Stop** runs `down`.
 
-To stay safe, the file is checked before it is run and **rejected** if it contains:
-- `privileged`, `network_mode: host`, `pid: host`, `ipc: host`, `cap_add`, or `devices`;
-- `security_opt` with `unconfined`;
-- mounts outside wwwroot or ones that include `docker.sock`;
-- ports that are not bound to `127.0.0.1`. Write `"127.0.0.1:8080:80"`, not `"8080:80"`.
+To stay safe, the file is checked before it is run. Only options the panel knows are accepted; among those **rejected** are:
+- `privileged` (also in `post_start` and `pre_stop`), `cap_add`, `devices`, `sysctls`, `provider`, and `use_api_socket`;
+- `network_mode`, `pid`, or `ipc` that use the host or another container (`service:<name>` in the same file is fine);
+- `security_opt` other than `no-new-privileges`;
+- mounts, `env_file`, `secrets`, `configs`, and build folders outside wwwroot, or ones that include `docker.sock`;
+- ports that are not bound to `127.0.0.1`. Write `"127.0.0.1:8080:80"`, not `"8080:80"` or `"80"`.
 
 To open a container app over HTTPS, create a **Proxy** site to that port in the Websites menu.
 
 ## Images
-The **Images** tab: pull images (lowercase name, e.g. `nginx:1.27`), delete images, and clean up unused images.
+The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clean up unused images.
 
 ## Docker data location
 
@@ -1310,7 +1312,7 @@ You can add a Git repo containing other apps (the **Extra catalog sources** card
 - The address must be `https`, with no username or password, and not a raw IP.
 - Only the **image** type (no code to build and no patches). Built-in apps cannot be overridden.
 - The folder and site are forced to equal the id, ports 1024 to 65535, variable names are restricted, and file sizes are limited. Entries that violate these are rejected and the reason is shown.
-- The app is marked **Unverified**. Before installing, the dialog shows the image, ports, volumes, and `.env` variable names, and you must tick an agreement. The panel's security policy is still checked at install time (ports only on `127.0.0.1`, no privileged, no `docker.sock`).
+- The app is marked **Unverified**. Before installing, the dialog shows the image, ports, volumes, and `.env` variable names, and you must tick an agreement. The panel's security policy is still checked at install time (ports only on `127.0.0.1`, no privileged, no `docker.sock`), and catalog apps may only use their own folder, volumes, and networks.
 - Removing a source does not touch apps already installed from it.
 
 Trust only repos you know or have read. Images referenced by a manifest still come from public registries.

@@ -137,13 +137,40 @@ def nginx_reload_or_undo(undo):
     sh([ng, "-s", "reload"])
 
 
+def panel_snippet():
+    """panel_proxy.conf yang terpasang mengikuti rilis ini. Aturannya sama dengan `place` di install.sh: hanya salinan persis rilis lama yang diganti, jadi yang
+    pernah Anda ubah sendiri tidak disentuh."""
+    rel = "nginx/snippets/panel_proxy.conf"
+    repo, snip = OPS / "panel", OPS / rel
+    new = (repo / rel).read_text()
+    if not snip.exists():
+        snip.write_text(new)
+        return
+    have = snip.read_text()
+    if have == new:
+        return
+    git = ["git", "-C", str(repo)]
+    if not any(sh([*git, "show", f"{c}:{rel}"]).stdout == have for c in sh([*git, "log", "--format=%H", "--", rel]).stdout.split()):
+        print("  " + t(f"situs panel: {snip} Anda ubah sendiri; tidak disentuh", f"panel site: you changed {snip}; left alone"))
+        return
+    shutil.copy2(snip, OPS / f"nginx/panel_proxy.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+
+    def put(body):
+        tmp = snip.with_name(".panel_proxy.conf.tmp")
+        tmp.write_text(body)
+        os.replace(tmp, snip)
+
+    put(new)
+    nginx_reload_or_undo(lambda: put(have))
+    print("  " + t("situs panel: aturan nginx disamakan dengan rilis ini", "panel site: nginx rules now match this release"))
+
+
 def panel_site():
     """Situs panel memakai panel_proxy.conf (batas tunggu 1 jam) alih-alih proxy.conf (300 detik, tetap untuk situs lain)."""
     conf, snip = OPS / "nginx/sites/panel.conf", OPS / "nginx/snippets/panel_proxy.conf"
     if not conf.exists():
         return
-    if not snip.exists():
-        shutil.copy2(OPS / "panel/nginx/snippets/panel_proxy.conf", snip)
+    panel_snippet()
     text = conf.read_text()
     old, new = f"include {OPS}/nginx/snippets/proxy.conf;", f"include {snip};"
     if new in text:

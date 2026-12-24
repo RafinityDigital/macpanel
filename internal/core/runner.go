@@ -282,7 +282,7 @@ func StatusOf(res Result) string {
 const ExitPartial = 3
 
 var PartialActions = map[string]bool{
-	"update_apply": true, "restore_run": true, "pkg_autoremove": true,
+	"update_apply": true, "restore_run": true, "pkg_autoremove": true, "pkg_remove": true,
 	"clean_run": true, "clean_installers": true, "clean_purge": true, "clean_agents": true, "clean_optimize": true, "clean_apps": true,
 }
 
