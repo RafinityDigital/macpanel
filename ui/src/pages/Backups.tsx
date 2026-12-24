@@ -6,11 +6,12 @@ import { fmtBytes } from "../lib";
 import { ListEmpty, ListSearch, Pager, useListView, FilterTabs } from "../features/list/ListTools";
 import type { Facet } from "../features/list/paging";
 import { newestName } from "../features/list/paging";
-import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Field, PageHead, State, sentence, useLoad } from "../ui";
 import { CleanupCard, ExtrasCard } from "./BackupCleanup";
+import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
-import { activeOf, canMove, INTERNAL, locLabel } from "../features/backup/model";
+import { activeOf, canMove, INTERNAL, isWhole, locLabel, partsText, twinOf } from "../features/backup/model";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 import { errMsg, failReason } from "../serverText";
@@ -60,6 +61,7 @@ export default function Backups() {
   const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const [cfgTick, setCfgTick] = useState(0);
+  const cfg = useLoad(() => get<BackupCfg>("/api/backups/config"));
   const run = async () => {
     if (busy) return;
     setBusy(true);
@@ -79,13 +81,17 @@ export default function Backups() {
   };
   const rows = q.data?.backups ?? [];
   // Yang terbaru ditentukan dari waktu, bukan dari posisi baris: setelah dicari/dipaginasi posisi 0 di halaman bukan lagi yang terbaru.
-  // Hanya backup yang terbaca sekarang yang bisa dihapus/dipilih; yang terbaru di antara yang terbaca dilindungi (sama seperti aturan server).
-  const newest = newestName(rows.filter((r) => r.available));
-  const sel = picked.filter((n) => n !== newest && rows.some((r) => r.name === n && r.available));
+  // Hanya backup yang terbaca sekarang yang bisa dihapus/dipilih; yang dilindungi adalah backup UTUH terbaru di antara yang terbaca (aturan server):
+  // salinan yang terputus tidak boleh mengambil perlindungan itu, sebab ia tidak bisa dipulihkan.
+  const readable = rows.filter((r) => r.available);
+  const newest = newestName(readable.filter(isWhole)) || newestName(readable);
   const activeId = locs.data?.active ?? q.data?.active ?? INTERNAL;
-  const moveSel = rows.filter((r) => sel.includes(r.name) && canMove(r, activeId));
   const diskName = (id: string) => locLabel(id, t("ops.bkl.internal"));
-  const lv = useListView(rows, (r) => `${r.name} ${r.files.join(" ")} ${fmtTime(r.at)}`, undefined, AGE_FACETS);
+  const twin = (r: Row) => twinOf(rows, r, activeId);
+  const sel = picked.filter((n) => n !== newest && rows.some((r) => r.name === n && r.available && !twin(r)));
+  const selRows = rows.filter((r) => sel.includes(r.name) && r.available && !twin(r));
+  const moveSel = selRows.filter((r) => canMove(r, activeId));
+  const lv = useListView(rows, (r) => `${r.name} ${r.files.join(" ")} ${partsText(r.files, t).full} ${fmtTime(r.at)}`, undefined, AGE_FACETS);
   return (
     <>
       <PageHead
@@ -111,8 +117,14 @@ export default function Backups() {
         </Alert>
       )}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      {q.data ? (
+        <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} onRecheck={() => { void q.reload(); void locs.reload(); }} />
+      ) : (
+        // Gagal dibaca harus terlihat di sini juga: kartu yang hilang mudah disangka "tidak ada masalah dengan backup".
+        <Card title={t("ops.bks.title")}><State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State></Card>
+      )}
       <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
-      <Schedule onSaved={() => setCfgTick((n) => n + 1)} />
+      <Schedule q={cfg} onSaved={() => setCfgTick((n) => n + 1)} />
       <Card
         title={t("ops.bk.list")}
         action={
@@ -136,7 +148,7 @@ export default function Backups() {
           <ListSearch lv={lv} label={t("ops.bk.search")} hint={t("ops.bk.searchHint")} />
           {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
-            <table className="tbl tbl-stack">
+            <table className="tbl tbl-stack bk-table">
               <thead>
                 <tr>
                   <th scope="col"><span className="sr">{t("ops.col.select")}</span></th>
@@ -148,11 +160,16 @@ export default function Backups() {
                 </tr>
               </thead>
               <tbody>
-                {lv.view.rows.map((r) => (
+                {lv.view.rows.map((r) => {
+                  const dup = twin(r);
+                  const why = r.name === newest ? t("ops.bk.newestNoDel") : dup ? t("ops.bk.twin", { disk: diskName(dup.loc) }) : undefined;
+                  return (
                   <tr key={`${r.loc}|${r.name}`} className={r.available ? undefined : "row-off"}>
                     <td>
-                      <label className="rowhit">
-                        <input type="checkbox" className="rowcheck" disabled={r.name === newest || !r.available} checked={sel.includes(r.name)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.name] : p.filter((x) => x !== r.name)))} aria-label={r.name === newest ? t("ops.bk.newestAria", { name: r.name }) : t("ops.bk.pick", { name: r.name })} title={r.name === newest ? t("ops.bk.newestNoDel") : undefined} />
+                      <label className="rowhit" title={why}>
+                        <input type="checkbox" className="rowcheck" disabled={!!why || !r.available} checked={!why && sel.includes(r.name)} onChange={(e) => setSel((p) => (e.target.checked ? [...p, r.name] : p.filter((x) => x !== r.name)))} aria-label={r.name === newest ? t("ops.bk.newestAria", { name: r.name }) : `${t("ops.bk.pick", { name: r.name })}${why ? ` (${why})` : ""}`} />
+                        {/* Hanya tampil di susunan kartu (ponsel), tempat kotak centang tanpa kata tidak jelas milik apa. */}
+                        <span className="bk-pick" aria-hidden="true">{r.name === newest ? why : t("ops.col.select")}</span>
                       </label>
                     </td>
                     <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
@@ -161,12 +178,15 @@ export default function Backups() {
                       <span className="loc-cell">
                         <strong>{diskName(r.loc)}</strong>
                         {!r.available && <Chip tone="mute">{t("ops.bkl.notFound")}</Chip>}
+                        {!isWhole(r) && <Chip tone="warn">{t("ops.bks.partial")}</Chip>}
                       </span>
+                      {!isWhole(r) && <span className="small muted block">{t("ops.bks.partialNote")}</span>}
+                      {dup && <span className="small muted block">{t("ops.bk.twin", { disk: diskName(dup.loc) })}</span>}
                       {r.path && <span className="mono small muted row-path" title={r.path}>{r.path}</span>}
                       <PartialNote skipped={r.skipped} />
                     </td>
-                    <td data-label={t("ops.col.contents")} className="mono small cell-trunc" title={r.files.join(", ")}>
-                      {r.files.join(", ")}
+                    <td data-label={t("ops.col.contents")} className="small" title={partsText(r.files, t).full}>
+                      {sentence(partsText(r.files, t).short)}
                     </td>
                     <td className="cell-end">
                       {r.files.includes("developer.tar.gz") && (
@@ -176,7 +196,8 @@ export default function Backups() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -184,14 +205,20 @@ export default function Backups() {
           <Pager lv={lv} />
         </State>
       </Card>
-      <CleanupCard tick={cfgTick} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
+      {/* key: pratinjau berlaku untuk satu lokasi. Server menghitung ulang di lokasi aktif saat Hapus ditekan, jadi daftar lama tidak boleh tersisa setelah lokasinya diganti. */}
+      <CleanupCard key={activeId} tick={cfgTick} disk={locLabel(activeId, t("ops.bkl.internalIn"))} onChanged={() => { setSel([]); q.reload(); void locs.reload(); }} />
       <ExtrasCard />
       {delAsk && (
         <ConfirmDialog
           title={t("ops.bk.delN", { n: sel.length })}
           word={t("ops.del.word")}
           verb={t("ops.bk.delN", { n: sel.length })}
-          body={<p>{t("ops.bk.delBody")}</p>}
+          body={
+            <div className="stack">
+              <p>{t("ops.bk.delBody")}</p>
+              <SelList rows={selRows} name={(r) => `${fmtTime(r.at)} (${diskName(r.loc)})`} />
+            </div>
+          }
           onConfirm={async () => {
             await post("/api/backups/delete", { names: sel });
             setSel([]);
@@ -207,7 +234,12 @@ export default function Backups() {
           title={t("ops.bkl.moveTitle", { n: moveSel.length })}
           word={t("ops.bkl.moveWord")}
           verb={t("ops.bkl.moveTitle", { n: moveSel.length })}
-          body={<p>{t("ops.bkl.moveBody")}</p>}
+          body={
+            <div className="stack">
+              <p>{t("ops.bkl.moveBody")}</p>
+              <SelList rows={moveSel} name={(r) => `${fmtTime(r.at)} (${diskName(r.loc)} → ${diskName(activeId)})`} />
+            </div>
+          }
           onConfirm={async () => {
             const r = await post<{ job: number }>("/api/backups/move", { names: moveSel.map((x) => x.name) });
             setSel([]);
@@ -232,9 +264,20 @@ export default function Backups() {
   );
 }
 
-function Schedule({ onSaved }: { onSaved: () => void }) {
+/** Sasaran aksi di dialog konfirmasi: backup mana saja, bukan hanya jumlahnya. */
+function SelList({ rows, name }: { rows: Row[]; name: (r: Row) => string }) {
   const t = useT();
-  const q = useLoad(() => get<{ time: string; keep: number; days: number; extra_days: number; enabled: boolean; every_days: number }>("/api/backups/config"));
+  const MAX = 8;
+  return (
+    <ul className="rst-plain small">
+      {rows.slice(0, MAX).map((r) => <li key={`${r.loc}|${r.name}`}>{name(r)}</li>)}
+      {rows.length > MAX && <li>{t("ops.bk.part.more", { n: rows.length - MAX })}</li>}
+    </ul>
+  );
+}
+
+function Schedule({ q, onSaved }: { q: ReturnType<typeof useLoad<BackupCfg>>; onSaved: () => void }) {
+  const t = useT();
   const [time, setTime] = useState<string | null>(null);
   const [keep, setKeep] = useState<string | null>(null);
   const [days, setDays] = useState<string | null>(null);

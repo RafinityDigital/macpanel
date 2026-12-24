@@ -61,7 +61,7 @@ const manage: Record<string, string> = {
   "manage.task.st.jalan": "Berjalan",
   "manage.task.st.terjadwal": "Terjadwal",
   "manage.task.st.tidak-dimuat": "Tidak dimuat",
-  "manage.task.st.nonaktif": "Mati",
+  "manage.task.st.nonaktif": "Nonaktif",
   "manage.task.added": "Tersimpan dan mulai dijalankan.",
   "manage.task.removed": "{name} dihapus.",
   "manage.lv.off.t": "Tidak ada proyek Laravel",

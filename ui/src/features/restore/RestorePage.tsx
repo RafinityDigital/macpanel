@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, DatabaseBackup, HardDrive, Usb } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { isActive, trackJob, useTrackedJobs } from "../../jobs";
 import { fmtBytes } from "../../lib";
 import { failReason } from "../../serverText";
 import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, sentence, useLoad, type Tone } from "../../ui";
 import { INTERNAL } from "../backup/model";
+import { describe } from "../tasks/schedule";
 import {
   backupTime, buildSites, countChoice, extractKey, initialChoice, missingTools, noteText, outcomes, prune, rowId, runBody, unpaired, verdict,
   type BackupRow, type Choice, type Outcome, type Plan, type RestoreList,
@@ -16,6 +17,9 @@ import { PartialNote } from "../backup/PartialNote";
 // Ikon: DatabaseBackup = backup (sama dengan menunya), HardDrive/Usb = disk internal/eksternal (sama dengan kartu Lokasi backup), ArrowLeft = kembali.
 
 const FIRST = 5;
+/** Hasil pemulihan yang selesai selagi halaman ditinggal masih dibuka sendiri selama ini (detik); sesudahnya tinggal di Aktivitas. */
+const RECENT = 86400;
+const CHECK_JOB = "restore_check ";
 const PAGE = { php: "#/runtime", apps: "#/aplikasi" } as const;
 type T = ReturnType<typeof useT>;
 
@@ -29,7 +33,11 @@ export default function RestorePage() {
   const [all, setAll] = useState(false);
   // Kunci hanya di memori halaman ini, supaya tidak perlu ditempel dua kali; dibuang begitu pemulihan dimulai atau halaman ditutup.
   const [key, setKey] = useState("");
-  const [checking, setChecking] = useState(false);
+  const [mine, setChecking] = useState(false);
+  const jobs = useTrackedJobs();
+  // Pemeriksaan yang dimulai sebelum halaman ini dibuka (ditinggal lalu kembali, atau dari perangkat lain).
+  const live = jobs.find((j) => isActive(j.status) && !!j.action?.startsWith(CHECK_JOB));
+  const checking = mine || !!live;
   const [starting, setStarting] = useState(0);
   const [err, setErr] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -52,16 +60,36 @@ export default function RestorePage() {
     setChoice(initialChoice(p));
   }, [load]);
 
-  // Halaman dimuat ulang di tengah pemulihan: langsung buka lagi pemulihan yang sedang berjalan.
+  // Halaman dimuat ulang di tengah pemulihan, atau dibuka lagi setelah pemulihannya selesai: langsung tampilkan keadaan atau hasilnya.
   const last = list.data?.last;
   const running = list.data?.running;
   useEffect(() => {
-    const r = running && last ? rows.find((x) => x.name === last.name && x.available) : undefined;
+    const fresh = !!last && (running || Date.now() / 1000 - (last.ended || last.at) < RECENT);
+    const r = fresh ? rows.find((x) => x.name === last.name && x.available) : undefined;
     if (!r) return;
     setPicked(rowId(r));
     show(r).catch((x) => setErr(errText(x)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, last?.name]);
+
+  // Pemeriksaan yang ditinggal: begitu selesai, isinya (atau sebab gagalnya) tampil tanpa harus memeriksa ulang.
+  const left = useRef(0);
+  useEffect(() => {
+    if (!list.data) return;
+    if (mine) {
+      left.current = 0;
+      return;
+    }
+    const j = live ?? (left.current ? jobs.find((x) => x.id === left.current) : undefined);
+    if (!j) return;
+    const r = rows.find((x) => x.available && j.action === CHECK_JOB + x.name);
+    if (r) setPicked(rowId(r));
+    left.current = live ? live.id : 0;
+    if (live) return;
+    if (j.status !== "ok") setErr(jobReason(j.output) || t("rst.checkFail"));
+    else if (r) show(r).catch((x) => setErr(errText(x)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobs, mine, live?.id, list.data]);
 
   useEffect(() => {
     if (!busy || !row) return;
@@ -287,7 +315,7 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
             <ul className="rst-list">
               {plan.tasks.map((k) => (
                 <Pick key={k.id} id={`rst-t-${k.id}`} name={k.name} on={choice.tasks.includes(k.id)} off={k.done || !!k.blocked} reason={k.blocked} chip={chip(k)} onChange={toggle("tasks", k.id)}>
-                  <span className="muted">{t(k.kind === "worker" ? "rst.worker" : "rst.job")}{k.schedule && ` · ${k.schedule}`}</span>
+                  <span className="muted">{t(k.kind === "worker" ? "rst.worker" : "rst.job")}{k.schedule && ` · ${describe(k.schedule)}`}</span>
                   {k.cmd && <code className="mono rst-cmd">{k.cmd}</code>}
                 </Pick>
               ))}

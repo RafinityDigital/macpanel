@@ -128,7 +128,7 @@ export default function BrowseModal({ name, onClose }: { name: string; onClose: 
             <Listing key={`${part}|${prefix}`} data={q.data} prefix={prefix} running={running} onOpen={go} onExtract={extract} />
           )}
         </State>
-        <p className="small muted">{t("ops.bkb.note", { dest: "~/MacPanel/backup/restore/<time>/" })}</p>
+        <p className="small muted">{t("ops.bkb.note", { dest: "~/MacPanel/backup/restore/" })}</p>
       </div>
     </Modal>
   );

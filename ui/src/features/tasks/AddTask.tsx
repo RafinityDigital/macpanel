@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { CalendarClock, Code2, Globe, Link2, Terminal } from "lucide-react";
-import { errText, post } from "../../api";
-import { Alert, Field, Modal } from "../../ui";
+import { errText, get, post } from "../../api";
+import { Alert, Field, Modal, useLoad } from "../../ui";
 import { days, DEFAULT_PICK, describe, modes, nextRuns, toBody, type Mode, type Pick } from "./schedule";
 import { localeTag, t, useT, currentTld } from "../../i18n";
-import { phpAtLeast, usePhpVersions } from "../sites/usePhpVersions";
+import { usePhpVersions } from "../sites/usePhpVersions";
 
 // Ikon tipe: Terminal = skrip shell, Code2 = bahasa pemrograman, Link2 = URL; dipakai di tabel dan form agar tipe terbaca sekilas.
 export type TaskType = "shell" | "php" | "node" | "python" | "url";
@@ -88,9 +88,13 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
           </div>
         </div>
       )}
-      <p className={`small ${"error" in r ? "field-err" : "muted"}`} role="status" aria-live="polite">
-        {"error" in r ? r.error : <><strong>{describe(spec)}</strong>{next.length > 0 && <> · {t("dev.task.next")}: {next.map((d) => fmtNext(d)).join("; ")}</>}</>}
-      </p>
+      <div className="sched-note" role="status" aria-live="polite">
+        <p className={`small ${"error" in r ? "field-err" : "muted"}`}>
+          {"error" in r ? r.error : <><strong>{describe(spec)}</strong>{next.length > 0 && <> · {t("dev.task.next")}: {next.map((d) => fmtNext(d)).join("; ")}</>}</>}
+        </p>
+        {/* Untuk yang terbiasa crontab: padanannya. "every" bukan padanan: launchd menghitungnya sejak dimuat, tidak pada menit bulat. */}
+        {!("error" in r) && (spec.startsWith("every") ? <p className="small muted">{t("dev.task.everyNote")}</p> : pick.mode !== "custom" && pick.mode !== "boot" && <p className="small muted">{t("dev.task.sameAs")} <span className="mono">{spec}</span></p>)}
+      </div>
     </fieldset>
   );
 }
@@ -98,6 +102,8 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
 export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "job"; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
+  // Tanpa pilihan, tugas memakai PHP yang ditautkan Homebrew, bukan versi situsnya dan bukan default terminal: sebut versinya.
+  const brew = useLoad(() => get<{ brew_linked?: string }>("/api/php/default")).data?.brew_linked ?? "";
   const [f, setF] = useState({ name: "", dir: "", type: "shell" as TaskType, cmd: "", script: "", url: "", php: "", procs: "1" });
   const [pick, setPick] = useState<Pick>(DEFAULT_PICK);
   const [busy, setBusy] = useState(false);
@@ -129,14 +135,13 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
       setBusy(false);
     }
   };
-  const ready = f.name && (f.type === "url" ? f.url : f.dir && (f.type === "shell" ? f.script.trim() : f.cmd));
 
   return (
     <Modal title={t("dev.task.add", { noun: t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job") })} onClose={onClose} wide>
       <form onSubmit={submit} className="stack">
         <div className="grid2">
           <Field label={t("dev.col.name")} hint={t("dev.task.nameHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="queue-default" maxLength={40} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9\-]{0,39}" />}
+            {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="queue-default" maxLength={39} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9\-]{0,38}" title={t("dev.task.nameHint")} />}
           </Field>
           <Field label={t("dev.task.type")} hint={types.find((ty) => ty.id === f.type)?.hint}>
             {(id, d) => (
@@ -154,8 +159,8 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
             <Field label={t("dev.task.phpVer")} hint={t("dev.task.phpVerHint")}>
               {(id, d) => (
                 <select id={id} aria-describedby={d} value={f.php} onChange={(e) => up("php", e.target.value)}>
-                  <option value="">{t("dev.task.phpDefault")}</option>
-                  {phpVersions.filter((v) => phpAtLeast(v, "8.3")).map((v) => <option key={v}>{v}</option>)}
+                  <option value="">{brew ? t("dev.task.phpBrew", { v: brew }) : t("dev.task.phpDefault")}</option>
+                  {phpVersions.map((v) => <option key={v}>{v}</option>)}
                 </select>
               )}
             </Field>
@@ -177,7 +182,7 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
           </Field>
         )}
         {kind === "worker" ? (
-          <Field label={t("dev.task.procs")}>{(id) => <input id={id} type="number" min={1} max={8} placeholder="1" required value={f.procs} onChange={(e) => up("procs", e.target.value)} />}</Field>
+          <Field label={t("dev.task.procs")} hint={t("dev.task.procsHint")}>{(id, d) => <input id={id} aria-describedby={d} type="number" min={1} max={8} placeholder="1" required value={f.procs} onChange={(e) => up("procs", e.target.value)} />}</Field>
         ) : (
           <SchedulePicker pick={pick} set={setPick} />
         )}
@@ -186,7 +191,7 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
         <p className="small muted">{t("dev.task.reauthNote")}</p>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || !ready}>{busy ? t("dev.task.creating") : t("dev.task.create")}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t("dev.task.creating") : t("dev.task.create")}</button>
         </div>
       </form>
     </Modal>

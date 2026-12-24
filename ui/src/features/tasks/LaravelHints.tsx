@@ -3,6 +3,7 @@ import { Cog, CalendarClock } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, Modal, State, useLoad, type Tone } from "../../ui";
 import { useT } from "../../i18n";
+import { useNoteExpire } from "../ui/useExpire";
 import { createRequest, needsAttention, sortProjects, type LaravelProject, type Make } from "./laravelModel";
 
 const TONE: Record<string, Tone> = { present: "ok", recommended: "warn", check: "info", unused: "mute", sync: "mute" };
@@ -13,6 +14,7 @@ export default function LaravelHints({ onChanged }: { onChanged: () => void }) {
   const { data, error, loading, reload } = useLoad(() => get<{ projects: LaravelProject[] }>("/api/laravel"));
   const [pick, setPick] = useState<{ make: Make; p: LaravelProject } | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const projects = sortProjects(data?.projects ?? []);
   const attn = projects.filter(needsAttention).length;
 

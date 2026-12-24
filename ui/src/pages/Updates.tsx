@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExternalLink, PackageCheck, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { isActive, trackJob, useTrackedJobs } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, useLoad, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, sentence, useLoad, usePoll } from "../ui";
 import { useT } from "../i18n";
+import { CommandRow } from "../features/ui/CommandRow";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { TAB_KINDS, actionPage, bulkLibs, canPin, linkedUpdate, majorApp, majorLib, originPage, rowsFor, safeHref, skipReason, tabCounts, upTarget, type Tab, type U } from "../features/updates/model";
 import AutoCard from "../features/updates/AutoCard";
@@ -18,6 +19,8 @@ interface Resp {
 }
 
 const JOB = "update_apply ";
+/** Sama dengan PANEL_UPDATE di cli/labcli/update.py. `make deploy` tidak cukup: ia membangun ulang kode yang sudah ada, tidak mengambil versi baru. */
+export const PANEL_UPDATE = "cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes";
 /** null = tidak memasang otomatis; "" = memasang; selain itu alasan pemasangan sedang berhenti. */
 type AutoMode = null | "" | "hold" | "backup";
 
@@ -187,7 +190,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                   <span className="mono up-name">{u.name}</span>
                   <span className="small muted block">
                     {t(`ops.up.k.${u.kind === "service" ? "app" : u.kind}`)} · {t(`ops.up.src.${u.source}`)}
-                    {page && (
+                    {page && page !== ap && (
                       <>
                         {" · "}
                         <PageLink page={page} />
@@ -200,11 +203,12 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                         <Chip tone="warn">{t("ops.up.pin")}</Chip>
                       </span>
                     )}
-                    {u.major && <Chip tone="bad">{majorApp(u) ? t("ops.up.majorOk") : t("ops.up.major")}</Chip>}
+                    {u.major && <Chip tone="warn">{majorApp(u) ? t("ops.up.majorOk") : t("ops.up.major")}</Chip>}
                     {u.major && <Notes u={u} />}
-                    {!u.major && !held && u.note && u.note !== "pinned" && u.note !== "bulk" && <Chip tone="mute">{t(`ops.up.n.${u.note}`)}</Chip>}
-                    {u.kind === "panel" && !!u.behind && <Chip tone="mute">{t("ops.up.behind", { n: u.behind })}</Chip>}
+                    {!u.major && !held && u.note && u.note !== "pinned" && u.note !== "bulk" && u.note !== "deploy" && <Tag>{t(`ops.up.n.${u.note}`)}</Tag>}
+                    {u.kind === "panel" && !!u.behind && <Tag>{t("ops.up.behind", { n: u.behind })}</Tag>}
                   </div>
+                  {u.kind === "panel" && !u.upgradable && <CommandRow label={t("ops.up.panelHow")} cmd={PANEL_UPDATE} name={u.name} />}
                   {held && <p className="small">{held}</p>}
                   {note && <p className="small muted">{note}</p>}
                 </div>
@@ -220,9 +224,7 @@ function UpdateList({ tab, items, running, auto, q0, onPick, onPin, onOpenLibs }
                       {u.kind === "newver" ? t("ops.up.install") : majorApp(u) ? t("ops.up.upgradeMajor") : t("ops.up.upgrade")}
                       <span className="sr"> {u.name}</span>
                     </button>
-                  ) : u.kind === "panel" ? (
-                    <code className="small">make deploy</code>
-                  ) : ap ? (
+                  ) : u.kind === "panel" ? null : ap ? (
                     <a className="btn" href={`#/${ap}`}>
                       {t("ops.up.openPage", { page: t(PAGE_KEY[ap] ?? "nav.updates") })}
                       <span className="sr"> {u.name}</span>
@@ -338,7 +340,7 @@ function LibPanel({ items, running, auto, q0, onLibs, onPick }: { items: U[]; ru
                     <span className="mono">{u.name}</span> <span className="mono small muted">{`${u.from} → ${u.to}`}</span>
                   </p>
                   <p className="small muted">
-                    {skipText(u, upgradableUsers(u, items), t)}
+                    {sentence(skipText(u, upgradableUsers(u, items), t))}
                   </p>
                 </div>
                 <div className="row">

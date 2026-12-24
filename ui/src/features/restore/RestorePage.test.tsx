@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useSyncExternalStore } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { backupTime, extractKey, initialChoice, missingTools, outcomes, prune, unpaired, verdict, type BackupRow, type Plan, type PlanDb, type PlanSite, type PlanTask, type RestoreList } from "./model";
 
 let list: RestoreList;
@@ -16,7 +17,14 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => `waktu-${n}`,
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, done: (j: unknown) => void) => setTimeout(() => done(jobEnd), 0) }));
+const subs = new Set<() => void>();
+let jobs: { id: number; status: string; output: string; action: string }[] = [];
+const setJobs = (j: typeof jobs) => act(() => { jobs = j; subs.forEach((f) => f()); });
+vi.mock("../../jobs", () => ({
+  trackJob: (_id: number, _l: string, done: (j: unknown) => void) => setTimeout(() => done(jobEnd), 0),
+  isActive: (s: string) => s === "antre" || s === "berjalan",
+  useTrackedJobs: () => useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, () => jobs),
+}));
 
 import RestorePage from "./RestorePage";
 
@@ -39,6 +47,7 @@ const opened = async () => {
 
 beforeEach(() => {
   posts.length = 0;
+  jobs = [];
   jobEnd = { status: "ok", output: "OK" };
   list = mkList();
   plan = mk();
@@ -161,5 +170,40 @@ describe("halaman", () => {
     expect(text()).toMatch(/1 berhasil, 1 gagal|1 succeeded, 1 failed/);
     expect(text()).toMatch(/Gagal di build|Failed at build/);
     expect(text()).toMatch(/Baca pesannya/);
+  });
+
+  it("pemulihan yang selesai selagi halaman ditinggal: hasilnya langsung tampil saat kembali, tetapi tidak selamanya", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const run = { at: now - 900, ended: now - 60, sites: ["toko"], dbs: [], tasks: [] };
+    plan = mk({ run, sites: [site({ done: true, result: { status: "ok" } })] });
+    list = mkList({ last: { id: "x", name: "20261223-023000", ...run } });
+    render(<RestorePage />);
+    expect(await screen.findByRole("heading", { name: /Hasil pemulihan|Restore result/ })).toBeTruthy();
+    expect(posts).toHaveLength(0);
+    cleanup();
+    list = mkList({ last: { id: "x", name: "20261223-023000", ...run, at: now - 3 * 86400, ended: now - 2 * 86400 } });
+    render(<RestorePage />);
+    await waitFor(() => btn(/^(Periksa backup|Check backup)$/));
+    expect(screen.queryByRole("heading", { name: /Hasil pemulihan|Restore result/ })).toBeNull();
+  });
+
+  it("pemeriksaan yang ditinggal tetap terlihat berjalan, lalu isinya tampil tanpa memeriksa ulang", async () => {
+    list = mkList({ backups: [row({ name: "20261224-023000" }), row()] });
+    jobs = [{ id: 9, status: "berjalan", output: "", action: "restore_check 20261223-023000" }];
+    render(<RestorePage />);
+    await waitFor(() => expect(btn(/^(Memeriksa…|Checking…)$/).disabled).toBe(true));
+    await waitFor(() => expect((screen.getAllByRole("radio") as HTMLInputElement[]).map((r) => r.checked)).toEqual([false, true]));
+    setJobs([{ ...jobs[0], status: "ok" }]);
+    expect(await screen.findByRole("button", { name: /Lihat rencana|Show the plan/ })).toBeTruthy();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("pemeriksaan yang ditinggal lalu gagal: sebabnya tampil", async () => {
+    jobs = [{ id: 9, status: "berjalan", output: "", action: "restore_check 20261223-023000" }];
+    render(<RestorePage />);
+    await waitFor(() => btn(/^(Memeriksa…|Checking…)$/));
+    setJobs([{ ...jobs[0], status: "gagal", output: "lab: checksum tidak cocok: developer.tar.gz" }]);
+    await waitFor(() => expect(text()).toMatch(/checksum/i));
+    expect(btn(/^(Periksa backup|Check backup)$/).disabled).toBe(false);
   });
 });

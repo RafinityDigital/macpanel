@@ -38,7 +38,6 @@ vi.mock("../jobs", async (orig) => ({ ...(await orig<typeof import("../jobs")>()
 import Backups from "./Backups";
 
 const table = () => document.querySelector("table.tbl") as HTMLTableElement;
-const rowOf = (name: string) => [...table().querySelectorAll("tbody tr")].find((r) => r.querySelector(".cell-trunc") && r.textContent!.includes(name)) as HTMLTableRowElement | undefined;
 const rows = () => [...table().querySelectorAll("tbody tr")] as HTMLTableRowElement[];
 const box = (r: HTMLTableRowElement) => r.querySelector("input[type=checkbox]") as HTMLInputElement;
 const load = async (l: typeof list, lr: ReturnType<typeof locs>) => {
@@ -87,7 +86,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
 
   it("tiap baris menunjukkan lokasinya; yang disknya dicabut tetap ada, tertanda, dan tidak bisa dipilih atau dijelajahi", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, EXT, false), row("20260103-020000", 3, "internal"), row("20260101-020000", 5, "internal")] }, locs("internal"));
-    const gone = rowOf("developer")!;
+    const gone = rows().find((r) => /semua situs|all sites/i.test(r.textContent ?? ""));
     const rs = rows();
     expect(rs).toHaveLength(3);
     const off = rs.find((r) => r.className.includes("row-off"))!;

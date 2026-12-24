@@ -64,7 +64,7 @@ describe("dialog pembaruan", () => {
     const d = await open();
     await waitFor(() => expect(go(d).disabled).toBe(false));
     expect(d.textContent).toContain("krb5 1.22.3 → 1.22.5");
-    expect(d.textContent).toContain("Layanan yang di-restart (1)");
+    expect(d.textContent).toContain("Layanan yang dimulai ulang (1)");
     expect(d.textContent).toContain("Backup dibuat dulu");
   });
 

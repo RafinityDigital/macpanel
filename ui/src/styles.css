@@ -344,7 +344,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 @media (prefers-reduced-motion: reduce) { .switch, .switch-knob { transition: none; } }
 @media (max-width: 760px) {
   .ext-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--s1); }
-  .ext-row > .chip, .ext-row > .ext-state { grid-column: 1; }
+  .ext-row > :is(.chip, .tag), .ext-row > .ext-state { grid-column: 1; }
   .ext-act { grid-column: 2; grid-row: 1 / span 3; }
 }
 
@@ -556,6 +556,19 @@ textarea.mono { width: 100%; }
 }
 /* Lebar .main, bukan jendela: sidebar yang diciutkan memberi ruang untuk kolom ini. */
 @media (min-width: 761px) { @container main (max-width: 983.98px) { .tbl .col-low { display: none; } } }
+/* Perintah tugas ikut di bawah namanya selama kolom perintahnya disembunyikan, supaya tidak ada lebar yang menyembunyikan apa yang dijalankan. */
+.task-cmd { display: none; margin-top: 2px; font-weight: 400; overflow-wrap: anywhere; }
+@media (min-width: 761px) { @container main (max-width: 983.98px) { .task-cmd { display: block; } } }
+.sched-note { display: grid; gap: var(--s1); }
+.bks-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); }
+.bks-note p { flex: 1 1 280px; margin: 0; }
+/* Satu tombol per baris: kolom aksinya tidak perlu lebar bawaan, sisanya untuk jalur dan isi. */
+.bk-table td.cell-end { min-width: 0; }
+.bk-pick { display: none; }
+@container main (max-width: 720px) {
+  .bk-table .rowhit { justify-content: flex-start; gap: var(--s2); min-height: 44px; margin: 0; }
+  .bk-pick { display: inline; font-size: var(--t-s); }
+}
 
 /* Logo */
 .brand-img { border-radius: var(--r-s); object-fit: cover; display: block; }
@@ -688,6 +701,7 @@ textarea.mono { width: 100%; }
 
 .pub-list { list-style: disc; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .pub-kv dd { font-size: var(--t-s); }
+@media (pointer: coarse) { .phpv-more { display: inline-flex; align-items: center; min-height: 44px; } }
 .clean-pick.is-locked { cursor: default; color: var(--muted); }
 .crow-why { grid-column: 1 / -1; margin: calc(var(--s3) * -1) 0 0 calc(29px + var(--s3)); } /* sebab baris terkunci, sejajar dengan namanya (kotak 22px + margin bawaannya 7px); di luar label karena memuat tautan */
 .warn-text { color: var(--warn); }
@@ -701,7 +715,7 @@ textarea.mono { width: 100%; }
 .plan-list { list-style: none; margin: var(--s1) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); overflow-wrap: anywhere; }
 .plan-list li { min-width: 0; }
 .uprow .row-link, .list-row .row-link { display: inline-flex; align-items: center; gap: 4px; }
-@media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr); } .up-ver { max-width: none; } .up-act { grid-column: 1 / -1; } .up-act .btn { width: 100%; } .up-act:empty { display: none; } }
+@media (max-width: 640px) { .uprow { grid-template-columns: minmax(0, 1fr); } .up-ver { max-width: none; } .up-act { grid-column: 1 / -1; } .up-act .btn { flex: 1 1 120px; } .up-act:empty { display: none; } }
 /* Lebar tengah: versi pindah ke bawah nama, supaya nama dan tautannya tidak terjepit di antara versi dan tombol. */
 @media (min-width: 641px) and (max-width: 1000px) { .uprow { grid-template-columns: minmax(0, 1fr) fit-content(260px); row-gap: var(--s1); } .up-ver { grid-area: 2 / 1; max-width: none; } .up-act { grid-area: 1 / 2 / span 2; } .up-act .btn { min-width: 44px; } }
 
@@ -772,7 +786,7 @@ textarea.mono { width: 100%; }
 .au-run { margin-top: var(--s3); }
 .au-edit { min-height: 24px; }
 .au-path { overflow-wrap: anywhere; }
-@media (pointer: coarse) { .au-edit { min-height: 44px; min-width: 44px; } }
+@media (pointer: coarse) { .au-edit { min-height: 44px; min-width: 44px; margin-block: -10px; } } /* area sentuh 44px tanpa merenggangkan baris kalimatnya */
 .job-raw { display: block; font-weight: 400; margin-top: var(--s1); overflow-wrap: anywhere; }
 .job-out { margin: 0; max-height: 50vh; overflow: auto; background: var(--bg); padding: var(--s3); border-radius: var(--r-s); font: var(--t-xs)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .job-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
@@ -1236,7 +1250,7 @@ tr.row-off td { color: var(--muted); }
 @media (hover: hover) and (pointer: fine) { .loc-opt:hover { border-color: var(--primary); } }
 .loc-opt.on { border-color: var(--primary); background: var(--tint); color: var(--on-tint); box-shadow: inset 0 0 0 1px var(--primary); }
 @media (hover: hover) and (pointer: fine) { .loc-opt.off:hover { border-color: var(--line); } }
-.loc-opt input { margin: 0; }
+.loc-opt input { margin: 0; } .loc-opt > svg { flex: none; }
 .loc-txt { display: grid; min-width: 0; line-height: 1.3; }
 .loc-txt .small { overflow-wrap: anywhere; }
 .loc-bak { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--r-ctl); }
@@ -1533,4 +1547,4 @@ html { text-size-adjust: 100%; }
 .search-list { contain: inline-size; }
 /* Kelola PHP: deretan tabnya menggulir sendiri, jadi tidak ikut menentukan lebar dialog (di HP tombol tutup dulu keluar layar). */
 .php-manage { contain: inline-size; }
-.php-manage .ext-row > .chip { justify-self: start; }
+.php-manage .ext-row > :is(.chip, .tag) { justify-self: start; }

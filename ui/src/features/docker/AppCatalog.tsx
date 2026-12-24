@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { Cpu, Download, ExternalLink, ShieldAlert, Store, Trash2 } from "lucide-react";
+import { Cpu, Download, ExternalLink, Play, ShieldAlert, Store, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { isActive, trackJob, useTrackedJobs } from "../../jobs";
-import { Alert, Card, Chip, EmptyState, Field, Modal, State, useLoad, usePoll } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Modal, State, Tag, useLoad, usePoll } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
+import { useBusy } from "../manage/busy";
+import { useNoteExpire } from "../ui/useExpire";
 import { TabIcon } from "../../tabicons";
 import { CatalogSources } from "./CatalogSources";
 import { APP_FACETS } from "./appFacets";
@@ -24,16 +26,33 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   const ram = runningRam(apps);
   // Pemasangan bisa berjalan bermenit-menit; tombol baris itu terkunci selama jobnya aktif supaya tidak terkirim dua kali.
   const jobs = useTrackedJobs();
+  const sending = useBusy();
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const working = (a: AppInfo) =>
-    jobs.some((j) => isActive(j.status) && (j.label.startsWith(t("dev.docker.app.installJob", { name: a.name, ref: "" })) || j.label === t("dev.docker.app.removeJob", { name: a.name }) || j.label === t("dev.docker.app.removeDataJob", { name: a.name })));
+    sending.has(a.id) ||
+    jobs.some((j) => isActive(j.status) && (j.label.startsWith(t("dev.docker.app.installJob", { name: a.name, ref: "" })) || j.label === t("dev.docker.app.startJob", { name: a.name }) || j.label === t("dev.docker.app.removeJob", { name: a.name }) || j.label === t("dev.docker.app.removeDataJob", { name: a.name })));
+  // Id aplikasi katalog sama dengan folder dan nama proyek Compose-nya (dituntut catalogsrc.py), jadi menyalakannya lewat rute Compose yang sudah ada.
+  const start = (a: AppInfo) => sending.run(a.id, async () => {
+    setNote(null);
+    try {
+      const r = await post<{ job: number }>(`/api/docker/compose/${a.id}/up`, {});
+      trackJob(r.job, t("dev.docker.app.startJob", { name: a.name }), (j) => {
+        setNote(j.status === "ok" ? { tone: "ok", text: t("dev.docker.app.started", { name: a.name }) } : { tone: "bad", text: t("dev.docker.app.startFail", { name: a.name }) });
+        void list.reload();
+      });
+    } catch (x) { setNote({ tone: "bad", text: errText(x) }); }
+  });
 
   return (
     <State loading={list.loading && !list.data} error={list.error} stale={!!list.data} onRetry={list.reload} skeleton="rows">
       <div className="stack">
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
         {apps.length === 0 ? <EmptyState kind="off" icon={Store} title={t("dev.docker.app.none")} desc={t("empty.catalog.d")} /> : (
           <Card>
             <FilterTabs lv={lv} label={t("dev.docker.app.filter")} />
             <ListSearch lv={lv} minItems={1} label={t("dev.docker.app.search")} hint={t("dev.docker.app.searchPh")} />
+            {!dockerRunning && <p className="small muted">{t("dev.docker.off.apps")}</p>}
             {ram > 0 && <p className="small muted">{t("dev.docker.app.ramRunning", { ram: ramLabel(ram) })}</p>}
             {lv.view.rows.length === 0 ? <ListEmpty lv={lv} /> : (
               <div className="tbl-wrap">
@@ -49,7 +68,7 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
                   </thead>
                   <tbody>
                     {lv.view.rows.map((a) => (
-                      <AppRow key={a.id} a={a} dockerRunning={dockerRunning} busy={working(a)} onInstall={() => setInst(a)} onRemove={() => setRm(a)} />
+                      <AppRow key={a.id} a={a} dockerRunning={dockerRunning} busy={working(a)} onInstall={() => setInst(a)} onStart={() => void start(a)} onRemove={() => setRm(a)} />
                     ))}
                   </tbody>
                 </table>
@@ -66,48 +85,55 @@ export function AppCatalog({ dockerRunning }: { dockerRunning: boolean }) {
   );
 }
 
-function AppRow({ a, dockerRunning, busy, onInstall, onRemove }: { a: AppInfo; dockerRunning: boolean; busy: boolean; onInstall: () => void; onRemove: () => void }) {
+function AppRow({ a, dockerRunning, busy, onInstall, onStart, onRemove }: { a: AppInfo; dockerRunning: boolean; busy: boolean; onInstall: () => void; onStart: () => void; onRemove: () => void }) {
   const t = useT();
   const url = openUrl(a);
   const ram = ramLabel(a.ram_mb);
+  // Docker mati: tombolnya tetap ada tetapi terkunci; alasannya tertulis di atas tabel.
+  const locked = busy || !dockerRunning;
   return (
     <tr>
       <th scope="row">
         <span className="app-name"><TabIcon id={a.category} /> {a.name}</span>
         <span className="small muted app-desc">{appDesc(a)}</span>
         <span className="app-tags">
-          <span className="only-low"><Chip tone="mute">{t(`dev.docker.app.cat.${a.category}`)}</Chip></span>
-          {ram && <span className="only-low"><Chip tone="mute">{t("dev.docker.app.ram", { ram })}</Chip></span>}
-          {a.ref && <Chip tone="info">{t("dev.docker.app.version", { ref: a.ref })}</Chip>}
+          <span className="only-low"><Tag>{t(`dev.docker.app.cat.${a.category}`)}</Tag></span>
+          {ram && <span className="only-low"><Tag>{t("dev.docker.app.ram", { ram })}</Tag></span>}
+          {a.ref && <Tag>{t("dev.docker.app.version", { ref: a.ref })}</Tag>}
           {needsReview(a) && <Chip tone="warn">{t("dev.docker.app.unverified", { source: a.source })}</Chip>}
-          {a.state === "removed" && <Chip tone="mute">{t("dev.docker.app.dataKept")}</Chip>}
         </span>
         {a.state === "removed" && <span className="small muted app-desc">{t("dev.docker.app.reinstallHint")}</span>}
         {a.state === "running" && a.notes && <span className="small muted app-desc">{appNotes(a)}</span>}
       </th>
       <td>
         <Chip tone={stateTone(a.state)}>{t(`dev.docker.app.state.${a.state}`)}</Chip>
-        {isInstalled(a) && <span className="small muted app-desc">{t("dev.docker.activeCtr", { up: a.running, total: a.containers })}</span>}
+        {isInstalled(a) && a.containers > 0 && <span className="small muted app-desc">{t("dev.docker.activeCtr", { up: a.running, total: a.containers })}</span>}
       </td>
       <td className="col-low">{t(`dev.docker.app.cat.${a.category}`)}</td>
       <td className="col-low mono">{ram || "-"}</td>
       <td className="cell-end">
         <div className="row">
-          {installable(a, dockerRunning) && (
-            <button className="btn btn-sm btn-primary" disabled={busy} onClick={onInstall}>
+          {installable(a, true) && (
+            <button className="btn btn-sm btn-primary" disabled={locked} onClick={onInstall}>
               <Download size={16} aria-hidden="true" /> {a.state === "removed" ? t("dev.docker.app.reinstall") : t("dev.docker.app.install")}
               <span className="sr"> {a.name}</span>
             </button>
           )}
-          {url && isInstalled(a) && (
+          {a.state === "stopped" && (
+            <button className="btn btn-sm btn-primary" disabled={locked} onClick={onStart}>
+              <Play size={16} aria-hidden="true" /> {t("dev.docker.run")}
+              <span className="sr"> {a.name}</span>
+            </button>
+          )}
+          {url && a.state === "running" && (
             <a className="btn btn-sm" href={url} target="_blank" rel="noreferrer">
               <ExternalLink size={16} aria-hidden="true" /> {t("dev.docker.app.open")}
               <span className="sr"> {a.name}</span>
             </a>
           )}
-          {removable(a, dockerRunning) && (
-            <button className="btn btn-sm btn-danger-ghost" disabled={busy} onClick={onRemove}>
-              <Trash2 size={16} aria-hidden="true" /> {t("dev.docker.app.remove")}
+          {removable(a, true) && (
+            <button className="btn btn-sm btn-danger-ghost" disabled={locked} onClick={onRemove}>
+              <Trash2 size={16} aria-hidden="true" /> {a.state === "removed" ? t("dev.docker.app.wipeBtn") : t("dev.docker.app.remove")}
               <span className="sr"> {a.name}</span>
             </button>
           )}
@@ -189,7 +215,7 @@ function InstallDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => 
                     <input id={id} type="radio" name={`appver-${app.id}`} checked={pick === r.ref} onChange={() => setPicked(r.ref)} />
                     <span className="mono">{r.ref}</span>
                   </span>
-                  {r.kind === "branch" ? <Chip tone="warn">{t("dev.docker.app.refBranch")}</Chip> : r.ref === defaultRef(refs) ? <Chip tone="ok">{t("dev.docker.app.refLatest")}</Chip> : <Chip tone="mute">{t("dev.docker.app.refRelease")}</Chip>}
+                  {r.kind === "branch" ? <Chip tone="warn">{t("dev.docker.app.refBranch")}</Chip> : r.ref === defaultRef(refs) ? <Chip tone="ok">{t("dev.docker.app.refLatest")}</Chip> : <Tag>{t("dev.docker.app.refRelease")}</Tag>}
                 </label>
               );
             })}
@@ -217,7 +243,9 @@ function InstallDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => 
 
 function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => void; onDone: () => void }) {
   const t = useT();
-  const [wipe, setWipe] = useState(false);
+  // Sudah dihapus dengan data disimpan: yang tersisa hanya datanya, jadi "hapus, simpan data" tidak akan melakukan apa pun dan tidak ditawarkan.
+  const leftover = app.state === "removed";
+  const [wipe, setWipe] = useState(leftover);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -237,13 +265,15 @@ function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => v
   };
 
   return (
-    <Modal title={t("dev.docker.app.removeTitle", { name: app.name })} onClose={onClose}>
+    <Modal title={t(leftover ? "dev.docker.app.wipeTitle" : "dev.docker.app.removeTitle", { name: app.name })} onClose={onClose}>
       <div className="stack">
-        <p>{t("dev.docker.app.removeBody")}</p>
-        <label className="check" htmlFor={`wipe-${app.id}`}>
-          <input id={`wipe-${app.id}`} type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
-          {t("dev.docker.app.wipe")}
-        </label>
+        <p>{t(leftover ? "dev.docker.app.wipeBody" : "dev.docker.app.removeBody")}</p>
+        {!leftover && (
+          <label className="check" htmlFor={`wipe-${app.id}`}>
+            <input id={`wipe-${app.id}`} type="checkbox" checked={wipe} onChange={(e) => setWipe(e.target.checked)} />
+            {t("dev.docker.app.wipe")}
+          </label>
+        )}
         {wipe && (
           <>
             <Alert tone="bad">{t("dev.docker.app.wipeWarn")}</Alert>
@@ -256,7 +286,7 @@ function RemoveDialog({ app, onClose, onDone }: { app: AppInfo; onClose: () => v
         <div className="row-end">
           <button className="btn" onClick={onClose}>{t("common.cancel")}</button>
           <button className="btn btn-danger" disabled={!ready || busy} onClick={go}>
-            <Trash2 size={18} aria-hidden="true" /> {wipe ? t("dev.docker.app.removeAll") : t("dev.docker.app.removeKeep")}
+            <Trash2 size={18} aria-hidden="true" /> {leftover ? t("dev.docker.app.wipeBtn") : wipe ? t("dev.docker.app.removeAll") : t("dev.docker.app.removeKeep")}
           </button>
         </div>
       </div>

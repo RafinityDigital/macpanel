@@ -2,13 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import { errText, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { trackJob } from "../jobs";
-import { labOutput } from "../serverText";
+import { stateText, useServices } from "../data";
 import { Alert, Field, Modal, useLoad } from "../ui";
 import { useT } from "../i18n";
+import { jobFail } from "../features/php/reason";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "../features/sites/usePhpVersions";
 
-const NAME = /^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/;
-const APP_NAME = /^[a-z][a-z0-9-]{0,28}[a-z0-9]$/;
+// Sama dengan newSiteRE dan appNameRE di internal/sites/install.go. Aplikasi dijalankan sebagai worker, jadi namanya diawali huruf.
+// Syarat ditaruh di `pattern`, bukan dipakai mematikan tombol: browser menunjuk kolomnya dan menyebut syaratnya.
+export const NAME = "[a-z0-9]([a-z0-9\\-]{0,28}[a-z0-9])?";
+export const APP_NAME = "[a-z]([a-z0-9\\-]{0,28}[a-z0-9])?";
+/** 1024-65535. */
+const PORT = "102[4-9]|10[3-9][0-9]|1[1-9][0-9]{2}|[2-9][0-9]{3}|[1-5][0-9]{4}|6[0-4][0-9]{3}|65[0-4][0-9]{2}|655[0-2][0-9]|6553[0-5]";
+const DBS = ["mariadb", "mysql"] as const;
+
+/** Nama salinan yang selalu sah: paling panjang 30 huruf, tidak berakhir tanda hubung, dan bukan nama sumbernya. */
+export function stagingName(src: string): string {
+  const fit = (tail: string) => src.slice(0, 30 - tail.length).replace(/-+$/, "") + tail;
+  const first = fit("-staging");
+  return first === src ? fit("-staging-2") : first;
+}
+
 type Kind = "laravel" | "wordpress" | "go" | "python" | "nextjs";
 const KINDS: { id: Kind; label: string; tool?: string }[] = [
   { id: "laravel", label: "Laravel" },
@@ -24,7 +38,6 @@ const APP_HINT: Record<string, string> = {
 };
 
 function useRun(onDone: (name: string) => void) {
-  const t = useT();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   // Dialog boleh ditutup selama pemasangan berjalan (progresnya di baki). Setelah itu halaman tidak boleh berpindah sendiri.
@@ -44,7 +57,7 @@ function useRun(onDone: (name: string) => void) {
         if (!alive.current) return;
         setBusy(false);
         if (j.status === "ok") onDone(name);
-        else setErr(labOutput(j.output) || t("ops.failed"));
+        else setErr(jobFail(j.output));
       });
     } catch (x) {
       setBusy(false);
@@ -66,48 +79,66 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
   const preferred = usePhpPreferred();
   const [phpPick, setPhpPick] = useState("");
   const php = phpPick || preferred;
-  const [db, setDb] = useState("mariadb");
+  const svcs = useServices().data?.services;
+  const engine = (id: string) => svcs?.find((s) => s.id === id);
+  const [dbPick, setDbPick] = useState("");
+  const db = dbPick || DBS.find((d) => engine(d)?.installed) || DBS[0];
   const { busy, err, run } = useRun(onDone);
   const meta = KINDS.find((k) => k.id === kind)!;
   const isApp = !!meta.tool;
+  const tool = kind === "nextjs" ? "Node" : meta.label;
   const versions = (rts.data?.runtimes ?? []).filter((r) => r.tool === meta.tool && !r.pruned);
-  const portNum = port === "" ? 0 : Number(port);
-  const ok = (isApp ? APP_NAME.test(name) : NAME.test(name) && php !== "") && (!isApp || port === "" || (Number.isInteger(portNum) && portNum >= 1024 && portNum <= 65535));
+  const def = versions.find((r) => r.default);
+  // Tanpa versi, server memakai default-nya. Bila belum ada default, versi pertama yang terpasang dipilihkan.
+  const rv = runtime || (def ? "" : (versions[0]?.version ?? ""));
+  // Yang pasti ditolak server dikatakan sekarang, bukan setelah nama dan kata sandi diketik.
+  const missing = !isApp || !rts.data ? "" : versions.length === 0 ? tool : kind === "nextjs" && !rts.data.runtimes.some((r) => r.tool === "pnpm") ? "pnpm" : "";
+  const blocked = isApp ? missing !== "" : noPhp;
+  const portNum = Number(port);
   return (
     <Modal title={t("ops.in.title")} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ok) run("/api/installer", isApp ? { kind, name, ...(runtime ? { runtime } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind, name }), name); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy && !blocked) run("/api/installer", isApp ? { kind, name, ...(rv ? { runtime: rv } : {}), ...(portNum ? { port: portNum } : {}) } : { kind, name, php, db }, t("ops.in.job", { kind: meta.label, name }), name); }}>
         <p className="small muted">{isApp ? t(APP_HINT[kind]) : <>{t("ops.in.A")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.B")} <span className="mono">{t("ops.in.siteHost")}</span>{t("ops.in.C")}</>} {t("ops.in.D")}</p>
         <div className="seg" role="group" aria-label={t("ops.in.kindAria")} style={{ flexWrap: "wrap" }}>
           {KINDS.map((k) => (
             <button key={k.id} type="button" className={`seg-btn ${kind === k.id ? "on" : ""}`} aria-pressed={kind === k.id} onClick={() => { setKind(k.id); setRuntime(""); }}>{k.label}</button>
           ))}
         </div>
-        <Field label={t("ops.in.siteName")} hint={t("ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder={t("ops.in.siteNamePh")} pattern="[a-z0-9]([a-z0-9\-]{0,28}[a-z0-9])?" title={t("ops.in.siteNameTitle")} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
+        <Field label={t("ops.in.siteName")} hint={t(isApp ? "ops.in.appNameHint" : "ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} data-autofocus className="mono" placeholder={t("ops.in.siteNamePh")} pattern={isApp ? APP_NAME : NAME} title={t(isApp ? "ops.in.appNameTitle" : "ops.in.siteNameTitle")} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
         {isApp ? (
           <>
-            <Field label={t("ops.in.version", { tool: meta.id === "nextjs" ? "Node" : meta.label })} hint={t("ops.in.versionHint")}>
+            <Field label={t("ops.in.version", { tool })} hint={t("ops.in.versionHint")}>
               {(id, dd) => (
-                <select id={id} aria-describedby={dd} value={runtime} onChange={(e) => setRuntime(e.target.value)}>
-                  <option value="">{t("ops.in.default")}</option>
-                  {versions.map((v) => <option key={v.version} value={v.version}>{v.version}</option>)}
+                <select id={id} aria-describedby={dd} value={rv} onChange={(e) => setRuntime(e.target.value)}>
+                  {(def || versions.length === 0) && <option value="">{def ? t("ops.in.defaultV", { v: def.version }) : t("ops.in.default")}</option>}
+                  {versions.filter((v) => v !== def).map((v) => <option key={v.version} value={v.version}>{v.version}</option>)}
                 </select>
               )}
             </Field>
             <Field label={t("ops.in.port")} hint={t("ops.in.portHint")}>
-              {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} pattern="[0-9]{4,5}" title={t("ops.in.portTitle")} value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
+              {(id, dd) => <input id={id} aria-describedby={dd} className="mono" inputMode="numeric" placeholder={t("ops.in.portPh")} pattern={PORT} title={t("ops.in.portTitle")} value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} maxLength={5} />}
             </Field>
           </>
         ) : (
           <>
-        <Field label={t("ops.in.database")}>{(id) => <select id={id} value={db} onChange={(e) => setDb(e.target.value)}><option value="mariadb">{t("ops.in.mariadb")}</option><option value="mysql">{t("ops.in.mysql")}</option></select>}</Field>
+        <Field label={t("ops.in.database")}>
+          {(id) => (
+            <select id={id} value={db} onChange={(e) => setDbPick(e.target.value)}>
+              {DBS.map((d) => {
+                const s = engine(d);
+                return <option key={d} value={d} disabled={s?.installed === false}>{t(`ops.in.${d}`)}{s && s.state !== "running" ? ` · ${t(stateText[s.state])}` : ""}</option>;
+              })}
+            </select>
+          )}
+        </Field>
         <Field label={t("ops.in.phpVersion")}>{(id) => <select id={id} value={php} onChange={(e) => setPhpPick(e.target.value)}>{phpVersions.map((v) => <option key={v}>{v}</option>)}</select>}</Field>
           </>
         )}
-        {!isApp && noPhp && <Alert tone="warn">{t("manage.site.noPhp")}</Alert>}
+        {blocked && <Alert tone="warn">{isApp ? t("ops.in.noRt", { tool: missing }) : t("manage.site.noPhp")} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || !ok}>{busy ? t("ops.in.installing") : t("apps.install")}</button>
+          <button className="btn btn-primary" disabled={busy || blocked}>{busy ? t("ops.in.installing") : t("apps.install")}</button>
         </div>
       </form>
     </Modal>
@@ -116,22 +147,21 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
 
 export function CloneModal({ src, onClose, onDone }: { src: string; onClose: () => void; onDone: (name: string) => void }) {
   const t = useT();
-  const [dst, setDst] = useState(`${src}-staging`.slice(0, 30));
+  const [dst, setDst] = useState(() => stagingName(src));
   const [withDb, setWithDb] = useState(true);
   const { busy, err, run } = useRun(onDone);
-  const ok = NAME.test(dst) && dst !== src;
   return (
     <Modal title={t("ops.in.cloneTitle", { src })} onClose={onClose}>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (ok) run(`/api/sites/${src}/clone`, { dst, with_db: withDb }, t("ops.in.cloneJob", { src, dst }), dst); }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy) run(`/api/sites/${src}/clone`, { dst, with_db: withDb }, t("ops.in.cloneJob", { src, dst }), dst); }}>
         <p className="small muted">{t("ops.in.cloneA")} <span className="mono">.git</span>, <span className="mono">node_modules</span>{t("ops.in.cloneB")} <span className="mono">{t("ops.in.dirPath")}</span>{t("ops.in.cloneC")} <span className="mono">.env</span> {t("ops.in.cloneD")}</p>
-        <Field label={t("ops.in.newName")}>{(id) => <input id={id} className="mono" placeholder={t("ops.in.newNamePh")} pattern="[a-z0-9]([a-z0-9\-]{0,28}[a-z0-9])?" title={t("ops.in.newNameTitle")} value={dst} onChange={(e) => setDst(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
+        <Field label={t("ops.in.newName")} hint={t("ops.in.siteNameHint")}>{(id, dd) => <input id={id} aria-describedby={dd} data-autofocus className="mono" placeholder={t("ops.in.newNamePh")} pattern={`(?!${src}$)${NAME}`} title={t("ops.in.newNameTitle", { src })} value={dst} onChange={(e) => setDst(e.target.value.toLowerCase())} maxLength={30} required autoComplete="off" spellCheck={false} />}</Field>
         <div className="checks">
           <label className="check"><input type="checkbox" checked={withDb} onChange={(e) => setWithDb(e.target.checked)} />{t("ops.in.withDb")}</label>
         </div>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy || !ok}>{busy ? t("ops.in.cloning") : t("ops.in.clone")}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t("ops.in.cloning") : t("ops.in.clone")}</button>
         </div>
       </form>
     </Modal>

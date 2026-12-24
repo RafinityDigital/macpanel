@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Download, Package, Settings2, Trash2 } from "lucide-react";
+import { Download, Package, Play, Settings2, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, useLoad } from "../ui";
 import PhpManage from "./PhpManage";
-import { PhpVersions } from "../features/php/PhpVersions";
+import { PhpVersions, type PhpDefault } from "../features/php/PhpVersions";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { useBusy, useJobActive } from "../features/manage/busy";
 import { useT } from "../i18n";
 
@@ -40,6 +41,7 @@ export default function Runtimes() {
     return () => clearInterval(iv);
   }, [fpmDown, php.reload]);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [rmPhp, setRmPhp] = useState<string | null>(null);
   const [manage, setManage] = useState<string | null>(null);
   const comp = useLoad(() => get<{ installed: boolean; version: string; php: string; outdated: boolean; latest: string }>("/api/composer"));
@@ -49,6 +51,8 @@ export default function Runtimes() {
   const busy = useBusy();
   const jobActive = useJobActive();
   const [phpRev, setPhpRev] = useState(0);
+  const phpDef = useLoad(() => get<PhpDefault>("/api/php/default"), [phpRev]);
+  const phpSites = (phpDef.data?.sites ?? []).filter((s) => s.version === rmPhp).map((s) => s.site);
   const phpChanged = () => {
     void php.reload();
     setPhpRev((n) => n + 1);
@@ -68,6 +72,17 @@ export default function Runtimes() {
     try {
       const r = await post<{ job: number }>(`/api/composer/${a}`, {});
       trackJob(r.job, a === "install" ? t("dev.rt.composerInstall") : t("dev.rt.composerUpdate"), comp.reload);
+    } catch (x) {
+      setNote({ tone: "bad", text: errText(x) });
+    }
+  });
+  // FPM bisa mati karena dihentikan di halaman Aplikasi atau gagal menyala; cukup dinyalakan dari baris versinya.
+  const startFpm = (v: string) => busy.run(`fpm ${v}`, async () => {
+    setNote(null);
+    try {
+      await post(`/api/services/php-${v}/start`, {});
+      setNote({ tone: "ok", text: t("dev.rt.fpmStarted", { v }) });
+      await php.reload();
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }
@@ -99,7 +114,7 @@ export default function Runtimes() {
     <>
       <PageHead title={t("nav.runtimes")} desc={t("dev.rt.desc")} />
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <PhpVersions rev={phpRev} />
+      <PhpVersions q={phpDef} />
       <Card title="PHP">
         <State loading={php.loading && !php.data} error={php.error} stale={!!php.data} onRetry={php.reload}>
           <ul className="list">
@@ -109,12 +124,18 @@ export default function Runtimes() {
                   <p>
                     <strong>PHP {p.version}</strong>{p.installed ? <span className="mono muted ver-gap">{p.full}</span> : null}
                   </p>
-                  <p className="small muted">{p.installed ? (p.fpm ? t("dev.rt.fpmSock") : t("dev.rt.fpmNotYet")) : t("svc.state.not_installed")}</p>
+                  <p className="small muted">{p.installed ? (p.fpm ? t("dev.rt.fpmSock") : t("dev.rt.fpmNotYet", { v: p.version })) : t("svc.state.not_installed")}</p>
                 </div>
                 <div className="row">
                   {p.installed ? (
                     <>
                       <Chip tone={p.fpm ? "ok" : "warn"}>{p.fpm ? t("dev.rt.installed") : t("dev.rt.fpmOff")}</Chip>
+                      {!p.fpm && (
+                        <button className="btn" disabled={busy.has(`fpm ${p.version}`)} onClick={() => void startFpm(p.version)}>
+                          <Play size={18} aria-hidden="true" />
+                          {t("dev.rt.fpmStart")}<span className="sr"> {p.version}</span>
+                        </button>
+                      )}
                       <button className="btn" onClick={() => setManage(p.version)}>
                         <Settings2 size={18} aria-hidden="true" />
                         {t("dev.rt.manage")}<span className="sr"> PHP {p.version}</span>
@@ -140,27 +161,27 @@ export default function Runtimes() {
       </Card>
       <Card title="Composer">
         <State loading={comp.loading && !comp.data} error={comp.error} stale={!!comp.data} onRetry={comp.reload}>
-          <div className="list-row">
-            <div>
-              <p>
-                <strong>Composer</strong>{comp.data?.installed && <span className="mono muted ver-gap">{comp.data.version}</span>}
-              </p>
-              <p className="small muted">
-                {!comp.data?.installed ? t("dev.rt.notInstalledDot") : comp.data.outdated ? t("dev.rt.verAvail", { v: comp.data.latest }) : t("dev.rt.latest")} {t("dev.rt.composerNote")}
-              </p>
-            </div>
-            <div className="row">
-              {!comp.data?.installed ? (
-                <button className="btn" disabled={compBusy} onClick={() => void composerAct("install")}>
-                  <Download size={18} aria-hidden="true" />
-                  {t("dev.rt.composerInstall")}
-                </button>
-              ) : (
-                <button className="btn" disabled={compBusy || !comp.data.outdated} onClick={() => void composerAct("update")}>
-                  <Download size={18} aria-hidden="true" />
-                  {t("dev.rt.composerUpdate")}
-                </button>
-              )}
+          <div className="list">
+            <div className="list-row">
+              <div>
+                <p>{comp.data?.installed ? <span className="mono">{comp.data.version}</span> : <strong>{t("svc.state.not_installed")}</strong>}</p>
+                <p className="small muted">
+                  {comp.data?.installed && <>{comp.data.outdated ? t("dev.rt.verAvail", { v: comp.data.latest }) : t("dev.rt.latest")} </>}{t("dev.rt.composerNote")}
+                </p>
+              </div>
+              <div className="row">
+                {!comp.data?.installed ? (
+                  <button className="btn" disabled={compBusy} onClick={() => void composerAct("install")}>
+                    <Download size={18} aria-hidden="true" />
+                    {t("dev.rt.composerInstall")}
+                  </button>
+                ) : (
+                  <button className="btn" disabled={compBusy || !comp.data.outdated} onClick={() => void composerAct("update")}>
+                    <Download size={18} aria-hidden="true" />
+                    {t("dev.rt.composerUpdate")}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </State>
@@ -173,7 +194,10 @@ export default function Runtimes() {
               <ul className="list">
                 {items.map((r) => (
                   <li key={r.version} className="list-row">
-                    <span className="mono">{r.version}</span>
+                    <div>
+                      <span className="mono">{r.version}</span>
+                      {r.pruned && !r.default && <p className="small muted">{t("dev.rt.pruneWhy")}</p>}
+                    </div>
                     <div className="row">
                       {r.default && (
                         <Chip tone="info">{t("manage.rt.default")}</Chip>
@@ -211,8 +235,8 @@ export default function Runtimes() {
               <label className="sr" htmlFor={`v-${tl.id}`}>
                 {t("dev.rt.verInstalled", { label: tl.label })}
               </label>
-              <input id={`v-${tl.id}`} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} pattern="(latest|lts|[0-9]+(\.[0-9]+){0,2})" />
-              <button className="btn" disabled={busy.has(tl.id) || !(ver[tl.id] ?? "").trim()}>
+              <input id={`v-${tl.id}`} className="mono" placeholder={t("dev.rt.verPh", { sample: tl.sample })} value={ver[tl.id] ?? ""} onChange={(e) => setVer((p) => ({ ...p, [tl.id]: e.target.value }))} pattern="(latest|lts|[0-9]+(\.[0-9]+){0,2})" title={t("dev.rt.verTitle", { sample: tl.sample })} required />
+              <button className="btn" disabled={busy.has(tl.id) || jobActive(t("dev.rt.installTool", { tool: tl.id, v: (ver[tl.id] ?? "").trim() }))}>
                 <Download size={18} aria-hidden="true" />
                 {t("dev.rt.installVer")}
               </button>
@@ -221,7 +245,19 @@ export default function Runtimes() {
         );
       })}
       {manage && <PhpManage version={manage} onClose={() => { setManage(null); php.reload(); }} />}
-      {rmPhp && (
+      {/* Server menolak menghapus versi yang masih dipakai: dikatakan sebelum pengguna mengetik ulang nama versi dan kata sandinya. */}
+      {rmPhp && phpSites.length > 0 && (
+        <Modal title={t("dev.rt.rmPhpTitle", { v: rmPhp })} onClose={() => setRmPhp(null)}>
+          <div className="stack">
+            <p>{t("dev.rt.rmPhpUsed", { v: rmPhp, names: phpSites.join(", ") })}</p>
+            <div className="row-end">
+              <button type="button" className="btn" onClick={() => setRmPhp(null)}>{t("common.close")}</button>
+              <a className="btn btn-primary" href="#/website">{t("dev.rt.goSites")}</a>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {rmPhp && phpSites.length === 0 && (
         <ConfirmDialog
           title={t("dev.rt.rmPhpTitle", { v: rmPhp })}
           word={rmPhp}

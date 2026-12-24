@@ -2,8 +2,8 @@ import { useState } from "react";
 import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
-import { labOutput } from "../serverText";
-import { Alert, Chip, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, searchEmpty, useLoad } from "../ui";
+import { jobFail } from "../features/php/reason";
+import { Alert, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, Tag, searchEmpty, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
 import { cfgHint } from "../features/manage/text";
 import { t, useT } from "../i18n";
@@ -23,6 +23,14 @@ interface IniKey {
   default: string;
   hint: string;
 }
+
+/** Nilai sekarang, selalu beserta default-nya: itulah yang diketik untuk mengembalikannya. */
+export const iniNow = (k: Pick<IniKey, "key" | "value" | "default">) => {
+  // `lab ini get` membacanya lewat PHP CLI, yang memaksa max_execution_time ke 0 (tanpa batas). Situs berjalan lewat FPM: default-nya 30.
+  const def = k.key === "max_execution_time" && k.default === "0" ? "30" : k.default;
+  if (!k.value) return `${t("dev.php.default")}${def ? ` (${def})` : ""}`;
+  return def && def !== k.value ? t("dev.php.iniNow", { v: k.value, d: def }) : k.value;
+};
 
 const tabs = () => [
   { id: "ext", label: t("dev.php.tab.ext") },
@@ -72,7 +80,7 @@ function Extensions({ v }: { v: string }) {
       const r = await post<{ job: number }>(`/api/php/${v}/ext/${e.name}/${a}`, {});
       trackJob(r.job, t(`dev.php.extJob.${a}`, { label: e.label, v }), (j) => {
         setPending((p) => ({ ...p, [e.name]: false }));
-        if (j.status !== "ok") setErr(labOutput(j.output) || t("dev.failed"));
+        if (j.status !== "ok") setErr(jobFail(j.output));
         q.reload();
       });
     } catch (x) {
@@ -127,7 +135,7 @@ function Extensions({ v }: { v: string }) {
                 <strong className="mono">{e.name}</strong>
                 <span className="small muted">{e.label}</span>
               </div>
-              <Chip tone="info">{t("dev.php.extra")}</Chip>
+              <Tag>{t("dev.php.extra")}</Tag>
               <span className="small muted ext-state">{!e.installed ? t("svc.state.not_installed") : e.loaded ? t("dev.php.active") : t("svc.state.off")}</span>
               <div className="ext-act">
                 {e.installed ? (
@@ -152,7 +160,7 @@ function Extensions({ v }: { v: string }) {
               <div className="ext-name">
                 <strong className="mono">{b}</strong>
               </div>
-              <Chip tone="mute">{t("dev.php.builtin")}</Chip>
+              <Tag>{t("dev.php.builtin")}</Tag>
               <span className="small muted ext-state">{t("dev.php.permanent")}</span>
               <div className="ext-act">
                 <Switch on disabled label={t("dev.php.builtinAria", { name: b })} />
@@ -180,7 +188,9 @@ function Settings({ v }: { v: string }) {
   const t = useT();
   const q = useLoad(() => get<{ keys: IniKey[] }>(`/api/php/${v}/ini`), [v]);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
+  const [sending, setBusy] = useState(false);
+  // Penyimpanan tetap berjalan bila dialog ditutup lalu dibuka lagi, jadi tombolnya ikut daftar job.
+  const busy = useJobActive()(t("dev.php.saveJob", { v })) || sending;
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const changed = (q.data?.keys ?? []).filter((k) => edit[k.key] !== undefined && edit[k.key].trim() !== "" && edit[k.key].trim() !== k.value);
   const save = async (e: React.FormEvent) => {
@@ -193,7 +203,7 @@ function Settings({ v }: { v: string }) {
       const r = await post<{ job: number }>(`/api/php/${v}/ini`, { values });
       trackJob(r.job, t("dev.php.saveJob", { v }), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("dev.php.saved") } : { tone: "bad", text: labOutput(j.output) || t("dev.failed") });
+        setNote(j.status === "ok" ? { tone: "ok", text: t("dev.php.saved") } : { tone: "bad", text: jobFail(j.output) });
         if (j.status === "ok") setEdit({});
         q.reload();
       });
@@ -217,7 +227,7 @@ function Settings({ v }: { v: string }) {
               {q.data?.keys
                 .filter((k) => (k.group ?? "php") === sec.g)
                 .map((k) => (
-                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: cfgHint(k.key, k.hint), cur: k.value || `${t("dev.php.default")}${k.default ? ` (${k.default})` : ""}` })}>
+                  <Field key={k.key} label={k.key} hint={t("dev.php.iniHint", { hint: cfgHint(k.key, k.hint), cur: iniNow(k) })}>
                     {(id, dd) => <input id={id} aria-describedby={dd} className="mono" value={edit[k.key] ?? ""} placeholder={t("dev.php.unchanged")} onChange={(e) => setEdit((p) => ({ ...p, [k.key]: e.target.value }))} spellCheck={false} />}
                   </Field>
                 ))}

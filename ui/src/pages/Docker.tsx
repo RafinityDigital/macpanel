@@ -11,7 +11,9 @@ import type { Facet } from "../features/list/paging";
 import { Autostart } from "../features/docker/Autostart";
 import { DataLocation } from "../features/docker/DataLocation";
 import { AppCatalog } from "../features/docker/AppCatalog";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
+import { dockerAgo, dockerStatus } from "../features/docker/when";
+import { useNoteExpire } from "../features/ui/useExpire";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, TabPanel, Tabs, Tag, usePoll } from "../ui";
 import { t, useT } from "../i18n";
 
 interface Ctr { id: string; name: string; image: string; state: string; status: string; ports: string; project: string }
@@ -44,6 +46,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const busy = useBusy();
   const jobActive = useJobActive();
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [logOf, setLogOf] = useState<{ title: string; url: GetUrl } | null>(null);
   const [rm, setRm] = useState<{ kind: "ctr" | "img"; ref: string } | null>(null);
   const [pull, setPull] = useState(false);
@@ -113,32 +116,31 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
         {st && !st.installed && (
           <EmptyState kind="off" icon={Container} title={t("dev.docker.notInstalled")} desc={t("dev.docker.colima")} action={{ label: t("dev.docker.openAppsInstall"), onClick: () => goto?.("aplikasi"), primary: true }} />
         )}
-        {st && st.installed && !st.running && (
+        {st?.installed && ov.data && (
           <>
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            <EmptyState
-              kind="off"
-              icon={Container}
-              title={t("dev.docker.notRunning")}
-              desc={t("dev.docker.startHint")}
-              action={{ label: starting ? t("dev.docker.starting") : t("dev.docker.start"), icon: Play, onClick: startDocker, disabled: starting, primary: true }}
-              secondary={{ label: t("dev.docker.openApps"), onClick: () => goto?.("aplikasi"), disabled: starting }}
-            />
-          </>
-        )}
-        {st?.running && ov.data && (
-          <>
-            {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            <div className="docker-bar">
-              <div className="docker-chips">
-                <Chip tone="ok">{t("dev.docker.runningVer", { version: st.version })}</Chip>
-                <Chip tone="mute">{t("dev.docker.activeCtr", { up: st.running_containers, total: st.containers })}</Chip>
-                <Chip tone="mute">{t("dev.docker.imgCount", { n: st.images })}</Chip>
+            {!st.running && (
+              <EmptyState
+                kind="off"
+                icon={Container}
+                title={t("dev.docker.notRunning")}
+                desc={t("dev.docker.startHint")}
+                action={{ label: starting ? t("dev.docker.starting") : t("dev.docker.start"), icon: Play, onClick: startDocker, disabled: starting, primary: true }}
+                secondary={{ label: t("dev.docker.openApps"), onClick: () => goto?.("aplikasi"), disabled: starting }}
+              />
+            )}
+            {st.running && (
+              <div className="docker-bar">
+                <div className="docker-chips">
+                  <Chip tone="ok">{t("dev.docker.runningVer", { version: st.version })}</Chip>
+                  <Tag>{t("dev.docker.activeCtr", { up: st.running_containers, total: st.containers })}</Tag>
+                  <Tag>{t("dev.docker.imgCount", { n: st.images })}</Tag>
+                </div>
+                <button className="btn" disabled={power !== null} onClick={() => setAskStop(true)}>
+                  <Square size={14} aria-hidden="true" /> {power === "stop" ? t("dev.docker.stopping") : t("dev.docker.stop")}
+                </button>
               </div>
-              <button className="btn" disabled={power !== null} onClick={() => setAskStop(true)}>
-                <Square size={14} aria-hidden="true" /> {power === "stop" ? t("dev.docker.stopping") : t("dev.docker.stop")}
-              </button>
-            </div>
+            )}
             {askStop && (
               <Modal title={t("dev.docker.stopTitle")} onClose={() => setAskStop(false)}>
                 <div className="stack">
@@ -158,8 +160,14 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
             )}
             <Tabs label={t("dev.docker.sections")} value={tab} onChange={setTab} tabs={[{ id: "apps", label: t("dev.docker.tab.apps") }, { id: "container", label: t("dev.docker.tab.ctr") }, { id: "compose", label: t("dev.docker.tab.compose") }, { id: "image", label: t("dev.docker.tab.img") }]} />
             <TabPanel id={tab}>
-            {tab === "apps" && <AppCatalog dockerRunning={!!st?.running} />}
-            {tab === "container" && (
+            {tab === "apps" && <AppCatalog dockerRunning={st.running} />}
+            {/* Docker mati: tabnya tetap ada dan menjelaskan kenapa kosong, bukan daftar kosong yang tampak seperti "belum ada". */}
+            {!st.running && tab !== "apps" && (
+              <Card>
+                <EmptyState kind="off" compact icon={tab === "compose" ? FolderGit2 : tab === "image" ? Layers : Container} title={t("dev.docker.off.t")} desc={t(`dev.docker.off.${tab}`)} action={{ label: t("dev.docker.recheck"), icon: RotateCw, onClick: () => void ov.reload() }} />
+              </Card>
+            )}
+            {st.running && tab === "container" && (
               <Card>
                 <FacetBar label={t("dev.docker.filterStatus")} value={ctrs.facet} onChange={ctrs.setFacet} facets={ctrs.facets} />
                 <ListSearch lv={ctrs} label={t("manage.dk.searchCtr")} hint={t("manage.dk.searchCtrHint")} />
@@ -191,7 +199,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                               </th>
                               <td>
                                 <Chip tone={stateTone(c.state)}>{ctrState(c.state)}</Chip>
-                                <span className="small muted ctr-sub" style={{ fontWeight: 400 }}>{c.status}</span>
+                                <span className="small muted ctr-sub" style={{ fontWeight: 400 }}>{dockerStatus(c.status)}</span>
                                 {s && <span className="mono small ctr-sub">{s.cpu} · {s.mem.split(" / ")[0]}</span>}
                               </td>
                               <td className="mono small" data-label={t("apps.col.port")}>
@@ -219,7 +227,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                 <Pager lv={ctrs} />
               </Card>
             )}
-            {tab === "compose" && (
+            {st.running && tab === "compose" && (
               <Card>
                 <p className="muted small">{t("dev.docker.composeNote1")} <span className="mono">compose.yaml</span> {t("dev.docker.composeOr")} <span className="mono">docker-compose.yml</span> {t("dev.docker.composeNote2")}</p>
                 <ListSearch lv={projs} label={t("manage.dk.searchProj")} hint={t("list.hint")} />
@@ -261,7 +269,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                 <Pager lv={projs} />
               </Card>
             )}
-            {tab === "image" && (
+            {st.running && tab === "image" && (
               <Card title={t("dev.docker.tab.img")} action={<div className="row-end"><button className="btn" disabled={busy.has("prune")} onClick={() => void prune()}>{t("dev.docker.prune")}</button><button className="btn btn-primary" onClick={() => setPull(true)}><Download size={16} aria-hidden /> {t("dev.docker.pull")}</button></div>}>
                 <ListSearch lv={imgs} label={t("manage.dk.searchImg")} hint={t("manage.dk.searchImgHint")} />
                 {ov.data.images.length === 0 ? <EmptyState kind="start" icon={Layers} title={t("empty.docker.img.t")} desc={t("empty.docker.img.d")} action={{ label: t("dev.docker.pull"), icon: Download, onClick: () => setPull(true) }} /> : imgs.filteredCount === 0 ? <ListEmpty lv={imgs} /> : (
@@ -278,17 +286,22 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                         </tr>
                       </thead>
                       <tbody>
-                        {imgs.view.rows.map((i) => (
+                        {imgs.view.rows.map((i) => {
+                          // Image tanpa tag hanya bisa disebut lewat ID-nya: itulah yang tampil dan yang diketik ulang saat menghapus.
+                          const named = !!i.tag && i.tag !== "<none>";
+                          const ref = named ? `${i.repo}:${i.tag}` : i.id;
+                          return (
                           <tr key={i.id + i.tag}>
-                            <th scope="row"><span className="mono">{i.repo}</span></th>
-                            <td className="mono small" data-label="Tag">{i.tag}</td>
+                            <th scope="row">{i.repo === "<none>" ? <span className="muted">{t("dev.docker.imgUnnamed")}</span> : <span className="mono">{i.repo}</span>}</th>
+                            <td className="mono small" data-label="Tag">{named ? i.tag : i.id}</td>
                             <td data-label={t("dev.docker.col.size")}>{i.size}</td>
-                            <td className="muted small" data-label={t("dev.docker.col.created")}>{i.created}</td>
+                            <td className="muted small" data-label={t("dev.docker.col.created")}>{dockerAgo(i.created)}</td>
                             <td className="cell-end">
-                              <button className="btn btn-sm btn-danger-ghost" onClick={() => setRm({ kind: "img", ref: i.tag && i.tag !== "<none>" ? `${i.repo}:${i.tag}` : i.id })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {i.repo}:{i.tag}</span></button>
+                              <button className="btn btn-sm btn-danger-ghost" onClick={() => setRm({ kind: "img", ref })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {ref}</span></button>
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -307,8 +320,8 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
       {pull && <PullDialog onClose={() => setPull(false)} onDone={ov.reload} />}
       {rm && (
         <ConfirmDialog
-          title={rm.kind === "ctr" ? t("dev.docker.rmCtrTitle") : t("dev.docker.rmImgTitle")}
-          body={<p>{rm.kind === "ctr" ? t("dev.docker.rmCtrBody") : t("dev.docker.rmImgBody")} {t("dev.docker.typeBefore")} <span className="mono">{rm.ref}</span> {t("dev.docker.typeAfter")}</p>}
+          title={t(rm.kind === "ctr" ? "dev.docker.rmCtrTitle" : "dev.docker.rmImgTitle", { name: rm.ref })}
+          body={<p>{t(rm.kind === "ctr" ? "dev.docker.rmCtrBody" : "dev.docker.rmImgBody")}</p>}
           word={rm.ref}
           verb={t("apps.remove")}
           onClose={() => setRm(null)}
@@ -346,7 +359,6 @@ function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   const [ref, setRef] = useState("");
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
-  const ok = new RegExp(`^${IMAGE_REF}$`).test(ref);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
@@ -362,14 +374,14 @@ function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
   };
   return (
     <Modal title={t("dev.docker.pull")} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form className="stack" onSubmit={submit}>
         {err && <Alert>{err}</Alert>}
         <Field label={t("dev.docker.imgName")} hint={t("dev.docker.imgHint")}>
           {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="nginx:1.27" required maxLength={200} pattern={IMAGE_REF} title={t("dev.docker.imgPattern")} value={ref} onChange={(e) => setRef(e.target.value.trim())} data-autofocus />}
         </Field>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={!ok || sending}>{t("dev.docker.pullBtn")}</button>
+          <button className="btn btn-primary" disabled={sending}>{t("dev.docker.pullBtn")}</button>
         </div>
       </form>
     </Modal>

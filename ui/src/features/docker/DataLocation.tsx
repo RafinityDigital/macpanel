@@ -4,8 +4,11 @@ import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { labOutput } from "../../serverText";
-import { Alert, Card, Chip, ConfirmDialog, State, useLoad } from "../../ui";
+import { jobFail } from "../php/reason";
+import { Alert, Card, ConfirmDialog, State, Tag, useLoad } from "../../ui";
+import { fsLabel } from "../backup/model";
+import { useJobActive } from "../manage/busy";
+import { useNoteExpire } from "../ui/useExpire";
 
 export interface LocCand {
   target: string;
@@ -65,32 +68,41 @@ export function DataLocation() {
   const d = parseLoc(q.data);
   const [pick, setPick] = useState("");
   const [ask, setAsk] = useState<"move" | "forget" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState("");
+  const [sent, setSent] = useState(false);
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
+  const jobActive = useJobActive();
   const target = d?.candidates.find((c) => c.target === pick && c.ok) ?? null;
   const cur = d?.current;
   const curName =
     cur?.kind === "internal"
       ? t("dev.docker.loc.internal")
       : (cur?.name ?? "?");
+  // Pemindahan berjalan di server dan boleh ditinggal: sepulangnya ke halaman ini pilihannya tetap terkunci sampai jobnya selesai.
+  const moving = d?.candidates.find((c) => jobActive(t("dev.docker.loc.job", { name: c.name })));
+  const busy = sent || !!moving;
 
   const move = async () => {
     if (!target) return;
     const r = await post<{ job: number }>("/api/docker/location/move", {
       target: target.target,
     });
-    setBusy(true);
-    setNote("");
+    setSent(true);
+    setNote(null);
     trackJob(r.job, t("dev.docker.loc.job", { name: target.name }), (j) => {
-      setBusy(false);
-      if (j.status !== "ok") setNote(labOutput(j.output).trim() || t("dev.failed"));
+      setSent(false);
+      setNote(
+        j.status === "ok"
+          ? { tone: "ok", text: t("dev.docker.loc.moved", { name: target.name }) }
+          : { tone: "bad", text: jobFail(j.output) },
+      );
       setPick("");
       q.reload();
     });
   };
   const forget = async () => {
     await post("/api/docker/location/forget-backup", { confirm: "hapus" });
-    setNote(t("dev.docker.loc.forgotten"));
+    setNote({ tone: "ok", text: t("dev.docker.loc.forgotten") });
     q.reload();
   };
 
@@ -99,7 +111,7 @@ export function DataLocation() {
       title={t("dev.docker.loc.title")}
       action={
         cur && (cur.kind === "internal" || cur.kind === "external") ? (
-          <Chip tone="mute">{curName}</Chip>
+          <Tag>{curName}</Tag>
         ) : null
       }
     >
@@ -111,6 +123,8 @@ export function DataLocation() {
       >
         {d && cur && (
           <div className="stack">
+            {note && <Alert tone={note.tone}>{note.text}</Alert>}
+            {moving && <p className="small" role="status">{t("dev.docker.loc.moving", { name: moving.name })}</p>}
             {cur.kind === "missing" || cur.kind === "broken" ? (
               <Alert tone="warn">
                 {t(
@@ -161,7 +175,7 @@ export function DataLocation() {
                         <b>{name}</b>
                         <span className="small muted">
                           {[
-                            c.fs?.toUpperCase(),
+                            fsLabel(c.fs ?? ""),
                             c.free !== null
                               ? t("vol.pick.free", { v: fmtBytes(c.free) })
                               : null,
@@ -215,11 +229,6 @@ export function DataLocation() {
                   {t("dev.docker.loc.bakDelete")}
                 </button>
               </div>
-            )}
-            {note && (
-              <p className="small muted" aria-live="polite">
-                {note}
-              </p>
             )}
           </div>
         )}
