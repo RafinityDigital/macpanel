@@ -22,6 +22,8 @@ export interface TsDevice {
 }
 export interface TsInfo {
   formula: boolean;
+  /** Tailscale.app terpasang. Server lama tidak mengirimnya: lihat viaApp. */
+  app?: boolean;
   daemon_plist: boolean;
   tailnet: Tailnet | null;
   error: string | null;
@@ -32,9 +34,12 @@ export interface TsInfo {
 
 export type Phase = "missing" | "running" | "stopped" | "login" | "unknown";
 
+/** Tailscale dari Tailscale.app, bukan paket Homebrew: `lab tailscale` menolak mengaturnya, jadi perintahnya tidak boleh disarankan. */
+export const viaApp = (i: TsInfo): boolean => !i.formula && (i.app ?? !!i.tailnet);
+
 export function phase(i: TsInfo): Phase {
   const s = i.tailnet?.state;
-  if (!i.formula && !s) return "missing"; // aplikasi Tailscale dari App Store tidak punya paket Homebrew tetapi tetap melapor
+  if (!i.formula && !s && !viaApp(i)) return "missing";
   if (s === "Running") return "running";
   if (s === "NeedsLogin" || s === "NeedsMachineAuth") return "login";
   if (s === "Stopped" || s === "Starting" || s === "NoState") return "stopped";

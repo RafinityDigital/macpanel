@@ -6,7 +6,7 @@ import { Alert, ConfirmDialog, EmptyState, Modal, State, useLoad } from "../../u
 import { AUTOREMOVE_WORD, kbBytes, lockKey, type AutoremovePlan, type InvRow, type RemovePlan } from "./inventory";
 
 /** Hapus satu alat CLI atau aplikasi Mac. Pratinjau dari lab pkg remove --dry-run; lab mengulang semua cek saat eksekusi. */
-export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onClose: () => void; onDone: () => void }) {
+export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onClose: () => void; onDone: (ok: boolean) => void }) {
   const t = useT();
   const q = useLoad(() => post<RemovePlan>("/api/packages/remove/preview", { name: row.name, cask: row.cask }), [row.name, row.cask]);
   const p = q.data;
@@ -51,7 +51,7 @@ export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onC
       }
       onConfirm={async () => {
         const r = await post<{ job: number }>("/api/packages/remove", { name: row.name, cask: row.cask, confirm: row.name });
-        trackJob(r.job, t("system.inv.rm.job", { name: row.name }), onDone);
+        trackJob(r.job, t("system.inv.rm.job", { name: row.name }), (j) => onDone(j.status === "ok"));
       }}
       onClose={onClose}
     />
@@ -59,7 +59,7 @@ export function RemovePackageDialog({ row, onClose, onDone }: { row: InvRow; onC
 }
 
 /** Bersihkan pustaka yatim (brew autoremove). Pratinjau dari lab pkg autoremove --dry-run; ditolak bila ada paket MacPanel. */
-export function AutoremoveDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+export function AutoremoveDialog({ onClose, onDone }: { onClose: () => void; onDone: (ok: boolean) => void }) {
   const t = useT();
   const q = useLoad(() => post<AutoremovePlan>("/api/packages/autoremove/preview", {}));
   const p = q.data;
@@ -110,7 +110,7 @@ export function AutoremoveDialog({ onClose, onDone }: { onClose: () => void; onD
       }
       onConfirm={async () => {
         const r = await post<{ job: number }>("/api/packages/autoremove", { confirm: AUTOREMOVE_WORD, expect: p.expect });
-        trackJob(r.job, t("system.inv.ar.job"), onDone);
+        trackJob(r.job, t("system.inv.ar.job"), (j) => onDone(j.status === "ok"));
       }}
       onClose={onClose}
     />

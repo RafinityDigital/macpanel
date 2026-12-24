@@ -84,7 +84,7 @@ const m: Record<string, string> = {
   "empty.det.small.a.one": "Show {n} small one",
   "empty.clean.t": "No analysis yet",
   "empty.clean.d": "The panel measures caches and temporary files that are safe to delete, then you choose what to clean.",
-  "empty.careful.t": "No folders need a manual check",
+  "empty.careful.t": "No large caches or one-off backups",
   "empty.cleanhist.d": "The result of every cleanup is recorded here.",
   "empty.catalog.d": "The built-in catalog could not be read. Reload the page; if it stays empty, check the internet connection.",
   "empty.appver.d": "This app's source has no installable release yet.",

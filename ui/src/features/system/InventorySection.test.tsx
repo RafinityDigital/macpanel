@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setLang } from "../../i18n";
 import type { InvRow } from "./inventory";
 
@@ -15,17 +15,19 @@ const ROWS = [
 ];
 const gets: string[] = [];
 let fail = false;
+const PLAN = { name: "bat", cask: false, kind: "tool", version: "1.0", eligible: true, block: "", protected_reason: "", used_by: [], size_kb: 10, orphans: [], brewfile: [], keeps_data: false, command: "brew uninstall --formula bat", other_kind: false };
+let jobDone: ((j: { status: string }) => void) | null = null as ((j: { status: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async (u: string) => {
     gets.push(u);
     if (fail) throw new Error("gagal contoh");
     return { items: ROWS, checked: 1797950000, autoremove: [] };
   },
-  post: async () => ({}),
+  post: async (u: string) => (u.endsWith("/preview") ? PLAN : { job: 4 }),
   errText: (e: unknown) => (e instanceof Error ? e.message : String(e)),
   fmtTime: () => "22 Des 2026, 22.39",
 }));
-vi.mock("../../jobs", () => ({ trackJob: () => {} }));
+vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { status: string }) => void) => { jobDone = cb; } }));
 
 import InventorySection from "./InventorySection";
 
@@ -43,8 +45,24 @@ describe("tab Paket", () => {
     setLang("id");
     gets.length = 0;
     fail = false;
+    jobDone = null;
   });
   afterEach(cleanup);
+
+  it.each([
+    ["ok", "bat sudah dihapus."],
+    ["gagal", "bat tidak terhapus. Alasannya ada di Pekerjaan, di bilah atas."],
+  ])("hasil hapus paket (%s) ditulis di kartunya dan daftarnya dibaca ulang", async (status, text) => {
+    await show();
+    search("bat");
+    fireEvent.click(row("bat").getByRole("button", { name: /^Hapus/ }));
+    fireEvent.change(await screen.findByPlaceholderText("bat"), { target: { value: "bat" } });
+    fireEvent.click(screen.getByRole("button", { name: "Hapus paket" }));
+    await waitFor(() => expect(jobDone).toBeTruthy());
+    act(() => jobDone!({ status }));
+    expect(screen.getByText(text)).toBeTruthy();
+    await waitFor(() => expect(gets.at(-1)).toBe("/api/updates/inventory?fresh=1"));
+  });
 
   it("dibuka pada paket yang dipasang langsung, 10 per halaman; pustaka ada di Semua", async () => {
     await show();
@@ -117,9 +135,13 @@ describe("tab Paket", () => {
     await show();
     expect(gets).toEqual(["/api/updates/inventory"]);
     fail = true;
-    fireEvent.click(screen.getByRole("button", { name: "Periksa lagi" }));
+    const again = screen.getByRole<HTMLButtonElement>("button", { name: "Periksa lagi" });
+    fireEvent.click(again);
+    expect(again.disabled).toBe(false); // fokusnya tidak boleh hilang saat memproses
+    expect(again.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(again);
     await screen.findByText(/gagal contoh/i);
-    expect(gets[1]).toBe("/api/updates/inventory?fresh=1");
+    expect(gets).toEqual(["/api/updates/inventory", "/api/updates/inventory?fresh=1"]);
     expect(names().length).toBe(10);
   });
 

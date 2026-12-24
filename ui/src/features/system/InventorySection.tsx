@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { ChevronDown, Eraser, ExternalLink, Lock, Package, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { fmtTime, get } from "../../api";
-import { Card, Chip, EmptyState, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, EmptyState, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { filterItems } from "../list/paging";
 import { CommandRow } from "../ui/CommandRow";
+import { useNoteExpire } from "../ui/useExpire";
 import { safeHref } from "../updates/model";
 import { INV_DEFAULT, INV_FACETS, appHash, invSummary, invText, kindKey, rowAction, updateHash, usedByText, type InvRow } from "./inventory";
 import { AutoremoveDialog, RemovePackageDialog } from "./PackageDialogs";
@@ -27,6 +28,8 @@ export default function InventorySection() {
   const [removing, setRemoving] = useState<InvRow | null>(null);
   const [cleaning, setCleaning] = useState(false);
   const [open, setOpen] = useState("");
+  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const orphans = q.data?.autoremove?.length ?? 0;
   const rows = q.data?.items ?? EMPTY;
   const facets = useMemo(() => INV_FACETS.map((f) => ({ id: f.id, label: t(f.key), test: f.test })), [t]);
@@ -38,6 +41,10 @@ export default function InventorySection() {
   const recheck = () => {
     fresh.current = true;
     void q.reload();
+  };
+  const finished = (ok: boolean, text: string) => {
+    setNote({ tone: ok ? "ok" : "bad", text });
+    recheck();
   };
   const usedBy = (r: InvRow, max?: number) => {
     const ub = usedByText(r, max);
@@ -53,11 +60,12 @@ export default function InventorySection() {
       title={t("system.inv.title")}
       icon={Package}
       action={
-        <button type="button" className="btn" onClick={recheck} disabled={q.loading}>
+        <button type="button" className="btn" onClick={() => !q.loading && recheck()} aria-disabled={q.loading}>
           <RefreshCw size={16} aria-hidden="true" className={q.loading ? "spin" : ""} /> {q.loading ? t("ops.checking") : t("ops.up.recheck")}
         </button>
       }
     >
+      {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && rows.length === 0} emptyState={{ kind: "start", compact: true, icon: Package, title: t("empty.inv.t"), desc: t("empty.inv.d") }} onRetry={q.reload}>
         <p className="small muted">{t("system.inv.hint", { direct: sum.direct, auto: sum.auto, time: fmtTime(q.data?.checked ?? 0) })}</p>
         <div className="row">
@@ -187,8 +195,8 @@ export default function InventorySection() {
         )}
         <Pager lv={lv} />
       </State>
-      {removing && <RemovePackageDialog row={removing} onClose={() => setRemoving(null)} onDone={recheck} />}
-      {cleaning && <AutoremoveDialog onClose={() => setCleaning(false)} onDone={recheck} />}
+      {removing && <RemovePackageDialog row={removing} onClose={() => setRemoving(null)} onDone={(ok) => finished(ok, t(ok ? "system.inv.rm.done" : "system.inv.rm.failed", { name: removing.name }))} />}
+      {cleaning && <AutoremoveDialog onClose={() => setCleaning(false)} onDone={(ok) => finished(ok, t(ok ? "system.inv.ar.done" : "system.inv.ar.failed"))} />}
     </Card>
   );
 }

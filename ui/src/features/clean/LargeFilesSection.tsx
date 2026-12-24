@@ -34,8 +34,9 @@ export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
     setErr("");
     post("/api/clean/large/scan", {})
       .then((r: { job: number }) =>
-        trackJob(r.job, t("system.cl.large.job"), () => {
+        trackJob(r.job, t("system.cl.large.job"), (j) => {
           setBusy(false);
+          if (j.status !== "ok") setErr(t("system.an.oneFailed"));
           q.reload();
         }),
       )
@@ -56,10 +57,8 @@ export function LargeFilesSection({ tick = 0 }: { tick?: number }) {
   return (
     <Fold title={t("system.cl.large.title")} meta={data && data.rows.length > 0 ? t("system.cl.foldMeta", { n: data.rows.length, size: fmtBytes(data.total) }) : undefined}>
       <p className="small muted">{t("system.cl.large.hint")}</p>
-      <State loading={q.loading && !q.data} error="" skeleton="rows">
-        {bad ? (
-          <Alert tone="warn">{t("system.cl.large.bad")}</Alert>
-        ) : !data ? (
+      <State loading={q.loading && !q.data} error={bad ? t("system.cl.large.bad") : ""} stale={!!data} onRetry={q.reload} skeleton="rows">
+        {!data ? (
           <EmptyState kind="start" compact icon={FileSearch} title={t("system.cl.large.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.large.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>

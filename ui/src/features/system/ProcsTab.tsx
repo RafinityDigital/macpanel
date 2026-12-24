@@ -17,7 +17,7 @@ export default function ProcsTab() {
   const q = useLoad(() => get<{ procs: Proc[]; total: number }>("/api/sys/procs"));
   const [by, setBy] = useState<ProcSort>("cpu");
   const [kill, setKill] = useState<Proc | null>(null);
-  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const rows = useMemo(() => sortProcs(q.data?.procs ?? EMPTY, by), [q.data, by]);
   const lv = useListView(rows, (p) => `${p.name} ${procDetail(p)}`, 10, [{ id: "stoppable", label: t("system.proc.stoppable"), test: (p) => p.killable }]);
@@ -95,7 +95,9 @@ export default function ProcsTab() {
           body={<><p><strong>{kill.name}</strong> <span className="small muted">{procDetail(kill)}</span></p><p>{t("system.proc.stopBody")}</p></>}
           onConfirm={async () => {
             const r = await post<{ job?: number; output?: string }>("/api/sys/kill", { pid: kill.pid });
-            setNote({ tone: "ok", text: !r.output ? t("system.proc.sent") : t(/^OK:/m.test(r.output) ? "system.proc.done" : "system.proc.slow", { name: kill.name }) });
+            // Jawaban tanpa "OK:" berarti prosesnya belum berhenti: itu peringatan, bukan keberhasilan.
+            const stuck = !!r.output && !/^OK:/m.test(r.output);
+            setNote({ tone: stuck ? "warn" : "ok", text: !r.output ? t("system.proc.sent") : t(stuck ? "system.proc.slow" : "system.proc.done", { name: kill.name }) });
             setTimeout(q.reload, 800);
           }}
           onClose={() => setKill(null)}

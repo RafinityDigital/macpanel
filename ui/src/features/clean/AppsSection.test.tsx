@@ -24,7 +24,7 @@ const scanOf = (rows: ReturnType<typeof row>[], over: object = {}) => ({ at: Mat
 let reply: unknown;
 const posts: { u: string; b: unknown }[] = [];
 let postErr: Error | null = null;
-let jobDone: ((j: { output: string }) => void) | null = null as ((j: { output: string }) => void) | null;
+let jobDone: ((j: { output: string; status?: string }) => void) | null = null as ((j: { output: string; status?: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async () => {
     if (reply instanceof Error) throw reply;
@@ -38,7 +38,7 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { output: string }) => void) => { jobDone = cb; } }));
+vi.mock("../../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { output: string; status?: string }) => void) => { jobDone = cb; } }));
 
 import { APPS_PAGE, AppsSection } from "./AppsSection";
 
@@ -118,8 +118,8 @@ describe("AppsSection", () => {
     await waitFor(() => expect(posts).toEqual([{ u: "/api/clean/apps/remove", b: { ids: ["ap:000000000000", "ap:000000000002"] } }]));
     await waitFor(() => expect(jobDone).toBeTruthy());
     reply = scanOf([row(1, "root")]);
-    jobDone!({ output: "ok" });
-    await waitFor(() => expect(done).toHaveBeenCalledWith("ok"));
+    jobDone!({ output: "ok", status: "ok" });
+    await waitFor(() => expect(done).toHaveBeenCalledWith("ok", "ok"));
     await waitFor(() => expect(names().length).toBe(1));
     expect(document.querySelector(".sticky-bar")).toBeNull();
   });

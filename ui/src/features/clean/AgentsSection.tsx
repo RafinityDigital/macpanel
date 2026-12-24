@@ -1,21 +1,15 @@
 import { useState } from "react";
-import { FolderOpen, Trash2 } from "lucide-react";
+import { CalendarOff, Trash2 } from "lucide-react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState } from "../../ui";
-import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
-import { orphanIds, type AgentScan, type AgentState } from "./model";
+import { LockedWhy } from "./LockedWhy";
+import { orphanIds, type AgentScan } from "./model";
 
 export const AGENTS_PAGE = 8;
-
-const TONE: Record<AgentState, Tone> = {
-  orphan: "warn",
-  unknown: "mute",
-  protected: "info",
-};
 
 /** Jadwal otomatis yatim. Klien hanya mengirim id dan aksi; CLI memindai ulang dan menolak yang bukan yatim. */
 export function AgentsSection({
@@ -25,7 +19,7 @@ export function AgentsSection({
 }: {
   data: AgentScan;
   reload: () => void;
-  onDone: (output: string) => void;
+  onDone: (output: string, status: JobStatus) => void;
 }) {
   const t = useT();
   const rows = data.rows;
@@ -86,7 +80,7 @@ export function AgentsSection({
           <ul className="cgrid">
             {lv.view.rows.map((r) => (
               <li key={r.id} className="crow">
-                <label className="clean-pick">
+                <label className={`clean-pick ${r.state === "orphan" ? "" : "is-locked"}`}>
                   <input
                     type="checkbox"
                     checked={r.state === "orphan" && picked.has(r.id)}
@@ -101,9 +95,11 @@ export function AgentsSection({
                         ? t("system.cl.ag.program", { path: r.program })
                         : t("system.cl.ag.noProgram")}
                     </span>
-                    <Chip tone={TONE[r.state]}>
-                      {t(`system.cl.ag.st.${r.state}` as never)}
-                    </Chip>
+                    {r.state === "orphan" ? (
+                      <Chip tone="warn">{t("system.cl.ag.st.orphan")}</Chip>
+                    ) : (
+                      <LockedWhy>{t(`system.cl.ag.st.${r.state}` as never)}</LockedWhy>
+                    )}
                   </span>
                 </label>
               </li>
@@ -125,7 +121,7 @@ export function AgentsSection({
               onClick={() => setConfirm("disable")}
               disabled={busy || sel.length === 0}
             >
-              <FolderOpen aria-hidden="true" size={16} />{" "}
+              <CalendarOff aria-hidden="true" size={16} />{" "}
               {t("system.cl.ag.disable")}
             </button>
             <button
@@ -191,7 +187,7 @@ export function AgentsSection({
               setBusy(false);
               setPicked(new Set());
               reload();
-              onDone(j.output);
+              onDone(j.output, j.status);
             });
           }}
         />

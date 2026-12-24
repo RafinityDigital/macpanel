@@ -112,6 +112,23 @@ export function summary(v: Pick<ExView, "now" | "stale">, rows: readonly ExRow[]
 
 export const isDefaultEntry = (e: string, defaults: readonly string[]): boolean => defaults.includes(e);
 
+/** Entri "proses:port" di daftar yang ditandai wajar, ditulis dengan nama yang sama seperti di tabel ("?" = proses milik sistem). */
+export function entryName(entry: string): string {
+  const i = entry.lastIndexOf(":");
+  const proc = entry.slice(0, i);
+  const port = Number(entry.slice(i + 1));
+  return t("system.ex.srPort", { name: displayName({ proc, hidden: proc === "?", service: "", port }), port });
+}
+
+/**
+ * SSH sedang menyala? Pemeriksaan selalu mencoba port 22 di alamat jaringan rumah, dan port itu tidak bisa diblokir dari panel,
+ * jadi tidak ada di daftar berarti Login Jarak Jauh mati. Null = belum diperiksa, sudah lama, atau alamatnya tidak terbaca.
+ */
+export function sshOn(v: Pick<ExView, "now" | "stale" | "items"> | null): boolean | null {
+  if (!v?.now || v.stale || v.now.lan_ip === null) return null;
+  return v.items.some((i) => i.port === 22);
+}
+
 /** Baris yang punya tombol Blokir: mungkin terjangkau dan portnya tidak dilindungi. Tombolnya tetap ada (mati) selama firewall belum siap. */
 export function blockable(r: ExRow, fw: FwStatus | null): boolean {
   if (!fw) return false;

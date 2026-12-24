@@ -12,6 +12,7 @@ vi.mock("../../api", () => ({
   fmtTime: (n: number) => `T${n}`,
 }));
 
+import { setLang } from "../../i18n";
 import { CleanHistory, HIST_PAGE } from "./CleanHistory";
 
 const entry = (i: number, over: object = {}) => ({ at: 1000 + i, ids: [`go-build`, `bk:folder-${i}`], bytes: 1000 * (i + 1), items: [{ id: "go-build", bytes: 1000, error: "" }, { id: `bk:folder-${i}`, bytes: 0, error: "izin" }], skipped: [{ id: "x", reason: "r" }], ...over });
@@ -39,6 +40,14 @@ describe("CleanHistory", () => {
     expect(screen.queryByRole("navigation")).toBeNull();
   });
 
+  it("dilewati dan gagal hanya disebut bila ada", async () => {
+    setLang("id");
+    reply = { runs: 2, total_freed: 1, entries: [entry(1, { items: [{ id: "go-build", bytes: 1000, error: "" }], skipped: [] }), entry(0)] };
+    render(<CleanHistory />);
+    await waitFor(() => expect(names().length).toBe(2));
+    expect([...document.querySelectorAll(".crow .muted")].map((e) => e.textContent)).toEqual(["T1001 · 1 dibersihkan", "T1000 · 1 dibersihkan, 1 dilewati, 1 gagal"]);
+  });
+
   it("berhalaman: HIST_PAGE baris per halaman", async () => {
     reply = { runs: 12, total_freed: 1, entries: Array.from({ length: 12 }, (_, i) => entry(i)) };
     render(<CleanHistory />);
@@ -56,5 +65,26 @@ describe("CleanHistory", () => {
       expect(document.body.textContent).not.toContain("undefined");
       unmount();
     }
+  });
+
+  it("id acak tidak tampil mentah: disebut jenis dan jumlahnya, entri katalog memakai namanya", async () => {
+    setLang("id");
+    reply = { runs: 2, total_freed: 1, entries: [entry(1, { ids: ["in:bc13d687abeb", "in:0123456789ab", "go-build"] }), entry(0, { ids: ["lc:com.acme.app", "op:ql-cache", "(id tidak sah)"] })] };
+    render(<CleanHistory />);
+    await waitFor(() => expect(names().length).toBe(2));
+    expect(names()).toEqual(["Cache build Go, 2 installer", "com.acme.app, Cache thumbnail Quick Look, entri tak dikenal"]);
+  });
+
+  it("riwayat dibaca ulang setelah pembersihan tanpa menutup bagian yang sedang dibuka", async () => {
+    reply = { runs: 1, total_freed: 1, entries: [entry(0)] };
+    const { rerender } = render(<CleanHistory tick={0} />);
+    await waitFor(() => expect(names().length).toBe(1));
+    const fold = document.querySelector("details")!;
+    fold.open = true;
+    reply = { runs: 2, total_freed: 2, entries: [entry(1), entry(0)] };
+    rerender(<CleanHistory tick={1} />);
+    await waitFor(() => expect(names().length).toBe(2));
+    expect(document.querySelector("details")).toBe(fold);
+    expect(fold.open).toBe(true);
   });
 });

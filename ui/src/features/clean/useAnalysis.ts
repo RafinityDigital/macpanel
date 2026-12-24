@@ -14,6 +14,8 @@ const SCANS = [
 export interface Analysis {
   /** Naik tiap kali satu pemindaian selesai: bagian yang menampilkan hasilnya memuat ulang. */
   tick: number;
+  /** Naik sekali setelah semua pemindaian selesai: untuk bagian tanpa pemindaian sendiri (installer, pemeliharaan), yang dibaca langsung. */
+  round: number;
   busy: boolean;
   error: string;
   /** Semua pemindaian disk internal sekaligus. */
@@ -25,6 +27,7 @@ export interface Analysis {
 /** Satu tombol "Analisis ulang" untuk semua bagian. Pemindaian yang gagal tidak menghentikan yang lain dan disebut namanya. */
 export function useAnalysis(): Analysis {
   const [tick, setTick] = useState(0);
+  const [round, setRound] = useState(0);
   const [left, setLeft] = useState(0);
   const [failed, setFailed] = useState<string[]>([]);
   const running = useRef(0);
@@ -37,6 +40,7 @@ export function useAnalysis(): Analysis {
       running.current -= 1;
       setLeft(running.current);
       setTick((n) => n + 1);
+      if (running.current === 0) setRound((n) => n + 1);
       if (why) setFailed((f) => [...f, why]);
     };
     for (const s of list) {
@@ -50,6 +54,7 @@ export function useAnalysis(): Analysis {
   }, []);
   return {
     tick,
+    round,
     busy: left > 0,
     error: failed.length ? t("system.an.failed", { list: failed.join("; ") }) : "",
     all: () => void start(SCANS),

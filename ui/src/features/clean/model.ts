@@ -1,6 +1,8 @@
 // Model analisis disk dan memori: tipe, pengelompokan, perkiraan, dan ringkasan hasil job. Keputusan tingkat keamanan dibuat CLI; UI hanya menampilkan.
 import { fmtBytes } from "../../lib";
 import { t } from "../../i18n";
+import type { JobStatus } from "../../jobs";
+import { cleanLabel } from "../../serverText";
 
 export type Tier = "safe" | "careful" | "show" | "detected";
 export type DetectedClass = "aman" | "tinjau" | "terkunci";
@@ -70,7 +72,27 @@ export function skipReason(s: Skip): string {
   return s.reason;
 }
 
-export const skipList = (skipped: Skip[]) => skipped.map((s) => `${s.id} (${skipReason(s)})`).join("; ");
+export const skipList = (skipped: Skip[]) => skipped.map((s) => `${entryNames([s.id])[0]} (${skipReason(s)})`).join("; ");
+
+/** Awalan id yang isinya sidik (hash), jadi tidak bisa dibaca: disebut jenis dan jumlahnya. */
+const HASHED = ["in", "ap", "pg", "la"] as const;
+
+/** Nama yang dibaca manusia untuk id entri. Riwayat dan daftar "dilewati" hanya membawa id, bukan labelnya. */
+export function entryNames(ids: readonly string[]): string[] {
+  const out: string[] = [];
+  const count = new Map<string, number>();
+  for (const id of ids) {
+    const m = /^([a-z]{2}):(.+)$/.exec(id);
+    const kind = m?.[1] ?? "";
+    if ((HASHED as readonly string[]).includes(kind)) count.set(kind, (count.get(kind) ?? 0) + 1);
+    else if (id === "op:saved-state") out.push(t("system.cl.op.saved"));
+    else if (id === "op:ql-cache") out.push(t("system.cl.op.ql"));
+    else if (id.startsWith("(")) out.push(t("system.cl.entry.bad"));
+    else out.push(cleanLabel({ id, label: m ? m[2] : id }));
+  }
+  for (const k of HASHED) if (count.has(k)) out.push(t(`system.cl.entry.${k}`, { n: count.get(k)! }));
+  return out;
+}
 
 /** Jumlah byte satu tingkat tanpa baris yang dilindungi (daftar perlindungan langsung). */
 export function tierBytes(scan: Scan | null, tier: Tier, wl: ReadonlySet<string>): number {
@@ -100,7 +122,11 @@ export function parseHistory(v: unknown): History | null {
 
 export function group(scan: Scan | null): Record<Tier, ScanRow[]> {
   const out: Record<Tier, ScanRow[]> = { safe: [], careful: [], show: [], detected: [] };
-  for (const r of scan?.rows ?? []) out[r.tier]?.push(r);
+  const rows = scan?.rows ?? [];
+  // CLI menjawab sama untuk Docker yang mati dan yang tidak dipasang. Docker yang dikelola panel berjalan lewat Colima; tanpa foldernya
+  // Docker memang tidak dipasang, jadi entrinya tidak berlaku dan jangan menyuruh menyalakannya.
+  const noDocker = rows.some((r) => r.id === "colima-data" && r.complete && r.bytes === 0);
+  for (const r of rows) if (!(noDocker && r.id.startsWith("docker-") && isUnread(r))) out[r.tier]?.push(r);
   return out;
 }
 
@@ -134,7 +160,14 @@ export function ageLabel(days: number | null | undefined): string {
   return t("fmt.ago", { span: t("fmt.day", { n: days }) });
 }
 
+/** Tidak terbaca sama sekali (mis. Docker mati, Tempat Sampah tanpa izin): ukurannya tidak diketahui, bukan 0. */
+export const isUnread = (r: Pick<ScanRow, "bytes" | "complete">) => !r.complete && r.bytes === 0;
+
+/** Sebab entri yang tidak terbaca belum bisa dibersihkan, beserta langkahnya. */
+export const unreadWhy = (r: Pick<ScanRow, "id">): string => t(r.id.startsWith("docker-") ? "system.cl.unread.docker" : "system.cl.unread.why");
+
 export function sizeLabel(r: Pick<ScanRow, "bytes" | "complete">): string {
+  if (isUnread(r)) return t("system.cl.unread");
   return r.complete ? fmtBytes(r.bytes) : `≥ ${t("system.cl.partial", { size: fmtBytes(r.bytes) })}`;
 }
 
@@ -159,10 +192,20 @@ export function runSummary(r: RunResult | null): { tone: "ok" | "warn" | "bad"; 
   if (done === 0 && r.skipped.length && !errs) {
     return { tone: "warn", text: t("system.cl.nothing", { n: r.skipped.length, reasons: r.skipped.map(skipReason).join("; ") }) };
   }
-  const parts = [t("system.cl.freed", { size: fmtBytes(r.bytes), n: done })];
+  // Yang dipindah ke Tempat Sampah belum membebaskan ruang, dan jadwal otomatis tidak punya ukuran: keduanya tidak boleh ditulis "dibebaskan".
+  const kind = r.items[0]?.id.slice(0, 3);
+  const trashed = kind === "in:" || kind === "ap:";
+  const parts: string[] = [];
+  if (done > 0 || r.bytes > 0 || !errs) parts.push(kind === "la:" ? t("system.cl.agentsDone", { n: done }) : t(trashed ? "system.cl.trashed" : "system.cl.freed", { size: fmtBytes(r.bytes), n: done }));
   if (errs) parts.push(t("system.cl.failed", { n: errs }));
   if (r.skipped.length) parts.push(t("system.cl.skippedN", { n: r.skipped.length, reasons: r.skipped.map(skipReason).join("; ") }));
-  return { tone: errs || r.skipped.length ? "warn" : "ok", text: parts.join(", ") + "." };
+  return { tone: errs || r.skipped.length ? "warn" : "ok", text: `${parts.join(", ")}.${trashed && done > 0 ? ` ${t("system.cl.trashedNote")}` : ""}` };
+}
+
+/** Hasil satu pekerjaan pembersihan. Pekerjaan yang gagal tidak mencetak hasil, dan itu tidak boleh terbaca "Selesai". */
+export function jobSummary(output: string, status: JobStatus): { tone: "ok" | "warn" | "bad"; text: string } {
+  const r = parseRun(output);
+  return !r && status !== "ok" ? { tone: "bad", text: t("system.cl.runFailed") } : runSummary(r);
 }
 
 // ---- memori

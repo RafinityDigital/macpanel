@@ -88,7 +88,11 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     expect(within(sec).getByText("HDD - RA")).toBeTruthy();
     expect(within(sec).getByText("Tidak terpasang")).toBeTruthy();
     expect(within(sec).getByText(/500 GB · ExFAT · di disk HDD/)).toBeTruthy();
-    fireEvent.click(btn(/Pasang HDD - RA/));
+    const mount = btn(/Pasang HDD - RA/) as HTMLButtonElement;
+    fireEvent.click(mount);
+    expect(mount.disabled).toBe(false); // fokusnya tidak boleh hilang saat memproses
+    expect(mount.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(mount);
     await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "mount", id: "disk6s1" } }]));
   });
 

@@ -4,7 +4,7 @@ import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Card, Chip, EmptyState } from "../../ui";
+import { Alert, Card, EmptyState, Tag } from "../../ui";
 import { ageLabel, isMasked, scanAge } from "../clean/model";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { OK_MS, useExpire } from "../ui/useExpire";
@@ -48,12 +48,14 @@ export default function ExtScanCard({
   const uid = `ext-${vol.mount.replace(/[^A-Za-z0-9]/g, "")}`;
 
   const run = () => {
+    if (busy) return;
     setBusy(true);
     setErr("");
     post<{ job: number }>("/api/sys/vol/scan", { mount: vol.mount })
       .then((r) =>
-        trackJob(r.job, t("vol.scan.job", { name: vol.name }), () => {
+        trackJob(r.job, t("vol.scan.job", { name: vol.name }), (j) => {
           setBusy(false);
+          if (j.status !== "ok") setErr(t("system.an.oneFailed"));
           onDone();
         }),
       )
@@ -87,14 +89,11 @@ export default function ExtScanCard({
   return (
     <Card
       className="ext-card"
-      title={
-        <span className="with-icon">
-          <Usb aria-hidden="true" size={18} /> {vol.name}
-        </span>
-      }
+      title={vol.name}
+      icon={Usb}
       action={
         scan ? (
-          <button className="btn" onClick={run} disabled={busy}>
+          <button className="btn" onClick={run} aria-disabled={busy}>
             <RotateCw aria-hidden="true" size={14} />{" "}
             {busy ? t("vol.scan.busy") : t("vol.scan.again")}
           </button>
@@ -103,11 +102,9 @@ export default function ExtScanCard({
     >
       <div className="ext-sum">
         <div className="row ext-chips">
-          {vol.ssd !== null && (
-            <Chip tone="mute">{vol.ssd ? "SSD" : "HDD"}</Chip>
-          )}
-          {vol.fs && <Chip tone="mute">{vol.fs}</Chip>}
-          {vol.bus && <Chip tone="mute">{vol.bus}</Chip>}
+          {vol.ssd !== null && <Tag>{vol.ssd ? "SSD" : "HDD"}</Tag>}
+          {vol.fs && <Tag>{vol.fs}</Tag>}
+          {vol.bus && <Tag>{vol.bus}</Tag>}
         </div>
         <div
           className="vol-meter"

@@ -24,10 +24,24 @@ describe("mencopot MacPanel", () => {
     expect(LEVELS.map((l) => l.danger)).toEqual([false, false, true]);
     for (const l of LEVELS) for (const s of [l.title, l.hint, ...l.what, ...l.keeps]) expect(s).not.toMatch(/^system\.un/);
   });
-  it("tingkat 1 mempertahankan blokir RustDesk, tingkat 2 menyebut bahwa port itu terbuka lagi", () => {
-    expect(LEVELS[0].keeps.join(" ")).toMatch(/RustDesk/);
-    expect(LEVELS[0].what.join(" ")).not.toMatch(/RustDesk/);
-    expect(LEVELS[1].what.join(" ")).toMatch(/RustDesk/);
+  it("tingkat 1 mempertahankan blokir port, tingkat 2 menyebut bahwa portnya terbuka lagi", () => {
+    expect(LEVELS[0].keeps.join(" ")).toMatch(/blokir port/);
+    expect(LEVELS[0].what.join(" ")).not.toMatch(/blokir port/);
+    expect(LEVELS[1].what.join(" ")).toMatch(/port yang diblokir terbuka lagi/);
+  });
+  it("daftarnya hanya menyebut yang ada di setiap Mac, bukan aplikasi milik satu pemasangan", () => {
+    for (const lang of ["id", "en"] as const) {
+      setLang(lang);
+      for (const l of LEVELS) expect([...l.what, ...l.keeps].join(" ")).not.toMatch(/RustDesk|Hermes/);
+    }
+    setLang("id");
+  });
+  it("tingkat 3 menyebut data yang tidak ikut backup akhir, karena lab tidak menghapusnya", () => {
+    for (const lang of ["id", "en"] as const) {
+      setLang(lang);
+      expect(LEVELS[2].keeps.join(" | ")).toMatch(/(database yang bukan dipasang MacPanel|databases MacPanel did not install).*~\/MacPanel/);
+    }
+    setLang("id");
   });
   it("tingkat 1 menyebut situs tetap dilayani; konfigurasi nginx baru dilepas di tingkat 2", () => {
     for (const lang of ["id", "en"] as const) {

@@ -3,20 +3,18 @@ import { PackageX, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
-import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { useExpire } from "../ui/useExpire";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
-import { parsePurge, purgeBytes, purgeable, scanAge, type PurgeState } from "./model";
+import { LockedWhy } from "./LockedWhy";
+import { parsePurge, purgeBytes, purgeable, scanAge } from "./model";
 
 export const PURGE_PAGE = 8;
 
-const TONE: Record<PurgeState, Tone> = { ok: "ok", served: "info", running: "info", procs: "warn", nolock: "mute", recent: "mute" };
-
 /** node_modules/vendor proyek tidak aktif. Klien hanya mengirim id; CLI memindai ulang dan menolak apa pun yang tidak layak. */
-export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string) => void }) {
+export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<{ purge: unknown }>("/api/clean/purge"), [tick]);
   const raw = q.data?.purge;
@@ -55,8 +53,9 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
     setErr("");
     post<{ job: number }>("/api/clean/purge/scan", {})
       .then((r) =>
-        trackJob(r.job, t("system.cl.pg.job"), () => {
+        trackJob(r.job, t("system.cl.pg.job"), (j) => {
           setBusy(false);
+          if (j.status !== "ok") setErr(t("system.an.oneFailed"));
           setPicked(new Set());
           q.reload();
         }),
@@ -68,12 +67,10 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
   };
 
   return (
-    <Fold title={t("system.cl.pg.title")} meta={okIds.length > 0 ? t("system.cl.foldMeta", { n: okIds.length, size: fmtBytes(purgeBytes(rows, okIds)) }) : undefined}>
+    <Fold title={t("system.cl.pg.title")} meta={okIds.length > 0 ? t("system.cl.foldCan", { n: okIds.length, size: fmtBytes(purgeBytes(rows, okIds)) }) : undefined}>
       <p className="small muted">{t("system.cl.pg.hint")}</p>
-      <State loading={q.loading && !q.data} error="" skeleton="rows">
-        {bad ? (
-          <Alert tone="warn">{t("system.cl.pg.bad")}</Alert>
-        ) : !data ? (
+      <State loading={q.loading && !q.data} error={bad ? t("system.cl.pg.bad") : ""} stale={!!data} onRetry={q.reload} skeleton="rows">
+        {!data ? (
           <EmptyState kind="start" compact icon={PackageX} title={t("system.cl.pg.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.pg.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
@@ -91,14 +88,14 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">
-                      <label className="clean-pick">
+                      <label className={`clean-pick ${r.state === "ok" ? "" : "is-locked"}`}>
                         <input type="checkbox" checked={r.state === "ok" && picked.has(r.id)} disabled={r.state !== "ok"} onChange={() => toggle(r.id)} aria-label={t("system.cl.pg.pick", { label: r.project })} />
                         <span>
                           <span className="clean-name mono wrap-any">{r.project}</span>
                           <span className="small muted block">
                             {t(r.kind === "node" ? "system.cl.pg.node" : "system.cl.pg.php")} · {t("system.cl.pg.idle", { span: t("fmt.day", { n: r.idle_days }) })}
                           </span>
-                          <Chip tone={TONE[r.state]}>{t(`system.cl.pg.st.${r.state}` as never)}</Chip>
+                          {r.state === "ok" ? <Chip tone="ok">{t("system.cl.pg.st.ok")}</Chip> : <LockedWhy>{t(`system.cl.pg.st.${r.state}` as never, { n: data.days })}</LockedWhy>}
                         </span>
                       </label>
                       <span className="mono csize">{fmtBytes(r.bytes)}</span>
@@ -151,7 +148,7 @@ export function PurgeSection({ tick = 0, onDone }: { tick?: number; onDone: (out
               setBusy(false);
               setPicked(new Set());
               q.reload();
-              onDone(j.output);
+              onDone(j.output, j.status);
             });
           }}
         />

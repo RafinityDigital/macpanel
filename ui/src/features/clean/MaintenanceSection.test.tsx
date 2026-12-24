@@ -12,7 +12,7 @@ const task = (idv: string, count: number, over: object = {}) => ({ id: idv, byte
 const view = (rows: Ag[], tasks: object[], over: object = {}) => ({ agents: { at: 1, rows, total: 20, unreadable: false, ...over }, optimize: { at: 1, tasks } });
 let reply: unknown;
 const posts: { u: string; b: unknown }[] = [];
-let jobDone: ((j: { output: string }) => void) | null = null as ((j: { output: string }) => void) | null;
+let jobDone: ((j: { output: string; status?: string }) => void) | null = null as ((j: { output: string; status?: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async () => {
     if (reply instanceof Error) throw reply;
@@ -25,7 +25,7 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { output: string }) => void) => { jobDone = cb; } }));
+vi.mock("../../jobs", () => ({ trackJob: (_i: number, _l: string, cb: (j: { output: string; status?: string }) => void) => { jobDone = cb; } }));
 
 import { MaintenanceSection } from "./MaintenanceSection";
 
@@ -55,6 +55,16 @@ describe("MaintenanceSection", () => {
     await waitFor(() => expect(card(T)).toBeTruthy());
     expect(boxes(card(T)).map((b) => b.disabled)).toEqual([true, false]);
     expect(card(T).textContent).toMatch(/could not check running apps|tidak bisa memeriksa aplikasi/);
+    expect(card(T).textContent).not.toMatch(/Nothing to do|Tidak ada yang perlu dikerjakan/); // belum diketahui, jadi tidak boleh dikatakan kosong
+  });
+
+  it("dibaca ulang setelah satu putaran analisis selesai", async () => {
+    reply = view([], [task("op:saved-state", 0), task("op:ql-cache", 0)]);
+    const { rerender } = render(<MaintenanceSection tick={0} onDone={() => {}} />);
+    await waitFor(() => expect(card(T)).toBeTruthy());
+    reply = view([], [task("op:saved-state", 2), task("op:ql-cache", 0)]);
+    rerender(<MaintenanceSection tick={1} onDone={() => {}} />);
+    await waitFor(() => expect(boxes(card(T)).map((b) => b.disabled)).toEqual([false, true]));
   });
 
   it("jalankan: konfirmasi ketik kata, POST hanya id tugas terpilih lalu muat ulang", async () => {
@@ -91,7 +101,7 @@ describe("MaintenanceSection", () => {
     const txt = card(A).textContent ?? "";
     expect(txt).toMatch(/Program missing|Program hilang/);
     expect(txt).toMatch(/Cannot tell|Tidak bisa dipastikan/);
-    expect(txt).toMatch(/Protected|Dilindungi/);
+    expect(txt).toMatch(/Belongs to macOS or this panel|Milik macOS atau panel ini/);
     expect(txt).toMatch(/Program not stated|Program tidak tertulis/);
   });
 
@@ -134,8 +144,8 @@ describe("MaintenanceSection", () => {
     fireEvent.change(input, { target: { value: input.placeholder } });
     fireEvent.click(dlg.querySelector(".btn-danger") as HTMLButtonElement);
     await waitFor(() => expect(jobDone).toBeTruthy());
-    jobDone!({ output: "hasil" });
-    await waitFor(() => expect(done).toHaveBeenCalledWith("hasil"));
+    jobDone!({ output: "hasil", status: "gagal" });
+    await waitFor(() => expect(done).toHaveBeenCalledWith("hasil", "gagal"));
     await waitFor(() => expect(boxes(card(A)).map((b) => b.checked)).toEqual([false, false]));
   });
 
