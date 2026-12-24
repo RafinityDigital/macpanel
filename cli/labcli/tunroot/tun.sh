@@ -332,7 +332,7 @@ compare() { # CHANGED = apa yang berbeda dari sebelum dinyalakan: "", "route", "
 
 # Menyalakan. Mencetak tidak ada; WHY = kode alasan bila gagal. Pagar dan jalan langsung lebih dulu, supaya tidak ada celah.
 rise() {
-  local i d4
+  local i d4 t0
   WHY=untrusted
   trusted || return 1
   d4=$(def4)
@@ -354,9 +354,11 @@ rise() {
   pass_up
   WHY=dead
   [ "$LINK" = 2 ] || { WHY=tun_failed; core_up; }
-  for ((i = 0; i < (LINK == 2 ? 70 : 40); i++)); do
+  t0=$SECONDS
+  for ((i = 0; LINK == 2 ? SECONDS - t0 < 40 : i < 40; i++)); do
     alive || return 1
-    on_tun && break
+    # Rute WARP bisa muncul beberapa detik sebelum terowongannya meneruskan apa pun.
+    on_tun && { [ "$LINK" != 2 ] || reach; } && break
     [ "$STATE" = starting ] && [ $((i % 8)) = 7 ] && status # tetap memberi kabar selama menunggu WARP
     sleep 0.5
   done

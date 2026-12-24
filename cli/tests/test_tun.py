@@ -919,7 +919,10 @@ def test_warp_trial_waits_for_its_routes_and_runs_no_core(root):
     root.start().wait("starting")
     time.sleep(1)
     assert root.status()["state"] == "starting", "tanpa rute WARP belum menyala"
-    root.set(warpif="utun6")
+    root.set(warpif="utun6", inet="000")
+    time.sleep(1.5)
+    assert root.status()["state"] == "starting", "rutenya ada tetapi belum meneruskan apa pun"
+    root.set(inet="204")
     root.wait("trial")
     assert root.tun_pid() == 0 and SIX not in root.routes()
     root.wait("off", "timeout").ended()
