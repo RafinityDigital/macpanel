@@ -645,7 +645,13 @@ def describe(sid, s, info=None, snap=None):
     if kind == "proxy":
         d = {"id": sid, "kind": kind, "port": port, **_mihomo().describe(sid, s, snap or _mihomo().snapshot())}
     else:
-        d = {"id": sid, "kind": kind, "port": port, "alive": alive(port), "running": sid == "warp" or loaded(sid)}
+        d = {
+            "id": sid,
+            "kind": kind,
+            "port": port,
+            "alive": alive(port) or (sid == "warp" and bool((info or {}).get("full")) and info["state"] == "connected"),
+            "running": sid == "warp" or loaded(sid),
+        }
     d["check"] = proxystat.read("check", sid) or None
     d["label"] = s.get("label", "") if s else ""
     if kind == "custom":

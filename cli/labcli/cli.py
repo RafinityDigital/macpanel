@@ -462,6 +462,7 @@ def reg_dev(top):
     tn.add_parser("trial", help="nyalakan 3 menit; kembali seperti semula sendiri bila tidak dipertahankan")
     tn.add_parser("keep", help="pertahankan percobaan yang sedang berjalan, juga sesudah Mac dimulai ulang")
     tn.add_parser("off", help="matikan dan kembalikan jaringan seperti semula")
+    tn.add_parser("guard", help="satu putaran penjaga WARP (dipanggil otomatis selama WARP membawa semua aplikasi)")
     ts = top.add_parser("tailscale", help="status dan pemasangan Tailscale (tanpa --apply hanya rencana)").add_subparsers(dest="tact", required=True)
     ts.add_parser("status", help="terpasang, daemon, dan status tailnet")
     ts.add_parser("devices", help="perangkat di tailnet (nama, OS, IP, online) sebagai JSON; hanya baca")

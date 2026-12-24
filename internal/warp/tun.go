@@ -59,7 +59,7 @@ func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		a.Mu.Lock()
 		defer a.Mu.Unlock()
 	}
-	res := a.RunLabTimeout([]string{"tun", act}, "", actionTimeout)
+	res := a.RunLabTimeout([]string{"tun", act}, "", 180*time.Second) // WARP berpindah mode dan Tailscale ditunggu tersambung lagi
 	a.Record(w, ss, a.ClientIP(r), "tun_"+act, "-", res)
 }
 

@@ -16,7 +16,7 @@ Below the switch there is one choice, **Apps that go through the proxy**. Choosi
 |---|---|---|
 | Covered | Usually Chrome, Safari and Mac apps | Also terminal tools, Go/Node, and apps with their own settings |
 | Not covered | Terminal tools, UDP, video calls | Tailscale, the home network, `.lab` sites (direct on purpose) |
-| UDP to the internet | Stays direct | Closed |
+| UDP to the internet | Stays direct | Goes through the connection when it is proven to carry it, otherwise closed |
 | Setup | None | Once, with the Mac login password |
 
 Only one coverage applies. When **All apps** is on, it decides. Turning the **Proxy** switch off turns both off. See "All apps" below.
@@ -103,7 +103,7 @@ The panel saves it, starts it and tests the servers. One paste becomes **one con
 
 **If it cannot connect**, the reason is shown on the connection. Some protocols do not say that the password is wrong: the server just drops the connection, and the panel reports exactly that. A failed test older than 30 seconds is repeated by itself when the status is read, so one brief hiccup (for example right after the Mac restarts) does not stick.
 
-The account provider can see which sites you visit. Only web traffic (TCP) goes through; UDP does not.
+The account provider can see which sites you visit. With the system proxy only web traffic (TCP) goes through; UDP is included in the **All apps** coverage when the server carries it.
 
 ## Cloudflare WARP
 
@@ -113,7 +113,7 @@ WARP's mode, proxy address, connect, disconnect and remove are under **Details**
 
 WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS of the entire computer. If the computer also uses Tailscale, the two collide: Tailscale loses UDP and goes offline, so remote access (including RustDesk over the Tailscale address) is cut as well. **Proxy** mode only creates a tunnel for apps that are pointed at a local SOCKS5 proxy, without touching system routes or DNS, so Tailscale stays normal.
 
-For that reason the panel and `lab` **refuse** full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Allowed modes: `proxy` (recommended), `doh`, `dot` (the last two are DNS only; your IP is not hidden).
+For that reason the panel and `lab` **refuse** full tunnel modes (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Allowed modes: `proxy` (recommended), `doh`, `dot` (the last two are DNS only; your IP is not hidden). Only the **All apps** coverage uses the full tunnel: it excludes the Tailscale servers first and restores the mode by itself.
 
 ### Installing and removing WARP
 
@@ -193,7 +193,9 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 
 ### Other limits
 
-- **UDP and IPv6** to the internet are refused, not leaked. Apps that try IPv6 first fall back to IPv4. Video calls and games can fail. `ping` is answered on the Mac itself, so its delay is not the real one.
+- **UDP** (video calls, games) goes through the connection. The panel first tests whether the connection really carries UDP; if not, UDP is refused, not leaked, and the Status card says so. Tor does not carry UDP.
+- **IPv6** to the internet is refused, and apps fall back to IPv4. Exception: Cloudflare WARP carries IPv6 itself.
+- **Cloudflare WARP** switches to its full tunnel while All apps is on, because its local proxy only carries TCP. The Tailscale servers are excluded first, and if Tailscale still goes offline, turning it on is cancelled. Connections between Tailscale devices can go through a relay, so remote screens can feel slower. The mode returns to Proxy when it is turned off. `ping` is answered on the Mac itself, so its delay is not the real one.
 - **DNS** lookups by macOS still use the Mac's DNS, outside the connection. Turn on **Encrypted DNS** in the DNS tab. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), this mode refuses to turn on with that reason.
 - **WARP** must be in Proxy mode.
 - **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.

@@ -4,9 +4,12 @@ Modul ini dan panel tidak pernah menjadi root. Yang berjalan sebagai root hanya 
 keduanya di folder milik root. Satu-satunya jalan ke sana adalah berkas box/request: satu baris perintah tetap plus alamat IP server VPN
 (lihat parse_request di tun.sh). Akun, password, dan nama server tidak pernah dikirim: TUN hanya meneruskan ke port SOCKS koneksi di 127.0.0.1.
 
+UDP (link): 1 = ikut lewat koneksi, hanya bila terbukti membawanya; 0 = ditolak; 2 = WARP memakai terowongan penuhnya sendiri (warpfull).
+
 Batas waktu percobaan, pengembalian rute, dan penahanan mode ketat ditegakkan di sisi root, bukan di sini: semuanya tetap jalan walau panel mati.
 """
 
+import contextlib
 import hashlib
 import ipaddress
 import json
@@ -20,7 +23,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import mihomo, proxyacct, warp
+from labcli import mihomo, proxyacct, warp, warpfull
 from labcli import proxysrc as P
 
 SRC = Path(__file__).with_name("tunroot")
@@ -65,6 +68,7 @@ WHY_TEXT = {
     "interrupted": "terhenti karena Mac atau layanannya dimulai ulang",
     "emergency": "dihentikan darurat dari Terminal",
     "carries": "semua aplikasi masih keluar lewat koneksi ini; matikan proxy dulu, baru hapus koneksinya",
+    "tailscale_lost": "Tailscale terputus selama WARP memegang semua lalu lintas, jadi akses jarak jauh akan hilang; dibatalkan",
     "busy": "Semua aplikasi sedang menyala; matikan proxy dulu",
 }
 
@@ -157,7 +161,7 @@ def raw_status():
     if not isinstance(d, dict) or d.get("state") not in STATES:
         return None
     num = lambda k: d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) else 0  # noqa: E731
-    out = {k: num(k) for k in ("port", "left", "since", "beat")}
+    out = {k: num(k) for k in ("port", "left", "since", "beat", "link")}
     out |= {"state": d["state"], "reason": str(d.get("reason", "")), "strict": d.get("strict") is True, "answers": d.get("answers") is not False}
     return out | {"nonce": str(d.get("nonce", "")), "changed": str(d.get("changed", "")), "kept": d.get("kept") is True}
 
@@ -197,6 +201,7 @@ def status():
         return {"installed": False, "state": "absent", "trial": TRIAL_S}
     st.pop("nonce")
     beat = st.pop("beat")
+    st["udp"] = st.pop("link") in (1, 2)
     if _expired(st):
         st |= {"state": "off", "reason": ""}
     st["state"] = "unknown" if st["state"] in (*ACTIVE, "waiting") and abs(time.time() - beat) > STALE_S else st["state"]
@@ -257,8 +262,8 @@ def endpoints(sid, reg):
     return out[:MAX_EP]
 
 
-def request_text(act, port=0, strict=False, eps=(), nonce=None, now=None):
-    head = f"v1 {nonce or secrets.token_hex(8)} {int(now or time.time())} {act} {int(port)} {int(bool(strict))}"
+def request_text(act, port=0, strict=False, eps=(), nonce=None, now=None, link=0):
+    head = f"v2 {nonce or secrets.token_hex(8)} {int(now or time.time())} {act} {int(port)} {int(bool(strict))} {int(link)}"
     return "\n".join([head, *(f"ep {e}" for e in eps), "end"]) + "\n"
 
 
@@ -279,10 +284,12 @@ def _write(text):
         raise fail("no_answer") from None
 
 
-def send(act, port=0, strict=False, eps=(), wait=50, sleep=time.sleep):
-    """Kirim satu permintaan dan tunggu keadaan sesudahnya. Tidak ada jawaban sama sekali dalam 15 detik = no_answer."""
+def send(act, port=0, strict=False, eps=(), wait=50, sleep=time.sleep, link=0, then=None):
+    """Kirim satu permintaan dan tunggu keadaan sesudahnya. `then` dijalankan sesudah permintaannya tertulis, sebelum menunggu. Tidak ada jawaban sama sekali dalam 15 detik = no_answer."""
     nonce = secrets.token_hex(8)
-    _write(request_text(act, port, strict, eps, nonce))
+    _write(request_text(act, port, strict, eps, nonce, link=link))
+    if then:
+        then()
     for i in range(wait * 2):
         st = raw_status()
         if st and st["nonce"] == nonce and st["state"] != "starting":
@@ -318,19 +325,57 @@ def trial(run=None):
     if st["state"] in ACTIVE:
         return st
     info = warp.warp_info(run)
-    if info["cli"] and info["mode"] != "proxy":
-        raise fail("warp_mode")
     sid, port = warp.active_source(run)
     if sid is None:
         raise warp.WarpError(warp.NONE_CHOSEN)
-    if not warp.egress_info(run)["proxy_alive"]:
-        raise fail("dead")
+    if sid == "warp":
+        port = warp.PROXY_PORT
+        if info["state"] != "connected":
+            raise fail("dead")
+    else:
+        if info["cli"] and info["mode"] != "proxy":
+            raise fail("warp_mode")
+        if not warp.egress_info(run)["proxy_alive"]:
+            raise fail("dead")
     if _names_are_fake():
         raise fail("fake_ip")
-    st = send("trial", port, warp.is_strict(), endpoints(sid, P.load()))
+    if sid == "warp":
+        return _trial_warp(run)
+    st = send("trial", port, warp.is_strict(), endpoints(sid, P.load()), link=_udp_link(sid, port))
+    return _tried(st)
+
+
+def _udp_link(sid, port):
+    """1 bila koneksinya terbukti membawa UDP, selain itu 0."""
+    reg = P.load()
+    if (reg["sources"].get(sid) or {}).get("kind") == "proxy":
+        with contextlib.suppress(P.SourceError):  # mihomo yang dinyalakan versi lama belum menerima UDP; konfigurasi yang sama tidak dimuat ulang
+            mihomo.apply(reg)
+    return int(warpfull.carries_udp(port))
+
+
+def _tried(st):
     if st["state"] != "trial":
         raise fail(st["reason"] if st["reason"] in WHY_TEXT else "no_answer")
     return st
+
+
+def _trial_warp(run=None):
+    """WARP memakai terowongan penuhnya sendiri. Apa pun yang gagal, WARP kembali ke mode Proxy."""
+    remote = warpfull.tailscale_online()
+    try:
+        warpfull.begin(run)
+        st = _tried(send("trial", warp.PROXY_PORT, warp.is_strict(), endpoints("warp", P.load()), link=2, then=lambda: warpfull.up(run)))
+        if remote and not warpfull.wait_tailscale():
+            raise fail("tailscale_lost")
+        if warp._carries_sysproxy(run):  # port proxy WARP tidak ada lagi; semua aplikasi sudah lewat terowongannya
+            warp.sysproxy_off(run)
+        return raw_status() or st
+    except warp.WarpError:
+        with contextlib.suppress(warp.WarpError):
+            send("off")
+        warpfull.restore(run)
+        raise
 
 
 def keep():
@@ -341,8 +386,15 @@ def keep():
     return st
 
 
-def off():
-    """Aman dipanggil kapan saja, juga bila tidak terpasang atau sudah mati."""
+def off(run=None):
+    """Aman dipanggil kapan saja, juga bila tidak terpasang atau sudah mati. WARP dikembalikan paling akhir, juga bila sisi root tidak menjawab."""
+    try:
+        return _off()
+    finally:
+        warpfull.restore(run)
+
+
+def _off():
     st = raw_status()
     if st is None or (st["state"] == "off" and st["reason"] in ("", "stopped") and not st["changed"]):
         return st
@@ -355,16 +407,27 @@ def off():
     return st
 
 
-def sync(run=None):
-    """Koneksi terpilih atau mode ketat berubah: sesuaikan yang sudah dikonfirmasi. Selama percobaan atau saat mati tidak ada yang dikirim."""
+def sync(run=None, udp=False):
+    """Koneksi terpilih atau mode ketat berubah: sesuaikan yang sudah dikonfirmasi. Selama percobaan atau saat mati tidak ada yang dikirim.
+    udp=True: server di koneksi yang sama berganti, jadi kemampuan UDP-nya diperiksa lagi."""
     st = raw_status()
     if not st or st["state"] not in ("on", "held", "waiting"):
         return False
     sid, port = warp.active_source(run)
     strict = warp.is_strict()
-    if sid is None or (port == st["port"] and strict == st["strict"]):
+    if sid is None:
         return False
-    send("set", port, strict, endpoints(sid, P.load()))
+    same = port == st["port"]
+    link = 2 if sid == "warp" else st["link"] if same and not udp else _udp_link(sid, port)
+    if same and strict == st["strict"] and link == st["link"]:
+        return False
+    was, then = st["link"], None
+    if link == 2 and was != 2:
+        warpfull.begin(run)
+        then = lambda: warpfull.up(run)  # noqa: E731
+    elif was == 2 and link != 2:
+        then = lambda: warpfull.restore(run)  # noqa: E731
+    send("set", port, strict, endpoints(sid, P.load()), link=link, then=then)
     return True
 
 
@@ -401,6 +464,10 @@ def tun_cmd(a):
             print(json.dumps(status(), ensure_ascii=False))
         elif a.act == "script":
             print(script(a.kind), end="")
+        elif a.act == "guard":
+            r = warpfull.guard_once()
+            if sys.stdout.isatty():
+                print(r)
         elif a.act == "trial":
             print(f"OK: percobaan berjalan; mati sendiri dalam {trial()['left'] or TRIAL_S} detik bila tidak dipertahankan (lab tun keep)")
         elif a.act == "keep":

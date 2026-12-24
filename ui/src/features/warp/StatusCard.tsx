@@ -7,7 +7,7 @@ import { Alert, Card, Chip } from "../../ui";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
 import Coverage, { AllAppsMore, warpBlocks } from "./Coverage";
 import { sameIp, type EgressStatus } from "./egressModel";
-import { freshIp, knownIp, proxyView, sourceName, type Cover } from "./proxyModel";
+import { freshIp, knownIp, proxyView, sourceName, sysReady, type Cover } from "./proxyModel";
 import { lastWord, needsSetup, problem, type TunStatus } from "./tunModel";
 import { turnOff } from "./turnOff";
 import { turnOnAll, useTurningOn, watchTurnOn } from "./turnOnAll";
@@ -29,7 +29,8 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   const ip = measured && measured.all === all && freshIp(measured.ip.at, now) ? measured.ip : null;
   /** Pilihan di layar: yang baru ditekan, selain itu yang sedang berlaku. */
   const sel: Cover = want ?? v.cover ?? (lastWord(tun) ? "all" : "system");
-  const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w));
+  const blocked = sel === "all" && (!tun || needsSetup(tun) || warpBlocks(w, v));
+  const noPort = sel === "system" && v.ready && !sysReady(v, w);
   const sp = w.sysproxy;
   const name = v.chosen ? sourceName(v.chosen) : t("proxy.noConnection");
   const back = recentOutage(sp, now);
@@ -68,7 +69,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
   const told = note?.tone === "bad" && sel === "all" && tun?.state === "failed" && note.text.toLowerCase().includes(t(`err.tun.${tun.reason}`).toLowerCase());
   const why = all && tun ? problem(tun) : "";
   const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : `proxy.exit.${v.exit}`;
-  const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
+  const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : noPort ? "warp.hintFull" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
   const check = () => act("ip", async () => setMeasured({ ip: await post<IpCheck>("/api/warp/ip", {}), all }));
 
   return (
@@ -86,7 +87,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, reload }: { w
           </div>
           <div className="px-switch">
             <span id="px-sw">{t("proxy.switch")}</span>
-            <button type="button" role="switch" aria-checked={v.on} aria-labelledby="px-sw" aria-describedby={v.on ? undefined : "px-sw-hint"} disabled={!!busy || v.exit === "starting" || (!v.on && (!v.ready || blocked))} className={`switch ${v.on ? "on" : ""}`} onClick={() => void toggle()}>
+            <button type="button" role="switch" aria-checked={v.on} aria-labelledby="px-sw" aria-describedby={v.on ? undefined : "px-sw-hint"} disabled={!!busy || v.exit === "starting" || (!v.on && (!v.ready || blocked || noPort))} className={`switch ${v.on ? "on" : ""}`} onClick={() => void toggle()}>
               <span className="switch-knob" />
             </button>
           </div>

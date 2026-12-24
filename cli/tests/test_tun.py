@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from labcli import mihomo, proxyacct, tun, warp
+from labcli import mihomo, proxyacct, tun, warp, warpfull
 from labcli import proxysrc as P
 
 FAKES = {
@@ -35,7 +35,7 @@ FAKES = {
   *ghcr.io*) while [ "$1" != -o ]; do shift; done; cp "$F/bottle" "$2" ;;
   *) n=$(cat "$F/late" 2>/dev/null || echo 0)
     if [ "$n" -gt 0 ]; then echo $((n - 1)) >"$F/late"; echo 000; exit 7; fi
-    [ -s "$F/tun" ] && cat "$F/inet" || echo 000 ;;
+    [ -s "$F/tun" ] || [ -f "$F/warpif" ] && cat "$F/inet" || echo 000 ;;
 esac""",
     "route": """shift; op=$1; shift
 up() { [ -s "$F/tun" ] && kill -0 "$(cat "$F/tun")" 2>/dev/null; }
@@ -46,7 +46,7 @@ case $op in
     case "$*" in
       100.100.100.100) up && [ -f "$F/tsif-after" ] && i=$(cat "$F/tsif-after") || i=$(cat "$F/tsif" 2>/dev/null || echo utun0) ;;
       -inet6*) if [ -f "$F/six" ]; then i=$(cat "$F/six"); else i=lo0; fi ;;
-      *) if up; then i=utun233; elif grep -q -- "-reject" "$F/routes"; then i=lo0; else i=$(cat "$F/iface"); fi ;;
+      *) if [ -f "$F/warpif" ]; then i=$(cat "$F/warpif"); elif up; then i=utun233; elif grep -q -- "-reject" "$F/routes"; then i=lo0; else i=$(cat "$F/iface"); fi ;;
     esac
     echo "  interface: $i" ;;
 esac""",
@@ -420,17 +420,17 @@ def parse(root, text):
     f.write_bytes(text if isinstance(text, bytes) else text.encode())
     src = tun._part("tun.sh", root.over)
     src = src[: src.index("take_request()")]
-    r = subprocess.run(["/bin/bash", "-c", src + f'\nparse_request "{f}" && echo "$R_ACT $R_PORT $R_STRICT ${{R_EP[*]:-}}"'], capture_output=True, text=True, cwd=root.f)
+    r = subprocess.run(["/bin/bash", "-c", src + f'\nparse_request "{f}" && echo "$R_ACT $R_PORT $R_STRICT $R_LINK ${{R_EP[*]:-}}"'], capture_output=True, text=True, cwd=root.f)
     return r.stdout.strip()
 
 
-H = "v1 0123456789abcdef 1700000000 trial 40300 1\n"
+H = "v2 0123456789abcdef 1700000000 trial 40300 1 1\n"
 
 
 def test_a_valid_request_is_read_whole(root):
     ip6 = "2606:4700:4700:0000:0000:0000:0000:1111"
-    assert parse(root, H + f"ep 203.0.113.9\nep {ip6}\nend\n") == f"trial 40300 1 203.0.113.9 {ip6}"
-    assert parse(root, tun.request_text("off")) == "off 0 0"
+    assert parse(root, H + f"ep 203.0.113.9\nep {ip6}\nend\n") == f"trial 40300 1 1 203.0.113.9 {ip6}"
+    assert parse(root, tun.request_text("off")) == "off 0 0 0"
 
 
 @pytest.mark.parametrize(
@@ -444,7 +444,10 @@ def test_a_valid_request_is_read_whole(root):
         H.replace("40300", "40399") + "end\n",
         H.replace("40300", "99999") + "end\n",
         H.replace("trial", "run") + "end\n",
-        H.replace("v1", "v2") + "end\n",
+        H.replace("v2", "v1") + "end\n",
+        H.replace(" 1 1\n", " 1 3\n") + "end\n",
+        H.replace(" 1 1\n", " 1\n") + "end\n",
+        H.replace(" 1 1\n", " 1 2\n") + "end\n",  # terowongan WARP hanya untuk port WARP
         H.replace("trial", "set $(touch pwned)") + "end\n",
         H + "ep $(touch pwned)\nend\n",
         H + "ep 1.1.1.1;touch pwned\nend\n",
@@ -652,6 +655,7 @@ def lab(monkeypatch):
     monkeypatch.setattr(tun, "loaded", lambda: True)
     monkeypatch.setattr(tun, "_names_are_fake", lambda: False)
     monkeypatch.setattr(tun, "tailscale_hosts", lambda run=None: [])
+    monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: False)
     monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": False, "installed": False, "mode": "unknown", "proxy_port": 40000, "proxy_alive": False})
     monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: True)
     P.save({"active": "a", "sources": {"a": {"kind": "custom", "port": 40200, "scheme": "http", "host": "vpn.example", "up_port": 1, "user": ""}, "tor": {"kind": "tor", "port": 40010}}})
@@ -662,7 +666,7 @@ def lab(monkeypatch):
         def write(text):
             head = text.split("\n")[0].split(" ")
             asked.append(text)
-            write_status(*after.get(head[3], ("off", "stopped")), port=int(head[4]), strict=head[5] == "1", nonce=head[1])
+            write_status(*after.get(head[3], ("off", "stopped")), port=int(head[4]), strict=head[5] == "1", nonce=head[1], link=int(head[6]))
 
         monkeypatch.setattr(tun, "_write", write)
         return asked
@@ -709,7 +713,7 @@ def test_a_trial_sends_the_port_and_public_server_addresses_only(lab):
     asked = lab({"trial": ("trial", "")})
     assert tun.trial()["state"] == "trial"
     lines = asked[0].split("\n")
-    assert lines[0].split(" ")[3:] == ["trial", "40200", "0"] and lines[1:] == ["ep 93.184.216.34", "ep 2606:4700:0000:0000:0000:0000:0000:0001", "end", ""]
+    assert lines[0].split(" ")[3:] == ["trial", "40200", "0", "0"] and lines[1:] == ["ep 93.184.216.34", "ep 2606:4700:0000:0000:0000:0000:0000:0001", "end", ""]
     assert "vpn.example" not in asked[0]
 
 
@@ -718,7 +722,7 @@ def test_a_trial_is_refused_before_root_is_asked(lab, monkeypatch, why, err_code
     write_status()
     asked = lab({})
     if why == "warp_mode":
-        monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": True, "mode": "warp", "proxy_port": 40000, "proxy_alive": False})
+        monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": True, "mode": "warp", "state": "connected", "proxy_port": 40000, "proxy_alive": False})
     elif why == "fake_ip":
         monkeypatch.setattr(tun, "_names_are_fake", lambda: True)
     elif why == "outdated":
@@ -872,3 +876,294 @@ def test_a_failed_setup_says_why_without_the_password(monkeypatch):
     with pytest.raises(tun.P.SourceError) as e:
         tun.root_cmd(SimpleNamespace(act="setup", password_stdin=True), lambda *a, **k: failed)
     assert str(e.value) == "unduhan gagal ***"
+
+
+# ---- UDP
+
+
+@pytest.mark.macos
+def test_udp_goes_through_only_when_the_connection_carries_it(root):
+    root.put()
+    for link, udp in ((0, False), (1, True)):
+        root.trial(link=link)
+        c = json.loads((root.dir / "run" / "config.json").read_text())
+        assert c["proxies"][0]["udp"] is udp and ("NETWORK,UDP,REJECT" in c["rules"]) is not udp
+        assert c["rules"][-1] == "MATCH,chosen" and "AND,((NETWORK,UDP),(DST-PORT,53)),dns-out" in c["rules"]
+        assert root.status()["link"] == link
+        root.wait("off", "timeout").ended()
+
+
+@pytest.mark.skipif(not os.access(mihomo.BIN, os.X_OK), reason="mihomo tidak terpasang")
+def test_real_mihomo_accepts_the_configuration_with_udp(root, tmp_path):
+    root.put().trial(link=1)
+    d = tmp_path / "mh"
+    d.mkdir()
+    r = subprocess.run([mihomo.BIN, "-t", "-d", str(d), "-f", str(root.dir / "run" / "config.json")], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stdout[-300:]
+
+
+# ---- WARP memegang rutenya sendiri (link 2)
+
+
+def warp_kept(root, strict):
+    root.put().ask("trial", port=40000, strict=strict, link=2)
+    root.start().wait("starting")
+    root.set(warpif="utun6")
+    root.wait("trial").ask("confirm")
+    return root.wait("on")
+
+
+@pytest.mark.macos
+def test_warp_trial_waits_for_its_routes_and_runs_no_core(root):
+    root.put().ask("trial", port=40000, link=2)
+    root.start().wait("starting")
+    time.sleep(1)
+    assert root.status()["state"] == "starting", "tanpa rute WARP belum menyala"
+    root.set(warpif="utun6")
+    root.wait("trial")
+    assert root.tun_pid() == 0 and SIX not in root.routes()
+    root.wait("off", "timeout").ended()
+    assert root.clean() and root.status()["changed"] == ""
+
+
+@pytest.mark.macos
+def test_strict_mode_holds_when_warp_drops_its_routes(root):
+    warp_kept(root, True)
+    assert set(FENCE) <= set(root.routes())
+    (root.f / "warpif").unlink()
+    root.wait("held", "dead")
+    assert set(FENCE) <= set(root.routes())
+    root.set(warpif="utun9")  # tersambung lagi, boleh di antarmuka lain
+    root.wait("on")
+
+
+@pytest.mark.macos
+def test_without_strict_mode_a_dropped_warp_pauses_as_long_as_it_takes(root):
+    warp_kept(root, False)
+    (root.f / "warpif").unlink()
+    root.wait("waiting", "dead")
+    time.sleep(4)
+    assert root.status()["state"] == "waiting" and root.routes() == [], "tidak menyerah dan tidak meninggalkan rute"
+    root.set(warpif="utun6")
+    root.wait("on")
+
+
+@pytest.mark.macos
+def test_an_ipv6_way_around_warp_is_refused(root):
+    root.put().ask("trial", port=40000, link=2)
+    root.set(warpif="utun6", six="en1")
+    root.start()
+    time.sleep(3)
+    assert root.status()["state"] == "starting"
+
+
+@pytest.mark.macos
+def test_strict_mode_never_opens_a_gap_when_moving_between_warp_and_a_vpn(root):
+    warp_kept(root, True)
+    root.ask("set", port=40300, strict=True, link=1)
+    end = time.monotonic() + 3
+    while time.monotonic() < end:
+        assert set(FENCE) <= set(root.routes())
+        time.sleep(0.05)
+    (root.f / "warpif").unlink()
+    root.wait("on")
+    assert root.tun_pid() and root.status()["port"] == 40300
+    root.ask("set", port=40000, strict=True, link=2)
+    end = time.monotonic() + 3
+    while time.monotonic() < end:
+        assert set(FENCE) <= set(root.routes())
+        time.sleep(0.05)
+    root.set(warpif="utun6")
+    root.wait("on")
+    assert root.status()["link"] == 2
+
+
+# ---- sisi lab untuk WARP penuh
+
+
+@pytest.fixture
+def full(lab, monkeypatch, tmp_path):
+    """WARP tiruan: mode dan pengecualiannya diingat, tidak ada warp-cli atau launchd yang dijalankan."""
+    s = SimpleNamespace(mode="proxy", ips=set(), calls=[], online=True, asked=None, sys=[])
+
+    def cli(args, timeout=20, run=None):
+        s.calls.append(args)
+        out = ""
+        if args[0] == "mode":
+            s.mode = args[1]
+        elif args[:3] == ["tunnel", "ip", "add"]:
+            s.ips.add(args[3])
+        elif args[:3] == ["tunnel", "ip", "remove"]:
+            s.ips.discard(args[3])
+        elif args[-1] == "list":
+            out = "Excluded\n  10.0.0.0/8\n" + "".join(f"  {x}/32\n" for x in s.ips)
+        return subprocess.CompletedProcess(args, 0, out, "")
+
+    monkeypatch.setattr(warp, "_warp", cli)
+    monkeypatch.setattr(warp, "cli_path", lambda: "/x/warp-cli")
+    monkeypatch.setattr(
+        warp,
+        "warp_info",
+        lambda run=None: {"cli": True, "installed": True, "state": "connected", "mode": s.mode, "proxy_port": 40000, "proxy_alive": s.mode == "proxy", "full": s.mode == "warp" and warpfull.is_on()},
+    )
+    monkeypatch.setattr(warp, "_carries_sysproxy", lambda run: True)
+    monkeypatch.setattr(warp, "sysproxy_off", lambda run=None, *a, **k: s.sys.append("off"))
+    monkeypatch.setattr(warpfull, "REC", tmp_path / "wf.json")
+    monkeypatch.setattr(warpfull, "PLIST", tmp_path / "wf.plist")
+    monkeypatch.setattr(warpfull, "install_guard", lambda: warpfull.PLIST.write_text("x"))
+    monkeypatch.setattr(warpfull, "servers", lambda: ["203.0.113.1", "203.0.113.2"])
+    monkeypatch.setattr(warpfull, "tailscale_online", lambda: s.online)
+    monkeypatch.setattr(warpfull.time, "sleep", lambda x: None)
+    P.save({**P.load(), "active": "warp"})
+    write_status()
+    s.answer = lab
+    return s
+
+
+def test_warp_moves_to_its_full_tunnel_and_back(full):
+    asked = full.answer({"trial": ("trial", ""), "off": ("off", "stopped")})
+    assert tun.trial()["state"] == "trial"
+    assert asked[0].split("\n")[0].split(" ")[3:] == ["trial", "40000", "0", "2"]
+    assert full.mode == "warp" and full.ips == {"203.0.113.1", "203.0.113.2"} and full.sys == ["off"] and warpfull.PLIST.exists()
+    assert tun.status()["udp"] is True and warp.warp_info()["full"]
+    tun.off()
+    assert full.mode == "proxy" and not warpfull.is_on() and not warpfull.PLIST.exists()
+
+
+def test_exclusions_are_in_place_before_the_routes_move(full):
+    full.answer({"trial": ("trial", "")})
+    tun.trial()
+    assert full.calls.index(["tunnel", "ip", "add", "203.0.113.2"]) < full.calls.index(["mode", "warp"])
+
+
+@pytest.mark.parametrize("answer,online,why", [(("failed", "no_internet"), True, "no_internet"), (("trial", ""), False, "tailscale_lost")])
+def test_a_failed_warp_trial_gives_the_old_mode_back(full, monkeypatch, answer, online, why, err_code):
+    """Tailscale yang tadinya tersambung tidak boleh hilang: itu jalan masuk dari jauh."""
+    asked = full.answer({"trial": answer})
+    seen = iter([True])
+    monkeypatch.setattr(warpfull, "tailscale_online", lambda: next(seen, online))
+    with pytest.raises(P.SourceError) as e:
+        tun.trial()
+    assert err_code(str(e.value))[0] == f"err.tun.{why}" and full.mode == "proxy" and not warpfull.is_on()
+    assert " off " in asked[-1]
+
+
+def test_warp_returns_even_when_the_root_side_is_silent(full, monkeypatch):
+    full.answer({"trial": ("trial", "")})
+    tun.trial()
+    monkeypatch.setattr(tun, "send", lambda *a, **k: (_ for _ in ()).throw(tun.fail("no_answer")))
+    with pytest.raises(P.SourceError):
+        tun.off()
+    assert full.mode == "proxy"
+
+
+def test_moving_between_connections_moves_warp_with_it(full, monkeypatch):
+    asked = full.answer({"trial": ("on", ""), "set": ("on", "")})
+    monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: True)
+    write_status("on", port=40200, link=1)
+    assert tun.sync() is True and asked[-1].split("\n")[0].endswith(" set 40000 0 2") and full.mode == "warp"
+    P.save({**P.load(), "active": "a"})
+    assert tun.sync() is True and asked[-1].split("\n")[0].endswith(" set 40200 0 1") and full.mode == "proxy"
+    n = len(asked)
+    assert tun.sync(udp=True) is False and len(asked) == n
+    monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: False)
+    assert tun.sync() is False, "tanpa pergantian server tidak diuji ulang"
+    assert tun.sync(udp=True) is True and asked[-1].split("\n")[0].endswith(" set 40200 0 0")
+
+
+def test_the_guard_returns_warp_when_nobody_else_does(full):
+    now = time.time()
+    warpfull.save({"on": True, "at": now - 300, "listed_at": now})
+    full.mode = "warp"
+    write_status("on", port=40000, link=2, beat=now)
+    assert warpfull.guard_once(now=now) == "ok"
+    write_status("on", port=40000, link=2, beat=now - 500)  # layanan root tidak memberi kabar
+    assert warpfull.guard_once(now=now) == "waiting" and full.mode == "warp"
+    assert warpfull.guard_once(now=now + 30) == "waiting"
+    assert warpfull.guard_once(now=now + 61) == "restored" and full.mode == "proxy"
+    warpfull.save({"on": True, "at": now - 300, "listed_at": now})
+    full.mode = "warp"
+    write_status("off", "timeout", port=40000, link=2, since=int(now))  # percobaan yang tidak dipertahankan
+    assert warpfull.guard_once(now=now) == "restored" and full.mode == "proxy"
+    assert warpfull.guard_once(now=now) == "idle"
+
+
+def test_the_guard_does_not_undo_a_start_that_has_not_reported_yet(full):
+    now = time.time()
+    warpfull.save({"on": True, "at": now, "listed_at": now})
+    write_status("off", "stopped", since=int(now) - 900)  # keadaan dari pemakaian sebelumnya
+    assert warpfull.guard_once(now=now + 1) == "waiting" and warpfull.is_on()
+
+
+def test_the_guard_follows_new_tailscale_servers_and_keeps_the_owners_own_entries(full, monkeypatch):
+    now = time.time()
+    full.ips = {"203.0.113.1", "203.0.113.2", "198.51.100.7"}
+    warpfull.save({"on": True, "at": now, "listed_at": now - 400, "added": ["203.0.113.1", "203.0.113.2"]})
+    write_status("on", port=40000, link=2, beat=now)
+    assert warpfull.guard_once(now=now) == "ok"
+    full.online = False
+    monkeypatch.setattr(warpfull, "servers", lambda: ["203.0.113.2", "203.0.113.3"])
+    assert warpfull.guard_once(now=now) == "refreshed" and full.ips == {"203.0.113.2", "203.0.113.3", "198.51.100.7"}
+    monkeypatch.setattr(warpfull, "servers", list)
+    warpfull.exclude()
+    assert "203.0.113.2" in full.ips, "daftar yang tidak terbaca tidak menghapus apa pun"
+
+
+def test_only_public_tailscale_servers_are_excluded(monkeypatch):
+    nodes = lambda *ips: [{"IPv4": x, "IPv6": "none"} for x in ips]  # noqa: E731
+    regions = {"1": {"RegionCode": "sin", "Nodes": nodes("172.237.66.30")}, "2": {"RegionCode": "dfw", "Nodes": nodes("8.8.8.8", "10.0.0.1")}, "3": {"RegionCode": "hkg", "Nodes": nodes("9.9.9.9")}}
+    delay = {"3": 1}
+    say = lambda *a, **k: {"debug": {"Regions": regions}, "status": {"Self": {"Relay": "sin"}}, "netcheck": {"RegionLatency": delay}}[a[0]]  # noqa: E731
+    monkeypatch.setattr(warpfull, "_ask", say)
+    monkeypatch.setattr(warpfull.socket, "getaddrinfo", lambda h, *a, **k: [(0, 0, 0, "", ("192.200.0.101", 443)), (0, 0, 0, "", ("100.100.100.100", 443))])
+    assert warpfull.servers() == ["172.237.66.30", "9.9.9.9", "192.200.0.101"]
+    monkeypatch.setattr(warpfull, "_ask", lambda *a, **k: {})
+    assert warpfull.servers() == []
+
+
+# ---- uji UDP
+
+
+@pytest.mark.parametrize("mood", ["echo", "silent", "refuse"])
+def test_udp_support_is_measured_not_assumed(monkeypatch, mood):
+    import socket
+    import threading
+
+    tcp, udp = socket.create_server(("127.0.0.1", 0)), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp.bind(("127.0.0.1", 0))
+
+    def serve():
+        while True:
+            try:
+                c, _ = tcp.accept()
+            except OSError:
+                return
+            c.recv(3)
+            c.sendall(b"\x05\x00")
+            c.recv(10)
+            c.sendall(bytes([5, 7 if mood == "refuse" else 0, 0, 1, 0, 0, 0, 0]) + udp.getsockname()[1].to_bytes(2, "big"))
+            if mood == "echo":
+                data, who = udp.recvfrom(2048)
+                assert data[:4] == b"\0\0\0\x01", "tujuan harus alamat IP, bukan nama"
+                udp.sendto(data, who)
+
+    threading.Thread(target=serve, daemon=True).start()
+    monkeypatch.setattr(warpfull.socket, "gethostbyname", lambda h: "203.0.113.9")
+    try:
+        assert warpfull.carries_udp(tcp.getsockname()[1], timeout=0.3) is (mood == "echo")
+    finally:
+        tcp.close()
+        udp.close()
+    assert warpfull.carries_udp(1, timeout=0.2) is False
+
+
+def test_a_running_vpn_from_an_older_release_is_reloaded_before_udp_is_measured(lab, monkeypatch):
+    lab({"trial": ("trial", "")})
+    write_status()
+    P.save({"active": "p", "sources": {"p": {"kind": "proxy", "port": 40301, "enabled": True}}})
+    order = []
+    monkeypatch.setattr(mihomo, "apply", lambda reg, *a, **k: order.append("apply"))
+    monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: order.append(port) or True)
+    monkeypatch.setattr(tun, "endpoints", lambda sid, reg: [])
+    tun.trial()
+    assert order == ["apply", 40301] and tun.status()["udp"] is True

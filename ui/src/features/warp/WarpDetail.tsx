@@ -24,6 +24,7 @@ export default function WarpDetail({ w, busy, onMode }: { w: WarpStatus; busy: s
 
   if (ph === "unregistered") return <Alert tone="warn">{t("warp.unregistered")}</Alert>;
   if (ph === "notinstalled") return <Alert tone="warn">{t("warp.noCli")}</Alert>;
+  if (ph === "full") return <p className="small">{t("warp.fullNow")}</p>;
   return (
     <div className="stack">
       {ph === "unsafe" && <Alert tone="bad">{t("warp.unsafe", { mode: w.mode_raw || w.mode })}</Alert>}

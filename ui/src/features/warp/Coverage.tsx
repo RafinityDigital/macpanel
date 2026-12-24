@@ -21,11 +21,18 @@ interface Props {
   act: (key: string, run: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 }
 
-/** WARP di luar mode Proxy memegang rute sendiri; keduanya tidak boleh menyala bersama. Ditolak juga di lab dan di sisi root. */
-export const warpBlocks = (w: WarpStatus) => w.cli && w.mode !== "proxy";
+/** WARP di luar mode Proxy memegang rute sendiri, jadi koneksi LAIN tidak bisa membawa semua aplikasi. Ditolak juga di lab dan di sisi root. */
+export const warpBlocks = (w: WarpStatus, v: ProxyView) => w.cli && w.mode !== "proxy" && v.chosen?.kind !== "warp";
 
-/** Pindah ke "system": proxy sistem dinyalakan dulu, baru TUN dimatikan, supaya aplikasi itu tidak sempat keluar tanpa proxy.
- *  Satu pertanyaan di bawah sakelar: aplikasi mana yang lewat proxy. Bukan sakelar kedua; memilih saja tidak mengubah apa pun. */
+/** Pindah ke "system": proxy sistem dinyalakan dulu, baru TUN dimatikan, supaya aplikasi itu tidak sempat keluar tanpa proxy. WARP sebagai
+ *  terowongan penuh tidak punya port proxy, jadi untuknya urutannya terbalik. */
+async function toSystem(full: boolean) {
+  if (full) await post("/api/tun/off", {});
+  await post("/api/warp/sysproxy", { enabled: true });
+  if (!full) await post("/api/tun/off", {});
+}
+
+/** Satu pertanyaan di bawah sakelar: aplikasi mana yang lewat proxy. Bukan sakelar kedua; memilih saja tidak mengubah apa pun. */
 export default function Coverage(p: Props) {
   const t = useT();
   const { tun, v, sel, busy } = p;
@@ -49,7 +56,7 @@ export default function Coverage(p: Props) {
         <div className="stack">
           <p className="small">{t("proxy.cover.toSystemWhy")}</p>
           <div className="row">
-            <button type="button" className="btn" disabled={!!busy || !v.ready} onClick={() => void p.act("move", async () => { await post("/api/warp/sysproxy", { enabled: true }); await post("/api/tun/off", {}); }, t("warp.sys.turnedOn"))}>
+            <button type="button" className="btn" disabled={!!busy || !v.ready} onClick={() => void p.act("move", () => toSystem(!!p.w.full), t("warp.sys.turnedOn"))}>
               {busy === "move" ? t("common.processing") : t("proxy.cover.toSystem")}
             </button>
           </div>
@@ -87,7 +94,13 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
         <CommandRow cmd={`sudo /bin/bash ${tun.folder}/stop.sh`} />
       </div>
     );
-  if (tunEngaged(tun)) return tun.strict ? null : <p className="small">{t("proxy.all.notStrict")}</p>;
+  if (tunEngaged(tun))
+    return (
+      <div className="stack">
+        {tun.state === "on" && tun.udp !== undefined && <p className="small">{t(tun.udp ? "proxy.all.udpOn" : "proxy.all.udpOff", { name })}</p>}
+        {!tun.strict && <p className="small">{t("proxy.all.notStrict")}</p>}
+      </div>
+    );
   const pending = v.cover === "system" && <p className="small">{t("proxy.cover.toAllWhy")}</p>;
   return (
     <div className="stack">
@@ -102,7 +115,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
       {pending}
       {needsSetup(tun) ? (
         <Setup again={tun.installed ? t(tun.outdated ? "err.tun.outdated" : "err.tun.unloaded") : ""} busy={busy} act={act} />
-      ) : warpBlocks(w) ? (
+      ) : warpBlocks(w, v) ? (
         <Alert tone="warn">{t("proxy.all.warpMode")}</Alert>
       ) : v.cover === "system" && (
         <>

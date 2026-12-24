@@ -16,7 +16,7 @@ Di bawah sakelar ada satu pilihan, **Aplikasi yang lewat proxy**. Memilih saja b
 |---|---|---|
 | Yang ikut | Umumnya Chrome, Safari, dan aplikasi Mac | Juga alat terminal, Go/Node, dan aplikasi dengan pengaturan sendiri |
 | Yang tidak ikut | Alat terminal, UDP, panggilan video | Tailscale, jaringan rumah, situs `.lab` (sengaja langsung) |
-| UDP ke internet | Tetap langsung | Ditutup |
+| UDP ke internet | Tetap langsung | Ikut lewat koneksi bila terbukti membawanya, selain itu ditutup |
 | Persiapan | Tidak ada | Sekali, dengan kata sandi login Mac |
 
 Hanya satu cakupan yang berlaku. Bila **Semua aplikasi** menyala, ia yang menentukan. Mematikan sakelar **Proxy** mematikan keduanya. Lihat "Semua aplikasi" di bawah.
@@ -103,7 +103,7 @@ Panel menyimpannya, menjalankannya, dan menguji servernya. Satu tempelan menjadi
 
 **Bila gagal tersambung**, alasannya tampil di koneksi itu. Sebagian protokol tidak memberi tahu bahwa password salah: server hanya memutus sambungan, dan panel menuliskannya apa adanya. Uji yang gagal dan sudah lewat 30 detik diulang sendiri saat statusnya dibaca, jadi satu gangguan sesaat (misalnya tepat sesudah Mac dimulai ulang) tidak menempel.
 
-Penyedia akun bisa melihat situs mana yang Anda tuju. Hanya lalu lintas web (TCP) yang lewat; UDP tidak.
+Penyedia akun bisa melihat situs mana yang Anda tuju. Lewat proxy sistem hanya lalu lintas web (TCP) yang ikut; UDP ikut pada cakupan **Semua aplikasi** bila servernya membawanya.
 
 ## Cloudflare WARP
 
@@ -113,7 +113,7 @@ Mode, alamat proxy, sambung, putus, dan hapus WARP ada di **Rincian** baris Clou
 
 WARP punya dua cara kerja. Mode **terowongan penuh** mengambil alih rute dan DNS seluruh komputer. Bila komputer juga memakai Tailscale, keduanya bertabrakan: Tailscale kehilangan UDP dan menjadi offline, sehingga akses jarak jauh (termasuk RustDesk lewat alamat Tailscale) ikut putus. Mode **Proxy** hanya membuat terowongan untuk aplikasi yang diarahkan ke proxy SOCKS5 lokal, tanpa menyentuh rute atau DNS sistem, jadi Tailscale tetap normal.
 
-Karena itu panel dan `lab` **menolak** mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Mode yang diizinkan: `proxy` (disarankan), `doh`, `dot` (dua terakhir hanya DNS, IP tidak disembunyikan).
+Karena itu panel dan `lab` **menolak** mode terowongan penuh (`warp`, `warp+doh`, `warp+dot`, `tunnel_only`). Mode yang diizinkan: `proxy` (disarankan), `doh`, `dot` (dua terakhir hanya DNS, IP tidak disembunyikan). Satu-satunya yang memakai terowongan penuh adalah cakupan **Semua aplikasi**, yang mengecualikan server Tailscale lebih dulu dan mengembalikan modenya sendiri.
 
 ### Pasang dan hapus WARP
 
@@ -193,7 +193,9 @@ Selama ditahan, Tailscale, jaringan rumah, dan `.lab` dirancang tetap jalan.
 
 ### Batas lain
 
-- **UDP dan IPv6** ke internet ditolak, bukan dibocorkan. Aplikasi yang mencoba IPv6 lebih dulu beralih ke IPv4. Panggilan video dan game bisa gagal. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
+- **UDP** (panggilan video, game) ikut lewat koneksi. Panel menguji dulu apakah koneksinya benar-benar membawa UDP; bila tidak, UDP ditolak, bukan dibocorkan, dan kartu Status mengatakannya. Tor tidak membawa UDP.
+- **IPv6** ke internet ditolak, dan aplikasi beralih ke IPv4. Pengecualian: Cloudflare WARP membawa IPv6 sendiri.
+- **Cloudflare WARP** berpindah ke terowongan penuh selama Semua aplikasi menyala, karena proxy lokalnya hanya membawa TCP. Server Tailscale dikecualikan lebih dulu, dan bila Tailscale tetap terputus, penyalaannya dibatalkan. Koneksi antar perangkat Tailscale bisa lewat relay, jadi layar jarak jauh bisa terasa lebih lambat. Modenya kembali ke Proxy saat dimatikan. `ping` dijawab di Mac sendiri, jadi jedanya bukan jeda sebenarnya.
 - **DNS** yang ditanyakan macOS tetap lewat DNS Mac, di luar koneksi. Nyalakan **DNS terenkripsi** di tab DNS. Bila DNS jaringan menjawab dengan alamat pengganti `198.18.x.x` (fake-IP dari router), mode ini menolak menyala dengan alasan itu.
 - **WARP** harus dalam mode Proxy.
 - **Container Docker** keluar lewat proses di Mac, jadi seharusnya ikut. Buktikan dengan memeriksa IP dari dalam container.

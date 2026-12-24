@@ -4,7 +4,8 @@ Proxy sistem, penjaga, dan uji IP berlaku untuk KONEKSI AKTIF (WARP, Tor, akun, 
 
 Aturan inti (terbukti 2026-12-04): mode `warp` (terowongan penuh) memutus Tailscale (UDP mati, node offline) sehingga akses jarak jauh
 hilang. Mode `proxy` (SOCKS5 127.0.0.1:40000) hanya dipakai aplikasi yang diarahkan ke proxy dan tidak menyentuh rute atau DNS sistem.
-Karena itu modul ini MENOLAK mode yang membuat terowongan penuh.
+Karena itu modul ini MENOLAK mode yang membuat terowongan penuh. Satu-satunya pengecualian: cakupan Semua aplikasi, yang mengecualikan
+server Tailscale lebih dulu dan mengembalikan modenya sendiri (warpfull).
 
 Tanpa sudo: `warp-cli` dan `networksetup` berjalan sebagai user ini (anggota grup admin). Tanpa shell dari string.
 """
@@ -218,7 +219,7 @@ def egress_info(run=None):
         return {"proxy_port": 0, "proxy_alive": False, "source": None}
     if sid == "warp":
         i = warp_info(run)
-        return {"proxy_port": i["proxy_port"], "proxy_alive": i["proxy_alive"], "source": "warp"}
+        return {"proxy_port": i["proxy_port"], "proxy_alive": i["proxy_alive"] or (i.get("full", False) and i["state"] == "connected"), "source": "warp"}
     return {"proxy_port": port, "proxy_alive": _port_serving(sid, port), "source": sid}
 
 
@@ -264,6 +265,12 @@ def proxy_alive(host=PROXY_HOST, port=PROXY_PORT, timeout=2.0):
         return False
 
 
+def _full_is_ours():
+    from labcli import warpfull
+
+    return warpfull.is_on()
+
+
 def warp_info(run=None):
     run = run or _run
     p = cli_path()
@@ -278,6 +285,7 @@ def warp_info(run=None):
         "mode_safe": False,
         "proxy_port": PROXY_PORT,
         "proxy_alive": False,
+        "full": False,
     }
     if not p:
         return info
@@ -292,6 +300,8 @@ def warp_info(run=None):
     rg = run([p, "registration", "show"], timeout=10)
     info["registered"] = rg.returncode == 0 and "account type" in rg.stdout.lower()
     info["proxy_alive"] = info["state"] == "connected" and info["mode"] == "proxy" and proxy_alive(port=info["proxy_port"])
+    info["full"] = info["mode"] == "warp" and _full_is_ours()  # terowongan penuh yang dipasang cakupan Semua aplikasi
+    info["mode_safe"] = info["mode_safe"] or info["full"]
     return info
 
 
@@ -304,6 +314,10 @@ def warp_connect(run=None):
         raise WarpError("WARP belum terdaftar (buka aplikasi WARP sekali untuk mendaftar)")
     if not info["mode_safe"]:
         raise WarpError(f"mode saat ini '{info['mode_raw'] or info['mode']}' tidak aman: {UNSAFE_REASON}. Jalankan: lab warp mode proxy")
+    if _full_is_ours():  # modenya bisa saja diganti lewat aplikasi WARP selama Semua aplikasi menyala
+        from labcli import warpfull
+
+        warpfull.up(run)
     r = _warp(["connect"], run=run)
     if r.returncode:
         raise WarpError("warp-cli connect gagal: " + (r.stderr or r.stdout).strip()[-200:])
@@ -338,6 +352,10 @@ def warp_set_mode(mode, run=None):
     before = warp_info(run)
     if not before["cli"]:
         raise WarpError("WARP belum terpasang")
+    if before.get("full"):
+        from labcli import tun
+
+        raise tun.fail("busy")
     if before["mode"] == "proxy" and mode != "proxy" and sysproxy_info(run)["enabled"] and _carries_sysproxy(run) and not is_strict():
         sysproxy_off(run)  # proxy sistem tidak boleh menunjuk ke proxy yang akan hilang
     r = _warp(["mode", mode], run=run)
@@ -402,9 +420,12 @@ def ip_check(run=None):
     from labcli import tun
 
     sid, port = active_source(run)
-    covered = tun.active()  # semua aplikasi lewat koneksi, juga curl ini: IP tanpa proxy tidak bisa diukur
+    covered = tun.active()
+    if covered and sid == "warp" and _full_is_ours():
+        port = None  # terowongan penuh tidak punya port proxy: jalur biasa Mac ini sudah lewat WARP
+    # semua aplikasi lewat koneksi, juga curl ini: IP tanpa proxy tidak bisa diukur
     with ThreadPoolExecutor(2) as ex:
-        fd, fv = ex.submit(lambda: ({}, NO_DIRECT)) if covered else ex.submit(_trace, None, run), ex.submit(_trace, port, run) if port else ex.submit(lambda: ({}, NONE_CHOSEN))
+        fd, fv = ex.submit(lambda: ({}, NO_DIRECT)) if covered else ex.submit(_trace, None, run), ex.submit(_trace, port, run) if sid else ex.submit(lambda: ({}, NONE_CHOSEN))
         (direct, derr), (via, verr) = fd.result(), fv.result()
     out = {
         "source": sid,

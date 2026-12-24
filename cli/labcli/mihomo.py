@@ -130,6 +130,7 @@ def lock(tries=240):
 
 def _node(sid, srv, tls):
     p = json.loads(json.dumps(srv["proxy"]))
+    p["udp"] = True  # tanpa ini mihomo tidak pernah mencoba; benar tidaknya diuji (warpfull.carries_udp)
     if srv.get("insecure") and not srv.get("deny") and tls == "insecure":  # hanya dengan persetujuan yang tercatat di registry
         (p["plugin-opts"] if p["type"] == "ss" else p)["skip-cert-verify"] = True
     return {"name": f"{sid}|{srv['key']}", **p}
@@ -166,7 +167,7 @@ def render(items):
         auto = f"a-{sid}"
         pick = f"{sid}|{s.get('pick')}"
         order = [pick, auto, *(n for n in names if n != pick)] if pick in names else [auto, *names]  # yang pertama = yang terpilih
-        out["listeners"].append({"name": f"in-{sid}", "type": "mixed", "listen": P.HOST, "port": s["port"], "udp": False, "proxy": f"g-{sid}"})
+        out["listeners"].append({"name": f"in-{sid}", "type": "mixed", "listen": P.HOST, "port": s["port"], "udp": True, "proxy": f"g-{sid}"})
         out["proxies"] += nodes
         out["proxy-groups"] += [
             {"name": auto, "type": "url-test", "proxies": names, "url": TEST_URLS[0], "interval": 300, "tolerance": 50, "lazy": True, "timeout": DELAY_MS, "max-failed-times": 3},
@@ -967,6 +968,10 @@ def pick(sid, want):
             _alive_after(sid, {})
         else:
             explain(sid, s)
+    if P.active_id() == sid:  # server lain belum tentu membawa UDP
+        from labcli import tun
+
+        tun.sync(udp=True)
     return name
 
 

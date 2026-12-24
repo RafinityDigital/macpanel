@@ -613,6 +613,7 @@ var ErrTexts = []ErrText{
 	{"err.tun.untrusted", "berkas bagian root berubah atau bukan milik root; jalankan lagi penyiapannya"},
 	{"err.tun.interrupted", "terhenti karena Mac atau layanannya dimulai ulang"},
 	{"err.tun.emergency", "dihentikan darurat dari Terminal"},
+	{"err.tun.tailscale_lost", "Tailscale terputus selama WARP memegang semua lalu lintas, jadi akses jarak jauh akan hilang; dibatalkan"},
 	{"err.tun.carries", "semua aplikasi masih keluar lewat koneksi ini; matikan proxy dulu, baru hapus koneksinya"},
 	{"err.tun.busy", "Semua aplikasi sedang menyala; matikan proxy dulu"},
 	{"err.tun.could_not_read", "gagal membaca keadaan cakupan Semua aplikasi"},

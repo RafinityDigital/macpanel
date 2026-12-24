@@ -11,6 +11,8 @@ export interface TunStatus {
   /** Kode alasan (err.tun.<kode>), atau "stopped" / "timeout" yang bukan masalah. */
   reason?: string;
   strict?: boolean;
+  /** UDP ikut lewat koneksi. false = ditolak, karena koneksinya tidak terbukti membawanya. */
+  udp?: boolean;
   /** Koneksi yang dipakai menjawab pada uji terakhir. */
   answers?: boolean;
   left?: number;

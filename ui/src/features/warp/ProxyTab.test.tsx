@@ -184,7 +184,7 @@ describe("kartu Koneksi", () => {
     warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "disconnected" };
     await show();
     const r = row("Cloudflare WARP");
-    expect(within(r).getByText("Mode tidak aman")).toBeTruthy();
+    expect(within(r).getByText("Terowongan penuh")).toBeTruthy();
     expect(within(r).getByRole("alert").textContent).toMatch(/Tailscale/);
     expect((within(r).getByRole("button", { name: "Sambungkan WARP" }) as HTMLButtonElement).disabled).toBe(true);
     expect(statusCard().textContent).not.toMatch(/WARP/);
@@ -666,7 +666,38 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await show();
     allApps();
     expect(sw().disabled).toBe(true);
-    expect(within(statusCard()).getByText(/berebut rute/)).toBeTruthy();
+    expect(within(statusCard()).getByText(/koneksi lain tidak bisa membawa semua aplikasi/)).toBeTruthy();
+  });
+
+  it("mengatakan apakah UDP ikut", async () => {
+    tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "vps", answers: true, strict: true, udp: true, folder: "/x" };
+    await show();
+    expect(within(statusCard()).getByText(/TCP dan UDP lewat/)).toBeTruthy();
+    cleanup();
+    tun = { ...tun, udp: false };
+    await show();
+    expect(within(statusCard()).getByText(/hanya membawa TCP, jadi UDP ditutup/)).toBeTruthy();
+  });
+
+  it("WARP sebagai terowongan penuh: bisa membawa semua aplikasi, tetapi bukan proxy sistem", async () => {
+    ready();
+    eg.active = "warp";
+    warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: false, state: "connected", proxy_alive: false };
+    await show();
+    expect(sw().disabled).toBe(true);
+    expect(within(statusCard()).getByText(/Pilih Semua aplikasi, atau ganti modenya/)).toBeTruthy();
+    allApps();
+    expect(sw().disabled).toBe(false);
+  });
+
+  it("selama WARP membawa semua aplikasi, modenya tidak ditawarkan untuk diganti", async () => {
+    eg.active = "warp";
+    warp = { ...warp, mode: "warp", mode_raw: "Warp", mode_safe: true, full: true, state: "connected", proxy_alive: false };
+    tun = { installed: true, loaded: true, outdated: false, state: "on", trial: 180, source: "warp", answers: true, strict: true, udp: true, folder: "/x" };
+    await show();
+    expect(within(row("Cloudflare WARP")).getByText("Dipakai")).toBeTruthy();
+    openRow("Cloudflare WARP");
+    expect(screen.queryByLabelText("Mode WARP")).toBeNull();
   });
 
   it("Cek IP selama Semua aplikasi menyala tidak mengaku mengukur IP tanpa proxy", async () => {

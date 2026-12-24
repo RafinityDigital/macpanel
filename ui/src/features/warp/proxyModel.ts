@@ -1,5 +1,5 @@
 // Model murni (tanpa React) untuk susunan tab Proxy: apa yang sedang dipakai, apa yang boleh dilakukan. Diuji di proxyModel.test.ts.
-import { canSysproxy, foreignServices, type AppProxy, type IpCheck, type WarpStatus } from "./model";
+import { canSysproxy, foreignServices, fullTunnel, type AppProxy, type IpCheck, type WarpStatus } from "./model";
 import { liveState, sameIp, sourceReady, type EgressSource, type EgressStatus } from "./egressModel";
 import { tunEngaged, type TunStatus } from "./tunModel";
 
@@ -20,9 +20,12 @@ export interface ProxyView {
   cover: Cover | null;
 }
 
+/** Koneksi terpilih bisa melayani proxy sistem? WARP sebagai terowongan penuh tidak menyediakan portnya. */
+export const sysReady = (v: ProxyView, w: WarpStatus) => v.ready && (v.chosen?.kind !== "warp" || canSysproxy(w));
+
 /** WARP yang tersambung dalam mode DNS tidak menyediakan proxy, jadi kesiapannya dibaca dari status WARP, bukan dari portnya saja. */
 export function isReady(s: EgressSource, w: WarpStatus): boolean {
-  return s.kind === "warp" ? canSysproxy(w) : sourceReady(s);
+  return s.kind === "warp" ? canSysproxy(w) || fullTunnel(w) : sourceReady(s);
 }
 
 const TUN_EXIT: Partial<Record<TunStatus["state"], Exit>> = { starting: "starting", held: "held", waiting: "paused", unknown: "unknown" };

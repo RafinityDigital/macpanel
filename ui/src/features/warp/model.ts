@@ -11,6 +11,8 @@ export interface WarpStatus {
   mode: string;
   mode_raw: string;
   mode_safe: boolean;
+  /** Terowongan penuh yang dipasang Semua aplikasi; dikembalikan ke mode Proxy saat dimatikan. */
+  full?: boolean;
   proxy_port: number;
   proxy_alive: boolean;
   sysproxy: {
@@ -59,7 +61,7 @@ export function ipVerdict(ip: IpCheck): IpVerdict {
 
 export const IP_VERDICT_TONE = { hidden: "ok", notHidden: "warn", unknown: "warn" } as const;
 
-export type Phase = "notinstalled" | "unregistered" | "unsafe" | "off" | "connecting" | "dns" | "ready";
+export type Phase = "notinstalled" | "unregistered" | "unsafe" | "off" | "connecting" | "dns" | "ready" | "full";
 
 /** Satu kata untuk keadaan WARP. Urutan penting: mode tidak aman lebih penting daripada tersambung atau tidak. */
 export function phase(w: WarpStatus): Phase {
@@ -68,6 +70,7 @@ export function phase(w: WarpStatus): Phase {
   if (!w.mode_safe) return "unsafe";
   if (w.state === "connecting") return "connecting";
   if (w.state !== "connected") return "off";
+  if (w.full) return "full";
   return w.mode === "proxy" && w.proxy_alive ? "ready" : "dns";
 }
 
@@ -75,6 +78,9 @@ export function phase(w: WarpStatus): Phase {
 export function canSysproxy(w: WarpStatus): boolean {
   return w.state === "connected" && w.mode === "proxy" && w.proxy_alive;
 }
+
+/** Terowongan penuh, dipasang panel atau dari aplikasi WARP: bisa membawa Semua aplikasi, tetapi tidak punya port untuk proxy sistem. */
+export const fullTunnel = (w: WarpStatus) => w.state === "connected" && w.mode === "warp";
 
 export function foreignServices(w: WarpStatus): string[] {
   return w.sysproxy.services.filter((s) => s.foreign).map((s) => s.service);
@@ -88,6 +94,7 @@ export const PHASE_TONE: Record<Phase, "ok" | "warn" | "bad" | "mute" | "info"> 
   connecting: "info",
   dns: "warn",
   ready: "ok",
+  full: "ok",
 };
 
 /** Baris `lab warp app status`. `uses_warp` = memakai proxy dari panel, lewat koneksi apa pun (nama lama dipertahankan). */

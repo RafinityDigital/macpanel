@@ -123,9 +123,13 @@ def _isolate_panel_binary(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _isolate_tun(tmp_path, monkeypatch):
     """Tes tidak boleh membaca keadaan atau menulis permintaan ke bagian root cakupan "Semua aplikasi" yang mungkin terpasang di mesin ini."""
-    from labcli import tun
+    from labcli import tun, warpfull
 
     monkeypatch.setattr(tun, "DIR", tmp_path / "Library" / "MacPanelTun")
+    monkeypatch.setattr(warpfull, "REC", tmp_path / "wf" / "warp-full.json")
+    monkeypatch.setattr(warpfull, "PLIST", tmp_path / "wf" / "guard.plist")
+    monkeypatch.setattr(warpfull, "LOG", tmp_path / "wf" / "guard.log")
+    monkeypatch.setattr(warpfull, "_ask", lambda *a, **k: {})
 
 
 @pytest.fixture(autouse=True)

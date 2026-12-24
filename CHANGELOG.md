@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- All apps now carries UDP, so video calls and games go through the connection. The panel measures whether a VPN server really carries UDP; if it does not, UDP stays closed and the panel says so. Cloudflare WARP uses its full tunnel for this, with the Tailscale servers excluded so remote access stays up, and returns to Proxy mode afterwards. All apps has to be set up once more from the Proxy tab.
 - Fix: scheduled backups to an external disk never ran. macOS refuses scripts started by a schedule access to external disks, and the backup stopped without a message. Schedules now run through the panel, which has that permission, and a refusal is reported.
 - Fix: a server error or a dropped connection no longer shows the login form. The panel says so, retries by itself, and returns to the same page after a real sign-in.
 - Fix: a slow old answer could replace newer data on screen.
