@@ -100,3 +100,33 @@ def test_lab_commands_in_messages_exist(part):
 
 def test_messages_are_really_scanned():
     assert sum(len(re.findall(r"(?:[(`]|: )lab [a-z]", p.read_text())) for p in MESSAGES) > 40
+
+
+def panel_trouble(text):
+    """Baris panduan yang tampil keliru di halaman Dokumentasi: pembaca markdown panel (ui/src/pages/Docs.tsx) tidak mengenal kode di dalam tebal
+    dan memecah sel tabel di setiap tanda |, juga yang berada di dalam kode."""
+    bad, fence, cols = [], False, 0
+    for n, ln in enumerate(text.split("\n"), 1):
+        if ln.startswith("```"):
+            fence = not fence
+        if fence or not ln.strip().startswith("|"):
+            cols = 0
+        else:
+            width = len(ln.strip().strip("|").split("|"))
+            if cols and width != cols:
+                bad.append(f"{n}: {width} sel, kepala tabelnya {cols}")
+            cols = cols or width
+        if not fence and any("`" in b for b in re.findall(r"\*\*[^*]+\*\*", ln)):
+            bad.append(f"{n}: kode di dalam tebal tampil dengan backtick")
+    return bad
+
+
+@pytest.mark.parametrize("doc", GUIDE, ids=rel)
+def test_guide_displays_correctly_in_the_panel(doc):
+    assert panel_trouble(doc.read_text()) == []
+
+
+def test_panel_trouble_catches_mistakes():
+    assert panel_trouble("- `b` **c**\n\n| a | b |\n|---|---|\n| `x` | **y** |\n\n```\n| **`z`** |\n```\n") == []
+    for bad in ("| a | b |\n|---|---|\n| `x|y` | z |", "hapus **`vendor`**"):
+        assert panel_trouble(bad), bad
