@@ -2,24 +2,12 @@
 
 Menu **Aplikasi** memeriksa setiap layanan langsung ke port atau socketnya, bukan dari catatan, sehingga statusnya mencerminkan keadaan nyata.
 
-## Unduhan besar yang sering terputus
-
-Bila jaringan sering memutus unduhan besar (tanda: instalasi npm/pnpm gagal dengan `ECONNRESET`, misalnya saat memasang proyek Next.js), nyalakan proxy lokal yang melanjutkan unduhan dari titik putus:
-
-```
-lab proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
-lab proxy status     # keadaan dan isi cache
-lab proxy disable    # matikan; cache dipertahankan
-lab proxy purge      # hapus cache
-```
-
-- Hanya dipakai oleh instalasi proyek dari panel/`lab` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
-- Bukan proxy umum: hanya GET, hanya path paket npm, hanya ke registry npm resmi. Berkas diperiksa terhadap integritas SHA-512 dari registry sebelum dianggap lengkap.
-- Unduhan yang terputus tetap berlanjut di latar; percobaan berikutnya langsung memakai hasilnya. Cache disimpan di `~/.cache/macpanel/regproxy` (berkas lama dipangkas otomatis).
-- Proyek di luar `lab` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
-
 ## Layanan inti
-nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; kendalinya lewat `sudo` di Terminal.
+nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log.
+
+**Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Selama layanan inti mati, lonceng Peringatan tetap menyebutnya, juga bila Anda sendiri yang menghentikannya. Docker punya sakelar **Nyala otomatis** sendiri.
+
+Panel sendiri tidak dapat dihentikan dari panel, dan dnsmasq (berjalan sebagai root) hanya ditampilkan; kendalinya lewat `sudo` di Terminal.
 
 ## Aplikasi yang dipasang sendiri
 Tiga aplikasi ini didukung panel, tetapi installer MacPanel tidak memasangnya. Setelah ada, Uptime Kuma dan Netdata bisa dimulai dan dihentikan dari halaman ini.
@@ -40,18 +28,34 @@ Tombol **Pasang** memasang aplikasinya. Yang punya halaman web dibuka lewat ngin
 | Cloudflare Tunnel | Akses publik sementara per situs (lihat di bawah) |
 | Docker (Colima) | Container dan katalog aplikasi (lihat bab Docker) |
 
+Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router menolak login jarak jauh sampai kata sandi itu diganti, jadi ganti terlebih dulu dari mesin itu sendiri di `http://127.0.0.1:20128` (dari komputer lain: `ssh -L 20128:127.0.0.1:20128 <mesin>`, lalu buka `http://localhost:20128`). Data akun disimpan di `~/.9router` dan hanya ikut backup bila Anda memasang kunci `age` (lihat bab Backup).
+
 ### Apache untuk situs yang butuh .htaccess
-Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (Website > Tambah situs). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
+Pasang **Apache** dari tab Web server, lalu nyalakan. Apache hanya mendengarkan di `127.0.0.1:8080` dan tidak bisa dijangkau dari jaringan; nginx tetap memegang HTTPS dan pembatasan jaringan privat. Setelah menyala, centang **Layani dengan Apache** saat menambah situs PHP atau statis (**Website > Tambah situs**). Situs itu muncul dengan jenis Apache dan tab filternya sendiri.
 
-Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah terminal: `lab app install httpd`, `lab service start httpd`, `lab site add <nama> <folder> --apache`.
-
-Catatan 9Router: dashboard memakai kata sandi bawaan dari pembuatnya. 9Router menolak login jarak jauh sampai kata sandi itu diganti, jadi ganti terlebih dulu dari mesin itu sendiri di `http://127.0.0.1:20128` (dari komputer lain: `ssh -L 20128:127.0.0.1:20128 <mesin>`, lalu buka `http://localhost:20128`). Data akun disimpan di `~/.9router` dan tidak ikut backup panel.
+Batas: situs Apache memakai satu vhost per situs (`.htaccess` berlaku, daftar isi folder dimatikan). Pengaturan lanjutan per situs (aturan rewrite, alias) dari panel belum tersedia untuk jenis ini, dan WordPress tetap dilayani nginx. Perintah di Terminal: `lab app install httpd`, `lab service start httpd`, `lab site add <nama> <folder> --apache`.
 
 ## Cloudflare Tunnel (opsional)
-`cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Ia tidak punya proses sendiri: akses publik dinyalakan per situs di tab **Publik**. Status "Berjalan" berarti ada tunnel aktif; **Berhenti** mematikan semua tunnel sekaligus. Menghapus aplikasi juga mematikan semua tunnel.
+`cloudflared` dipasang dari Homebrew lewat halaman Aplikasi. Ia tidak punya proses sendiri: akses publik dinyalakan per situs di tab **Publik**. Status "Berjalan" berarti ada tunnel aktif; **Hentikan** mematikan semua tunnel sekaligus. Menghapus aplikasi juga mematikan semua tunnel.
 
 ## Menghapus aplikasi opsional
-Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus.
+Hapus memerlukan verifikasi ulang dan mengetik nama aplikasi. Data pengguna aplikasi tidak dihapus. Menghapus Docker juga menyisakan container, image, dan volumenya, dan dipakai lagi bila Docker dipasang ulang; foldernya disebut di hasil penghapusan.
+
+## Unduhan besar yang sering terputus
+
+Bila jaringan sering memutus unduhan besar (tanda: instalasi npm/pnpm gagal dengan `ECONNRESET`, misalnya saat memasang proyek Next.js), nyalakan proxy lokal yang melanjutkan unduhan dari titik putus:
+
+```
+lab proxy enable     # nyalakan (LaunchAgent, hanya 127.0.0.1:4873)
+lab proxy status     # keadaan dan isi cache
+lab proxy disable    # matikan; cache dipertahankan
+lab proxy purge      # hapus cache
+```
+
+- Hanya dipakai oleh instalasi proyek dari panel/`lab` (Next.js dan sejenisnya) saat proxy aktif dan sehat; bila proxy mati, instalasi langsung ke registry seperti biasa.
+- Bukan proxy umum: hanya GET, hanya alamat paket npm, hanya ke registry npm resmi. Berkas diperiksa terhadap integritas SHA-512 dari registry sebelum dianggap lengkap.
+- Unduhan yang terputus tetap berlanjut di latar; percobaan berikutnya langsung memakai hasilnya. Cache disimpan di `~/.cache/macpanel/regproxy` (berkas lama dipangkas otomatis).
+- Proyek di luar `lab` (menjalankan `npm install` sendiri) memakainya dengan `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## Domain `.lab`
-dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat mesin ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai mesin ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.
+dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat Mac ini, dan nginx menyajikan HTTPS memakai sertifikat lokal (mkcert). Perangkat klien perlu memercayai CA lokal tersebut dan memakai Mac ini sebagai DNS untuk domain `.lab` (di Tailscale: Split DNS). Langkah untuk iPhone dan iPad ada di bab Website; pemeriksaan DNS ada di **Sistem > DNS**.

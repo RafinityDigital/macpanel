@@ -6,23 +6,23 @@ Thanks for helping. MacPanel is a small, security-sensitive project: it controls
 - **No shell strings, no root in the panel.** The panel only calls fixed `lab` subcommands with validated list arguments. The one controlled exception is the Shell task type. A feature that needs `sudo` goes through `core.App.RunSudo` (password over stdin, never stored, shared attempt limit) and should need it once; otherwise print the command for the user to run. See `docs/DESIGN.md`, section 6.
 - **Every user-facing feature needs a terminal or API equivalent** (`lab ...` or `panelctl`).
 - **Never commit secrets or personal data** (`.env`, `*.pem`, `panel.db`, real hostnames or tailnet IPs). `scripts/check-secrets.sh` enforces this and runs in `make check`.
-- **Docs are generic.** `docs/guide/` is the user guide: no author names, hostnames, IPs or history. The Indonesian and English chapters have the same file names and say the same things.
+- **Docs are generic.** `docs/guide/` is the user guide: no author names, hostnames, IPs or history. The Indonesian and English chapters have the same file names and say the same things. The panel shows them with a small Markdown reader of its own: keep code out of bold text, and do not use `|` inside a table cell.
 
 ## Setup
-Requirements: macOS (Apple Silicon), Homebrew, `mise` (Go, Node, pnpm), `uv`. `ruff` and `golangci-lint` are skipped when missing, so install them too.
+Requirements: macOS (Apple Silicon), Homebrew, `mise` (Go, Node, pnpm), `uv`. The versions CI uses are in `go.mod` and `.github/workflows/ci.yml`. `ruff` and `golangci-lint` are skipped when missing, so install them too.
 
 ```sh
 git clone https://github.com/RafinityDigital/macpanel && cd macpanel
-make check        # fmt, vet, lint, race tests, API drift, UI types + tests, CLI tests, guide sync, secrets (about 12 minutes)
+make check        # fmt, vet, lint, race tests, API drift, UI types + tests, CLI tests, guide sync, secrets (10 minutes or more)
 make quick        # faster loop: no lint, no -race, no guide sync
-make hooks        # optional: pre-commit checks
+make hooks        # optional: run quick checks before each commit (needs `pre-commit`)
 ```
 
 ## Before sending a PR
 1. `make check` passes. This is the gate: CI runs the UI, CLI and secrets checks on every push and PR, but the Go tests only when started by hand (`gh workflow run ci`).
 2. New logic has a test, and for security-relevant code you broke it on purpose once to confirm a test fails (mutation check).
 3. UI: all text goes through `t()` (`ui/src/i18n`), every input has a `placeholder`, light and dark themes work, touch targets are at least 44 px, no layout overflow at 1280 / 390 / 320 px.
-4. If the OpenAPI surface or the server error catalog (`internal/core/errtexts.go`) changed: `make gen-api`, then add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`. `cli/tests/test_docs.py` checks that links resolve and that `lab` commands in the guide exist.
+4. If the OpenAPI surface, the server error catalog (`internal/core/errtexts.go`) or the alert texts (`alert.*` and `push.*` in `ui/src/i18n/locales/parts/`) changed: `make gen-api`. For a new server error, also add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`. `cli/tests/test_docs.py` checks that links resolve and that `lab` commands in the guide exist.
 5. Note user-visible changes in `CHANGELOG.md`.
 
 ## Adding a language

@@ -18,33 +18,33 @@ The **Quick install** button creates a complete Laravel or WordPress project: fo
 ## Go, Python, and Next.js projects
 In **Quick install**, choose **Go**, **Python**, or **Next.js**. The panel creates:
 1. A project folder containing a working app skeleton (Go: `net/http`; Python: a `.venv` virtualenv and `app.py`; Next.js: `create-next-app` with TypeScript, App Router, and pnpm).
-2. A **worker** (a background process under launchd) that runs the app on `127.0.0.1` at an automatically chosen port (3100-3999) or a port you specify, and comes back if it dies or after a restart.
+2. A **worker** (a background process under launchd) that runs the app on `127.0.0.1` at an automatically chosen port (3100-3999) or a port you specify, and comes back if it dies, also after the Mac restarts and you log in.
 3. A proxy site `https://<name>.lab` that forwards to that port.
 
 The runtime version (Go, Python, Node) can be chosen; leaving it empty means the default version from the **Runtimes** menu. The app listens only on `127.0.0.1`; the only way in is nginx. If any step fails (for example the build, or the app does not respond), the newly created folder, worker, and site are cleaned up automatically.
 
-The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart app** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
+The **Deploy** tab recognizes these projects: Go runs `go build`, Python runs `pip install -r requirements.txt`, Next.js installs and builds with pnpm or npm, and then **Restart the app (worker)** restarts its worker. Deleting the site also stops and deletes its worker. App logs are in the **Workers and cron** menu.
 
 For an existing project, use **Add site** with the Proxy type and create its worker yourself in **Workers and cron**.
 
 ## Local domain (site suffix)
 
-Every site uses one global suffix, `.lab` by default. It is set under **Settings, Local domain** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
+Every site uses one global suffix, `.lab` by default. It is set under **Settings > Local domain** and is the reference for nginx, certificates, local DNS, the panel and this guide (wherever `.lab` is written, read it as your suffix).
 
 To change it, press **Change suffix** and follow three steps:
 
-1. **Choose.** Pick a suggestion (`.lab`, `.test`, `.internal`, `.home.arpa`) or type your own. The panel rates it instantly: *Recommended*, *Careful* (needs an agreement checkbox) or *Rejected*. A suffix is rejected when the system reserves it (`.local` clashes with mDNS, `.localhost` only works on this machine) or when it is a real internet suffix or one browsers force to HTTPS (`.dev`, `.app`, `.com`, country codes).
+1. **Choose.** Pick a suggestion (`.lab`, `.test`, `.internal`, `.home.arpa`) or type your own. The panel rates it instantly: *Recommended*, *Careful* (needs an agreement checkbox) or *Rejected*. A suffix is rejected when the system reserves it (`.local` clashes with mDNS, `.localhost` only works on this Mac) or when it is a real internet suffix or one browsers force to HTTPS (`.dev`, `.app`, `.com`, country codes).
 2. **Review.** A table shows each site's new name, what is rewritten, the `.env` files and Docker apps you need to adjust, and the split DNS values for Tailscale.
 3. **Confirm.** Retype the new suffix and enter your sudo password (used once for dnsmasq and `/etc/resolver`, not stored).
 
 What happens: the old configuration is backed up, certificates are reissued, nginx and dnsmasq are rewritten, and the panel restarts briefly. During the **transition** the old and new names are served side by side so devices that are not ready are not locked out. If anything fails midway, every file is restored automatically.
 
-Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** restores the whole configuration from the backup.
+Once you are signed in at the new address and every device uses the new suffix, press **Finish** to switch the old name off. While the transition is unfinished, **Roll back** brings the old name back; if the panel does not open, run `lab domain rollback` in Terminal on the Mac. Settings you changed and sites you created during the transition are kept.
 
 Not changed automatically, and reported at the end:
 
 - **Tailscale DNS** for laptops and phones: add split DNS in the Tailscale admin console with the values shown.
-- **Project `.env` files** (e.g. `APP_URL`): the panel only names the file and key, and never reads or shows the values.
+- Project `.env` files (e.g. `APP_URL`): the panel only names the file and key, and never reads or shows the values.
 - **Docker apps** that store the domain name: the name in the compose file is replaced, but the app needs a restart.
 
 Login sessions do not carry across domains, so sign in again at the new address.
@@ -77,11 +77,21 @@ Click a site name to open its tabs:
 
 System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
 
+Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
+
 A configuration that fails `nginx -t` is not applied.
+
+## Cloning a site
+**Clone** copies the project folder (without `.git`, `node_modules`, and logs) to a new site with a separate new database. Tick **Also copy the database contents** if you need the data too.
+- Basic auth users and IP limits of the source site are not copied. Set them again in the Access tab.
+- If the panel does not recognize the project's database settings, the copy still uses the source database. The job log says so; change it before you use the copy.
+- Only the main database gets its own copy. Other database connections in `.env` (for example for logs or an archive) still point to the source site's database; change them before you use the copy.
+- Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
 - **Pause** disables the site without deleting its files.
-- **Delete** removes the configuration and certificate; the project folder is not deleted. You must retype the site name.
+- **Delete** removes the configuration, certificate, webhook, and basic auth users; the project folder is not deleted. You must retype the site name.
+- Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
 
 ## Temporary public access (Public tab)
@@ -89,8 +99,17 @@ To test with people outside the private network, the **Public** tab opens a sing
 - Tick the confirmation, choose a time limit (30 minutes to 24 hours), then **Open to the public**. A random `https://…trycloudflare.com` address appears; copy and share it.
 - Each site has its own local listener, so only that site is exposed. System sites and proxies to internal services are refused. Hidden files (`.env`, `.git`) are always refused.
 - There is no extra login, the address changes every time it is turned on, and there is no availability guarantee. Use test data.
-- It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after a reboot. Apache sites are not supported yet.
+- Basic auth and IP limits you save while the site is open take effect on its public address right away.
+- It turns off automatically when the time runs out, or press **Turn off now**. It does not come back on after the Mac restarts. Apache sites are not supported yet.
 - The number of sites that can be public at the same time is not limited (one `cloudflared` process each).
 
 ## Deploy webhook (GitHub)
-In the Deploy tab, enable the webhook and choose the branch and the deploy steps that are allowed. The panel shows the secret once; save it in the GitHub webhook settings. Every request's signature is verified, and invalid requests are answered with 404. The webhook receiver listens only on loopback; exposing it to the internet (for example through a tunnel) is your decision and is not done automatically. A push that arrives while a deploy is running is deployed once afterwards.
+With a webhook, every push to the branch you choose runs the deploy steps you have set.
+
+1. In the Deploy tab choose the branch and the steps, then press **Enable webhook**. Copy the secret; it is shown only once.
+2. Make the receiver reachable from GitHub. It listens on `127.0.0.1:9101` only, so you have to open that port yourself, for example with Tailscale Funnel or Cloudflare Tunnel. Open only that port; the panel does not do it for you.
+3. In GitHub open Settings, Webhooks, Add webhook. Enter the address `https://<your-public-address>/hook/<site>` and the secret.
+
+- Every request's signature is checked. Invalid requests are answered with 404, then with 429 after 5 of them in 15 minutes. Valid requests are always accepted.
+- A push that arrives while a deploy is running is deployed once afterwards. A push that was not finished when the panel restarted is resumed, unless it is more than 24 hours old.
+- A push to a paused site is not deployed.

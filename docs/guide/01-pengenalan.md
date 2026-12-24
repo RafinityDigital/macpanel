@@ -6,7 +6,15 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 - Buka `https://panel.lab` dari perangkat yang tersambung ke jaringan privat (Tailscale). Dari jaringan lain alamat ini ditolak (403).
 - Masuk dengan nama pengguna dan kata sandi, lalu kode 6 digit dari aplikasi autentikator (atau satu recovery code) bila 2FA akun Anda menyala.
 - Centang **Percayai perangkat ini** bila ingin perangkat tersebut cukup memakai nama pengguna dan kata sandi selama 30 hari.
-- HP atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
+- Ponsel atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
+
+## Langkah pertama
+Sesudah masuk pertama kali:
+1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database dengan `lab setup db mariadb` di Terminal Mac.
+2. **Situs pertama.** Di menu **Website**, pakai **Tambah situs** untuk folder yang sudah ada, atau **Pasang cepat** untuk proyek Laravel, WordPress, Go, Python, atau Next.js baru. Alamatnya `https://<nama>.lab`.
+3. **Database.** Di menu **Database**, tekan **Buat database**. Kata sandinya bisa ditulis langsung ke `.env` proyek.
+4. **Backup.** Backup harian sudah terjadwal, tetapi disimpan di disk yang sama dengan datanya. Pilih disk eksternal di halaman **Backup**, dan pasang kunci `age` supaya `.env` dan kata sandi ikut tersimpan. Caranya ada di bab Backup.
+5. **Ponsel dan laptop lain.** Sambungkan ke Tailscale, lalu percayai sertifikatnya seperti di bab Website.
 
 ## Peta menu
 | Grup | Menu | Fungsi |
@@ -32,9 +40,9 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 
 Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Cari** (`Ctrl K` atau `Cmd K`): lompat ke halaman, situs, layanan, database, tugas, atau dokumen.
-- **Peringatan** (lonceng): badge jumlah peringatan aktif, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. Tanpa peringatan, daftar menampilkan "Semua normal".
-- **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa me-refresh browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
-- **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Lencana menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
+- **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa memuat ulang browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
+- **Peringatan** (lonceng): angka peringatan yang belum dibaca, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. **Riwayat** menampilkan peringatan 30 hari terakhir. Tanpa peringatan, daftar menampilkan "Semua normal".
+- **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Angkanya menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
 - **Tema**: terang, gelap, atau mengikuti sistem. Di layar yang sangat sempit tombol ini pindah ke menu profil.
 - **Profil**: bahasa, **Profil saya** (nama, avatar, kata sandi, 2FA), Pengaturan, dan keluar.
 
@@ -51,9 +59,11 @@ Menu **Dokumentasi** memuat panduan ini. Tiap bab punya ikon sendiri agar mudah 
 
 Daftar website, database, worker/cron, dan backup punya kolom **Cari** serta tombol halaman (10 baris per halaman) begitu isinya cukup banyak (8 item atau lebih). Mengetik beberapa kata mempersempit hasil: setiap kata harus cocok, huruf besar-kecil tidak berpengaruh, dan karakter seperti `*` atau `%` dicari apa adanya. Di **Aktivitas**, audit dan aksi dimuat 25 baris sekali jalan; tombol "Muat ... lebih lama" mengambil berikutnya, dan pencarian dijalankan di server sehingga menjangkau seluruh riwayat, bukan hanya baris yang sudah tampil.
 
+Di atas daftar ada tab saringan beserta jumlahnya; tab yang kosong disembunyikan. Contohnya jenis situs di Website, grup layanan di Aplikasi, mesin di Database, dan umur di Backup. Saringan dan kolom cari bekerja bersamaan.
+
 Tombol halaman bisa dipakai dengan keyboard: setelah sampai di halaman pertama atau terakhir, fokus berpindah ke tombol lawannya.
 
-Di layar HP, tabel panjang (situs, backup, aktivitas, firewall) tampil sebagai kartu bertumpuk supaya tombol aksinya tidak tersembunyi di sisi kanan. Deretan tab yang lebih lebar dari layar bisa digeser; di komputer muncul panah kiri/kanan di ujungnya.
+Di layar ponsel, tabel panjang (situs, backup, aktivitas, firewall) tampil sebagai kartu bertumpuk supaya tombol aksinya tidak tersembunyi di sisi kanan. Deretan tab yang lebih lebar dari layar bisa digeser; di komputer muncul panah kiri/kanan di ujungnya.
 
 ## Tata letak folder
 Semua berada di bawah satu folder akar (bawaan `~/MacPanel`, dapat diganti dengan variabel lingkungan `MACPANEL_HOME`).

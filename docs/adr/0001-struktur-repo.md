@@ -28,4 +28,4 @@ Repo tumbuh cepat dengan satu paket Go datar (`package main`, 58 berkas), berkas
 ## Yang berbeda dari keputusan awal
 - Paket `runner` dan `httpx` tidak dibuat terpisah; keduanya menjadi bagian `internal/core`.
 - Paket Python bernama `cli/labcli/` dengan modul datar, bukan `lab/core` dan `lab/cmd`.
-- CI menjalankan tes UI, CLI, dan pemeriksaan rahasia di setiap push. Tes Go di macOS hanya saat dijalankan manual, jadi `make check` di Mac tetap menjadi gerbang utama.
+- CI menjalankan tes UI, CLI, dan pemeriksaan rahasia di setiap push dan PR. Tes di runner macOS (Go dan CLI) berjalan otomatis hanya bila repo publik, jadi `make check` di Mac tetap menjadi gerbang utama.

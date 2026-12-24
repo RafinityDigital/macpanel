@@ -1,6 +1,84 @@
 # Changelog
 
-## Unreleased
+What changed for people who use the panel, newest version first.
+
+## 0.2.0 (unreleased)
+
+To upgrade from 0.1.0:
+
+```sh
+cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
+```
+
+Sites, databases and accounts stay as they are. nginx files you changed yourself are kept: the new version is saved next to them as `.new`, and the installer lists them at the end.
+
+### New
+- **System > Proxy** sends the Mac's traffic through Cloudflare WARP, Tor, your own proxy, or a Trojan, VLESS, VMess, Shadowsocks or Hysteria2 account. It covers the apps that follow the macOS proxy setting, or all apps. When the connection drops, a guard turns the proxy off until it is back; in strict mode it holds the traffic instead.
+- **System > DNS** has encrypted DNS for this Mac and your Tailscale devices, and a test that shows whether your network intercepts DNS.
+- **Restore from backup** on the Backups page: pick a backup, tick sites, databases, workers and cron jobs, read the plan, and get a result per item. It is also the way to move to a new Mac, but that has not been tried on a second machine yet.
+- Backups can go to an external disk, and a backup counts only after its checksum is verified there. `.env` files and other secrets are included only when you provide an `age` public key, and are then encrypted.
+- **Change version** on the Databases page moves MariaDB, MySQL or PostgreSQL to a newer major version. It rehearses on a copy first, and the real switch goes back by itself when something does not match.
+- The Docker page has a catalog of apps such as Uptime Kuma, Gitea, n8n and Vaultwarden, and accepts extra catalogs from a Git repo. Docker data can move to an external disk.
+- The **Public** tab of a site opens it to the internet for a limited time through a Cloudflare Quick Tunnel.
+- **System > Firewall & ports** blocks ports from the panel. Before, it only printed the commands.
+- The **Security** page shows active sessions and sign-in history, and can limit which Tailscale devices may open the panel. The panel warns you a minute before it signs you out, and admins can set that time from 15 minutes to 12 hours.
+- **Automatic updates**, off by default, install the command-line tools that are safe to update once a week or once a day, or only tell you about them. New PHP, Node, Python and Go series are listed separately and are installed next to the old ones.
+- Disk cleanup also finds large files, old installers, apps, and the dependencies of projects you stopped working on. Installers and apps go to the Trash, and you can protect entries.
+- Long actions run in the background, with progress and results under **Jobs** in the top bar. Alerts can be marked as read and keep a 30-day history.
+- One suffix for all local sites, `.lab` by default, can be changed under **Settings > Local domain**.
+- `./install.sh --with recommended` also installs PHP, a database, Redis and runtimes. Every run ends with a check of each piece, which you can repeat with `lab setup check --lang en`.
+
+### Changed
+- There are seven styles instead of four, and Studio is the new default. A style you picked earlier stays.
+- The guide, messages from the server, job logs and phone alerts are available in English as well as Indonesian.
+- Memory, processes, packages, DNS and Tailscale have their own tabs on the System page. Uninstall moved to the bottom of Settings.
+- **Stop** keeps a service off after the Mac restarts, until you press **Start**. Before, MariaDB, 9Router and Uptime Kuma came back on their own; if you stopped one of them with 0.1.0, run `lab service stop mariadb` (or `9router`, `uptime-kuma`) once after the upgrade.
+- A database that is turned off no longer cancels the backup. The rest is saved, the backup is marked **Partial**, and the last backup that still has that database is kept.
+- A push that arrives during a deploy is deployed afterwards instead of being dropped.
+- Uninstall covers everything the panel installs and shows the full list first. Databases that are not in the backup are left alone.
+- PHP 8.6 and later work. A PHP version or runtime that a site, worker or cron job still uses can no longer be removed.
+
+### Fixed
+- Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
+- A backup that stopped halfway counted as the newest one, and backups failed on a Mac without all three database engines.
+- Updating PHP could leave every PHP site answering 502.
+- The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.
+
+### Security
+- Updating Mailpit from the panel opened it to the home network. The panel now compares the listen addresses before and after an update, and restores or stops a service that opened up.
+- Wrong sign-in attempts sent at the same moment are all counted, and guesses from elsewhere no longer lock out your trusted devices.
+- [SECURITY.md](SECURITY.md) lists what has been reviewed, what has not, and the addresses the panel contacts by itself.
+
+## 0.1.0 (first public release, macOS only)
+
+MacPanel is a self-hosted web control panel for a Mac (Apple Silicon) used as a development server: the aaPanel/cPanel experience, native, reachable only over a private network such as Tailscale.
+
+**Sites and runtimes:** nginx sites (PHP, static, reverse proxy), per-site PHP 8.2-8.5 with PECL extensions, local HTTPS (mkcert), rewrite rules, config history with automatic rollback, optional Apache (`.htaccess`) behind nginx, Go/Python/Next.js projects, Composer, deploy and GitHub webhook.
+
+**Data:** MariaDB, MySQL and PostgreSQL (create, dump, restore, extra users with privileges, root password rotation), Redis with required password, Adminer.
+
+**Operations:** services and optional apps, workers and cron on launchd (Shell, PHP, Node, Python and URL task types, full cron schedules, `@reboot`), scheduled local backups, disk and memory cleanup (`lab clean`, `lab mem`), staged uninstall (`lab uninstall`), Tailscale status, exposure checker, `pf` firewall helper (prints the `sudo` commands for you), optional Docker via Colima.
+
+**Monitoring:** CPU, memory, disk, bandwidth and hardware health with history, alerts (in panel and optional ntfy push).
+
+**Security:** loopback bind, password + TOTP (per account), step-up for destructive actions, hash-chained audit log, admin/viewer roles, scoped API tokens with `panelctl`, strict CSP, no web shell, no `sudo` from the web.
+
+**Interface:** four styles (Kertas Teknis, Bengkel, Ruang Mesin, Kaca Dingin) with light/dark and accent colour, global search (Ctrl K), profile menu with avatar or photo, per-account language (Indonesian and English, more can be added with one file), skeleton loading, responsive down to 320 px, accessible (keyboard, 44 px targets, reduced motion), configurable panel logo and favicon.
+
+**Install:** `./install.sh` (never uses `sudo`; `--dry-run` shows the plan), with a guided finish for the admin account.
+
+### Known limits
+- macOS on Apple Silicon with Homebrew only. No Linux support yet.
+- The interface is fully Indonesian/English, but the in-panel user guide, hardware/network/disk-forecast alert texts, the disk-cleanup catalog descriptions and server error messages are Indonesian only.
+- Backups are local only (no offsite upload). No ACME/Let's Encrypt (local mkcert only), no email/Telegram/webhook notifications (ntfy push exists).
+- The installer's system steps were verified on the author's machine, not on a freshly provisioned Mac.
+
+## Development notes
+
+<details>
+<summary>Every change between 0.1.0 and 0.2.0, newest first. You do not need this to upgrade.</summary>
+
+These notes were written while the work was going on, so some entries describe something that changed again later. The 0.2.0 section above describes the result.
 
 - Keyboard use of the panel frame: the phone menu takes focus and closes with Esc, header menus close when you tab out of them, and a dialog keeps the keyboard after an action fails. Focus no longer jumps to the top of the page after Refresh, Mark read or a rejected password.
 - Browser tabs and history show the page name. An unknown address says so instead of silently showing the Overview, and a damaged link no longer breaks the whole panel.
@@ -70,7 +148,7 @@
 - System → Disk space: one **Analyze again** runs every scan and one **Review cleanup** covers all caches; the rest is grouped into "decide yourself" and "maintenance and history".
 - System → Tailscale answers whether the Mac can be reached from outside and lists the devices (`devices`, `devices_failed` in `GET /api/tailscale`). Only the command that fits the current state is shown; the others are folded.
 - The Docker tab left System (the Docker page has the same information) and Uninstall moved to the bottom of Settings. Old addresses redirect.
-- `lab uninstall` covers everything the panel installs: all `com.macminiops.*` LaunchAgents including mihomo and `proxy.*`, encrypted DNS and the root firewall helper. macOS proxy and DNS settings are restored and checked before their agents are removed. **Level 1 keeps port blocks, including RustDesk's**; level 2 removes them and names the ports that reopen. Worker and cron definitions are saved to `server/saved-agents` before they are stopped. If all-apps mode (`/Library/MacPanelTun`) is installed, levels 1 to 3 list its own remover as the first step and refuse to continue until it is gone. The plan ends with an exact list of what stays.
+- `lab uninstall` covers everything the panel installs: all `com.macminiops.*` LaunchAgents including mihomo and `proxy.*`, encrypted DNS and the root firewall helper. macOS proxy and DNS settings are restored and checked before their agents are removed. **Level 1 keeps port blocks**; level 2 removes them and names the ports that reopen. Worker and cron definitions are saved to `server/saved-agents` before they are stopped. If all-apps mode (`/Library/MacPanelTun`) is installed, levels 1 to 3 list its own remover as the first step and refuse to continue until it is gone. The plan ends with an exact list of what stays.
 - Fix: on Security, ticks in "Devices allowed to open the panel" that were not saved yet were lost when the data reloaded.
 - Fix (English): `lab firewall` refusals and results, exposure check errors, and folder labels under Disk space no longer appear in Indonesian. `lab uninstall --lang en` prints the plan, questions, and errors in English; the panel adds the flag when it is set to English.
 - Fix: cleanup stays locked until the protection list has loaded; before, it could be started a moment too early.
@@ -89,7 +167,7 @@
 - System → Processes: all processes instead of the top 40, sorted by CPU or memory, with search, paging and a "Can be stopped" filter. Development processes show project folder name and ports (never arguments or full paths). The panel's own probes are no longer listed. `Python`, `python3.14` or `php8.4` now count as python and php; in exchange anything kept by launchd, children of panel/Homebrew services and programs inside another app's bundle are never stoppable, checked in the list and again right before SIGTERM. `lab sys procs --all` is new; the default stays 40.
 - System page: the address follows the open tab (reload, Back and links work), a short correct description, tabs 44 px high on phones in every skin, tabs linked to their panel for screen readers, Docker and Apps icons no longer collide, Packages is in global search.
 - Shared UI: a failed refresh keeps the last data under the error; one `CommandRow` with "Copied" on its own button; one style for headings inside cards; 24 px between cards; no opacity for disabled text (contrast); stacked tables and list tools follow the content width instead of the window, which fixes the one-letter-per-line result count on tablets. Duplicate card refresh buttons on the System page are gone (Reload in the top bar does the same).
-- Fix (texts): uninstall level 1 reopens ports closed with `lab firewall`, including RustDesk's (the text said the lock stays); level 3 removes the Homebrew packages MacPanel installed but not Homebrew itself; the Docker tab no longer claims the panel is read-only.
+- Fix (texts): uninstall level 1 reopens ports closed with `lab firewall` (the text said the lock stays); level 3 removes the Homebrew packages MacPanel installed but not Homebrew itself; the Docker tab no longer claims the panel is read-only.
 
 - System → Proxy → Add connection: new type **Account or subscription** (Trojan, VLESS incl. Reality, VMess, Shadowsocks, Hysteria2), backed by `mihomo` from Homebrew. Paste share links, one subscription URL (Clash YAML, plain or base64 link list) or Clash YAML; the panel saves, starts and tests it. One paste is one connection with a server picker in its details: type, masked address, delay, Test all delays, manual or automatic fastest, Update subscription, last update, traffic and expiry, search and paging. A connection counts as working only when the server in use answers, also for the system proxy guard; failures name the reason (fingerprint mismatch, untrusted certificate, port closed, timeout, no server answers, ...). CLI: `lab egress add proxy` (stdin), `servers`, `pick`, `delay`, `refresh`, `install-tool proxy`.
 - One mihomo LaunchAgent (`com.macminiops.mihomo`) serves all of them, one 127.0.0.1 port each (40300-40389), controlled only through a Unix socket in a 0700 folder. Its configuration is generated from allow-listed fields, checked with `mihomo -t`, swapped atomically, reloaded without dropping other connections and rolled back on failure. Certificates are always checked unless you explicitly allow it for accounts that ask; SHA-256 pinning (`fingerprint`, `pcs`, `pinSHA256`) is supported. Subscriptions are treated as untrusted: https only without consent, public addresses only (re-checked on every redirect, no DNS rebinding), size, time and count limits, a small YAML reader that refuses anchors and tags, servers pointing at this Mac refused. Links, passwords, UUIDs and subscription URLs live only in 0600 files and are deleted with the connection.
@@ -153,7 +231,7 @@
 - Navbar Reload button (Shift+R): re-runs every data hook on the current page (useLoad, usePoll, shared polls) without a browser refresh; old data stays visible, the icon spins, the tooltip shows the last update time; one stuck source is capped at 20 s.
 - Docker page: Stop Docker button in the status row with a dialog listing running containers; start and stop now run as background jobs (`POST /api/docker/power`) instead of a request bound by the 120 s limit. Docker settings (autostart, data location) moved below the content.
 
-- Space and memory loads faster: internal folder usage (`du`, ~20 s, mostly `~/.hermes` with ~570k files) is no longer run on every page open. `GET /api/sys/disk` returns the saved result instantly (`lab sys disk --cached`, free space read live) and shows when it was counted; Recount runs as a background job (`POST /api/sys/disk/recount`). `du` per folder now runs in parallel (~20 s to ~13 s).
+- Space and memory loads faster: internal folder usage (`du`, ~20 s) is no longer run on every page open. `GET /api/sys/disk` returns the saved result instantly (`lab sys disk --cached`, free space read live) and shows when it was counted; Recount runs as a background job (`POST /api/sys/disk/recount`). `du` per folder now runs in parallel (~20 s to ~13 s).
 
 - Docker data location: card on the Docker page and `lab docker location status|move|forget-backup` to keep the Colima data disk on Internal or a mounted external APFS disk (targets from the live volume list; exFAT, read-only, and short-space disks shown with a reason). Move is a background job: stop Docker, copy, byte compare, switch (symlink for external), start, check containers; rolls back if Docker fails to start; the old location is kept as a backup that is only deleted on request (typed confirmation, step-up).
 
@@ -207,7 +285,7 @@
 - i18n: PHP versions without their own description key (e.g. a new PHP) use the translated text instead of the Indonesian server text; the offsite backup error is translated (new `err.backup.0`, guarded by `serverText.test.ts`); the ini/MySQL validators say `0 / 1` instead of Indonesian "0 atau 1" inside English UI.
 - Build: `make race` now passes `-timeout 30m`. The `internal/server` package takes about 10 minutes under `-race` (565 s, 580 s, 594 s, 597 s over the last releases) and hit Go's default 10 minute limit without any failing test.
 - UI: the Scheduled jobs (LaunchAgents) list is now paged (8 rows) with a search box; protected and undecided jobs are folded by default behind a button that states their count (previously all 27 rows were shown at once).
-- `lab clean apps scan|last|remove` and an **Applications** card (phase 2): moves user-owned macOS apps to the Trash without sudo, together with `Caches`, `Saved Application State`, `HTTPStorages` and `WebKit` of the same bundle id. `Application Support`, `Preferences`, `Containers` and same-label LaunchAgents are kept and listed. Locked rows (never selectable): not user-owned or parent not writable (App Store), `com.apple.*`, apps this machine depends on (Hermes, RustDesk, Tailscale, Cloudflare), running apps, unreadable process list, unreadable `Info.plist`. Ids only from the client; `remove` rescans and re-checks (symlink, bundle id, running) right before a rename; reported bytes exclude anything that failed to move; max 10 per run. `GET /api/clean/apps`, `POST /api/clean/apps/scan` (job), `POST /api/clean/apps/remove` (admin, step-up, job, audited).
+- `lab clean apps scan|last|remove` and an **Applications** card (phase 2): moves user-owned macOS apps to the Trash without sudo, together with `Caches`, `Saved Application State`, `HTTPStorages` and `WebKit` of the same bundle id. `Application Support`, `Preferences`, `Containers` and same-label LaunchAgents are kept and listed. Locked rows (never selectable): not user-owned or parent not writable (App Store), `com.apple.*`, apps this machine depends on (for example Tailscale and Cloudflare), running apps, unreadable process list, unreadable `Info.plist`. Ids only from the client; `remove` rescans and re-checks (symlink, bundle id, running) right before a rename; reported bytes exclude anything that failed to move; max 10 per run. `GET /api/clean/apps`, `POST /api/clean/apps/scan` (job), `POST /api/clean/apps/remove` (admin, step-up, job, audited).
 - Skip reasons `app_unknown`, `app_protected`, `app_root`, `app_procs`, `app_running`.
 - `lab clean agents scan|disable|trash` and a **Scheduled jobs (LaunchAgents)** card: user LaunchAgents whose absolute program path no longer exists. Plists that cannot be judged (no program, relative path, unreadable) are "cannot tell" and never touched; `com.macminiops.*` and `com.apple.*` are protected. `disable` = `launchctl bootout` + rename to `.plist.disabled` (reversible); `trash` = bootout + move to `~/.Trash`. Ids only from the client, re-check before acting (symlink, program still missing). `GET /api/clean/optimize`, `POST /api/clean/agents/act` (admin, step-up, job, audited).
 - `lab clean optimize scan|run` and a **Maintenance** card: `op:saved-state` (`*.savedState` unchanged >= 30 days, skipped for running apps or an unreadable process list) and `op:ql-cache` (`qlmanage -r cache`, reports the real before/after difference, including 0). Tasks needing sudo or the network are deliberately excluded. `POST /api/clean/optimize/run` (admin, step-up, job).
@@ -278,7 +356,7 @@
 - **Overview and Monitoring now show additional disks.** `/api/system` carries the same volume list as `lab sys volumes` (60 s cache, last good result kept if a read fails), and Overview/Monitoring show external/network disks under the main disk so all three views stay in sync.
 
 - **Firewall: block/allow ports from the panel.** New small root helper (`cmd/fwhelper`, LaunchDaemon, Unix socket 0600, caller checked with `LOCAL_PEERCRED`) so the panel itself stays unprivileged. It accepts only `status`, `set <port> tailnet|none|remove` and `confirm`; no shell, fixed loader path, strict JSON, SSH (22) never blockable, critical ports (53/80/443/9100/9101/41641) LAN-block only, max 50 rules, optional auto-revert (`--revert-after`, up to 600 s) unless confirmed. Install once from the panel (Mac login password typed in the card, sent over stdin to the single fixed command `lab firewall install --password-stdin`, never in argv/env, not stored or logged, echoes redacted from job output, step-up required, 5 wrong attempts per 10 min lock the endpoint) or with `lab firewall install` (one sudo prompt); `lab firewall uninstall` / the Remove button detaches the helper and all rules with no sudo (helper op `uninstall`, fixed command list, files removed before the helper stops itself). After install, `lab firewall block|unblock` and the panel need no sudo. New System > Security card "Firewall rules (pf)", per-row "Block from LAN" in the listening-ports table, endpoints `GET /api/firewall`, `POST /api/firewall/rules` (step-up) and `POST /api/firewall/confirm`. "Active" is only shown when the helper proves the rule is in the kernel.
-- **Fix: boot loader gave up after ~90 s waiting for Tailscale** and then blocked the port for the tailnet too (a RustDesk lock then stayed closed to the tailnet until the next reboot). The loader now blocks first, waits for Tailscale indefinitely, re-applies when the Tailscale interface appears/changes or the port list changes, and has `--once`. `lab firewall install` also migrates the old standalone RustDesk lock into normal rules (21118/21119, tailnet).
+- **Fix: boot loader gave up after ~90 s waiting for Tailscale** and then blocked the port for the tailnet too (those ports then stayed closed to the tailnet until the next reboot). The loader now blocks first, waits for Tailscale indefinitely, re-applies when the Tailscale interface appears/changes or the port list changes, and has `--once`. `lab firewall install` also migrates an older standalone port lock into normal rules.
 - **Disks: all mounted volumes.** System > Space and memory only reported `/System/Volumes/Data`, so external disks never appeared. New `lab sys volumes` + `GET /api/sys/volumes` + "Mounted disks" card (internal, external, network; usage, SSD/HDD, near-full status). macOS system volumes are hidden.
 
 - Fix: `lab clean scan` crashed when any app in /Applications or ~/Applications had a malformed `Info.plist` (`ExpatError` is not a `ValueError`), so the disk cleanup scan never refreshed (the panel showed a 9-day-old result). Malformed plists are now skipped.
@@ -286,8 +364,8 @@
 - **Backup: offsite is now real.** `lab backup dest set --dir /Volumes/<disk>/... [--age-recipient age1...]`; `backup.sh` copies each backup to the external disk, verifies it with `shasum -c`, prunes to the local retention, and records the result in `offsite-last.json`. The panel's "offsite" flag used to be the mere existence of a marker file; it now requires a verified copy younger than 14 days that is still on the mounted disk. A configured but failing offsite raises a panel alert (`backup.offsite`). Backup also dumps Docker app databases (`*-postgres-N` containers) and, when an `age` public key is configured, writes `secrets.tar.gz.age` (site `.env` files, `~/.9router` data, `db.env`, `redis.env`); without a key it is skipped with an explicit log line, never stored in plaintext. `age` 1.4 post-quantum keys (`age1pq1...`, ~2000 chars) are accepted.
 - **Fix: "backup is old" alert ignored the schedule.** It used a fixed 36 h threshold, so a weekly schedule would raise it most of the week. The threshold is now N days + 12 h for an N-day schedule.
 - **Fix: PHP 8.6 was rejected by `addsite.sh`** (`^8\.[2-5]$`, "harus 8.3, 8.4, atau 8.5") although the UI offered it; `lab worker --php` only knew 8.3-8.5 (hardcoded map). Both now follow the installed series (`PHPS`, `formula()`); the FPM socket decides. New-site and installer forms default to the CLI default PHP (else newest installed) instead of a hardcoded `8.4`; `lab appinstall --php` is optional; the static UI fallback list is gone.
-- **Disk:** System > Disk now includes `~/.hermes` and `~/.colima`. New safe cleanup entry `docker-prune`: dangling images and build cache older than 7 days only (never `-a`, volumes or `system prune`); refuses when Docker is down.
-- **Logs:** logrotate now covers 9router, mariadb, colima, regproxy, mailpit and the MySQL error/slow logs; RustDesk daily logs older than 14 days are deleted. `tailscaled.log` is root-owned and cannot be rotated without sudo.
+- **Disk:** System > Disk now includes more home folders, such as `~/.colima`. New safe cleanup entry `docker-prune`: dangling images and build cache older than 7 days only (never `-a`, volumes or `system prune`); refuses when Docker is down.
+- **Logs:** logrotate now covers 9router, mariadb, colima, regproxy, mailpit and the MySQL error/slow logs. `tailscaled.log` is root-owned and cannot be rotated without sudo.
 - **Exposure:** the "service" column used IANA names, misleading for high ports (9100 = `hp-pdl-datastr`); now only for registered ports (<1024).
 - **Sessions:** abandoned expired/idle sessions are pruned on every new login (they were only deleted when their own token was reused).
 - **Backups table:** row checkbox has a 44x36 hit area (the box stays 22 px).
@@ -297,7 +375,7 @@
 
 - Fix (found by a real remove/reinstall test): app catalog install ran `compose up` without `--build`, so after switching versions compose reused the old image and the recorded version no longer matched what ran. Install now always builds (cached layers keep it fast when nothing changed). Verified: image id changed after reinstalling v0.9.6, data and .env intact.
 
-- ScopeWeaver catalog default model changed from `ag-gemini-latest` to `cbai/glm-5.2`: on 2026-12-04 every antigravity account in 9Router answered 403, so the ag combo returned 503 while the cbai models answered 200. Verified from inside the container with a real chat request.
+- ScopeWeaver catalog default model changed, because the previous one no longer answered.
 
 - Docker page redesign and **app catalog**. Container table: columns reduced to Container (name, image, project), Status (with uptime and CPU/RAM) and Port, with the four actions as labeled buttons in an aligned 2x2 grid; Compose and Image tables use the same fixed-column pattern as the Apps page, and all of them fold into cards on phones. New **Apps** tab: a manifest-driven catalog (`cli/labcli/dockerapps/*.json`), ScopeWeaver as the first entry. Install lets you pick a version (closed list from `git ls-remote`: release tags newest first, then the branch), clones, applies the manifest patches, writes a new 0600 `.env` with a random database password (never overwrites an existing one), runs compose through the existing policy check with retries for flaky networks, creates the tailnet-only nginx site and waits for the app to answer. Remove keeps data, `.env`, volumes and image by default; "also delete all data" needs the app id retyped. New `lab docker app list|versions|install|remove`, API `GET /api/docker/apps`, `GET /api/docker/apps/{id}/versions`, `POST /api/docker/apps/{id}/install|remove` (step-up, validated ids and refs, values from lab re-validated). The 9Router endpoint and model are preconfigured in the app `.env`; the API key is left empty for the owner to fill in.
 
@@ -341,26 +419,4 @@
 - Fix: on a Mac without every database, `lab db list` and the Databases page failed completely; engines that are not installed are now skipped. System → Disk space failed without Docker or Homebrew.
 - Tests: the CLI suite can run on Linux. Tests that need macOS tools carry the `macos` marker; the addsite tests now test this repo's script instead of a copy beside it.
 
-## 0.1.0 (first public release, macOS only)
-
-MacPanel is a self-hosted web control panel for a Mac (Apple Silicon) used as a development server: the aaPanel/cPanel experience, native, reachable only over a private network such as Tailscale.
-
-**Sites and runtimes:** nginx sites (PHP, static, reverse proxy), per-site PHP 8.2-8.5 with PECL extensions, local HTTPS (mkcert), rewrite rules, config history with automatic rollback, optional Apache (`.htaccess`) behind nginx, Go/Python/Next.js projects, Composer, deploy and GitHub webhook.
-
-**Data:** MariaDB, MySQL and PostgreSQL (create, dump, restore, extra users with privileges, root password rotation), Redis with required password, Adminer.
-
-**Operations:** services and optional apps, workers and cron on launchd (Shell, PHP, Node, Python and URL task types, full cron schedules, `@reboot`), scheduled local backups, disk and memory cleanup (`lab clean`, `lab mem`), staged uninstall (`lab uninstall`), Tailscale status, exposure checker, `pf` firewall helper (prints the `sudo` commands for you), optional Docker via Colima.
-
-**Monitoring:** CPU, memory, disk, bandwidth and hardware health with history, alerts (in panel and optional ntfy push).
-
-**Security:** loopback bind, password + TOTP (per account), step-up for destructive actions, hash-chained audit log, admin/viewer roles, scoped API tokens with `panelctl`, strict CSP, no web shell, no `sudo` from the web.
-
-**Interface:** four styles (Kertas Teknis, Bengkel, Ruang Mesin, Kaca Dingin) with light/dark and accent colour, global search (Ctrl K), profile menu with avatar or photo, per-account language (Indonesian and English, more can be added with one file), skeleton loading, responsive down to 320 px, accessible (keyboard, 44 px targets, reduced motion), configurable panel logo and favicon.
-
-**Install:** `./install.sh` (never uses `sudo`; `--dry-run` shows the plan), with a guided finish for the admin account.
-
-### Known limits
-- macOS on Apple Silicon with Homebrew only. No Linux support yet.
-- The interface is fully Indonesian/English, but the in-panel user guide, hardware/network/disk-forecast alert texts, the disk-cleanup catalog descriptions and server error messages are Indonesian only.
-- Backups are local only (no offsite upload). No ACME/Let's Encrypt (local mkcert only), no email/Telegram/webhook notifications (ntfy push exists).
-- The installer's system steps were verified on the author's machine, not on a freshly provisioned Mac.
+</details>

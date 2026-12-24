@@ -8,12 +8,12 @@ Several PHP versions (8.2 and newer) can be installed side by side. Each site ch
 - **Terminal (CLI)**: the `php` command picks a version through a shim, in this order: a `.php-version` file in that folder or above it, then the MacPanel site whose folder contains that folder (so it matches the web), then the **global default** set on that card.
 - Several versions stay installed side by side; only the `php` command picks one. Commands with a number, such as `php8.4`, always use that version.
 - Enable it once in Terminal: `lab php shims` (adds one PATH block to `~/.zshrc` with a backup; undo with `lab php shims --remove`). Then open a new terminal. Check with `lab php which`.
-- Only interactive zsh terminals use the shim. Background processes (cron, workers) use the version you choose explicitly, and non-interactive scripts use Homebrew's default `php`.
+- Only interactive zsh terminals use the shim. Workers and cron jobs use the version you choose in their form; choose the same version as the site. Without a choice they use Homebrew's default `php`, as non-interactive scripts do.
 
 ### Managing one PHP version
-In the **Runtimes** menu, install or remove PHP versions, then press **Manage** on a version:
+In the **Runtimes** menu, install or remove PHP versions. A version still used by a site (paused and Apache sites included), a worker, or a cron job cannot be removed. Press **Manage** on a version to configure it:
 - **Extensions**: toggles for PECL extensions (redis, apcu, xdebug, imagick, and others). Extensions bundled with Homebrew PHP are already compiled in and cannot be turned off.
-- **Settings**: common values such as `memory_limit`, `upload_max_filesize`, `max_execution_time`, and the FPM pool (process mode and `pm.max_children`, with a consistency check). They apply to websites, not to the terminal.
+- **Settings**: common values such as `memory_limit`, `upload_max_filesize`, `max_execution_time`, and the FPM pool (process mode and `pm.max_children`, with a consistency check). They apply to websites, not to the terminal. If you stopped PHP-FPM for that version, its settings and extensions are still saved and apply once you start it.
 - **FPM and log**: restart FPM for that version and read its log.
 
 Terminal limits (e.g. `memory_limit` for a large test suite) are set with an `.ini` file in `/opt/homebrew/etc/php/<version>/conf.d/`, for example `zz-lab-memory.ini`. FPM pool values still override it for websites.
@@ -21,11 +21,11 @@ Terminal limits (e.g. `memory_limit` for a large test suite) are set with an `.i
 **Composer** is installed and updated from the same page. Per-project composer commands are in the site's Deploy tab.
 
 ## Runtimes
-Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed versions and lets you install other versions or change the default. Installation runs in the background; progress appears in the bottom-right corner.
+Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed versions and lets you install other versions or change the default. A version used by a project cannot be removed. Installation runs in the background; progress appears in the bottom-right corner.
 
 ## Workers and cron
 The **Workers and cron** menu replaces Supervisor and crontab, and runs on top of launchd.
-- **Workers**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
+- **Worker**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
 - **Cron**: scheduled tasks: every N minutes or hours, daily, weekly, monthly, when the Mac starts (after login), or a 5-field cron expression.
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
 - Tasks restored from a backup are saved turned off until you press **Turn on**.

@@ -7,10 +7,10 @@ Docker bersifat opsional dan tidak memakai sumber daya sampai dipasang dan dijal
 2. Klik **Mulai**. Start pertama mengunduh image VM dan bisa beberapa menit.
 3. Menu **Docker** membuka tab Aplikasi (katalog), Container, Proyek Compose, dan Image.
 
-Mesin virtual dibatasi 2 CPU, 4 GB RAM, dan 40 GB disk. Dari komputer Anda, **hanya folder wwwroot** yang dibagikan ke VM, bukan seluruh folder rumah. Mencopot Docker menghapus VM beserta semua container, image, dan volume di dalamnya.
+Mesin virtual dibatasi 2 CPU, 4 GB RAM, dan 40 GB disk. Dari komputer Anda, **hanya folder wwwroot** yang dibagikan ke VM, bukan seluruh folder rumah. Mencopot Docker menghapus VM-nya. Container, image, dan volume disimpan dan dipakai lagi bila Docker dipasang ulang; hasil pencopotan menyebut foldernya bila Anda ingin menghapusnya sendiri.
 
 ## Container
-Tab **Container** menampilkan status, image, port, serta pemakaian CPU dan RAM. Anda dapat menjalankan, menghentikan, memulai ulang, melihat log, dan menghapus container (verifikasi ulang dan ketik ulang nama). Data di volume tidak ikut terhapus saat container dihapus.
+Tab **Container** menampilkan nama, image, status dan lama berjalannya, port, serta pemakaian CPU dan RAM. Anda dapat menjalankan, menghentikan, memulai ulang, melihat log, dan menghapus container. Menghapus butuh verifikasi ulang dan mengetik ulang namanya. Data di volume tidak ikut terhapus saat container dihapus.
 
 ## Proyek Compose
 Taruh `compose.yaml` (atau `docker-compose.yml`) di folder situs, misalnya `wwwroot/<nama>`. Tab **Proyek Compose** menampilkannya; **Jalankan** menjalankan `docker compose up -d`, **Hentikan** menjalankan `down`.
@@ -25,7 +25,7 @@ Agar tetap aman, berkas diperiksa sebelum dijalankan. Hanya opsi yang dikenal pa
 Untuk membuka aplikasi container lewat HTTPS, buat situs **Proxy** ke port tersebut di menu Website.
 
 ## Image
-Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
+Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan buang image tanpa nama (sisa build) dengan **Bersihkan tak terpakai**.
 
 ## Lokasi data Docker
 
@@ -34,16 +34,16 @@ Kartu **Lokasi data Docker** menunjukkan di disk mana image, container, dan volu
 - Tujuan yang bisa dipilih dibaca dari disk yang terpasang sekarang. Disk dengan format selain APFS (misalnya exFAT), disk yang hanya bisa dibaca, atau yang ruangnya kurang tetap tampil, tetapi tidak bisa dipilih, beserta alasannya.
 - **Pindahkan** (ketik `pindah`) berjalan di latar: Docker dihentikan, data disalin dan dibandingkan per byte, Docker dialihkan ke lokasi baru, lalu dinyalakan lagi dan container yang tadi berjalan dicek. Bila Docker gagal menyala, panel kembali ke lokasi lama.
 - Lokasi lama **tidak dihapus**; ia muncul sebagai cadangan. Hapus lewat **Hapus cadangan** (ketik `hapus`) setelah Docker terbukti normal. Selama cadangan ada, pemindahan berikutnya ditolak.
-- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `lab service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings → Privacy & Security → Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
-- Dari terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
+- Data di disk eksternal: disk itu harus terpasang sebelum Docker dinyalakan, dan jangan dicabut saat Docker berjalan. Bila disk itu belum terpasang, **Nyalakan Docker** (dan `lab service start|restart docker`) menolak dengan pesan yang menyebut nama disknya; nyala otomatis saat login menunggu dan mencoba lagi tiap 30 detik sampai disk terpasang. Pertama kali, macOS menampilkan dialog izin *Removable Volumes* untuk colima di layar Mac; klik Izinkan (atau System Settings > Privacy & Security > Files & Folders). Tanpa izin itu Docker berhenti di tahap membaca disk tanpa pesan galat.
+- Dari Terminal: `lab docker location status|move <internal|/Volumes/nama>|forget-backup`.
 
 ## Menghentikan Docker
 
 Di halaman Docker, tombol **Matikan Docker** ada di baris status (kanan chip versi dan jumlah container). Dialognya menyebut container yang sedang berjalan dan ikut berhenti. Nyalakan dan matikan berjalan sebagai pekerjaan di latar (boot VM bisa 1 sampai 5 menit), jadi tidak terputus oleh batas waktu permintaan; progresnya ada di **Pekerjaan** di bilah atas.
 
-Saat Anda menekan **Stop** atau **Restart** pada Docker di halaman Aplikasi, dialog menampilkan apa yang ikut berhenti: berapa container yang berjalan, proyek Compose atau container lepas apa saja, dan situs nginx yang bergantung padanya. Daftar dibagi per halaman (5 baris) supaya dialog tidak memanjang. Daftar hanya membaca, jadi bila gagal terbaca penghentian tetap bisa dilanjutkan.
+Saat Anda menekan **Hentikan** atau **Mulai ulang** pada Docker di halaman Aplikasi, dialog menampilkan apa yang ikut berhenti: berapa container yang berjalan, proyek Compose atau container lepas apa saja, dan situs nginx yang bergantung padanya. Daftar dibagi per halaman (5 baris) supaya dialog tidak memanjang. Daftar hanya membaca, jadi bila gagal terbaca penghentian tetap bisa dilanjutkan.
 
-Setelah Docker berhenti, situs yang berjalan di dalamnya menjawab error (502) sampai Docker dinyalakan lagi. Panel mengenalinya lewat port loopback di berkas compose proyek, dan memunculkan peringatan **"<situs> menunggu Docker"** (bukan kerusakan situs) dengan tautan ke halaman Docker. Situs yang error padahal Docker berjalan tetap ditandai Kritis. Container dengan kebijakan restart otomatis (`unless-stopped`) kembali sendiri saat Docker dinyalakan.
+Setelah Docker berhenti, situs yang berjalan di dalamnya menjawab error (502) sampai Docker dinyalakan lagi. Panel mengenalinya lewat port loopback di berkas compose proyek, dan memunculkan peringatan **"<situs> menunggu Docker"** (bukan kerusakan situs) dengan tautan ke halaman Docker. Situs yang error padahal Docker berjalan tetap menjadi peringatan penting. Container dengan kebijakan restart otomatis (`unless-stopped`) kembali sendiri saat Docker dinyalakan.
 
 ## Yang sengaja tidak ada
 - Menjalankan `docker run` dengan argumen bebas, dan shell di dalam container. Akses ke Docker setara akses administrator di VM, jadi panel hanya menyediakan aksi yang sudah dibatasi di atas.
@@ -75,15 +75,15 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 ### Pasang dan hapus
 
 - **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki pekerjaan (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Pekerjaan di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
-- **Hapus**: container dan situs dihapus, tetapi **data, `.env`, dan volume disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
-- Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel dan tidak lewat chat. Setelah diisi, jalankan ulang dari tab Proyek Compose.
+- **Hapus**: container dan situs dihapus, tetapi data, `.env`, dan volume **disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
+- Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel dan tidak lewat chat. Untuk ScopeWeaver isi juga nama modelnya (`SCOPEWEAVER_LLM_MODEL`). Setelah diisi, jalankan ulang dari tab Proyek Compose.
 - Hanya pasang aplikasi keamanan seperti ScopeWeaver untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.
 
 ### Sumber katalog tambahan
 
 Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambahan** di bawah daftar). Tiap aplikasi adalah dua berkas: `<id>.json` (nama, deskripsi, kategori, port, daftar tag, variabel `.env`) dan `<id>.compose.yml` (memakai `{tag}` dan `{port}`). Karena isinya dari pihak lain, aturannya ketat:
 
-- Alamat wajib `https`, tanpa nama pengguna atau password, bukan IP mentah.
+- Alamat wajib `https`, tanpa nama pengguna atau kata sandi, bukan IP mentah.
 - Hanya jenis **image** (tanpa kode untuk dibangun dan tanpa tambalan). Aplikasi bawaan tidak bisa ditimpa.
 - Folder dan situs dipaksa sama dengan id, port 1024 sampai 65535, nama variabel dibatasi, ukuran berkas dibatasi. Entri yang melanggar ditolak dan ditampilkan alasannya.
 - Aplikasinya ditandai **belum diverifikasi**. Sebelum memasang, dialog menampilkan image, port, volume, dan nama variabel `.env`, dan Anda harus mencentang persetujuan. Kebijakan keamanan panel tetap diperiksa saat memasang (port hanya `127.0.0.1`, tanpa privileged, tanpa `docker.sock`), dan aplikasi katalog hanya boleh memakai folder, volume, dan jaringannya sendiri.
@@ -91,15 +91,11 @@ Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambaha
 
 Percayai hanya repo yang Anda kenal atau sudah Anda baca isinya. Image yang dipanggil manifest tetap berasal dari registry publik.
 
-Dari terminal: `lab docker app list|versions|inspect|install|remove|source`.
-
-## Tabel dan tombol
-
-Tab Container menampilkan nama, image, status, uptime, CPU/RAM, dan port; tombol Hentikan/Jalankan, Mulai ulang, Log, dan Hapus berlabel jelas.
+Dari Terminal: `lab docker app list|versions|inspect|install|remove|source`.
 
 ## Pemecahan masalah
 
-- **Docker tidak hidup lagi setelah Mac restart**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri saat login atau reboot. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari terminal: `lab service autostart docker on|off|status`.
+- **Docker tidak hidup lagi setelah Mac dimulai ulang**: kartu **Nyala otomatis** di bagian atas halaman Docker mengatur apakah Docker (VM Colima, 4 GB RAM) naik sendiri setelah Anda login di Mac. Secara bawaan **nonaktif** agar RAM tidak terpakai tanpa perlu. Aktifkan bila Anda menjalankan container yang harus selalu hidup. Pengaturan ini tidak menyalakan atau mematikan Docker saat ini, dan meminta verifikasi ulang. Dari Terminal: `lab service autostart docker on|off|status`.
 - **Docker belum berjalan**: tekan **Nyalakan Docker** di halaman Docker (start pertama bisa beberapa menit); log ada di menu Aplikasi dan `~/Library/Logs/colima.log`.
 - **Compose ditolak kebijakan**: pesan menyebut layanan dan baris yang melanggar; ubah berkas sesuai daftar di atas.
-- **Disk VM penuh**: tab Image, **Bersihkan tak terpakai**.
+- **Disk VM penuh**: di tab Image, hapus image yang tidak Anda pakai lagi lewat **Hapus** di barisnya. **Bersihkan tak terpakai** hanya membuang image tanpa nama. Cache build lama dibersihkan di **Sistem > Ruang disk**.

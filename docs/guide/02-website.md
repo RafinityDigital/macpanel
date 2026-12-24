@@ -18,33 +18,33 @@ Tombol **Pasang cepat** membuat proyek Laravel atau WordPress lengkap: folder, d
 ## Proyek Go, Python, dan Next.js
 Di **Pasang cepat**, pilih **Go**, **Python**, atau **Next.js**. Panel membuat:
 1. Folder proyek berisi kerangka aplikasi yang langsung jalan (Go: `net/http`; Python: virtualenv `.venv` dan `app.py`; Next.js: `create-next-app` dengan TypeScript, App Router, dan pnpm).
-2. **Worker** (proses latar belakang di launchd) yang menjalankan aplikasi di `127.0.0.1` pada port yang dipilih otomatis (3100-3999) atau port yang Anda tentukan, dan hidup kembali bila mati atau setelah restart.
+2. **Worker** (proses latar belakang di launchd) yang menjalankan aplikasi di `127.0.0.1` pada port yang dipilih otomatis (3100-3999) atau port yang Anda tentukan, dan hidup kembali bila mati, juga setelah Mac dimulai ulang dan Anda login.
 3. Situs proxy `https://<nama>.lab` yang meneruskan ke port itu.
 
-Versi runtime (Go, Python, Node) dapat dipilih; kosong berarti versi bawaan dari menu **Runtime**. Aplikasi hanya mendengarkan `127.0.0.1`; satu-satunya jalur masuk adalah nginx. Bila langkah mana pun gagal (mis. build atau aplikasi tidak menjawab), folder, worker, dan situs yang baru dibuat dibersihkan otomatis.
+Versi runtime (Go, Python, Node) dapat dipilih; kosong berarti versi default dari menu **Runtime**. Aplikasi hanya mendengarkan `127.0.0.1`; satu-satunya jalur masuk adalah nginx. Bila langkah mana pun gagal (mis. build atau aplikasi tidak menjawab), folder, worker, dan situs yang baru dibuat dibersihkan otomatis.
 
-Tab **Deploy** mengenali proyek ini: Go menjalankan `go build`, Python `pip install -r requirements.txt`, Next.js install dan build dengan pnpm atau npm, lalu **Mulai ulang aplikasi** me-restart workernya. Menghapus situs ikut menghentikan dan menghapus workernya. Log aplikasi ada di menu **Worker dan cron**.
+Tab **Deploy** mengenali proyek ini: Go menjalankan `go build`, Python `pip install -r requirements.txt`, Next.js install dan build dengan pnpm atau npm, lalu **Mulai ulang aplikasi (worker)** menjalankan ulang workernya. Menghapus situs ikut menghentikan dan menghapus workernya. Log aplikasi ada di menu **Worker dan cron**.
 
 Untuk proyek yang sudah ada, gunakan **Tambah situs** jenis Proxy dan buat workernya sendiri di **Worker dan cron**.
 
 ## Domain lokal (akhiran situs)
 
-Semua situs memakai satu akhiran global, bawaannya `.lab`. Akhiran ini diatur di **Pengaturan, Domain lokal** dan menjadi acuan nginx, sertifikat, DNS lokal, panel, dan teks panduan ini (di mana pun tertulis `.lab`, baca sebagai akhiran Anda).
+Semua situs memakai satu akhiran global, bawaannya `.lab`. Akhiran ini diatur di **Pengaturan > Domain lokal** dan menjadi acuan nginx, sertifikat, DNS lokal, panel, dan teks panduan ini (di mana pun tertulis `.lab`, baca sebagai akhiran Anda).
 
 Untuk menggantinya, tekan **Ganti akhiran** dan ikuti tiga langkah:
 
-1. **Pilih.** Pilih saran (`.lab`, `.test`, `.internal`, `.home.arpa`) atau ketik sendiri. Panel langsung memberi penilaian: *Disarankan*, *Hati-hati* (perlu centang persetujuan), atau *Ditolak*. Ditolak bila akhiran dicadangkan sistem (`.local` bentrok dengan mDNS, `.localhost` hanya jalan di mesin ini) atau akhiran internet nyata/dipaksa HTTPS oleh browser (`.dev`, `.app`, `.com`, kode negara).
+1. **Pilih.** Pilih saran (`.lab`, `.test`, `.internal`, `.home.arpa`) atau ketik sendiri. Panel langsung memberi penilaian: *Disarankan*, *Hati-hati* (perlu centang persetujuan), atau *Ditolak*. Ditolak bila akhiran dicadangkan sistem (`.local` bentrok dengan mDNS, `.localhost` hanya jalan di Mac ini) atau akhiran internet nyata/dipaksa HTTPS oleh browser (`.dev`, `.app`, `.com`, kode negara).
 2. **Tinjau.** Tabel menampilkan nama baru setiap situs, apa yang ditulis ulang, berkas `.env` dan aplikasi Docker yang perlu Anda sesuaikan, serta nilai split DNS untuk Tailscale.
-3. **Konfirmasi.** Ketik ulang akhiran barunya dan masukkan password sudo (dipakai sekali untuk dnsmasq dan `/etc/resolver`, tidak disimpan).
+3. **Konfirmasi.** Ketik ulang akhiran barunya dan masukkan kata sandi sudo (dipakai sekali untuk dnsmasq dan `/etc/resolver`, tidak disimpan).
 
 Yang terjadi: konfigurasi lama dicadangkan, sertifikat dibuat ulang, nginx dan dnsmasq ditulis ulang, lalu panel dimulai ulang sebentar. Selama **masa transisi** nama lama dan baru dilayani berdampingan sehingga perangkat yang belum siap tidak terkunci. Bila sesuatu gagal di tengah jalan, semua berkas dikembalikan otomatis.
 
-Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** memulihkan seluruh konfigurasi dari cadangan.
+Setelah masuk ke panel di alamat baru dan semua perangkat memakai akhiran baru, tekan **Selesaikan** untuk mematikan nama lama. Selama transisi belum selesai, **Batalkan** mengembalikan nama lama; bila panel tidak bisa dibuka, jalankan `lab domain rollback` di Terminal Mac. Pengaturan yang Anda ubah dan situs yang Anda buat selama transisi dipertahankan.
 
 Yang tidak diubah otomatis, dan akan dilaporkan di akhir:
 
-- **DNS Tailscale** untuk laptop dan HP: tambahkan split DNS di konsol admin Tailscale dengan nilai yang ditampilkan.
-- **Berkas `.env` proyek** (mis. `APP_URL`): panel hanya menyebut nama berkas dan kuncinya, tanpa membaca atau menampilkan nilainya.
+- **DNS Tailscale** untuk laptop dan ponsel: tambahkan split DNS di konsol admin Tailscale dengan nilai yang ditampilkan.
+- Berkas `.env` proyek (mis. `APP_URL`): panel hanya menyebut nama berkas dan kuncinya, tanpa membaca atau menampilkan nilainya.
 - **Aplikasi Docker** yang menyimpan nama domain: nama di berkas compose diganti, tetapi aplikasi perlu dimulai ulang.
 
 Sesi login tidak berpindah antar domain, jadi masuk lagi di alamat baru.
@@ -77,11 +77,21 @@ Klik nama situs untuk membuka tab:
 
 Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
 
+Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
+
 Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
+
+## Mengkloning situs
+**Kloning** menyalin folder proyek (tanpa `.git`, `node_modules`, dan log) ke situs baru dengan database baru yang terpisah. Centang **Salin juga isi database** bila datanya juga dibutuhkan.
+- Kata sandi dasar dan batas IP situs asal tidak ikut disalin. Atur lagi di tab Akses.
+- Bila panel tidak mengenali pengaturan database proyek, salinannya masih memakai database asal. Log pekerjaannya menyebutkan hal ini; ubah dulu sebelum salinannya dipakai.
+- Hanya database utama yang dibuatkan salinannya. Koneksi database lain di `.env` (misalnya untuk log atau arsip) tetap menunjuk ke database situs asal; ubah dulu sebelum salinannya dipakai.
+- Proyek Go, Python, dan Next.js belum bisa dikloning.
 
 ## Menjeda dan menghapus
 - **Jeda** menonaktifkan situs tanpa menghapus berkas.
-- **Hapus** menghapus konfigurasi dan sertifikat; folder proyek tidak dihapus. Anda harus mengetik ulang nama situs.
+- **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya; folder proyek tidak dihapus. Anda harus mengetik ulang nama situs.
+- Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
 
 ## Akses publik sementara (tab Publik)
@@ -89,8 +99,17 @@ Untuk menguji bersama orang di luar jaringan privat, tab **Publik** membuka satu
 - Centang konfirmasi, pilih batas waktu (30 menit sampai 24 jam), lalu **Buka ke publik**. Alamat acak `https://…trycloudflare.com` muncul; salin dan bagikan.
 - Setiap situs punya listener lokal sendiri, jadi hanya situs itu yang terbuka. Situs sistem dan proxy ke layanan internal ditolak. Berkas tersembunyi (`.env`, `.git`) selalu ditolak.
 - Tidak ada login tambahan, alamat berubah setiap dinyalakan, dan tidak ada jaminan ketersediaan. Pakai data uji.
-- Mati otomatis saat waktu habis, atau tekan **Matikan sekarang**. Tidak menyala lagi setelah reboot. Situs Apache belum didukung.
+- Kata sandi dasar dan batas IP yang Anda simpan selagi situs terbuka langsung berlaku di alamat publiknya.
+- Mati otomatis saat waktu habis, atau tekan **Matikan sekarang**. Tidak menyala lagi setelah Mac dimulai ulang. Situs Apache belum didukung.
 - Jumlah situs yang bisa publik bersamaan tidak dibatasi (masing-masing satu proses `cloudflared`).
 
 ## Webhook deploy (GitHub)
-Di tab Deploy, aktifkan webhook, pilih branch dan langkah deploy yang diizinkan. Panel menampilkan secret satu kali; simpan di pengaturan webhook GitHub. Setiap permintaan diverifikasi tanda tangannya, dan permintaan tidak sah dijawab 404. Penerima webhook mendengarkan hanya di loopback; mengeksposnya ke internet (misalnya lewat tunnel) adalah keputusan Anda dan tidak dilakukan otomatis. Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya.
+Dengan webhook, setiap push ke branch pilihan Anda menjalankan langkah deploy yang sudah Anda tentukan.
+
+1. Di tab Deploy, pilih branch dan langkahnya, lalu tekan **Aktifkan webhook**. Salin secret-nya; ia hanya ditampilkan satu kali.
+2. Buat penerimanya terjangkau dari GitHub. Penerima webhook hanya mendengarkan di `127.0.0.1:9101`, jadi Anda perlu membuka port itu sendiri, misalnya dengan Tailscale Funnel atau Cloudflare Tunnel. Buka hanya port itu; panel tidak melakukannya untuk Anda.
+3. Di GitHub buka Settings, Webhooks, Add webhook. Isi alamat `https://<alamat-publik-Anda>/hook/<situs>` dan secret tadi.
+
+- Tanda tangan setiap permintaan diperiksa. Yang tidak sah dijawab 404, lalu 429 setelah 5 kali dalam 15 menit. Yang sah selalu diterima.
+- Push yang datang saat deploy sedang berjalan dijalankan sekali sesudahnya. Push yang belum selesai saat panel dimulai ulang dilanjutkan, selama belum lewat 24 jam.
+- Push ke situs yang dijeda tidak dijalankan.

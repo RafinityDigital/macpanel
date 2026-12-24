@@ -15,15 +15,16 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 | Level | Allowed |
 |---|---|
 | `read` | Read only (GET) |
-| `operate` | Read, add, and change: sites, databases, deploys, settings. Excludes actions that require re-verification |
-| `full` | Everything above, plus actions that require re-verification: delete, change config, install apps, run backups. Deletions must include `confirm` containing the target name |
+| `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
+| `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
 Read-only accounts always get the `read` level. **Never available through a token**, whatever its level:
 - login, 2FA, password, profile, sessions, trusted devices, and token management (`/api/auth`, `/api/me`);
-- sign-in history and the devices allowed to open the panel (`/api/security`), and panel accounts (`/api/accounts`);
+- sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, and restore from backup.
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, and restore from backup;
+- deleting the job, audit, and alert history, changing how long it is kept, unmounting external disks, and moving Docker data.
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 
@@ -38,12 +39,12 @@ panelctl hw [--range 1h|24h|7d]     # temperature, fans, power, memory pressure,
 panelctl netmon [--range 1h|24h|7d] # Tailscale, internet, DNS
 panelctl audit | jobs [--limit N] [--cursor C] [-q text]   # paginated history, newest first
 panelctl site-add <name> <folder|port> [--php 8.4]
-panelctl site-action <name> enable|disable
+panelctl site-action <name> enable|disable           # disable: full token
 panelctl site-remove <name> --confirm <name>        # full token
 panelctl db-create <name> [--engine mariadb|mysql|pgsql] [--env <.env file>]
 panelctl db-dump <name> [--engine ...]
 panelctl db-drop <name> --confirm <name> [--engine ...]   # full token
-panelctl service <id> start|stop|restart
+panelctl service <id> start|stop|restart             # stop, restart: full token
 panelctl backup-run                                  # full token
 panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"key":"value"}'
@@ -51,14 +52,14 @@ panelctl job <id>                    # status of one job
 panelctl --wait ...         # wait for the background action to finish
 ```
 Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, and 2 on wrong usage. Configuration:
-- `PANEL_URL` (default `https://panel.lab`)
+- `PANEL_URL` (default `https://panel.lab`). If your domain suffix is not `.lab`, set it to your panel's address
 - `PANEL_TOKEN`, or store the token in `~/.config/macpanel/token` with permissions 0600 (looser permissions are rejected)
 - `PANEL_CA`: the local CA file, if the device does not yet trust it (mkcert is detected automatically)
 
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
 
 ## Direct HTTP
-Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints along with their minimum level. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
+Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field only separates reading (`read`) from changing (`operate`); actions that require re-verification still need a `full` token. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
 
 Example:
 ```

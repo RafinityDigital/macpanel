@@ -6,7 +6,7 @@ Dokumen ini adalah peta untuk siapa pun yang mau menambah atau mengubah fitur. K
 
 ```
 cmd/panel            titik masuk: serve, user, token, settings, init-key        (lapisan 6)
-cmd/genapi           generator OpenAPI, tipe path UI, dan kamus galat           (lapisan 6)
+cmd/genapi           generator OpenAPI, tipe path UI, kamus galat, pesan ponsel (lapisan 6)
 cmd/fwhelper         helper root firewall, proses terpisah dari panel            (lapisan 6)
 internal/testenv     utilitas tes (aplikasi uji + fake `lab`)                   (lapisan 6)
 internal/server      akar komposisi: tabel rute, NewApp, Handler                (lapisan 5)
@@ -97,7 +97,7 @@ GET /api/audit?limit=25&cursor=<next>&q=<teks>
 
 ## API dan UI
 
-- **Satu sumber kebenaran untuk rute.** `internal/server.Routes()` adalah tabel rute. `cmd/genapi` (paket `internal/apispec`) menurunkan `docs/openapi.json` (OpenAPI 3.1) dan `ui/src/api.gen.ts` dari tabel itu, serta `err.id.ts` dari `internal/core/errtexts.go`. Jalankan `make gen-api` setelah mengubah rute atau pesan galat; `make check` menjalankan `api-check` dan gagal bila berkas di disk tidak sinkron.
+- **Satu sumber kebenaran untuk rute.** `internal/server.Routes()` adalah tabel rute. `cmd/genapi` (paket `internal/apispec`) menurunkan `docs/openapi.json` (OpenAPI 3.1) dan `ui/src/api.gen.ts` dari tabel itu, serta `err.id.ts` dari `internal/core/errtexts.go`. Arah sebaliknya: kalimat pesan ke ponsel (`internal/overview/notify_text_gen.go`) diturunkan dari kamus UI (`alert.*`, `push.*`), jadi mengubah kalimat peringatan di kamus juga butuh `make gen-api`. Jalankan `make gen-api` setelah mengubah rute atau pesan galat; `make check` menjalankan `api-check` dan gagal bila berkas di disk tidak sinkron.
 - **Cakupan yang jujur.** Yang dihasilkan: path, metode, parameter path, tingkat akses (`x-level`), dan apakah token API boleh memanggil (`x-token`). Skema badan permintaan/respons TIDAK dihasilkan: handler menulis map dinamis, jadi skemanya tidak dapat diturunkan tanpa mengubah handler. Tipe respons tetap ditulis di sisi UI (`get<T>`).
 - **Path diperiksa saat kompilasi.** `get()` dan `post()` di `ui/src/api.ts` hanya menerima `GetUrl`/`PostUrl`. Path yang salah ketik atau rute yang sudah dihapus di server membuat `tsc` gagal. Path yang dirakit dari variabel harus dideklarasikan `as const` agar tetap bertipe templat literal.
 - **Struktur UI.** `ui/src/features/<domain>/` memuat logika murni (`model.ts`, diuji unit), komponen, dan hook per domain. `pages/*.tsx` merakitnya menjadi halaman; sebagian halaman lama masih memuat komponennya sendiri. Kerangka dan menu ada di `App.tsx`, alamat halaman di `route.ts`, gaya di `skins.ts` dan `skins.css`, teks di `i18n/locales/`.
@@ -120,7 +120,10 @@ cli/labcli/
   update*.py autoupdate.py pkg*.py                        pembaruan dan paket Homebrew
   clean*.py memswap.py volumes.py volscan.py drives.py    disk dan memori
   docker*.py catalogsrc.py dockerapps/                    Docker dan katalog aplikasi
-  warp.py mihomo.py proxy*.py tun.py webrtc.py securedns.py   proxy dan DNS terenkripsi
+  warp.py warpfull.py mihomo.py proxy*.py appproxy.py tun.py webrtc.py securedns.py   proxy dan DNS terenkripsi
+  subfetch.py clashyaml.py   unduh dan baca langganan proxy dari sumber yang tidak dipercaya
+  regproxy.py        proxy registry npm lokal (`lab proxy`)
+  undo.py shared_en.py   pembatalan pekerjaan setengah jadi; galat bersama dalam bahasa Inggris
   tunroot/           skrip root mode Semua aplikasi (disalin ke /Library/MacPanelTun)
   firewall.py exposure.py netcheck.py dnscheck.py tailscale.py hardware.py sysinfo.py services.py redis.py
 cli/tests/           pytest: golden bantuan, matriks layanan dan database, dokumen, smoke tiap perintah; tes live (MACPANEL_LIVE=1)
@@ -129,10 +132,11 @@ cli/*.sh             skrip yang dipanggil launchd (backup, logrotate, penjaga Po
 ```
 
 Aturan CLI:
-1. Modul domain hanya mengimpor `core` dan, bila perlu, modul dasar sejenis (mis. `dbcore`, `phpenv`); tidak ada siklus impor.
+1. `core` tidak mengimpor domain, dan tidak ada siklus impor di tingkat modul. Modul boleh memakai modul lain sekelompoknya (mis. `dbcore`, `phpenv`); yang dipakai dua kelompok dipindah ke modul di bawah keduanya. Beberapa modul masih saling mengimpor di dalam fungsi; jangan menambah yang baru.
 2. Perintah dijalankan dengan list argumen lewat `core.sh` / `core.stream` (tanpa shell). Rahasia hanya lewat stdin atau berkas 0600, tidak pernah argumen.
 3. Bentuk perintah adalah kontrak dengan panel (Go) dan agen AI. `cli/tests/test_help_golden.py` membandingkan seluruh pohon bantuan dengan snapshot; ubah snapshot (`python3 cli/tests/update_golden.py`) hanya untuk perubahan yang disengaja.
 4. Perintah baru: fungsi di modul domain, parser di fungsi `reg_*` pada `cli.py`, entri di `HANDLERS`, tes, lalu dokumentasi.
 
-## Peta riwayat (nama lama ke domain)
-Sebelum refactor, berkas Go bernama menurut urutan pengerjaan. Untuk membaca riwayat git lama: `ops.go`, `ops7`, `ops11`, `siteconf`, `nginxconf`, `apps.go` (situs) menjadi `sites`; `ops3`, `ops5` (unggah DB), `ops6`, `ops8` (user DB), `ops20` (user DB), `ops10` (kata sandi saya diambil `auth`; Redis ke `redis`) menjadi `databases`; `ops12` dan bagian `ops4`/`ops8` menjadi `backup`; `ops2`/`ops4` menjadi `phpruntime`, `tasks`, `updates`; `ops13` menjadi `deploy`; `ops15`, `ops19` menjadi `auth`, `settings`, `store`; `ops20` (akun) menjadi `accounts`; `ops22` menjadi `docker`; `ops9`, `metrics` menjadi `system`; `ops16` menjadi `docs`. Tag git `pre-phase2` menandai keadaan sebelum refactor.
+## Nama internal yang sengaja tetap
+
+`macminiops` adalah nama internal, bukan nama produk. Ia dipakai untuk label launchd `com.macminiops.*` (tugas buatan pengguna memakai `com.lab.worker.*` dan `com.lab.job.*`), folder `~/.config/macminiops`, `/etc/pf.macminiops.conf`, `/usr/local/libexec/macminiops-*`, dan log `macminiops-*.log`. Menggantinya berarti memigrasi agen, helper root, dan isi backup di setiap pemasangan, tanpa manfaat bagi pengguna. Agen dan berkas baru memakai awalan yang sama; jangan menambah nama lain.

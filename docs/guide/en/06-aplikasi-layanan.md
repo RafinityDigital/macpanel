@@ -2,24 +2,12 @@
 
 The **Apps** menu checks each service directly against its port or socket, not from records, so the status reflects the actual state.
 
-## Large downloads that often get interrupted
-
-If your network often interrupts large downloads (symptom: npm/pnpm installs fail with `ECONNRESET`, for example when installing a Next.js project), turn on the local proxy that resumes downloads from the point of interruption:
-
-```
-lab proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
-lab proxy status     # state and cache contents
-lab proxy disable    # turn off; cache is kept
-lab proxy purge      # delete the cache
-```
-
-- It is used only by project installs started from the panel/`lab` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
-- It is not a general-purpose proxy: GET only, npm package paths only, official npm registry only. Files are checked against the registry's SHA-512 integrity value before they are considered complete.
-- An interrupted download keeps going in the background; the next attempt uses the result immediately. The cache is stored in `~/.cache/macpanel/regproxy` (old files are pruned automatically).
-- Projects outside `lab` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
-
 ## Core services
-nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (DNS for `.lab` domains). Start, stop, restart, and view-log buttons are available. The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; control it with `sudo` in Terminal.
+nginx, PHP-FPM (each version), MariaDB, MySQL, PostgreSQL, Redis, and dnsmasq (DNS for `.lab` domains). Start, stop, restart, and view-log buttons are available.
+
+**Stop** means the service stays off, even after the Mac restarts, until you press **Start**. Saving settings and updating packages do not turn on a service you stopped. While a core service is off, the Alerts bell keeps listing it, even if you stopped it yourself. Docker has its own **Start automatically** switch.
+
+The panel itself cannot be stopped from the panel, and dnsmasq (which runs as root) is display-only; control it with `sudo` in Terminal.
 
 ## Apps you install yourself
 The panel supports these three apps, but the MacPanel installer does not install them. Once present, Uptime Kuma and Netdata can be started and stopped from this page.
@@ -40,18 +28,34 @@ The **Install** button installs the app. Those with a web page are opened throug
 | Cloudflare Tunnel | Temporary public access per site (see below) |
 | Docker (Colima) | Containers and the app catalog (see the Docker chapter) |
 
+9Router note: the dashboard uses a default password set by its author. 9Router refuses remote logins until that password is changed, so change it first from the machine itself at `http://127.0.0.1:20128` (from another computer: `ssh -L 20128:127.0.0.1:20128 <machine>`, then open `http://localhost:20128`). Account data is stored in `~/.9router` and is included in backups only when you have set an `age` key (see the Backups chapter).
+
 ### Apache for sites that need .htaccess
-Install **Apache** from the Web server tab, then start it. Apache listens only on `127.0.0.1:8080` and cannot be reached from the network; nginx still handles HTTPS and the private-network restriction. Once it is running, check **Serve with Apache** when adding a PHP or static site (Websites > Add site). That site appears with the Apache type and its own filter tab.
+Install **Apache** from the Web server tab, then start it. Apache listens only on `127.0.0.1:8080` and cannot be reached from the network; nginx still handles HTTPS and the private-network restriction. Once it is running, tick **Serve with Apache** when adding a PHP or static site (**Websites > Add site**). That site appears with the Apache type and its own filter tab.
 
 Limits: Apache sites use one vhost per site (`.htaccess` is honored, directory listing is disabled). Advanced per-site settings (rewrite rules, aliases) are not yet available from the panel for this type, and WordPress is still served by nginx. Terminal commands: `lab app install httpd`, `lab service start httpd`, `lab site add <name> <folder> --apache`.
-
-9Router note: the dashboard uses a default password set by its author. 9Router refuses remote logins until that password is changed, so change it first from the machine itself at `http://127.0.0.1:20128` (from another computer: `ssh -L 20128:127.0.0.1:20128 <machine>`, then open `http://localhost:20128`). Account data is stored in `~/.9router` and is not included in panel backups.
 
 ## Cloudflare Tunnel (optional)
 `cloudflared` is installed from Homebrew through the Apps page. It has no process of its own: public access is turned on per site in the **Public** tab. The "Running" status means at least one tunnel is active; **Stop** shuts down all tunnels at once. Removing the app also shuts down all tunnels.
 
 ## Removing optional apps
-Removal requires re-verification and typing the app name. The app's user data is not deleted.
+Removal requires re-verification and typing the app name. The app's user data is not deleted. Removing Docker also leaves its containers, images, and volumes in place, and they are used again if Docker is reinstalled; the removal result names the folder.
+
+## Large downloads that often get interrupted
+
+If your network often interrupts large downloads (symptom: npm/pnpm installs fail with `ECONNRESET`, for example when installing a Next.js project), turn on the local proxy that resumes downloads from the point of interruption:
+
+```
+lab proxy enable     # turn on (LaunchAgent, 127.0.0.1:4873 only)
+lab proxy status     # state and cache contents
+lab proxy disable    # turn off; cache is kept
+lab proxy purge      # delete the cache
+```
+
+- It is used only by project installs started from the panel/`lab` (Next.js and similar) while the proxy is active and healthy; if the proxy is off, installs go straight to the registry as usual.
+- It is not a general-purpose proxy: GET only, npm package paths only, official npm registry only. Files are checked against the registry's SHA-512 integrity value before they are considered complete.
+- An interrupted download keeps going in the background; the next attempt uses the result immediately. The cache is stored in `~/.cache/macpanel/regproxy` (old files are pruned automatically).
+- Projects outside `lab` (where you run `npm install` yourself) can use it with `npm_config_registry=http://127.0.0.1:4873/`.
 
 ## The `.lab` domain
-dnsmasq answers every `*.lab` name with this machine's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this machine as DNS for `.lab` domains (in Tailscale: Split DNS). The steps for iPhone and iPad are in the Websites chapter; the DNS check is under **System > DNS**.
+dnsmasq answers every `*.lab` name with this Mac's private-network address, and nginx serves HTTPS using a local certificate (mkcert). Client devices need to trust that local CA and use this Mac as DNS for `.lab` domains (in Tailscale: Split DNS). The steps for iPhone and iPad are in the Websites chapter; the DNS check is under **System > DNS**.

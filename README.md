@@ -4,7 +4,7 @@
 
 Manage websites (nginx), multiple PHP versions and extensions, MariaDB/MySQL/PostgreSQL databases, Node/Go/Python runtimes, workers and cron (launchd), deploys, backups and monitoring from one browser UI, protected by password + TOTP and meant to be reachable only over a private network (e.g. Tailscale).
 
-> Status: 0.1, used daily on one Mac mini (Apple Silicon). macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
+> Status: early, used daily on one Mac mini (Apple Silicon). macOS only. See "Install" and "Known gaps", and [CHANGELOG.md](CHANGELOG.md).
 
 Keywords: macOS server panel, Mac mini home server, nginx panel for Mac, aaPanel alternative for macOS, cPanel alternative macOS, Homebrew PHP-FPM manager, launchd GUI, self-hosted dev server panel.
 
@@ -32,7 +32,7 @@ The default Studio style in light and dark, with made-up demo data.
 **Runtimes and data**
 - **PHP:** 8.2 and newer side by side, PECL extensions with on/off switches, FPM pool settings, a default version for the terminal, Composer.
 - **Other runtimes:** Node, Go, Python and pnpm via mise.
-- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): create, dump, restore, extra users with limited privileges, root passwords, server settings. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser.
+- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): create, dump, restore, extra users with limited privileges, root passwords, and server settings for MariaDB and MySQL. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser and settings.
 - **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron.
 - **Docker (optional):** Colima with an app catalog, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
 
@@ -47,7 +47,7 @@ The default Studio style in light and dark, with made-up demo data.
 **Access and automation**
 - **Security:** TOTP, password check for destructive actions, active sessions, sign-in history and alerts, trusted devices, a list of devices allowed to open the panel, hash-chained audit log, admin and read-only roles.
 - **Automation:** scoped API tokens (read / operate / full) and the `panelctl` CLI for scripts and AI agents.
-- **Interface:** Indonesian and English. Seven styles (Studio is the default), each light and dark, with your own accent colour. Global search (Ctrl K), works down to 320 px, usable by keyboard.
+- **Interface:** Indonesian and English. Seven styles (Studio is the default), each light and dark, with your own accent color. Global search (Ctrl K), works down to 320 px, usable by keyboard.
 
 ## How it is built
 ```
@@ -85,18 +85,20 @@ The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, 
 
 Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
 
-Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (Backups → Restore from backup in the panel, or `lab restore`).
+Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (**Backups > Restore from backup** in the panel, or `lab restore`).
 
 Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install -f profile=recommended`) runs it on a clean macOS runner. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them.
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
-- Job logs (raw output of `lab` commands) and phone notifications are in Indonesian only. So are the design and architecture documents.
+- Job logs are translated when the panel shows them; the original output of `lab` commands is in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email, Telegram or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.
-- Restoring onto another physical Mac and restoring sites served by Apache have not been tried.
-- Not restored: Docker volumes, Tailscale, the 2FA key, DNS and certificate trust. Adminer, Uptime Kuma and the local resolver on port 5354 have no installer.
+- Sites served by Apache have no settings form and cannot be opened to the public. Restoring them, and restoring onto another physical Mac, have not been tried.
+- The GitHub webhook receiver listens on loopback only. Making it reachable from GitHub is up to you.
+- Some parts have not had a security review yet; [SECURITY.md](SECURITY.md) lists them.
+- Not restored: Docker volumes, Tailscale, the 2FA key, DNS and certificate trust. Adminer and the local resolver on port 5354 have no installer; Uptime Kuma can be installed as a Docker app.
 
 ## Contributing
 Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` is the gate.

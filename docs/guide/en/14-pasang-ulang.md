@@ -23,7 +23,12 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 ## New Mac
 1. Install the Command Line Tools: `xcode-select --install`, and wait until it finishes.
 2. Install Homebrew from `https://brew.sh`, then run the two "Next steps" commands it prints so that Terminal finds `brew`.
-3. Sign in to GitHub, then get the installer and run it. The MacPanel repo is private: without signing in to an account that has access, GitHub answers "not found". In `gh auth login` choose GitHub.com, HTTPS, and sign in with the browser. Keep your GitHub password and 2FA somewhere other than the old Mac.
+3. Sign in to GitHub, then get the installer and run it with the commands below this list. The MacPanel repo is private: without signing in to an account that has access, GitHub answers "not found". In `gh auth login` choose GitHub.com, HTTPS, and sign in with the browser. Keep your GitHub password and 2FA somewhere other than the old Mac.
+4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
+6. After doing the TODO lines, check again with `lab setup check --lang en`.
+
+Commands for step 3:
 ```
 brew install gh
 gh auth login
@@ -32,9 +37,6 @@ cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
-4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
-5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
-6. After doing the TODO lines, check again with `lab setup check`.
 
 ## Same Mac after an uninstall
 **Level 1** (panel only): run `./install.sh` from `~/MacPanel/server/panel`. Sites, databases and accounts are still there. The uninstall deleted the 2FA key from the Keychain, so old codes no longer work: run `~/MacPanel/server/panel/panel user 2fa on <name>` for a new key. Turn proxy connections, encrypted DNS and the firewall helper on again from the panel. If backups go to an external disk, choose the location again so that backups also run when the disk is connected.
@@ -46,12 +48,12 @@ lab service start php-8.4       # likewise redis, mailpit
 lab app install docker          # only puts its LaunchAgent back
 lab setup workers               # workers and cron jobs saved by the uninstall
 ```
-This level removes port blocks: add them again under System, Firewall and ports. Uptime Kuma and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
+This level removes port blocks: add them again under **System > Firewall & ports**. Uptime Kuma without Docker and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
 
 **Level 3** (everything removed): treat it as a new Mac with a backup. The final backup is in the `macpanel-final-...` folder you chose during the uninstall.
 
 ## Proxy tab
-The code comes with the panel, but the proxy does **not** turn on by itself: installing a network app and an administrator service needs your password and approval. Do this once in System, Proxy tab:
+The code comes with the panel, but the proxy does **not** turn on by itself: installing a network app and an administrator service needs your password and approval. Do this once in **System > Proxy**:
 1. **Cloudflare WARP:** **Add connection**, choose Cloudflare WARP, enter the Mac password. Approve the network extension if macOS asks, then press **Connect WARP**. A new Mac gets a new WARP registration.
 2. **VPN accounts** (Trojan, VLESS, and others): **Add connection**, then paste the link or subscription URL. After uninstall levels 1 and 2 the list is still there; just press **Start**.
 3. **All apps:** choose the connection, choose **All apps**, enter the Mac password, press **Set up**, then turn on the **Proxy** switch.
@@ -64,16 +66,17 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 1. Want to keep the old panel accounts and history? Before installing, create the folder `~/.config/macminiops/panel` and copy `panel.db` from the backup into it. Otherwise skip this; a new account is created at the end of the installation.
 2. Install as on a new Mac, with the common stack: `./install.sh --yes --with recommended`. If you use the old `panel.db`, create a new 2FA key: `~/MacPanel/server/panel/panel user 2fa on <name>`.
 3. Connect the backup disk and install `age`, which opens the `.env` files: `brew install age`. Have the `age` private key ready that you keep outside the old Mac.
-4. Open **Backup**, then **Restore from backup**. Choose the backup, paste the key, press **Check backup**. The panel first verifies every file; a damaged or incomplete backup is refused with the reason.
+4. Open **Backups**, then **Restore from backup**. Choose the backup, paste the key, press **Check backup**. The panel first verifies every file; a damaged or incomplete backup is refused with the reason.
 5. Tick the sites, databases, workers and cron jobs you want. Items that cannot be selected yet say why, for example PHP 8.2 is not installed, with a link to the page that installs it. If the backup does not record which site a database belongs to, the panel asks.
 6. Press **Show the plan**, read it, then **Restore**. Results are shown per site: succeeded, needs action, or failed at which step and what to do. One failing site does not stop the others. Running it again skips what is finished.
 7. Open each site and check it. Then turn on workers and cron jobs one by one under **Workers and cron**, with **Turn on**. They are all restored turned off, so queues and emails do not start by themselves.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, then System, DNS. The IP is new, so DNS for your other devices has to be updated.
+8. Tailscale: `lab tailscale install --apply`, `tailscale up`, then open **System > DNS**. The IP is new, so DNS for your other devices has to be updated.
 9. Trust the new certificates on every device; the old CA is deliberately not in the backup.
 10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
 
 ### What the panel does while restoring
 - **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again.
+- **A partial backup** can still be used. Databases that are not in it are named, along with the last backup that has them.
 - **The key** is used only during the restore. It is not stored and does not appear in logs or the job history. Without a key, sites are still restored but without `.env`, and marked as such.
 - **Databases** are created with their own user, with the old password if it was saved. Otherwise a new password is generated and `.env` is updated; the result says so. Schedules inside a database (EVENT) are turned off too.
 - **Packages and build** (Composer, npm, pnpm, uv, pip) run project code as your user. You can turn this step off. Database migrations are never run.
@@ -95,4 +98,4 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 - Backups made by an older MacPanel have no workers, cron jobs or package list. The restore page says what is missing; the rest can still be restored.
 
 ## Test your backup before you need it
-Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring sites served by Apache has never been tested; check such sites carefully after a restore.
+Run **Check backup** now and then while the old Mac still works, so gaps in the backup show up before you need it. Restoring onto another Mac and restoring sites served by Apache have not been tested on a real machine yet. Keep the old Mac and its backup until you have checked every site and database.

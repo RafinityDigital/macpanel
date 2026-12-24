@@ -4,33 +4,29 @@
 Menu **Pengaturan** (grup Sistem) memuat:
 - **Nama panel**: tampil di halaman masuk, menu samping, dan judul tab. Hanya admin yang dapat mengganti.
 - **Tema**: Ikuti sistem, Terang, atau Gelap untuk perangkat yang dipakai (disimpan di browser). Admin juga dapat menetapkan tema bawaan untuk perangkat yang belum memilih.
-- **Gaya** (kartu Tampilan): tujuh tampilan siap pakai, masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
-  - **Studio** (bawaan): abu hangat ala perkakas, satu sinyal jingga.
-  - **Terakota**: sidebar cokelat, aksen tanah liat.
-  - **Laut Malam**: biru tua dan kuningan, angka mono.
-  - **Kertas Teknis**: editorial, huruf serif, garis tipis.
-  - **Bengkel**: berani, garis tebal.
-  - **Ruang Mesin**: bernuansa instrumen.
-  - **Kaca Dingin**: modern, lembut.
+- **Gaya** (kartu Tampilan): tujuh tampilan siap pakai (Studio sebagai bawaan, Terakota, Laut Malam, Kertas Teknis, Bengkel, Ruang Mesin, dan Kaca Dingin), masing-masing dengan versi terang dan gelap. Gaya hanya mengubah warna, huruf, dan bentuk; letak menu dan fungsi tidak berubah. Perangkat yang sudah pernah memilih gaya tetap memakai pilihannya.
 - **Warna aksen**: pilih dari delapan warna atau warna sendiri. Warna disesuaikan otomatis (lebih gelap atau lebih terang) agar teks tetap terbaca di gaya dan mode yang dipilih, jadi warna apa pun aman dipakai. Pilihan gaya, aksen, dan mode disimpan di browser perangkat itu saja.
-- **Logo dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
+- **Logo panel dan favicon**: pilih salah satu dari 17 ikon (mengikuti warna aksen) atau unggah gambar sendiri (PNG, JPG, atau WebP, maksimal 2 MB). Gambar dipotong persegi dan dikecilkan ke 128 px; SVG tidak diterima. Logo tampil di menu samping dan halaman masuk, dan ikon tab browser (favicon) ikut berubah. Disimpan di browser perangkat itu saja.
 - **Domain lokal**: akhiran alamat situs (lihat bab Website).
-- **Notifikasi ke ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
+- **Notifikasi ponsel** dan **ambang peringatan** suhu dan memori (lihat bab Pemantauan).
 - **Token API** (lihat bab API dan agen AI) dan cara melepas MacPanel (paling bawah).
 
 Nama tampilan, avatar, kata sandi, dan 2FA ada di **Profil saya** (menu profil di pojok kanan atas). Sesi aktif, riwayat login, dan perangkat tepercaya ada di halaman **Keamanan**.
 
-Nama dan tema bawaan juga dapat diatur dari Terminal Mac ini. Program `panel` tidak ada di PATH, jadi buat dulu aliasnya (berlaku untuk semua perintah `panel` di panduan ini):
+Nama, tema bawaan, dan lama sebelum panel keluar sendiri juga dapat diatur dari Terminal Mac ini. Program `panel` tidak ada di PATH, jadi buat dulu aliasnya (berlaku untuk semua perintah `panel` di panduan ini):
 ```
 alias panel=~/MacPanel/server/panel/panel
 panel settings get
 panel settings set name "Nama Panel"
 panel settings set theme system|light|dark
+panel settings set session-idle 15|30|60|240|720   # menit
 ```
 
 ## Login
-- Kata sandi disimpan dengan argon2id. Dalam 15 menit, 5 percobaan salah untuk satu akun atau 10 dari satu alamat IP menguncinya sementara.
-- Sesi berakhir sendiri setelah 30 menit tidak dipakai, atau 12 jam sejak masuk.
+- Kata sandi disimpan dengan argon2id.
+- Percobaan salah dibatasi per 15 menit: 5 untuk satu akun dari satu alamat IP, 20 untuk satu akun dari semua alamat, dan 10 dari satu alamat IP. Kode 2FA dibatasi 5 kali per akun. Perangkat tepercaya dan sesi yang sudah masuk punya hitungan sendiri, jadi tebakan dari tempat lain tidak menguncinya. Mengganti kata sandi akun itu membuka kuncinya.
+- Panel keluar sendiri setelah 30 menit tidak disentuh, dan paling lama 12 jam sejak masuk. Admin dapat mengubah lamanya di halaman **Keamanan**.
+- Satu menit sebelumnya muncul peringatan dengan tombol **Tetap masuk**. Mengetik atau mengeklik di tab panel yang lain ikut dihitung. Pekerjaan yang sedang berjalan tidak terputus, dan setelah masuk lagi halaman yang tadi dibuka tampil kembali.
 - Bila 2FA menyala, kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
 - Saat pengaturan awal, kunci TOTP dan 10 recovery code ditampilkan **sekali**. Simpan di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
 
@@ -40,8 +36,9 @@ Di **Profil saya**, kartu *Verifikasi dua langkah (2FA)*:
 - **Menyalakan** meminta kata sandi ulang, membuat kunci TOTP baru, lalu meminta satu kode untuk memastikan aplikasi autentikator sudah benar. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
 - Mematikan 2FA menurunkan keamanan. Disarankan hanya bila akses panel sudah dibatasi jaringan privat dan Anda menerima risikonya.
 
-Dari Terminal mesin ini:
+Dari Terminal Mac ini:
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel user 2fa off <nama>
 panel user 2fa on <nama>       # menampilkan kunci TOTP dan recovery code sekali
 panel user passwd <nama>       # ganti kata sandi; semua sesi dicabut
@@ -57,7 +54,9 @@ Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup
 ## Halaman Keamanan
 Menu **Keamanan** (grup Sistem) memuat empat kartu. Profil hanya menautkan ke sini.
 
-**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi (dibaca dari User-Agent), nama perangkat di tailnet bila IP-nya milik perangkat yang dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini** dan tidak bisa dikeluarkan dari daftar; gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir dan tercatat di Aktivitas (`session_revoke`, `session_revoke_others`). Nilai yang tidak dikenali ditampilkan `-`, tidak ditebak.
+**Sesi aktif.** Setiap browser yang sedang masuk ke akun Anda: browser dan sistem operasi, nama perangkat di tailnet bila dikenal, IP, waktu masuk, dan terakhir aktif. Sesi yang sedang Anda pakai bertanda **Perangkat ini**; untuk mengakhirinya gunakan **Keluar** di menu profil. **Keluarkan** mengakhiri satu sesi lain, **Keluarkan semua kecuali ini** mengakhiri semuanya. Keduanya meminta kata sandi ulang bila belum diverifikasi 15 menit terakhir, dan tercatat di Aktivitas.
+
+Di bawah daftar, admin memilih **Keluar sendiri setelah**: 15 menit, 30 menit (bawaan), 1 jam, 4 jam, atau 12 jam. Pilihan ini berlaku untuk semua akun, langsung juga untuk sesi yang sedang berjalan, dan meminta kata sandi ulang.
 
 **Riwayat login.** Catatan 90 hari terakhir dari jejak audit: berhasil (kata sandi + 2FA, tanpa 2FA, atau perangkat tepercaya), kata sandi salah, kode 2FA salah, diblokir karena terlalu banyak percobaan, dan keluar. Saring menurut hasil; daftar dimuat per 25 catatan. Tiap baris menampilkan waktu, hasil, nama akun yang dicoba, IP beserta nama perangkat tailnet, dan browser. Admin melihat semua akun, termasuk nama akun yang dicoba tetapi tidak ada; akun hanya-baca melihat riwayatnya sendiri. Catatan lama (sebelum fitur ini) tidak punya data browser dan menampilkan `-`.
 
@@ -81,20 +80,21 @@ Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigu
 
 ## Peran
 - **Admin**: semua aksi.
-- **Viewer** (hanya-baca): hanya melihat; tidak dapat mengubah apa pun dan tidak melihat kredensial. Viewer tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
+- **Hanya-baca** (`viewer` di Terminal): hanya melihat; tidak dapat mengubah apa pun dan tidak melihat kredensial. Akun hanya-baca tetap dapat mengelola akunnya sendiri: kata sandi, 2FA, dan perangkat tepercaya.
 
 ## Mengelola pengguna
 Menu **Pengguna** (khusus admin):
 - **Tambah pengguna**: pilih nama dan peran. Panel membuat **kata sandi sementara** (tampil sekali), atau Anda mengisinya sendiri (minimal 12 karakter). Berikan lewat jalur aman.
-- Tiap akun menampilkan **login terakhir** dan jumlah **sesi aktif** (sesi yang belum kedaluwarsa dan belum menganggur lebih dari 30 menit).
+- Tiap akun menampilkan **login terakhir** dan jumlah **sesi aktif** (sesi yang belum kedaluwarsa dan belum melewati batas tidak disentuh).
 - Saat masuk pertama, akun baru hanya dapat **mengganti kata sandi** (dan menyiapkan 2FA); semua menu lain terkunci sampai kata sandi diganti. Akun baru belum memakai 2FA; pemiliknya menyalakannya sendiri di Profil saya.
 - **Kelola** akun: ubah peran, nonaktifkan atau aktifkan, reset kata sandi (sementara, wajib diganti), matikan 2FA (mis. ponsel hilang), dan hapus (ketik ulang nama).
 - Mengubah peran, mereset, atau menonaktifkan mengeluarkan semua sesi dan mencabut token dan perangkat tepercaya akun itu.
 - Penjagaan: tidak dapat dilakukan pada akun sendiri, dan harus selalu tersisa minimal satu admin aktif.
 - Semua aksi butuh verifikasi ulang, tercatat di Aktivitas (tanpa kata sandi), dan tidak tersedia lewat token API.
 
-## Mengelola akun (dari Terminal mesin ini)
+## Mengelola akun (dari Terminal Mac ini)
 ```
+alias panel=~/MacPanel/server/panel/panel
 panel user add [--role admin|viewer] <nama>
 panel user list
 panel user role <nama> admin|viewer
@@ -115,18 +115,18 @@ Riwayat panel **tidak menumpuk tanpa batas**: panel memangkasnya sendiri kira-ki
 - **Jejak audit** disimpan 365 hari dan **riwayat pekerjaan** 90 hari secara bawaan; keduanya selalu menyisakan catatan terbaru (minimal 1000 dan 200 baris) supaya tidak kosong. Metrik jaringan dan perangkat keras tetap 7 hari dan tidak bisa diubah.
 - Admin bisa mengubah masa simpan audit (**90 sampai 3650 hari**; batas bawah menjaga jejak keamanan) dan riwayat pekerjaan (**7 sampai 3650 hari**). Nilai yang rusak atau di luar batas kembali ke bawaan, tidak pernah ke nilai yang menghapus lebih banyak.
 - Memperpendek masa simpan baru berlaku pada pemangkasan berikutnya. Opsi **Hapus sekarang** memangkas seketika dan meminta konfirmasi ketik ulang karena penghapusannya permanen. Pekerjaan yang masih berjalan atau antre tidak pernah dihapus. Perubahan butuh verifikasi ulang dan tercatat di Aktivitas (`retention_set`).
-- **Hapus manual** (admin saja, dengan verifikasi ulang; tiap penghapusan tercatat di Aktivitas):
-  - **Pekerjaan dan riwayat**: ikon tempat sampah di tiap baris menghapus satu riwayat beserta keluarannya. Tombol **Hapus yang gagal** (gagal, timeout, terputus) dan **Hapus semua yang selesai** menghapus sekaligus dengan konfirmasi ketik `hapus`. Pekerjaan yang antre atau berjalan tidak bisa dihapus.
-  - **Audit**: tidak bisa dihapus per baris, karena setiap catatan terkunci ke catatan sebelumnya dengan hash. Bagian **Pangkas log audit lama** di bawah tabel Audit membuang semua catatan sebelum tanggal yang dipilih, selalu dari ujung terlama, sehingga rantai hash tetap bisa diverifikasi. Catatan terbaru selalu dipertahankan, dan pemangkasan itu sendiri tercatat sebagai catatan baru (`audit_prune`).
-- Berkas log aplikasi (nginx, database, dsb.) dikelola terpisah oleh `logrotate` harian di luar panel, bukan oleh kartu ini.
+- **Menghapus riwayat pekerjaan** (hanya admin): ikon tempat sampah di tiap baris menghapus satu riwayat beserta keluarannya. **Hapus yang gagal** (gagal, waktu habis, terputus, atau sebagian berhasil) dan **Hapus semua yang selesai** menghapus sekaligus sesudah Anda mengetik `hapus`. Pekerjaan yang antre atau berjalan tidak bisa dihapus.
+- **Memangkas log audit** (hanya admin): catatan audit tidak bisa dihapus satu per satu, karena tiap catatan terkunci ke catatan sebelumnya dengan hash. Bagian pemangkasan di bawah tabel Audit membuang semua catatan sebelum tanggal yang dipilih, selalu dari ujung terlama, sehingga rantai hash tetap bisa diverifikasi. Catatan terbaru selalu dipertahankan.
+- Keduanya meminta verifikasi ulang dan tercatat di Aktivitas.
+- Berkas log aplikasi (nginx, database, dsb.) dikelola terpisah oleh `logrotate` harian di luar panel, bukan oleh kartu ini. Hanya log MacPanel dan layanan yang dikelolanya; log program lain tidak disentuh.
 
 ### Pekerjaan di latar belakang dan riwayat
 Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, backup, pembaruan, ganti versi database, deploy) berjalan di latar belakang, bukan di tab browser. Menutup atau memuat ulang halaman **tidak membatalkannya**.
 
-- **Tombol Pekerjaan di header** (ikon daftar, di sebelah tombol tema) menampilkan badge jumlah pekerjaan yang antre atau berjalan (ikonnya berputar selama ada). Klik membuka popover **Pekerjaan dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** beserta jumlahnya (status Terputus ikut tab Gagal). Tab pertama yang terbuka adalah Berjalan atau Antre bila ada. Tiap baris menampilkan nama, waktu, durasi, status, dan baris keluaran terbaru bila masih berjalan; klik baris membuka detail lengkap. Daftar memuat 50 pekerjaan terbaru ditambah semua yang masih aktif, diperbarui tiap 3 detik selama terbuka; **Semua aktivitas** membuka riwayat lengkap dengan pencarian. Bisa dioperasikan dengan keyboard: panah kiri/kanan berpindah tab, Esc menutup.
+- **Tombol Pekerjaan** di bilah atas menampilkan jumlah pekerjaan yang antre atau berjalan. Klik membuka **Pekerjaan dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** beserta jumlahnya (status Terputus dan Sebagian berhasil ikut tab Gagal). Klik sebuah baris untuk membuka rinciannya. Daftarnya memuat 50 pekerjaan terbaru ditambah semua yang masih aktif; **Semua aktivitas** membuka riwayat lengkap dengan pencarian.
 - **Baki pekerjaan** (pojok kanan bawah) menampilkan tiap pekerjaan yang antre atau berjalan: nama dalam kalimat biasa, lama berjalan, dan baris keluaran terbaru (mis. unduhan layer image). Setelah halaman dimuat ulang atau dibuka dari perangkat lain, baki memuat ulang pekerjaan yang masih berjalan. Yang sukses hilang sendiri; yang gagal tetap tampil sampai Anda menutupnya.
-- **Antre**: pekerjaan panjang dijalankan satu per satu. Yang kedua berstatus **Antre** (dengan penjelasan) sampai yang pertama selesai, lalu berubah menjadi **Berjalan**.
-- **Aktivitas > Pekerjaan dan riwayat** adalah tabel semua pekerjaan: waktu, nama, pengguna, status, dan durasi. Tombol **Detail** membuka keluaran lengkap, lama menunggu antrean, kode keluar, dan tombol salin; untuk pekerjaan yang masih berjalan, keluarannya diperbarui langsung. Pintasan: Gagal, Antre, Berjalan, Timeout.
+- **Antre**: pekerjaan panjang dijalankan satu per satu. Yang kedua berstatus **Antre** (dengan penjelasan) sampai yang pertama selesai, lalu berubah menjadi **Berjalan**. Aksi cepat, misalnya menjeda situs, hanya menunggu 20 detik. Sesudah itu panel menjawab bahwa tidak ada yang diubah; ulangi setelah pekerjaannya selesai.
+- **Aktivitas > Pekerjaan dan riwayat** adalah tabel semua pekerjaan: waktu, nama, pengguna, status, dan durasi. Tombol **Detail** membuka keluaran lengkap, lama menunggu antrean, kode keluar, dan tombol salin; untuk pekerjaan yang masih berjalan, keluarannya diperbarui langsung. Pintasan di atas tabel menyaring menurut status.
 - **Terputus**: bila panel dimulai ulang saat sebuah pekerjaan berjalan (mis. saat panel diperbarui), pekerjaan itu terpotong dan ditandai Terputus. Jalankan aksinya lagi; pemasangan aman diulang.
 - Keluaran pekerjaan disamarkan dari kata sandi dan token, serta log unduhan image dipadatkan (satu baris per layer) supaya riwayat tidak membengkak.
 
@@ -134,7 +134,7 @@ Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, back
 - Panel hanya mendengarkan loopback dan hanya terbuka lewat nginx untuk jaringan privat.
 - Panel tidak berjalan sebagai root dan tidak memakai shell untuk perintahnya; ia hanya memanggil perintah `lab` yang tetap dengan argumen yang divalidasi. Tugas bertipe Shell di Worker dan cron adalah pengecualian: isinya skrip Anda sendiri.
 - Fitur yang butuh `sudo` meminta kata sandi login Mac, memakainya sekali lewat stdin, dan tidak menyimpannya. Setelah 5 kata sandi salah dalam 10 menit, percobaan ditolak sementara.
-- Yang berjalan sebagai root hanya bagian kecil yang Anda pasang sendiri: pengelola blokir port dan layanan proxy untuk semua aplikasi.
+- Bagian MacPanel yang berjalan sebagai root hanya yang Anda pasang sendiri: pengelola blokir port dan layanan proxy untuk semua aplikasi. `dnsmasq` (untuk DNS `.lab`) dan `tailscaled` dari Homebrew juga berjalan sebagai root, padahal berkasnya bisa diubah akun Anda. Batasnya ditulis di `SECURITY.md`.
 - Tidak ada terminal web maupun pengelola berkas.
 - Kata sandi database tidak pernah dikirim ke layar kecuali Anda meminta lewat aksi yang diverifikasi.
 
@@ -146,6 +146,6 @@ Kotak **Cari** di bilah atas membuka pencarian untuk halaman dan tab (mis. "tail
 
 Panel tersedia dalam Bahasa Indonesia dan English. Pilih bahasa dari menu profil (pojok kanan atas), halaman Profil saya, atau layar login. Pilihan disimpan di akun Anda sehingga ikut ke perangkat lain; di layar login hanya diingat di browser ini.
 
-Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, katalog pembersihan disk, judul pekerjaan, dan pesan galat mengikuti bahasa pilihan. Yang masih berbahasa Indonesia: isi log pekerjaan (keluaran mentah perintah `lab`) dan pesan notifikasi ke ponsel. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
+Urutan penentuan: pilihan akun, lalu bahasa browser, lalu Indonesia. Antarmuka, panduan ini, tanggal dan jam, peringatan perangkat keras/jaringan/paparan layanan, katalog pembersihan disk, judul pekerjaan, dan pesan galat mengikuti bahasa pilihan. Log pekerjaan diterjemahkan baris demi baris saat ditampilkan; baris dari alat lain (brew, npm, Docker) tampil apa adanya, dan tombol salin menyalin keluaran aslinya. Bahasa pesan ke ponsel dipilih sendiri di **Pengaturan > Notifikasi ponsel**. Teks yang belum punya terjemahan tampil dalam bahasa Indonesia.
 
 Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.

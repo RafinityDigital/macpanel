@@ -35,20 +35,21 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 | Sesi yang ditinggal terbuka | Aksi berbahaya meminta kata sandi ulang (berlaku 15 menit); penghapusan juga meminta nama target diketik ulang |
 | Rahasia bocor lewat log | Kata sandi hanya lewat stdin atau berkas 0600; keluaran perintah disaring sebelum disimpan |
 | Menghapus jejak | Jejak audit berantai hash; `panel audit verify` memeriksanya |
-| Token API bocor | Hanya hash yang disimpan, ada masa berlaku dan tiga tingkat; login, kredensial, `.env`, dan akun tidak pernah terbuka untuk token |
+| Token API bocor | Hanya hash yang disimpan, ada masa berlaku dan tiga tingkat; login, kredensial, `.env`, dan pengelolaan akun tidak pernah terbuka untuk token |
 
 **Risiko yang tersisa:**
 - Siapa pun yang sudah menguasai akun macOS pemilik panel bisa mengubah database dan jejak auditnya. Rantai hash mendeteksi perubahan, tidak mencegahnya.
 - Admin dengan sesi penuh bisa membuat tugas bertipe Shell. Isinya skrip bebas yang berjalan sebagai akun itu. Ini fitur, dan dijaga dengan kata sandi ulang serta pencatatan.
 - Memasang paket, menjalankan deploy, dan memulihkan situs menjalankan kode proyek atau kode pihak lain sebagai akun itu.
+- Beberapa bagian belum diperiksa dari sisi keamanan. Daftarnya ada di [SECURITY.md](../SECURITY.md).
 
 ## 4. Autentikasi
 
 - Tidak ada halaman pendaftaran di web. Akun pertama dibuat di Terminal dengan `panel user add`; admin bisa menambah akun lain dari panel dengan kata sandi sementara yang wajib diganti.
 - Kata sandi: argon2id (64 MB, 3 putaran, 2 jalur), minimal 12 karakter.
 - TOTP RFC 6238, toleransi satu langkah. Langkah yang sudah dipakai ditolak. Sepuluh recovery code disimpan sebagai hash dan sekali pakai. Kuncinya ditampilkan sebagai teks dan URI, belum sebagai QR.
-- Sesi: token acak 256 bit yang disimpan sebagai hash; berakhir setelah 30 menit tidak dipakai atau 12 jam sejak masuk.
-- Penguncian: 5 percobaan salah per akun atau 10 per IP dalam jendela 15 menit.
+- Sesi: token acak 256 bit yang disimpan sebagai hash; berakhir setelah 30 menit tidak disentuh (admin dapat memilih 15 menit sampai 12 jam) atau 12 jam sejak masuk.
+- Penguncian dalam jendela 15 menit: 5 percobaan salah per akun dari satu alamat IP, 20 per akun dari semua alamat, dan 10 per alamat IP. Jatahnya diambil sebelum kata sandi diperiksa, jadi permintaan serentak ikut terhitung. Perangkat tepercaya, kode 2FA (5 per akun), dan sesi yang sudah masuk punya hitungan sendiri, supaya tebakan orang lain tidak mengunci pemiliknya. Mengganti kata sandi membuka kuncinya.
 - Perangkat tepercaya melewati TOTP selama 30 hari, maksimal 10 per akun. Kata sandi ulang untuk aksi berbahaya tetap diminta.
 - Peran `viewer` hanya bisa membaca dan mengelola akunnya sendiri.
 
@@ -68,24 +69,26 @@ Panel dan `lab` berjalan sebagai pengguna biasa. Ada dua bentuk penggunaan root.
 
 | Layanan | Yang diterima dari akun biasa | Batasnya |
 |---|---|---|
-| Pengelola firewall (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Tiga operasi lewat socket Unix: status, atur satu port, konfirmasi | Hanya akun yang memasangnya; port 22 tidak bisa diblokir; port penting tidak bisa diblokir total; perubahan bisa kembali sendiri |
+| Pengelola firewall (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Empat operasi lewat socket Unix: status, atur satu port, konfirmasi, dan copot (membuka semua port yang diblokir) | Hanya akun yang memasangnya; port 22 tidak bisa diblokir; port penting tidak bisa diblokir total; perubahan bisa kembali sendiri |
 | Pemuat aturan pf (`com.macminiops.pf-block`) | Tidak ada; membaca daftar port milik root | Hanya memuat aturan blokir, saat boot dan saat daftarnya berubah |
 | Semua aplikasi (`com.macminiops.tun`, `/Library/MacPanelTun`) | Satu berkas permintaan pendek: aksi, nomor port, dan alamat IP server VPN | Isi harus cocok pola tetap; `mihomo` dijalankan dari salinan milik root dengan sidik jari SHA-256 yang dipatok; akun dan kata sandi VPN tidak pernah dikirim |
 
 Mode Semua aplikasi selalu mulai sebagai percobaan yang berakhir sendiri. Batas waktunya ditegakkan layanan root itu, sehingga jaringan kembali walau panel atau browser mati. Program lain di akun yang sama juga bisa mengirim permintaan ke pengelola firewall dan layanan ini, jadi keduanya bukan pelindung dari malware yang sudah berjalan di akun tersebut.
 
-DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` berjalan sebagai pengguna biasa di belakang dnsmasq. Cloudflare WARP dan Tailscale membawa layanan sistemnya sendiri.
+DNS terenkripsi tidak menambah layanan root milik MacPanel: `dnscrypt-proxy` berjalan sebagai pengguna biasa di belakang dnsmasq. Cloudflare WARP membawa layanan sistemnya sendiri.
+
+**`dnsmasq` dan `tailscaled` dari Homebrew** juga berjalan sebagai root, lewat `sudo brew services`. Folder Homebrew dan konfigurasi dnsmasq milik akun biasa, jadi program apa pun di akun itu bisa mengubah apa yang dijalankan root pada start berikutnya. Keduanya bukan batas terhadap malware.
 
 ## 7. Konfigurasi nginx
 
-- Pengaturan lewat formulir menghasilkan konfigurasi dari model. Editor mentah dan hasil formulir melewati pemeriksa kebijakan yang sama (`internal/sites/nginxconf.go`): hanya direktif yang diizinkan, setiap blok server wajib membatasi akses ke tailnet, `root` harus di bawah `wwwroot`, dan `proxy_pass` hanya ke `127.0.0.1`.
+- Pengaturan lewat formulir menghasilkan konfigurasi dari model. Editor mentah dan hasil formulir melewati pemeriksa kebijakan yang sama (`internal/sites/nginxconf.go`): hanya direktif yang diizinkan, setiap blok server wajib membatasi akses ke tailnet, `root` harus di bawah `wwwroot`, jalur berkas tidak boleh keluar dari sana lewat `..` atau variabel dari pengunjung, dan `proxy_pass` hanya ke `127.0.0.1`.
 - Menyimpan: cadangkan versi lama, tulis atomik, `nginx -t`, reload. Gagal di tahap mana pun mengembalikan versi lama.
 - Batasnya: pemeriksa kebijakan adalah parser sendiri, jadi pada kasus langka tafsirnya bisa berbeda dari nginx. `nginx -t` hanya memeriksa sintaks.
 - Akses publik sementara memakai listener loopback terpisah per situs, selalu berbatas waktu, dan menolak situs sistem.
 
 ## 8. Docker
 
-Compose diperiksa sebelum dijalankan. Yang ditolak antara lain `privileged`, jaringan host, `cap_add`, `devices`, mount di luar `wwwroot`, `docker.sock`, dan port yang tidak diikat ke `127.0.0.1`. Hanya `wwwroot` yang dibagikan ke VM Colima. Aplikasi dari sumber katalog tambahan ditandai belum diverifikasi dan perlu persetujuan.
+Compose diperiksa dengan daftar izin sebelum dijalankan: opsi yang tidak dikenal ditolak. Yang ditolak antara lain `privileged`, jaringan host, `cap_add`, `devices`, `provider`, berkas dan mount di luar `wwwroot`, `docker.sock`, dan port yang tidak diikat ke `127.0.0.1`. Aplikasi katalog hanya boleh memakai folder, volume, dan jaringannya sendiri. Hanya `wwwroot` yang dibagikan ke VM Colima. Aplikasi dari sumber katalog tambahan ditandai belum diverifikasi dan perlu persetujuan.
 
 ## 9. Backup dan rahasia
 

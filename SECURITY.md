@@ -5,6 +5,8 @@ MacPanel can run privileged-looking actions on your Mac (restart services, edit 
 ## Design (see docs/DESIGN.md)
 - Binds to `127.0.0.1` only. nginx in front of it accepts this Mac and Tailscale addresses (`nginx/snippets/tailnet_only.conf`) and answers 403 to everything else, the home network included. Another VPN does not work out of the box: nginx needs its range in `~/MacPanel/server/nginx/snippets/tailnet_only.conf`, and your other devices need DNS for `.lab`. Never port-forward the panel.
 - Login = password + TOTP (Google Authenticator compatible; can be turned off per account). An optional list limits which tailnet devices can open the panel. Destructive actions need the password again (step-up, valid 15 minutes; TOTP is login-only) and retyping the target name.
+- Wrong attempts are counted per 15 minutes: 5 for one account from one IP address, 20 for one account from all addresses, 10 from one IP address. Trusted devices, 2FA codes and signed-in sessions have their own counts. Changing the password clears the lock.
+- A session ends after 30 minutes without use, and at most 12 hours after sign-in. An admin can set the first limit from 15 minutes to 12 hours.
 - No web terminal and no file manager. The panel calls a fixed set of `lab` subcommands with validated arguments (list args, no shell strings). The exception is the Shell task type in Workers and cron: it runs a script the admin writes, as that macOS account, after a password check.
 - Hash-chained audit log. TOTP key is stored in the macOS Keychain, not on disk.
 - Roles: `admin` and read-only `viewer`. Accounts are created from the local terminal (`panel user add`) or by an admin in the panel (temporary password, shown to nobody afterwards, forced change at first login). 2FA is per account.
@@ -16,9 +18,21 @@ MacPanel can run privileged-looking actions on your Mac (restart services, edit 
 The panel and `lab` run as a normal user. Root is used in two ways:
 
 - **One-time `sudo` steps.** Changing the local domain, turning on encrypted DNS, installing or removing WARP, installing the firewall helper, and setting up or removing All apps mode ask for the Mac login password. It goes through stdin to one fixed command, is not stored, and is masked in output. These features share one limit: 5 wrong passwords within 10 minutes.
-- **Small root services the owner installs.** The firewall helper (`com.macminiops.fw-helper`) accepts three operations over a Unix socket, only from the account that installed it, and cannot block SSH. `com.macminiops.pf-block` loads the block rules. All apps mode (`com.macminiops.tun`, in `/Library/MacPanelTun`) accepts a short request with an action, a port and VPN server IPs, and runs a root-owned copy of `mihomo` pinned by SHA-256.
+- **Small root services the owner installs.** The firewall helper (`com.macminiops.fw-helper`) accepts four operations over a Unix socket: read the status, set one port, confirm a change, and uninstall, which opens every blocked port again. It answers only the account that installed it and cannot block SSH. `com.macminiops.pf-block` loads the block rules. All apps mode (`com.macminiops.tun`, in `/Library/MacPanelTun`) accepts a short request with an action, a port and VPN server IPs, and runs a root-owned copy of `mihomo` pinned by SHA-256.
 
 Other programs running in the same account can send requests to the firewall helper and to All apps mode too. They protect against mistakes, not against malware already running as you.
+
+`dnsmasq` (for `.lab` names) and `tailscaled`, when they come from Homebrew, also run as root, through `sudo brew services`. Your account owns the Homebrew folder and the dnsmasq configuration, so any program running as you can change what root starts next time, for example after a reboot. Do not treat them as a boundary against malware.
+
+## What has been reviewed, and what has not
+There has been no external audit. An internal review covered sign-in, sessions, lockouts, API tokens, password re-verification, how the panel calls `lab`, the nginx and Docker Compose policies, webhooks, public access and the root services.
+
+These parts have not had a security review yet:
+- access to files: the `.env` editor, logs, and extracting files from a backup;
+- downloading a proxy subscription from a URL;
+- how the web interface renders text that comes from outside;
+- how secrets are stored on disk;
+- the database queries.
 
 ## Known limits
 - Anyone who already controls the macOS account running the panel can alter its database and audit log.
@@ -35,10 +49,10 @@ Early commits contain private Tailscale addresses (`100.x`), the author's macOS 
 Use [Report a vulnerability](https://github.com/RafinityDigital/macpanel/security/advisories/new) (Security tab) rather than a public issue. Only the maintainers can read it.
 
 ## What it contacts by itself
-There is no telemetry. Once a minute the panel opens a TCP connection to `1.1.1.1:443` and `8.8.8.8:443` to measure connectivity and sends nothing over it. Homebrew, npm and GitHub are asked for new versions when you open Updates. Features you turn on, such as automatic updates, phone alerts, the proxy, WARP and public access, contact their own services.
+There is no telemetry. Once a minute the panel sends one small HTTPS request (`HEAD /`) to `1.1.1.1` and `8.8.8.8` to measure connectivity, and looks up `example.com` to check DNS. When you open Updates, Homebrew, npm, mise (for Node, Go, Python and pnpm) and GitHub (for MacPanel itself) are asked for new versions. Features you turn on, such as automatic updates, phone alerts, the proxy, WARP and public access, contact their own services.
 
 ## API tokens (agents and automation)
 - `Authorization: Bearer mpt_...`, three scopes: `read` (GET only), `operate` (writes without re-verification), `full` (also step-up actions; deletions still require the typed target name). Viewer accounts are capped at `read`.
 - Only the SHA-256 of a token is stored; shown once at creation; 1-365 days; max 10 per account; revocable; last use (time, IP) recorded; every write is audited as `api_call` with the token name. Failed attempts per IP are rate-limited.
-- Never reachable with a token: `/api/auth/*`, `/api/me/*` (password, 2FA, sessions, devices, tokens), `/api/security/*`, `/api/accounts*`, `/api/dbroot/*`, `/api/notify*`, `*/creds`, `*/env`. Changing database users, alert thresholds and exposure marks, disk cleanup, and restoring a backup are closed as well. The generated list is `TOKEN_BLOCKED` in `ui/src/api.gen.ts`. Creating a token needs the password (step-up) from a human session.
+- Never reachable with a token: `/api/auth/*`, `/api/me/*` (password, 2FA, sessions, devices, tokens), `/api/security/*`, `/api/accounts*`, `/api/dbroot/*`, `/api/notify*`, `*/creds`, `*/env`. Changing database users, alert thresholds and exposure marks, disk cleanup, and restoring a backup are closed as well. So are deleting history, changing how long it is kept, unmounting external disks and moving Docker data; those routes refuse a token themselves. The generated list is `TOKEN_BLOCKED` in `ui/src/api.gen.ts`. Creating a token needs the password (step-up) from a human session.
 - 2FA can be switched off per account (password + current code; revokes other sessions and trusted devices). Treat that as a deliberate reduction in security.
