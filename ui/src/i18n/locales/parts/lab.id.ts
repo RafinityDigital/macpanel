@@ -484,7 +484,7 @@ const lab: Record<string, string> = {
   "lab.redis.password_on_failed": "gagal mengaktifkan kata sandi Redis, {a} (cadangan {b}): {c}",
   "lab.redis.password_off_failed": "gagal menonaktifkan kata sandi Redis, {a}: {b}",
   "lab.redis.config_restored": "konfigurasi dikembalikan",
-  "lab.redis.config_restored_silent": "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: lab service status redis)",
+  "lab.redis.config_restored_silent": "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: lab service list)",
   "lab.redis.not_installed": "Redis belum terpasang di Mac ini: brew install redis",
   "lab.redis.turned_off": "Redis sedang dimatikan; nyalakan dulu: lab service start redis",
   "lab.redis.cli_missing": "redis-cli tidak ada di Mac ini. Pasang Redis dulu: brew install redis",

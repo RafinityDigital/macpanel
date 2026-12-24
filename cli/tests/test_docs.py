@@ -85,3 +85,18 @@ def test_checker_catches_mistakes():
         assert problem(ok, root) is None, ok
     for bad in ("lab site hapus x", "lab site list | buang x", "lab db dump toko --mesin x", "lab egress vps", "lab warp strict nyala"):
         assert problem(bad, root), bad
+
+
+MESSAGES = sorted((ROOT / "ui/src/i18n/locales/parts").glob("*.??.ts"))
+
+
+@pytest.mark.parametrize("part", MESSAGES, ids=rel)
+def test_lab_commands_in_messages_exist(part):
+    """Pesan galat dan ringkasan pekerjaan menyuruh pengguna menjalankan `lab ...`; perintah yang tidak ada membuat langkah berikutnya buntu."""
+    root = build_parser()
+    found = re.findall(r"(?:[(`]|: )(lab [a-z][^)`.,;\"]*)", part.read_text())
+    assert [f"{c}  <- {e}" for c in found if (e := walk(root, c.split()[1:])[2])] == []
+
+
+def test_messages_are_really_scanned():
+    assert sum(len(re.findall(r"(?:[(`]|: )lab [a-z]", p.read_text())) for p in MESSAGES) > 40

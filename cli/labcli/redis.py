@@ -215,7 +215,7 @@ def _rollback(conf, text, envp, env_raw, pw, restart):
         restart()
     if wait_for("ok", pw, 15):
         return "konfigurasi dikembalikan"
-    return "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: lab service status redis)"
+    return "konfigurasi dikembalikan, tetapi Redis BELUM menjawab (periksa: lab service list)"
 
 
 def password_status(conf=None, envp=None):

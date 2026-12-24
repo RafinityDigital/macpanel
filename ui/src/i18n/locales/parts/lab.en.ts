@@ -482,7 +482,7 @@ const lab: Record<string, string> = {
   "lab.redis.password_on_failed": "could not turn on the Redis password, {a} (backup {b}): {c}",
   "lab.redis.password_off_failed": "could not turn off the Redis password, {a}: {b}",
   "lab.redis.config_restored": "the configuration was restored",
-  "lab.redis.config_restored_silent": "the configuration was restored, but Redis does NOT answer yet (check: lab service status redis)",
+  "lab.redis.config_restored_silent": "the configuration was restored, but Redis does NOT answer yet (check: lab service list)",
   "lab.redis.not_installed": "Redis is not installed on this Mac: brew install redis",
   "lab.redis.turned_off": "Redis is turned off; start it first: lab service start redis",
   "lab.redis.cli_missing": "redis-cli is not on this Mac. Install Redis first: brew install redis",
