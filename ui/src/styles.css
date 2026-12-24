@@ -676,6 +676,7 @@ textarea.mono { width: 100%; }
 .pub-list { list-style: disc; padding-left: var(--s4); display: grid; gap: var(--s1); }
 .pub-kv dd { font-size: var(--t-s); }
 .clean-pick.is-locked { cursor: default; color: var(--muted); }
+.crow-why { grid-column: 1 / -1; margin: calc(var(--s3) * -1) 0 0 calc(29px + var(--s3)); } /* sebab baris terkunci, sejajar dengan namanya (kotak 22px + margin bawaannya 7px); di luar label karena memuat tautan */
 .warn-text { color: var(--warn); }
 .uplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .uprow { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(168px, auto); gap: var(--s3); align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }

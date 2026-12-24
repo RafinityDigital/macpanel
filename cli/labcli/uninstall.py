@@ -902,7 +902,8 @@ def execute(env, plan, runner=None, out=sys.stdout, lab_backup=None):
                 if d.exists() and not os.path.lexists(t):
                     shutil.copy2(d, t)
             elif op == "backup":
-                lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/lab"), "backup", "run"]) == 0 or (_ for _ in ()).throw(UninstallError("lab backup gagal")))
+                # 3 = sebagian: ada mesin database yang tidak ikut. missing_dumps di make_backup yang menilai apakah datanya masih ada di sini, dan menyebutnya.
+                lb = lab_backup or (lambda: runner.run([str(env.mp / "server/scripts/lab"), "backup", "run"]) in (0, 3) or (_ for _ in ()).throw(UninstallError("lab backup gagal")))
                 outdir = make_backup(env, s["dest"], lb)
                 print("      " + T(f"backup terverifikasi: {outdir}"), file=out)
             else:

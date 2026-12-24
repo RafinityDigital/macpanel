@@ -68,6 +68,23 @@ describe("halaman Backup dengan lokasi tunggal", () => {
     expect(rows()[0].querySelector(".row-path")!.getAttribute("title")).toBe("/Volumes/SSD - Ext/macmini-backup/20260105-020000");
   });
 
+  it("backup sebagian menyebut database yang tidak ikut; backup lengkap tidak diberi keterangan", async () => {
+    const skipped = (r: R, engines: string[]): R & { skipped: string[] } => ({ ...r, skipped: engines });
+    await load({ active: "internal", offsite: false, backups: [skipped(row("20260105-020000", 1, "internal"), ["pgsql", "mariadb"]), skipped(row("20260104-020000", 2, "internal"), []), row("20260103-020000", 3, "internal")] }, locs("internal"));
+    const [part, ...whole] = rows();
+    expect(part.textContent).toMatch(/PartialDoes not include PostgreSQL, MariaDB|SebagianTidak memuat PostgreSQL, MariaDB/);
+    for (const r of whole) expect(r.textContent).not.toMatch(/Partial|Sebagian/);
+  });
+
+  it("jalankan sekarang yang berakhir sebagian: peringatan yang menyebut databasenya, bukan gagal atau selesai", async () => {
+    await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal")] }, locs("internal"));
+    fireEvent.click([...document.querySelectorAll("button")].find((b) => /Run now|Jalankan sekarang/.test(b.textContent ?? "")) as HTMLButtonElement);
+    await waitFor(() => expect(jobCb).toBeTruthy());
+    jobCb!({ status: "sebagian", output: "[7/7] checksum\nSEBAGIAN BERHASIL. Backup ini tidak memuat MariaDB. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi\n" });
+    await waitFor(() => expect(alertsText()).toMatch(/does not include MariaDB|tidak memuat MariaDB/));
+    expect(alertsText()).not.toMatch(/Backup finished|Backup selesai|failed|gagal/i);
+  });
+
   it("tiap baris menunjukkan lokasinya; yang disknya dicabut tetap ada, tertanda, dan tidak bisa dipilih atau dijelajahi", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, EXT, false), row("20260103-020000", 3, "internal"), row("20260101-020000", 5, "internal")] }, locs("internal"));
     const gone = rowOf("developer")!;

@@ -7,8 +7,9 @@ import subprocess
 import time
 from pathlib import Path
 
+from labcli import pkglock
 from labcli.core import BREW, ENV, die, sh, stream
-from labcli.phpenv import conf_dir, need_php, php_home, php_out, restart_fpm
+from labcli.phpenv import conf_dir, fpm_off, need_php, php_home, php_out, restart_fpm
 
 # Hanya ekstensi yang sudah diuji pasang di mesin ini.
 EXTS = {
@@ -79,6 +80,7 @@ def write_ext_ini(v, n):
 
 
 def ext_act(a):
+    """Ubah satu ekstensi. Dipanggil lewat ext_cmd, yang memegang kunci paket."""
     v, n = a.php, a.name
     need_php(v)
     if n not in EXTS:
@@ -136,16 +138,28 @@ def ext_act(a):
             strip_pecl_ini_lines(v, n)
             if so.exists():
                 so.unlink()
-    ok = restart_fpm(v)
+    off = fpm_off(v)
+    ok = off or restart_fpm(v)
     mods = {m.lower() for m in modules(v)}
     want = a.act in ("install", "enable")
     if want and (n not in mods or not ok):  # termuat di CLI belum berarti FPM mau start: tanpa pembatalan semua situs di versi ini mati
         ini.unlink(missing_ok=True)
-        back = restart_fpm(v)
+        back = off or restart_fpm(v)
         why = f"{n} tidak termuat di PHP {v}" if n not in mods else f"FPM {v} tidak menjawab dengan {n} aktif"
         die(f"{why}; perubahan dibatalkan" + ("" if back else f", tetapi FPM {v} tetap tidak menjawab: periksa log"))
     if not want and n in mods:
         die(f"{n} masih termuat di PHP {v}")
     if not ok:
         die(f"FPM {v} tidak menjawab setelah restart; periksa log")
+    if off:
+        print(f"OK: {n} {a.act} pada PHP {v}, {'termuat' if want else 'tidak termuat'} (php -m); FPM-nya sedang dimatikan dan tetap mati")
+        return
     print(f"OK: {n} {a.act} pada PHP {v}; FPM dimulai ulang dan {'termuat' if want else 'tidak termuat'} (php -m)")
+
+
+def ext_cmd(a):
+    if a.act == "list":
+        return ext_list(a.php)
+    # Satu kunci dengan pembaruan paket: `brew upgrade php` mengganti folder ekstensi dan memulai ulang FPM yang sama.
+    with pkglock.hold(f"ext {a.act} {a.name} {a.php}"):
+        return ext_act(a)

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Rotasi log tanpa sudo. Dijalankan harian oleh launchd (com.macminiops.logrotate).
+# Hanya log yang ditulis MacPanel atau layanan yang dikelolanya. Log program lain tidak dibaca, dipotong, atau dihapus.
 # Aturan: bila file > LIMIT_KB -> salin ke <file>.<timestamp>.gz lalu kosongkan (copytruncate, aman untuk proses yang masih menulis).
 # Simpan KEEP salinan terbaru. Nginx: setelah rotasi kirim 'nginx -s reopen'.
 # Log akses per situs dibaca ekornya oleh halaman Trafik (8 MB terakhir) dan Log: batasnya lebih besar, dan SITE_KEEP_KB terakhir tetap di tempat.
@@ -18,8 +19,6 @@ LOGS=(
   /opt/homebrew/var/log/php-fpm.log
   /opt/homebrew/var/log/mailpit.log
   "$HOME/Library/Logs/uptime-kuma.log"
-  "$HOME/Library/Logs/hermes-dashboard.log"
-  "$HOME/Library/Logs/portal-build.log"
   "$HOME/Library/Logs/panel.log"
   "$HOME/Library/Logs/9router.log"
   "$HOME/Library/Logs/mariadb.log"
@@ -62,10 +61,5 @@ rotate() {
 
 for f in "${LOGS[@]}"; do rotate "$f" "$LIMIT_KB" 0; done
 for f in /opt/homebrew/var/log/nginx/sites/*.log; do rotate "$f" "$SITE_LIMIT_KB" "$SITE_KEEP_KB"; done
-# RustDesk merotasi log hariannya sendiri tetapi tidak pernah menghapus; buang yang lebih tua dari 14 hari (milik user, bukan sistem)
-if [ -d "$HOME/Library/Logs/RustDesk" ]; then
-  n=$(find "$HOME/Library/Logs/RustDesk" -type f -name 'RustDesk_r*.log' -mtime +14 2>/dev/null | wc -l | tr -d ' ')
-  [ "$n" -gt 0 ] && find "$HOME/Library/Logs/RustDesk" -type f -name 'RustDesk_r*.log' -mtime +14 -delete 2>/dev/null && echo "RustDesk: $n log lama dihapus"
-fi
 if [ "$rotated" -gt 0 ] && pgrep -f 'nginx: master' >/dev/null; then nginx -s reopen 2>/dev/null; fi
 echo "$(date '+%F %T') logrotate selesai: $rotated file dirotasi"

@@ -206,6 +206,15 @@ def launchd_disabled(label):
     return False
 
 
+def switched_off(c):
+    """True bila layanannya di-Stop, bukan mati sendiri (galat, gagal dimuat). Hanya Start yang menyalakannya lagi: restart, pengaturan, dan pembaruan tidak."""
+    if c["kind"] == "brew":
+        return brew_status().get(c["name"]) == "none"
+    if launchd_loaded(c["name"]):
+        return False
+    return c["id"] == "docker" or launchd_disabled(c["name"])  # tanda disabled Docker milik sakelar nyala otomatisnya, jadi bukan bukti di-Stop
+
+
 def autostart_on(c):
     """Nyala sendiri saat login/reboot? Hanya Docker (Colima) yang punya sakelar ini; layanan lain None."""
     return (not launchd_disabled(c["name"])) if c["id"] == "docker" else None
@@ -311,8 +320,9 @@ def service(a):
             return
         public.off(argparse.Namespace(all=True, name=None))
         return
-    # Docker (Colima) tidak boleh menyala sendiri setelah login/reboot: VM 4 GB RAM. `disable` bertahan melewati reboot,
-    # jadi start harus `enable` dulu dan stop `disable` lagi. Layanan lain tidak diubah perilakunya.
+    # Stop = tetap mati sesudah Mac dimulai ulang, sampai di-Start. `brew services stop` sudah begitu (plist-nya dilepas dari login); layanan launchd
+    # ditandai `disable`, yang bertahan melewati reboot, dan start/restart meng-`enable`-nya dulu.
+    # Docker (Colima) punya sakelar nyala otomatis sendiri, jadi start dan stop mengembalikan pilihan itu: VM 4 GB RAM tidak naik diam-diam.
     # Didefinisikan sebelum percabangan: layanan brew (MySQL, Redis, ...) juga melewati pengecekan di bawah.
     manual = c["id"] == "docker"
     if manual and a.act in ("start", "restart"):
@@ -324,8 +334,11 @@ def service(a):
         if err:
             die(err)
         dk_guard_plist()
+    if a.act == "restart" and switched_off(c):  # mis. tab lama yang masih menampilkan tombolnya
+        die(f"{c['label']} sedang dimatikan, jadi tidak dimulai ulang. Nyalakan dengan Mulai, atau: lab service start {c['id']}")
     was_auto = autostart_on(c) if manual else None
     tgt = f"gui/{UID}/{c['name']}"
+    held = None  # hasil `launchctl disable` pada stop
     if c["kind"] == "brew":
         r = sh(brew_service_argv(a.act, c["name"]))
     else:
@@ -352,6 +365,9 @@ def service(a):
                 except subprocess.TimeoutExpired:
                     die("VM Docker belum berhenti setelah 150 detik; coba lagi, atau matikan paksa di terminal: colima stop --force")
                 dk_reap_usernet()
+            elif not r.returncode or "No such process" in (r.stderr or ""):
+                # sebelum menunggu: listrik yang padam selagi MariaDB menulis sisa datanya tidak boleh membuatnya menyala lagi (RunAtLoad)
+                held = sh(["/bin/launchctl", "disable", tgt])
             if not r.returncode:
                 wait_unloaded(c["name"])
         elif not launchd_loaded(c["name"]):
@@ -374,6 +390,8 @@ def service(a):
     now = probe(c)
     if now != want:
         die(f"perintah {a.act} dikirim, tetapi {c['label']} {'belum berjalan' if want else 'masih berjalan'}")
+    if held is not None and held.returncode:
+        die(f"{c['label']} berhenti, tetapi akan menyala lagi setelah Mac dimulai ulang ({(held.stderr or held.stdout or '').strip()[-200:] or f'exit {held.returncode}'})")
     print(f"OK: {c['label']} {'berjalan' if now else 'berhenti'}")
 
 

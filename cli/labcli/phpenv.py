@@ -49,6 +49,13 @@ def sock_ok(v):
         return False
 
 
+def fpm_off(v):
+    """FPM versi ini di-Stop, bukan mati sendiri. Pengaturan, ekstensi, dan deploy tidak menyalakannya; hanya Mulai atau `lab php install`."""
+    from labcli import services
+
+    return services.brew_status().get(formula(v)) == "none"
+
+
 def restart_fpm(v):
     """Restart FPM dan tunggu socket benar-benar menjawab (bukan hanya `brew services` bilang started)."""
     sh([BREW, "services", "restart", formula(v)])

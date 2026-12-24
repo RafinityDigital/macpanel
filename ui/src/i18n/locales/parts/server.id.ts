@@ -38,6 +38,8 @@ const server: Record<string, string> = {
   "alert.backup.loc.d": "Disk {disk} tidak terpasang. Colok disk; backup berjalan otomatis bila sudah waktunya.",
   "alert.backup.none.t": "Belum ada backup",
   "alert.backup.none.d": "Jalankan backup pertama",
+  "alert.backup.partial.t": "Backup terakhir hanya sebagian",
+  "alert.backup.partial.d": "Tidak memuat {names}. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi.",
   "alert.vol.full.t": "Disk {name} hampir penuh",
   "alert.vol.full.d": "{used}% terpakai, sisa {free} GB",
   "alert.vol.smart.t": "Disk {name} melaporkan kerusakan (SMART)",

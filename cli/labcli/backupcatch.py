@@ -79,23 +79,25 @@ def missed(now):
 
 
 def databases_down():
-    """Mesin database yang wajib di-dump backup.sh tetapi belum menjawab."""
-    from labcli import dbver, setup
+    """Mesin database yang seharusnya hidup tetapi belum menjawab (baru menyala). Yang di-Stop tidak ditunggu: ia tidak akan naik sendiri, dan backup.sh
+    melewatinya (backup sebagian)."""
+    from labcli import dbver, services, setup
 
     keys = setup.root_keys()
-    return [e for e in dbver.DEFAULTS if keys.get(setup.sw.ROOT_KEY[e]) and setup.data_dir(e, dbver.active(e)).is_dir() and not setup.answers(e)]
+    down = [e for e in dbver.DEFAULTS if keys.get(setup.sw.ROOT_KEY[e]) and setup.data_dir(e, dbver.active(e)).is_dir() and not setup.answers(e)]
+    return [e for e in down if not services.switched_off(services.BY_ID[dbver.SERVICE_ID[e]])]
 
 
-def not_ready():
-    """Alasan menunggu, "" bila backup bisa dimulai sekarang."""
+def not_ready(last=False):
+    """Alasan menunggu, "" bila backup bisa dimulai sekarang. last = percobaan terakhir: database yang tetap mati tidak menahan situs dan database lain."""
     st = update.backup_state()
     if not st["ok"]:
         return f"disk {st['loc']} belum terpasang"
-    down = databases_down()
-    if down:
-        return "database belum menjawab: " + ", ".join(down)
     what = autoupdate.busy()
-    return f"pekerjaan lain sedang berjalan: {what}" if what else ""
+    if what:
+        return f"pekerjaan lain sedang berjalan: {what}"
+    down = [] if last else databases_down()
+    return "database belum menjawab: " + ", ".join(down) if down else ""
 
 
 def _say(msg):
@@ -114,7 +116,7 @@ def run(sleep=time.sleep, now=time.time):
         slot = missed(now())
         if not slot:
             return 0
-        got = not_ready()
+        got = not_ready(last=i == sched.MAX_TRIES - 1)
         if not got:
             autoupdate._write(STATE, dict(backupdest.read_json(STATE), done=slot))
             _say(f"mengejar jadwal {time.strftime('%F %H:%M', time.localtime(slot))}")

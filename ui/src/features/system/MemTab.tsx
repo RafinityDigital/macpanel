@@ -96,7 +96,7 @@ export default function MemTab() {
           word={stop.id}
           verb={t("apps.stop")}
           onClose={() => setStop(null)}
-          body={<p>{suggestionText(stop)} {t("system.mem.offBody")}</p>}
+          body={<p>{suggestionText(stop)} {stop.id === "docker" ? t("system.mem.offBody") : t("apps.confirm.stays", { name: stop.label })}</p>}
           onConfirm={async () => {
             await post(`/api/services/${stop.id}/stop`, {});
             setDone(t("system.mem.stopped", { name: stop.label }));

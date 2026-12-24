@@ -99,6 +99,15 @@ describe("halaman", () => {
     expect(text()).toMatch(/terhenti sebelum selesai|stopped before it finished/);
     expect(screen.queryByRole("button", { name: /^(Periksa backup|Check backup)$/ })).toBeNull();
   });
+  it("backup sebagian bisa dipilih dan menyebut database yang tidak ada di dalamnya", async () => {
+    list = mkList({ backups: [row({ skipped: ["mariadb"] }), row({ name: "20261222-023000", skipped: [] })] });
+    render(<RestorePage />);
+    await waitFor(() => expect(document.querySelectorAll("input[type=radio]")).toHaveLength(2));
+    const [part, whole] = [...document.querySelectorAll<HTMLInputElement>("input[type=radio]")];
+    expect(part.disabled).toBe(false);
+    expect(part.closest("label")!.textContent).toMatch(/Tidak memuat MariaDB|Does not include MariaDB/);
+    expect(whole.closest("label")!.textContent).not.toMatch(/Tidak memuat|Does not include/);
+  });
   it("backup rusak: alasannya tampil, isinya tidak", async () => {
     jobEnd = { status: "gagal", output: "Memeriksa 20261223-023000\nlab: backup rusak atau tidak lengkap: developer.tar.gz" };
     render(<RestorePage />);

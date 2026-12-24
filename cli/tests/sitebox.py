@@ -69,6 +69,7 @@ case "$1 $2" in
     for x in "$STUB"/fpm-crash-with-*; do [ -f "$SITEBOX_BREW/etc/php/${f#php@}/conf.d/ext-lab-${x##*-}.ini" ] && exit 0; done
     touch "$s";;
   "services stop") rm -f "$s";;
+  "services list") [ -f "$STUB/brew-services" ] && cat "$STUB/brew-services";;
   "uninstall "*) [ -f "$STUB/brew-uninstall-fail" ] && { echo "Error: Refusing to uninstall $2 because it is required by composer" >&2; exit 1; }; rm -rf "$SITEBOX_BREW/opt/$2";;
   "install "*) mkdir -p "$SITEBOX_BREW/opt" && cp -R "$SITEBOX_BREW/opt/php@8.4" "$SITEBOX_BREW/opt/$2"; mkdir -p "$SITEBOX_BREW/etc/php/${2#php@}/php-fpm.d";;
   "list --versions") echo "$3 1.0";;

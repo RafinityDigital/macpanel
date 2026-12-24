@@ -126,7 +126,7 @@ def test_the_next_run_after_a_cut_off_copy_is_not_skipped(box):
     assert left == [], f"sisa salinan terputus tertinggal di disk: {left}"
 
 
-@pytest.mark.parametrize(("env", "code"), [({"BACKUP_FORCE": "1"}, 3), ({"BACKUP_ON_MOUNT": "1"}, 0), ({}, 0)], ids=["manual", "disk-dicolok", "jadwal"])
+@pytest.mark.parametrize(("env", "code"), [({"BACKUP_FORCE": "1"}, 6), ({"BACKUP_ON_MOUNT": "1"}, 0), ({}, 0)], ids=["manual", "disk-dicolok", "jadwal"])
 def test_another_disk_with_the_same_name_never_receives_the_backup(box, env, code):
     """Lokasi backup diikat ke nama disk, dan nama seperti "Untitled" atau "NO NAME" dipakai banyak disk. Mencolok flashdisk orang lain bernama sama
     dulu langsung menulis seluruh situs dan database ke sana."""
@@ -311,17 +311,96 @@ def test_a_damaged_archive_stops_the_backup(box):
     assert r.returncode != 0 and box.names() == [], f"arsip rusak diterima sebagai backup: {r.stdout!r}"
 
 
-@pytest.mark.parametrize(("eng", "exe", "label"), [("pgsql", "pg_dumpall", "PostgreSQL"), ("mysql", "mysqldump", "MySQL"), ("mariadb", "mariadb-dump", "MariaDB")])
-def test_a_database_that_is_off_is_named_as_the_cause(box, eng, exe, label):
-    """Backup tanpa salah satu database tidak dianggap berhasil, jadi mesin yang dimatikan membatalkan semuanya. Orang harus langsung tahu mesin yang mana."""
-    box.stub("lab", f'case "$*" in "db active {eng} bin") echo "{box.bin}/";; "db active {eng} datadir") echo "{box.home}";; "restore manifest") echo "{{}}";; *) :;; esac')
+ENGINES = {"pgsql": ("pg_dumpall", "PostgreSQL", "postgres-all.sql.gz"), "mysql": ("mysqldump", "MySQL", "mysql-all.sql.gz"), "mariadb": ("mariadb-dump", "MariaDB", "mariadb-all.sql.gz")}
+
+
+@pytest.fixture
+def dbs(box):
+    """Ketiga mesin terdaftar dan hidup; `lab restore manifest` tiruan mencatat --skipped seperti aslinya."""
+    box.stub(
+        "lab",
+        f'case "$*" in "db active "*" bin") echo "{box.bin}/";; "db active "*" datadir") echo "{box.home}";; '
+        '"restore manifest --skipped "*) printf \'{"skipped":["%s"]}\' "${4//,/\\",\\"}";; "restore manifest") echo "{}";; *) :;; esac',
+    )
     (box.cfg / "db.env").write_text("POSTGRES_PASSWORD=uji\nMYSQL_ROOT_PASSWORD=uji\nMARIADB_ROOT_PASSWORD=uji\n")
-    box.stub(exe, "echo '-- dump'")
-    assert box.run(BACKUP_FORCE="1").returncode == 0 and len(box.names()) == 1
-    box.stub(exe, 'echo "Connection refused" >&2; exit 1')
-    r = box.run(BACKUP_FORCE="1")
-    assert r.returncode == 1 and len(box.names()) == 1
-    assert f"GAGAL: {label} tidak bisa di-dump" in r.stdout and "Connection refused" in r.stderr
+    box.down = lambda *down: [box.stub(exe, 'echo "-- separuh"; echo "Connection refused" >&2; exit 1' if e in down else f"echo '-- dump {e}'") for e, (exe, _, _) in ENGINES.items()]
+    box.down()
+    (box.mp / "wwwroot/a.txt").write_text("situs")
+    return box
+
+
+@pytest.mark.parametrize("eng", list(ENGINES))
+@pytest.mark.parametrize("force", [{}, {"BACKUP_FORCE": "1"}])
+def test_a_database_that_is_off_does_not_cancel_the_backup(dbs, eng, force):
+    """Mesin yang di-Stop tetap mati, jadi backup malam tidak boleh berhenti karenanya: sisanya tersimpan, mesinnya disebut dan dicatat di manifest."""
+    dbs.down(eng)
+    _, label, dump = ENGINES[eng]
+    r = dbs.run(**force)
+    assert r.returncode == 3, r.stdout + r.stderr
+    (name,) = dbs.names()
+    out = dbs.staging / name
+    have = {p.name for p in out.iterdir()}
+    assert dump not in have, "dump setengah jadi tampak seperti salinan yang bisa dipulihkan"
+    assert {d for e, (_, _, d) in ENGINES.items() if e != eng} < have and "developer.tar.gz" in have
+    assert dump not in (out / "SHA256SUMS").read_text() and subprocess.run(["/usr/bin/shasum", "-c", "SHA256SUMS"], cwd=out, capture_output=True).returncode == 0
+    assert json.loads((out / "manifest.json").read_text())["skipped"] == [eng]
+    assert dbs.last()["ok"] is True and dbs.last()["skipped"] == [eng], "penjadwal dan penyusul menganggap slot ini sudah dikerjakan"
+    assert f"PERINGATAN: {label} tidak bisa di-dump" in r.stdout and "Connection refused" in r.stderr
+    assert r.stdout.strip().splitlines()[-1].startswith(f"SEBAGIAN BERHASIL. Backup ini tidak memuat {label}.")
+    assert not dbs.lock.exists()
+
+
+def test_every_database_off_still_saves_the_sites(dbs):
+    dbs.down(*ENGINES)
+    assert dbs.run(BACKUP_FORCE="1").returncode == 3
+    assert json.loads((dbs.staging / dbs.names()[0] / "manifest.json").read_text())["skipped"] == list(ENGINES) == dbs.last()["skipped"]
+
+
+def test_a_complete_backup_is_not_marked_partial(dbs):
+    r = dbs.run(BACKUP_FORCE="1")
+    assert r.returncode == 0 and "SEBAGIAN" not in r.stdout and dbs.last()["skipped"] == []
+    assert "skipped" not in json.loads((dbs.staging / dbs.names()[0] / "manifest.json").read_text())
+
+
+def test_failed_site_files_still_fail_the_whole_backup(dbs):
+    dbs.down("mysql")
+    dbs.stub("tar", 'case "$*" in *developer.tar.gz*) echo "tar: Write error" >&2; exit 1;; esac; exec /usr/bin/tar "$@"')
+    r = dbs.run(BACKUP_FORCE="1")
+    assert r.returncode == 1 and dbs.names() == [] and "SEBAGIAN" not in r.stdout
+
+
+def test_a_partial_backup_reaches_the_external_disk_whole(dbs):
+    root = dbs.disk()
+    dbs.down("mariadb")
+    assert dbs.run(BACKUP_FORCE="1").returncode == 3
+    assert json.loads((root / dbs.names(root)[0] / "manifest.json").read_text())["skipped"] == ["mariadb"]
+
+
+def test_an_engine_that_cannot_be_checked_is_not_called_uninstalled(dbs):
+    """`lab` yang rusak menjawab kosong. Dulu itu dibaca "belum dipasang": backup tanpa satu database pun dan tetap "OK"."""
+    dbs.stub("lab", "exit 1")
+    for exe, _, _ in ENGINES.values():
+        (dbs.bin / exe).unlink()
+    r = dbs.run(BACKUP_FORCE="1")
+    assert r.returncode == 3 and dbs.last()["skipped"] == list(ENGINES) and "belum dipasang" not in r.stdout
+
+
+def test_offsite_retention_keeps_the_last_copy_of_a_stopped_database(dbs):
+    """KEEP=2 di disk offsite: dua yang terbaru tidak memuat MariaDB, jadi satu-satunya salinan MariaDB di sana tidak ikut dipangkas."""
+    root = dbs.disk("Offsite")
+    (dbs.cfg / "backup-dest.conf").write_text(f"BACKUP_DIR=\nOFFSITE_DIR={root.parent}\nAGE_RECIPIENT=\n")
+    (dbs.cfg / "backup.conf").write_text("KEEP=2\n")
+    for name, dumps in {"20260101-020000": ENGINES, "20260102-020000": ENGINES, "20260103-020000": ("mysql", "pgsql")}.items():
+        (root / name).mkdir()
+        for e in dumps:
+            (root / name / ENGINES[e][2]).write_bytes(b"x")
+    dbs.down("mariadb")
+    assert dbs.run(BACKUP_FORCE="1").returncode == 3
+    assert dbs.names(root)[:-1] == ["20260102-020000", "20260103-020000"]
+    dbs.down()
+    time.sleep(1.1)  # nama backup = detik
+    assert dbs.run(BACKUP_FORCE="1").returncode == 0
+    assert len(dbs.names(root)) == 2 and "20260102-020000" not in dbs.names(root), "MariaDB sudah punya salinan yang lebih baru"
 
 
 def test_a_full_disk_is_named_as_the_cause(box):

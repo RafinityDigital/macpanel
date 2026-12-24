@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { setLang } from "../../i18n";
 
 let mem: Record<string, unknown>;
@@ -24,6 +24,13 @@ describe("tab Memori", () => {
     for (const name of ["Pemakai memori terbesar", "Layanan yang bisa dihentikan", "Swap (cadangan memori di SSD)"]) expect(await screen.findByRole("heading", { level: 2, name })).toBeTruthy();
     expect(screen.getByText("Daftar pemakai memori tidak terbaca")).toBeTruthy();
     expect(screen.getByText("Tidak ada layanan yang perlu dihentikan")).toBeTruthy();
+  });
+
+  it("dialog Hentikan mengatakan layanannya tetap mati setelah Mac dimulai ulang", async () => {
+    mem.suggestions = [{ id: "mysql", label: "MySQL", mb: 400, reason: "" }];
+    render(<MemTab />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Hentikan\s*MySQL$/ }));
+    expect(screen.getByRole("dialog").textContent).toContain("MySQL tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan Mulai.");
   });
 
   it("RAM tidak disebut longgar saat macOS melaporkan memori tertekan", async () => {

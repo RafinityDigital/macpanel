@@ -17,7 +17,7 @@ import tarfile
 import threading
 from pathlib import Path
 
-from labcli import setup
+from labcli import dbver, setup
 from labcli.backupidx import DAMAGED
 from labcli.setup import SetupError, t
 
@@ -25,7 +25,7 @@ CHUNK = 1 << 20
 SMALL = 300_000
 MAX_SECRET = 1 << 20
 MAX_SECRETS = 50 << 20
-DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}
+DUMPS = dbver.DUMPS
 KEY_LINE = re.compile(r"^AGE-SECRET-KEY-(PQ-)?1[0-9A-Z]{40,1000}$")
 SUM_LINE = re.compile(r"^([0-9a-f]{64}) [ *]([A-Za-z0-9._@+-]{1,120})$")
 PREFIX_RE = re.compile(r"^[A-Za-z0-9._@+-]+(/[A-Za-z0-9._@+-]+){0,12}\Z")

@@ -49,6 +49,7 @@ const jobsum: Record<string, string> = {
   "jobsum.docker_moved": "Docker data is now on {where}",
   "jobsum.docker_backup_deleted": "backup deleted ({gb} GB)",
   "jobsum.ext_done": "{n} {action} on PHP {v}; FPM restarted and {state} (php -m)",
+  "jobsum.ext_done_off": "{n} {action} on PHP {v}, {state} (php -m); its FPM is turned off and stays off",
   "jobsum.pf_off": "pf is NOT on",
   "jobsum.fw_removed_helper": "the helper and all firewall rules were removed. Ports that were blocked are open to the home network again.",
   "jobsum.fw_removed": "the MacPanel firewall was removed. Ports that were blocked are open to the home network again.",
@@ -218,7 +219,10 @@ const jobsum: Record<string, string> = {
   "jobsum.worker_not_stopped": "worker {name} has not stopped (lab worker remove {name}): {why}",
   "jobsum.tun_ready_on": "All apps is ready and on again through {name}",
   "jobsum.up_tested_still_off": "{name} {from} -> {to} | answered a test on :{port}; the service stays off as before | backup {backup}",
-  "jobsum.backup_dump_failed": "{eng} could not be dumped, so this backup was cancelled. Start {again} from the Apps page, then try again",
+  "jobsum.backup_db_skipped": "{name} could not be dumped, so it is not in this backup. The last backup that has it will not be deleted",
+  "jobsum.backup_partial": "This backup does not include {names}. Start it from the Apps page, then run the backup again",
+  "jobsum.db_settings_saved_off": "{settings} saved. {engine} is turned off, so this takes effect when it starts",
+  "jobsum.php_side_off": "PHP {versions} installed side by side; FPM stays off as before",
   "jobsum.backup_location_other_disk": "the backup location {loc} is not the disk that was chosen: there is no macmini-backup folder on it. The backup was skipped. If this disk is meant for backups, choose it again under Backups > Backup location.",
 };
 

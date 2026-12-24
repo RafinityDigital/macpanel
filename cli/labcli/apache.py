@@ -13,9 +13,9 @@ PORT = 8080
 APACHE_DIR = ROOT / "server/apache"
 SITES = APACHE_DIR / "sites"
 CONF = APACHE_DIR / "httpd.conf"
-NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$")
-HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?$")
-PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}$")  # seri apa pun yang terpasang (8.6 dst.); sama dengan validasi addsite.sh
+NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?\Z")
+HOST_RE = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,60}[a-z0-9])?\Z")
+PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")  # seri apa pun yang terpasang (8.6 dst.); sama dengan validasi addsite.sh
 
 MODULES = [
     "mpm_event", "authz_core", "mime", "log_config", "setenvif", "headers", "unixd", "dir", "alias",

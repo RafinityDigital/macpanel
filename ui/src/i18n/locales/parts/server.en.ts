@@ -38,6 +38,8 @@ const server: Record<string, string> = {
   "alert.backup.loc.d": "Disk {disk} is not plugged in. Plug it in; a backup runs by itself when one is due.",
   "alert.backup.none.t": "No backup yet",
   "alert.backup.none.d": "Run your first backup",
+  "alert.backup.partial.t": "The last backup is only partial",
+  "alert.backup.partial.d": "It does not include {names}. Start it from the Apps page, then run the backup again.",
   "alert.vol.full.t": "Disk {name} is almost full",
   "alert.vol.full.d": "{used}% used, {free} GB left",
   "alert.vol.smart.t": "Disk {name} reports a failure (SMART)",

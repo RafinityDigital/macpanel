@@ -281,10 +281,11 @@ def test_backup_works_on_a_fresh_install_and_carries_manifest_and_config(tmp_pat
 
 
 @pytest.mark.macos
-def test_backup_still_fails_loudly_when_an_installed_database_cannot_be_dumped(tmp_path):
+def test_an_installed_database_that_cannot_be_dumped_makes_the_backup_partial(tmp_path):
+    """Situs dan konfigurasinya tersimpan; dump setengah jadi tidak ikut, dan kode keluarnya bukan 0. Lengkapnya di test_backup_script.py."""
     r, out = run_backup(tmp_path, db_env="POSTGRES_PASSWORD=x\n")
-    assert r.returncode != 0 and "OK:" not in r.stdout
-    assert out is None, "backup setengah jadi tidak boleh terlihat sebagai backup: ia menutupi peringatan dan menggeser backup baik lewat retensi"
+    assert r.returncode == 3 and "tidak memuat PostgreSQL" in r.stdout
+    assert (out / "developer.tar.gz").is_file() and not (out / "postgres-all.sql.gz").exists()
 
 
 @pytest.mark.macos

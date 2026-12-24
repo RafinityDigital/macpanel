@@ -16,6 +16,7 @@ VAR = "/opt/homebrew/var"
 DEFAULTS = {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}
 FORMULA = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}
 LABEL = {"mariadb": "MariaDB", "mysql": "MySQL", "pgsql": "PostgreSQL"}
+DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}  # nama dump di folder backup (ditulis cli/backup.sh)
 VER_RE = re.compile(r"^[0-9]{1,2}(\.[0-9]{1,2})?\Z")  # PG: 17, 18. MySQL/MariaDB: 8.4, 11.8, 10.11
 
 
@@ -56,6 +57,7 @@ def save(eng, ver, path=None):
 
 
 SERVICE_DEFAULT = {"mariadb": "launchd", "mysql": "brew", "pgsql": "brew"}
+SERVICE_ID = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}  # id di services.CATALOG (`lab service start <id>`)
 LAUNCHD_LABEL = {"mariadb": "com.macminiops.mariadb", "mysql": "com.macminiops.mysql"}
 
 

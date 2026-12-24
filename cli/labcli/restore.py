@@ -37,9 +37,9 @@ NAME_RE = re.compile(r"^\d{8}-\d{6}\Z")
 PKG_RE = re.compile(r"^[a-z0-9][a-z0-9@+._-]{0,80}\Z")
 PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")
 EXT_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}\Z")
-DB_FORMULA = re.compile(r"^(mysql|mariadb|postgresql)(@.+)?$")
-PHP_FORMULA = re.compile(r"^php(@.+)?$")
-DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}
+DB_FORMULA = re.compile(r"^(mysql|mariadb|postgresql)(@.+)?\Z")
+PHP_FORMULA = re.compile(r"^php(@.+)?\Z")
+DUMPS = dbver.DUMPS
 ETC = Path("/opt/homebrew/etc")
 LAUNCH = HOME / "Library/LaunchAgents"
 # Nilai rahasia di berkas konfigurasi biasa. Baris komentar dan nilai kosong (mis. `mysqli.default_pw =`) tidak dihitung.
@@ -165,10 +165,11 @@ def docker_state():
     return dict(running=r.returncode == 0, volumes=r.stdout.split() if r.returncode == 0 else [])
 
 
-def manifest():
+def manifest(skipped=()):
+    """skipped: mesin terdaftar yang tidak ikut backup ini. Daftar backup, pemulihan, dan peringatan membacanya dari sini, bukan menebak dari nama berkas."""
     from labcli.services import snapshot
 
-    kept, skipped = plain_files()
+    kept, secret = plain_files()
     git = sh(["/usr/bin/git", "-C", str(OPS / "panel"), "rev-parse", "HEAD"]).stdout.strip()
     keys = setup.root_keys()
     return dict(
@@ -184,12 +185,13 @@ def manifest():
         mise=mise_state(),
         php=php_state(),
         databases={e: dbver.active(e) for e in dbver.DEFAULTS if sw.ROOT_KEY[e] in keys},
+        skipped=[e for e in DUMPS if e in skipped],
         services=[dict(id=s["id"], state=s["state"]) for s in snapshot() if s["installed"]],
         sites=site_state(),
         workers=sorted(p.stem for p in LAUNCH.glob("com.lab.*.plist")),
         docker=docker_state(),
         config=[tilde(p) for p in kept],
-        config_skipped=[tilde(p) for p in skipped],
+        config_skipped=[tilde(p) for p in secret],
         secrets_encrypted=bool(backupdest.read_dest()["AGE_RECIPIENT"]),
     )
 
@@ -248,6 +250,7 @@ def read_manifest(folder):
             mise=[x for x in d["mise"] if PKG_RE.match(x["tool"])],
             php=[dict(version=x["version"], extensions=[e for e in x["extensions"] if EXT_RE.match(e)]) for x in d["php"] if PHP_RE.match(x["version"])],
             databases={e: v for e, v in d["databases"].items() if e in dbver.DEFAULTS and dbver.VER_RE.match(v)},
+            skipped=[e for e in DUMPS if e in (d.get("skipped") or [])],
         )
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         raise SetupError(t(f"manifest rusak: {f}", f"damaged manifest: {f}")) from e
@@ -299,6 +302,23 @@ def package_steps(m, casks=False):
     return S
 
 
+def last_with(folder, eng):
+    """Nama backup terbaru di lokasi yang sama yang memuat dump mesin ini, "" bila tidak ada."""
+    try:
+        return max((d.name for d in folder.parent.iterdir() if NAME_RE.match(d.name) and (d / DUMPS[eng]).is_file()), default="")
+    except OSError:
+        return ""
+
+
+def skipped_text(eng, last):
+    """Kenapa mesin ini tidak bisa dipulihkan dari backup ini, dan dari mana bisanya."""
+    name = dbver.LABEL[eng]
+    return t(
+        f"{name} tidak ada di backup ini: mesinnya tidak bisa di-dump saat itu, biasanya karena sedang dimatikan." + (f" Backup terakhir yang memuatnya: {last}." if last else ""),
+        f"{name} is not in this backup: it could not be dumped at the time, usually because it was turned off." + (f" The latest backup that has it: {last}." if last else ""),
+    )
+
+
 def plan(folder):
     """Rencana lengkap sebagai data. Hanya membaca."""
     m = read_manifest(folder)
@@ -309,6 +329,7 @@ def plan(folder):
         manifest=bool(m),
         files=files,
         databases=dbs,
+        skipped=[dict(engine=e, last=last_with(folder, e)) for e in (m or {}).get("skipped", [])],
         secrets="secrets.tar.gz.age" in files,
         panel_db="panel.db" in files,
         packages=[],
@@ -384,7 +405,9 @@ def print_plan(p):
         if not d["here"]:
             print(f"     lab setup db {d['engine']}")
         print(f"     lab restore db {d['engine']} {q} --yes")
-    if not p["databases"]:
+    for x in p["skipped"]:
+        print("   " + skipped_text(x["engine"], x["last"]))
+    if not p["databases"] and not p["skipped"]:
         print("   " + t("tidak ada dump", "no dumps"))
     print("\n" + t("4. Situs (satu per satu; berkas yang ada tidak ditimpa)", "4. Sites (one at a time; existing files are not overwritten)"))
     if p["manifest"] and not p["same_home"]:
@@ -482,6 +505,8 @@ def restore_db(a, inst=None):
     folder, eng = find_backup(a.backup), a.engine
     name = DUMPS[eng]
     if not (folder / name).is_file():
+        if eng in (read_manifest(folder) or {}).get("skipped", []):
+            raise SetupError(skipped_text(eng, last_with(folder, eng)))
         raise SetupError(t(f"backup ini tidak memuat {name}", f"this backup has no {name}"))
     i = inst or sw.live_inst(eng)
     try:
@@ -515,7 +540,7 @@ def restore_cmd(a):
     setup.LANG = getattr(a, "lang", "id")
     try:
         if a.act == "manifest":
-            print(json.dumps(manifest(), indent=1))
+            print(json.dumps(manifest([x for x in a.skipped.split(",") if x]), indent=1))
             return 0
         if a.act == "files":
             return cmd_files(a)

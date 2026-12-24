@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AppWindow, Trash2 } from "lucide-react";
+import { AppWindow, Lock, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
@@ -13,7 +13,7 @@ import { MAX_APP_PICK, appBytes, parseApps, removableApps, scanAge, type AppRow,
 
 export const APPS_PAGE = 8;
 
-const TONE: Record<AppState, Tone> = { ok: "ok", root: "mute", protected: "info", unknown: "mute", procs: "warn", running: "info" };
+const TONE: Record<Exclude<AppState, "cask">, Tone> = { ok: "ok", root: "mute", protected: "info", unknown: "mute", procs: "warn", running: "info" };
 
 /** Aplikasi macOS milik pengguna. Klien hanya mengirim id; CLI memindai ulang dan menolak yang tidak layak. */
 export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string) => void }) {
@@ -89,7 +89,7 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
                 <ul className="cgrid">
                   {lv.view.rows.map((r) => (
                     <li key={r.id} className="crow">
-                      <label className="clean-pick">
+                      <label className={`clean-pick ${r.state === "cask" ? "is-locked" : ""}`}>
                         <input type="checkbox" checked={r.state === "ok" && picked.has(r.id)} disabled={r.state !== "ok" || (!picked.has(r.id) && picked.size >= MAX_APP_PICK)} onChange={() => toggle(r.id)} aria-label={t("system.cl.ap.pick", { label: r.name })} />
                         <span>
                           <span className="clean-name wrap-any">{r.name}</span>
@@ -97,10 +97,15 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
                             {r.version ? `${t("system.cl.ap.version", { v: r.version })} · ` : ""}
                             {r.path}
                           </span>
-                          <Chip tone={TONE[r.state]}>{t(`system.cl.ap.st.${r.state}` as never)}</Chip>
+                          {r.state !== "cask" && <Chip tone={TONE[r.state]}>{t(`system.cl.ap.st.${r.state}` as never)}</Chip>}
                         </span>
                       </label>
                       <span className="mono csize">{fmtBytes(r.bytes)}</span>
+                      {r.state === "cask" && (
+                        <p className="small muted crow-why">
+                          <Lock aria-hidden="true" size={12} /> {t("system.cl.ap.cask")} <a href="#/sistem/terpasang">{t("ops.up.page.installed")}</a>
+                        </p>
+                      )}
                     </li>
                   ))}
                 </ul>

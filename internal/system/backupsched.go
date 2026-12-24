@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -113,17 +114,43 @@ func isMountedDir(loc string) bool {
 	return err == nil && st.IsDir()
 }
 
+// databaseNames: nama mesin database untuk ditampilkan; urutan dan id sama dengan dbver.DUMPS di cli.
+func databaseNames(ids []string) (out []string) {
+	for _, e := range [][2]string{{"pgsql", "PostgreSQL"}, {"mysql", "MySQL"}, {"mariadb", "MariaDB"}} {
+		if slices.Contains(ids, e[0]) {
+			out = append(out, e[1])
+		}
+	}
+	return out
+}
+
+// manifestSkipped: mesin database yang tidak ikut satu backup. Backup lama tidak mencatatnya: isinya selalu lengkap.
+func manifestSkipped(dir string) []string {
+	b, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return nil
+	}
+	var m struct {
+		Skipped []string `json:"skipped"`
+	}
+	if json.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return databaseNames(m.Skipped)
+}
+
 // catalogNewest: backup terbaru yang tercatat di katalog (disk internal) untuk satu lokasi; dipakai saat disk lokasinya dicabut.
-func catalogNewest(home, loc string) (at int64, name string, count int) {
+func catalogNewest(home, loc string) (at int64, name string, count int, skipped []string) {
 	b, err := os.ReadFile(filepath.Join(home, ".config/macminiops/backup-catalog.json"))
 	if err != nil {
 		return
 	}
 	var c struct {
 		Items []struct {
-			Loc  string `json:"loc"`
-			Name string `json:"name"`
-			At   int64  `json:"at"`
+			Loc     string   `json:"loc"`
+			Name    string   `json:"name"`
+			At      int64    `json:"at"`
+			Skipped []string `json:"skipped"`
 		} `json:"items"`
 	}
 	if json.Unmarshal(b, &c) != nil {
@@ -135,7 +162,7 @@ func catalogNewest(home, loc string) (at int64, name string, count int) {
 		}
 		count++
 		if i.Name > name {
-			name, at = i.Name, i.At
+			name, at, skipped = i.Name, i.At, databaseNames(i.Skipped)
 		}
 	}
 	return

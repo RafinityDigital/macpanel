@@ -49,6 +49,7 @@ const jobsum: Record<string, string> = {
   "jobsum.docker_moved": "data Docker sekarang di {where}",
   "jobsum.docker_backup_deleted": "cadangan dihapus ({gb} GB)",
   "jobsum.ext_done": "{n} {action} pada PHP {v}; FPM dimulai ulang dan {state} (php -m)",
+  "jobsum.ext_done_off": "{n} {action} pada PHP {v}, {state} (php -m); FPM-nya sedang dimatikan dan tetap mati",
   "jobsum.pf_off": "pf TIDAK menyala",
   "jobsum.fw_removed_helper": "helper dan semua aturan firewall dihapus. Port yang tadi diblokir terbuka lagi ke jaringan rumah.",
   "jobsum.fw_removed": "firewall MacPanel dihapus. Port yang tadi diblokir terbuka lagi ke jaringan rumah.",
@@ -218,7 +219,10 @@ const jobsum: Record<string, string> = {
   "jobsum.worker_not_stopped": "worker {name} belum berhenti (lab worker remove {name}): {why}",
   "jobsum.tun_ready_on": "Semua aplikasi siap dan menyala lagi lewat {name}",
   "jobsum.up_tested_still_off": "{name} {from} -> {to} | menjawab saat diuji di :{port}, layanan tetap dimatikan seperti semula | cadangan {backup}",
-  "jobsum.backup_dump_failed": "{eng} tidak bisa di-dump, jadi backup ini dibatalkan. Nyalakan {again} dari halaman Aplikasi, lalu ulangi",
+  "jobsum.backup_db_skipped": "{name} tidak bisa di-dump, jadi tidak ikut backup ini. Backup terakhir yang memuatnya tidak akan dihapus",
+  "jobsum.backup_partial": "Backup ini tidak memuat {names}. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi",
+  "jobsum.db_settings_saved_off": "{settings} disimpan. {engine} sedang dimatikan, jadi baru berlaku saat dinyalakan",
+  "jobsum.php_side_off": "PHP {versions} terpasang berdampingan; FPM-nya tetap mati seperti semula",
   "jobsum.backup_location_other_disk": "lokasi backup {loc} bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup.",
 };
 

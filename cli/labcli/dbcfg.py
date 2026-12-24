@@ -91,6 +91,13 @@ def _backup(p):
         old.unlink(missing_ok=True)
 
 
+def switched_off(eng):
+    """Layanannya di-Stop: pengaturan disimpan tanpa menyalakannya."""
+    from labcli import services
+
+    return services.switched_off(services.BY_ID[eng])
+
+
 def restart_db(eng, svc):
     """Mulai ulang layanan sesuai jenisnya (MariaDB dan MySQL hasil `lab db switch` = launchd; lainnya brew services)."""
     if eng == "mariadb":
@@ -223,6 +230,7 @@ def dbcfg(a):
         main, line = REDIS_CONF, f"include {REDIS_INC}"
     if main and not main.exists():
         die(f"{main} tidak ada; pasang {eng} dulu")
+    off = switched_off(eng)
     try:
         put(path, body)  # berkasnya dulu, baru baris yang menunjuknya: berhenti di antaranya tidak boleh meninggalkan include ke berkas yang tidak ada
         if main and line not in main.read_text():
@@ -230,6 +238,9 @@ def dbcfg(a):
     except OSError as e:
         restore()
         die(f"pengaturan {eng} tidak bisa ditulis: {e.strerror or e}. Tidak ada yang diubah")
+    if off:
+        print("OK: " + ", ".join(f"{k}={v}" for k, v in pairs.items()) + f" disimpan. {eng} sedang dimatikan, jadi baru berlaku saat dinyalakan")
+        return
     err = _restart(eng, svc)
     if not err and _answers(port) and all(live(k) is not None for k in pairs):
         print("OK: " + ", ".join(f"{k}={pairs[k]} (aktif: {live(k)})" for k in pairs))

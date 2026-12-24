@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -176,6 +177,10 @@ func ComputeAlerts(si *system.SystemInfo, svcs []services.ServiceInfo, sites []s
 		case now.Unix()-si.Backup.At > backupStaleSeconds(si.Backup):
 			out = append(out, coded(Alert{ID: "backup", Level: "warn", Title: "Backup terakhir sudah lama", Detail: fmt.Sprintf("%d jam lalu", (now.Unix()-si.Backup.At)/3600), Link: "#/backup"}, "backup.old", map[string]any{"n": (now.Unix() - si.Backup.At) / 3600}))
 		}
+	}
+	if si != nil && si.Backup != nil && len(si.Backup.Skipped) > 0 {
+		names := strings.Join(si.Backup.Skipped, ", ")
+		out = append(out, coded(Alert{ID: "backup-partial", Level: "warn", Title: "Backup terakhir hanya sebagian", Detail: "Tidak memuat " + names + ". Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi.", Link: "#/backup"}, "backup.partial", map[string]any{"names": names}))
 	}
 	if si != nil && si.Backup != nil && si.Backup.Offsite != nil && si.Backup.Offsite.Configured && !si.Backup.Offsite.OK {
 		out = append(out, coded(Alert{ID: "offsite", Level: "warn", Title: "Salinan offsite bermasalah", Detail: si.Backup.Offsite.Error, Link: "#/backup"}, "backup.offsite", map[string]any{"err": si.Backup.Offsite.Error}))

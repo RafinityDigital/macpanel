@@ -429,6 +429,8 @@ type BackupInfo struct {
 	// Loc: nama disk lokasi backup aktif ("" = disk internal). LocMissing: disk lokasinya sedang tidak terpasang; At/Name/Count berasal dari katalog.
 	Loc        string `json:"loc,omitempty"`
 	LocMissing bool   `json:"loc_missing,omitempty"`
+	// Skipped: nama mesin database yang tidak ikut backup terakhir (backup sebagian), menurut manifest-nya. Kosong = lengkap.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 func backupInfo(a *core.App) *BackupInfo {
@@ -439,11 +441,11 @@ func backupInfo(a *core.App) *BackupInfo {
 		root = loc + "/macmini-backup"
 		if !isMountedDir(loc) {
 			// Disk lokasi dicabut: ingatan dari katalog (disk internal), bukan "belum ada backup".
-			at, name, count := catalogNewest(a.Home, loc)
+			at, name, count, skipped := catalogNewest(a.Home, loc)
 			if count == 0 {
 				return nil
 			}
-			return &BackupInfo{At: at, Count: count, Local: false, Name: name, Auto: auto, EveryDays: every, Loc: strings.TrimPrefix(loc, "/Volumes/"), LocMissing: true}
+			return &BackupInfo{At: at, Count: count, Local: false, Name: name, Auto: auto, EveryDays: every, Loc: strings.TrimPrefix(loc, "/Volumes/"), LocMissing: true, Skipped: skipped}
 		}
 	}
 	dirs, _ := os.ReadDir(root)
@@ -462,7 +464,7 @@ func backupInfo(a *core.App) *BackupInfo {
 	if err != nil {
 		return nil
 	}
-	return &BackupInfo{At: st.ModTime().Unix(), Count: len(names), Local: loc == "", Name: last, Auto: auto, EveryDays: every, Offsite: offsiteInfo(a.Home, a.Now().Unix()), Loc: strings.TrimPrefix(loc, "/Volumes/")}
+	return &BackupInfo{At: st.ModTime().Unix(), Count: len(names), Local: loc == "", Name: last, Auto: auto, EveryDays: every, Offsite: offsiteInfo(a.Home, a.Now().Unix()), Loc: strings.TrimPrefix(loc, "/Volumes/"), Skipped: manifestSkipped(root + "/" + last)}
 }
 
 func systemInfo(a *core.App) SystemInfo {
