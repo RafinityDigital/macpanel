@@ -347,7 +347,10 @@ def run(kind, a):
     elif a.act == "restart":
         bad = []
         for n in targets(kind, a.name):
-            r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")
+            if info(kind, n)[0] == "tidak dimuat":  # kickstart hanya mengenal tugas yang dimuat, dan justru yang terlepas inilah yang ingin dipulihkan
+                r = lc("bootstrap", f"gui/{UID}", str(plist_path(kind, n)))
+            else:
+                r = lc("kickstart", "-k", f"gui/{UID}/{label(kind, n)}")
             print(n, "restart" if not r.returncode else r.stderr.strip())
             if r.returncode:
                 bad.append(n)

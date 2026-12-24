@@ -56,12 +56,15 @@ def pool_values(v):
     return vals
 
 
+FPM_DEFAULT = {"max_execution_time": "30"}  # PHP CLI memaksanya menjadi 0; situs berjalan lewat FPM
+
+
 def ini_get(v):
     need_php(v)
     cur = pool_values(v)
     rows = []
     for k, (_, hint) in INI_KEYS.items():
-        eff = sh([php_binary(v), "-n", "-r", f"echo ini_get('{k}');"]).stdout.strip()
+        eff = FPM_DEFAULT.get(k) or sh([php_binary(v), "-n", "-r", f"echo ini_get('{k}');"]).stdout.strip()
         rows.append(dict(key=k, value=cur.get(k, ""), default=eff, hint=hint, group="php"))
     for k, (_, hint) in POOL_KEYS.items():
         rows.append(dict(key=k, value=cur.get(k, ""), default="", hint=hint, group="fpm"))

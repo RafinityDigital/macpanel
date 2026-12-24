@@ -1,6 +1,6 @@
 {
   "info": {
-    "description": "Diturunkan otomatis dari tabel rute Go (cmd/genapi). Hanya path, metode, tingkat akses (x-level), dan ketersediaan lewat token API (x-token). Skema badan permintaan dan respons tidak disertakan.",
+    "description": "Diturunkan otomatis dari tabel rute Go (cmd/genapi). Path, metode, parameter, isian JSON, tingkat akses (x-level), dan ketersediaan lewat token API (x-token). Isian yang wajib tidak ditandai dan skema jawaban tidak disertakan. Galat selalu berbentuk {error, code, args}; aksi latar belakang menjawab 202 dengan {job, status}, pantau di /api/jobs/{id}.",
     "title": "MacPanel API",
     "version": "1"
   },
@@ -19,6 +19,28 @@
       },
       "post": {
         "operationId": "post_api_accounts",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "role": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -107,6 +129,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -129,6 +167,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -151,6 +205,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "role": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -169,7 +239,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/alerts/history": {
@@ -181,7 +252,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/alerts/history/clear": {
@@ -193,19 +265,35 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/alerts/read": {
       "post": {
         "operationId": "post_api_alerts_read",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/apps/{id}/install": {
@@ -221,13 +309,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/apps/{id}/remove": {
@@ -243,42 +344,118 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/audit": {
       "get": {
         "operationId": "get_api_audit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/audit/prune": {
       "post": {
         "operationId": "post_api_audit_prune",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "before": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/auth/login": {
       "post": {
         "operationId": "post_api_auth_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -303,6 +480,22 @@
     "/api/auth/stepup": {
       "post": {
         "operationId": "post_api_auth_stepup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -315,6 +508,25 @@
     "/api/auth/totp": {
       "post": {
         "operationId": "post_api_auth_totp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "trust": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -333,7 +545,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/backups/config": {
@@ -345,41 +558,117 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_backups_config",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "every_days": {
+                    "type": "integer"
+                  },
+                  "extra_days": {
+                    "type": "integer"
+                  },
+                  "keep": {
+                    "type": "integer"
+                  },
+                  "time": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/delete": {
       "post": {
         "operationId": "post_api_backups_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "names": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/extract": {
       "post": {
         "operationId": "post_api_backups_extract",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "part": {
+                    "type": "string"
+                  },
+                  "path": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/extras": {
@@ -391,53 +680,125 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_backups_extras",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/extras-preview": {
       "get": {
         "operationId": "get_api_backups_extras_preview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/backups/location": {
       "post": {
         "operationId": "post_api_backups_location",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "loc": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/location/forget": {
       "post": {
         "operationId": "post_api_backups_location_forget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "loc": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/locations": {
@@ -449,67 +810,162 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/backups/ls": {
       "get": {
         "operationId": "get_api_backups_ls",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "part",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prefix",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/backups/move": {
       "post": {
         "operationId": "post_api_backups_move",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "names": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/prune": {
       "post": {
         "operationId": "post_api_backups_prune",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "keep": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/backups/prune-preview": {
       "get": {
         "operationId": "get_api_backups_prune_preview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keep",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/backups/run": {
       "post": {
         "operationId": "post_api_backups_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/clean": {
@@ -521,12 +977,35 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/agents/act": {
       "post": {
         "operationId": "post_api_clean_agents_act",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -545,12 +1024,32 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/apps/remove": {
       "post": {
         "operationId": "post_api_clean_apps_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -563,6 +1062,18 @@
     "/api/clean/apps/scan": {
       "post": {
         "operationId": "post_api_clean_apps_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -581,7 +1092,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/installers": {
@@ -593,12 +1105,32 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/installers/trash": {
       "post": {
         "operationId": "post_api_clean_installers_trash",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -617,12 +1149,25 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/large/scan": {
       "post": {
         "operationId": "post_api_clean_large_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -641,12 +1186,32 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/optimize/run": {
       "post": {
         "operationId": "post_api_clean_optimize_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -659,6 +1224,31 @@
     "/api/clean/preview": {
       "post": {
         "operationId": "post_api_clean_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "review_ack": {
+                    "type": "boolean"
+                  },
+                  "typed": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -677,12 +1267,32 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/clean/purge/run": {
       "post": {
         "operationId": "post_api_clean_purge_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -695,6 +1305,18 @@
     "/api/clean/purge/scan": {
       "post": {
         "operationId": "post_api_clean_purge_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -707,6 +1329,31 @@
     "/api/clean/run": {
       "post": {
         "operationId": "post_api_clean_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "review_ack": {
+                    "type": "boolean"
+                  },
+                  "typed": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -719,6 +1366,18 @@
     "/api/clean/scan": {
       "post": {
         "operationId": "post_api_clean_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -737,10 +1396,30 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_clean_whitelist",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "protect": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -759,7 +1438,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/composer/{action}": {
@@ -775,13 +1455,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db": {
@@ -793,17 +1486,41 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_db",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "engine": {
+                    "type": "string"
+                  },
+                  "env": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/db/sizes": {
@@ -815,7 +1532,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/db/{engine}/upgrade": {
@@ -831,13 +1549,36 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db/{engine}/versions": {
@@ -859,7 +1600,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/db/{engine}/{name}/creds": {
@@ -883,6 +1625,18 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -919,7 +1673,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_db_engine_name_dbusers",
@@ -941,6 +1696,28 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "privs": {
+                    "type": "string"
+                  },
+                  "user": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -979,6 +1756,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1017,6 +1810,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "privs": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1055,6 +1864,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1085,13 +1910,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db/{engine}/{name}/dump": {
@@ -1121,7 +1963,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/db/{engine}/{name}/dumps": {
@@ -1151,7 +1994,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/db/{engine}/{name}/passwd": {
@@ -1175,13 +2019,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db/{engine}/{name}/restore": {
@@ -1205,13 +2069,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "file": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db/{engine}/{name}/upload": {
@@ -1235,13 +2116,20 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {}
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/db/{engine}/{name}/users": {
@@ -1271,7 +2159,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/dbcfg/{engine}": {
@@ -1293,7 +2182,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_dbcfg_engine",
@@ -1307,13 +2197,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "values": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/dbcfg/{engine}/slow": {
@@ -1335,7 +2245,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/dbroot/{engine}/passwd": {
@@ -1351,6 +2262,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1369,7 +2299,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/apps": {
@@ -1381,7 +2312,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/apps/{id}/inspect": {
@@ -1403,7 +2335,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/apps/{id}/install": {
@@ -1419,13 +2352,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept_unverified": {
+                    "type": "boolean"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/apps/{id}/remove": {
@@ -1441,13 +2394,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "delete_data": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/apps/{id}/versions": {
@@ -1469,7 +2442,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/catalog/sources": {
@@ -1481,17 +2455,38 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_docker_catalog_sources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/catalog/sources/{id}/{action}": {
@@ -1515,13 +2510,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/compose/{project}/logs": {
@@ -1535,25 +2543,10 @@
             "schema": {
               "type": "string"
             }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/docker/compose/{project}/ps": {
-      "get": {
-        "operationId": "get_api_docker_compose_project_ps",
-        "parameters": [
+          },
           {
-            "in": "path",
-            "name": "project",
-            "required": true,
+            "in": "query",
+            "name": "n",
             "schema": {
               "type": "string"
             }
@@ -1565,7 +2558,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/compose/{project}/{action}": {
@@ -1589,13 +2583,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/containers/{id}/logs": {
@@ -1609,6 +2616,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1617,7 +2631,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/containers/{id}/{action}": {
@@ -1641,13 +2656,35 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "start",
+          "stop",
+          "restart"
+        ]
       }
     },
     "/api/docker/dependents": {
@@ -1659,43 +2696,94 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/images/prune": {
       "post": {
         "operationId": "post_api_docker_images_prune",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/images/pull": {
       "post": {
         "operationId": "post_api_docker_images_pull",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/images/remove": {
       "post": {
         "operationId": "post_api_docker_images_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "ref": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/docker/location": {
@@ -1707,43 +2795,96 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docker/location/forget-backup": {
       "post": {
         "operationId": "post_api_docker_location_forget_backup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/docker/location/move": {
       "post": {
         "operationId": "post_api_docker_location_move",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "target": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/docker/power": {
       "post": {
         "operationId": "post_api_docker_power",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "start"
+        ]
       }
     },
     "/api/docker/stats": {
@@ -1755,19 +2896,30 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/docs": {
       "get": {
         "operationId": "get_api_docs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/doh": {
@@ -1779,43 +2931,94 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/doh/off": {
       "post": {
         "operationId": "post_api_doh_off",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/doh/on": {
       "post": {
         "operationId": "post_api_doh_on",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/doh/test": {
       "post": {
         "operationId": "post_api_doh_test",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "provider": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/domain": {
@@ -1827,55 +3030,160 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/domain/check": {
       "post": {
         "operationId": "post_api_domain_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept_risk": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "tld": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/domain/finish": {
       "post": {
         "operationId": "post_api_domain_finish",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept_risk": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "tld": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/domain/rollback": {
       "post": {
         "operationId": "post_api_domain_rollback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept_risk": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "tld": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/domain/set": {
       "post": {
         "operationId": "post_api_domain_set",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accept_risk": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "tld": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress": {
@@ -1887,31 +3195,96 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/egress/install-tool": {
       "post": {
         "operationId": "post_api_egress_install_tool",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress/sources": {
       "post": {
         "operationId": "post_api_egress_sources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accounts": {
+                    "type": "string"
+                  },
+                  "allow_http": {
+                    "type": "boolean"
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "scheme": {
+                    "type": "string"
+                  },
+                  "tls": {
+                    "type": "string"
+                  },
+                  "up_port": {
+                    "type": "integer"
+                  },
+                  "user": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress/{id}/edit": {
@@ -1927,13 +3300,57 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accounts": {
+                    "type": "string"
+                  },
+                  "allow_http": {
+                    "type": "boolean"
+                  },
+                  "host": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "no_login": {
+                    "type": "boolean"
+                  },
+                  "password": {
+                    "type": "string"
+                  },
+                  "scheme": {
+                    "type": "string"
+                  },
+                  "tls": {
+                    "type": "string"
+                  },
+                  "up_port": {
+                    "type": "integer"
+                  },
+                  "user": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress/{id}/pick": {
@@ -1949,13 +3366,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "server": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress/{id}/servers": {
@@ -1977,7 +3411,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_egress_id_servers",
@@ -1991,13 +3426,42 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "accounts": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "op": {
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "tls": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/egress/{id}/{action}": {
@@ -2027,7 +3491,12 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "test",
+          "delay"
+        ]
       }
     },
     "/api/exposure": {
@@ -2039,12 +3508,29 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/exposure/allow": {
       "post": {
         "operationId": "post_api_exposure_allow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "entry": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2057,6 +3543,22 @@
     "/api/exposure/revoke": {
       "post": {
         "operationId": "post_api_exposure_revoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "entry": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2075,67 +3577,156 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/firewall/confirm": {
       "post": {
         "operationId": "post_api_firewall_confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/firewall/install": {
       "post": {
         "operationId": "post_api_firewall_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/firewall/rules": {
       "post": {
         "operationId": "post_api_firewall_rules",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "revert_after": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/firewall/uninstall": {
       "post": {
         "operationId": "post_api_firewall_uninstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/history/retention": {
       "post": {
         "operationId": "post_api_history_retention",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "apply_now": {
+                    "type": "boolean"
+                  },
+                  "audit_days": {
+                    "type": "integer"
+                  },
+                  "jobs_days": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/history/storage": {
@@ -2147,19 +3738,30 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/hw": {
       "get": {
         "operationId": "get_api_hw",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/hw/thresholds": {
@@ -2171,10 +3773,48 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_hw_thresholds",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cpu_bad": {
+                    "type": "number"
+                  },
+                  "cpu_warn": {
+                    "type": "number"
+                  },
+                  "press_bad": {
+                    "type": "number"
+                  },
+                  "press_warn": {
+                    "type": "number"
+                  },
+                  "reset": {
+                    "type": "boolean"
+                  },
+                  "ssd_bad": {
+                    "type": "number"
+                  },
+                  "ssd_warn": {
+                    "type": "number"
+                  },
+                  "swap_mb": {
+                    "type": "number"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2187,25 +3827,81 @@
     "/api/installer": {
       "post": {
         "operationId": "post_api_installer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "db": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "php": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer"
+                  },
+                  "runtime": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/jobs": {
       "get": {
         "operationId": "get_api_jobs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/jobs/active": {
@@ -2217,19 +3913,36 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/jobs/delete": {
       "post": {
         "operationId": "post_api_jobs_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "scope": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/jobs/{id}": {
@@ -2251,7 +3964,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/jobs/{id}/delete": {
@@ -2267,13 +3981,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/laravel": {
@@ -2285,7 +4011,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/me": {
@@ -2297,7 +4024,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/me/2fa": {
@@ -2315,6 +4043,25 @@
     "/api/me/2fa/disable": {
       "post": {
         "operationId": "post_api_me_2fa_disable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2327,6 +4074,22 @@
     "/api/me/2fa/enable": {
       "post": {
         "operationId": "post_api_me_2fa_enable",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2363,6 +4126,25 @@
     "/api/me/devices/revoke": {
       "post": {
         "operationId": "post_api_me_devices_revoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "all": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2375,6 +4157,22 @@
     "/api/me/lang": {
       "post": {
         "operationId": "post_api_me_lang",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "lang": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2387,6 +4185,25 @@
     "/api/me/password": {
       "post": {
         "operationId": "post_api_me_password",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "current": {
+                    "type": "string"
+                  },
+                  "new": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2399,6 +4216,25 @@
     "/api/me/profile": {
       "post": {
         "operationId": "post_api_me_profile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "avatar": {
+                    "type": "string"
+                  },
+                  "display_name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2423,6 +4259,22 @@
     "/api/me/sessions/revoke": {
       "post": {
         "operationId": "post_api_me_sessions_revoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2435,6 +4287,18 @@
     "/api/me/sessions/revoke-others": {
       "post": {
         "operationId": "post_api_me_sessions_revoke_others",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2457,6 +4321,28 @@
       },
       "post": {
         "operationId": "post_api_me_tokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "days": {
+                    "type": "integer"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "scope": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2469,6 +4355,22 @@
     "/api/me/tokens/revoke": {
       "post": {
         "operationId": "post_api_me_tokens_revoke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2487,31 +4389,52 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/metrics": {
       "get": {
         "operationId": "get_api_metrics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/netmon": {
       "get": {
         "operationId": "get_api_netmon",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "range",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/notify": {
@@ -2527,6 +4450,37 @@
       },
       "post": {
         "operationId": "post_api_notify",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "clear_topic": {
+                    "type": "boolean"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "lang": {
+                    "type": "string"
+                  },
+                  "min": {
+                    "type": "string"
+                  },
+                  "server": {
+                    "type": "string"
+                  },
+                  "topic": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2551,49 +4505,125 @@
     "/api/packages/autoremove": {
       "post": {
         "operationId": "post_api_packages_autoremove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "expect": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/packages/autoremove/preview": {
       "post": {
         "operationId": "post_api_packages_autoremove_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/packages/remove": {
       "post": {
         "operationId": "post_api_packages_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cask": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/packages/remove/preview": {
       "post": {
         "operationId": "post_api_packages_remove_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cask": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/php": {
@@ -2605,7 +4635,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/php/default": {
@@ -2617,17 +4648,35 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_php_default",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/php/{version}/ext": {
@@ -2649,7 +4698,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/php/{version}/ext/{name}/{action}": {
@@ -2681,13 +4731,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/php/{version}/ini": {
@@ -2709,7 +4772,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_php_version_ini",
@@ -2723,13 +4787,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "values": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/php/{version}/install": {
@@ -2745,13 +4829,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/php/{version}/remove": {
@@ -2767,61 +4864,145 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/redis/del": {
       "post": {
         "operationId": "post_api_redis_del",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "db": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/redis/get": {
       "post": {
         "operationId": "post_api_redis_get",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "db": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/redis/info": {
       "get": {
         "operationId": "get_api_redis_info",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "db",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/redis/scan": {
       "get": {
         "operationId": "get_api_redis_scan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "db",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pattern",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/restore/backups": {
@@ -2833,12 +5014,38 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/restore/check": {
       "post": {
         "operationId": "post_api_restore_check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "lang": {
+                    "type": "string"
+                  },
+                  "loc": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2851,18 +5058,94 @@
     "/api/restore/plan": {
       "get": {
         "operationId": "get_api_restore_plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "loc",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/restore/run": {
       "post": {
         "operationId": "post_api_restore_run",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "build": {
+                    "type": "boolean"
+                  },
+                  "dbs": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "lang": {
+                    "type": "string"
+                  },
+                  "loc": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "pairs": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "sites": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "tasks": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -2881,7 +5164,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/runtime": {
@@ -2893,7 +5177,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/runtime/{tool}/{version}/install": {
@@ -2917,13 +5202,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/runtime/{tool}/{version}/remove": {
@@ -2947,13 +5245,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/runtime/{tool}/{version}/use": {
@@ -2977,18 +5292,61 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/security/logins": {
       "get": {
         "operationId": "get_api_security_logins",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "result",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -3013,6 +5371,22 @@
     "/api/security/new-logins/ack": {
       "post": {
         "operationId": "post_api_security_new_logins_ack",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3035,6 +5409,31 @@
       },
       "post": {
         "operationId": "post_api_security_panel_access",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enable": {
+                    "type": "boolean"
+                  },
+                  "ips": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "sha": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3047,6 +5446,22 @@
     "/api/security/session-idle": {
       "post": {
         "operationId": "post_api_security_session_idle",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "minutes": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3065,7 +5480,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/services/{id}/autostart": {
@@ -3081,13 +5497,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/services/{id}/logs": {
@@ -3101,6 +5534,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3109,7 +5549,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/services/{id}/{action}": {
@@ -3133,13 +5574,29 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "start"
+        ]
       }
     },
     "/api/settings": {
@@ -3151,17 +5608,38 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_settings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "theme": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/settings/public": {
@@ -3185,17 +5663,44 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_sites",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "apache": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "php": {
+                    "type": "string"
+                  },
+                  "target": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/sites/{name}/auth": {
@@ -3217,7 +5722,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/auth/users": {
@@ -3233,13 +5739,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  },
+                  "user": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/auth/users/{user}/remove": {
@@ -3263,13 +5789,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/clone": {
@@ -3285,13 +5824,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "dst": {
+                    "type": "string"
+                  },
+                  "with_db": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/config": {
@@ -3313,7 +5872,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_sites_name_config",
@@ -3327,13 +5887,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  },
+                  "sha": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/deploy": {
@@ -3355,7 +5935,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_sites_name_deploy",
@@ -3369,13 +5950,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "steps": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/env": {
@@ -3411,6 +6012,22 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "content": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -3439,7 +6056,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_sites_name_hook",
@@ -3453,13 +6071,42 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "branch": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "rotate": {
+                    "type": "boolean"
+                  },
+                  "steps": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/hook/remove": {
@@ -3475,13 +6122,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/logs": {
@@ -3495,6 +6155,20 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3503,7 +6177,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/public": {
@@ -3525,7 +6200,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/public/off": {
@@ -3541,13 +6217,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/sites/{name}/public/on": {
@@ -3563,13 +6252,33 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "ack": {
+                    "type": "boolean"
+                  },
+                  "ttl_min": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/remove": {
@@ -3585,13 +6294,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/restore": {
@@ -3607,13 +6333,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/settings": {
@@ -3635,7 +6378,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_sites_name_settings",
@@ -3649,13 +6393,90 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "aliases": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "allow_ips": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "auth": {
+                    "type": "boolean"
+                  },
+                  "force_https": {
+                    "type": "boolean"
+                  },
+                  "gzip": {
+                    "type": "boolean"
+                  },
+                  "max_body_mb": {
+                    "type": "integer"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "php": {
+                    "type": "string"
+                  },
+                  "preset": {
+                    "type": "string"
+                  },
+                  "public_ack": {
+                    "type": "boolean"
+                  },
+                  "read_timeout_s": {
+                    "type": "integer"
+                  },
+                  "replace": {
+                    "type": "boolean"
+                  },
+                  "rewrites": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "flag": {
+                          "type": "string"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "target": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/sites/{name}/ssl": {
@@ -3677,7 +6498,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/ssl/renew": {
@@ -3693,13 +6515,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sites/{name}/stats": {
@@ -3721,7 +6556,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sites/{name}/{action}": {
@@ -3745,13 +6581,29 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "enable"
+        ]
       }
     },
     "/api/sys/disk": {
@@ -3763,19 +6615,33 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/disk/recount": {
       "post": {
         "operationId": "post_api_sys_disk_recount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/sys/dns": {
@@ -3787,43 +6653,74 @@
           }
         },
         "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/sys/docker": {
-      "get": {
-        "operationId": "get_api_sys_docker",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/drive": {
       "post": {
         "operationId": "post_api_sys_drive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "force": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/sys/drive/check": {
       "get": {
         "operationId": "get_api_sys_drive_check",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "eject",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/drives": {
@@ -3835,19 +6732,37 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/kill": {
       "post": {
         "operationId": "post_api_sys_kill",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "pid": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/sys/procs": {
@@ -3859,7 +6774,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/security": {
@@ -3871,7 +6787,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/vol": {
@@ -3883,19 +6800,36 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/sys/vol/scan": {
       "post": {
         "operationId": "post_api_sys_vol_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "mount": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": false
       }
     },
     "/api/sys/volumes": {
@@ -3907,7 +6841,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/system": {
@@ -3919,7 +6854,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/tailscale": {
@@ -3931,7 +6867,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/tasks/{kind}": {
@@ -3953,7 +6890,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_tasks_kind",
@@ -3967,13 +6905,60 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "at": {
+                    "type": "string"
+                  },
+                  "cmd": {
+                    "type": "string"
+                  },
+                  "cron": {
+                    "type": "string"
+                  },
+                  "dir": {
+                    "type": "string"
+                  },
+                  "every": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "php": {
+                    "type": "string"
+                  },
+                  "procs": {
+                    "type": "integer"
+                  },
+                  "script": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tasks/{kind}/{name}/enable": {
@@ -3997,13 +6982,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tasks/{kind}/{name}/logs": {
@@ -4025,6 +7023,13 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "n",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4033,7 +7038,8 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/tasks/{kind}/{name}/remove": {
@@ -4057,13 +7063,30 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "confirm": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tasks/{kind}/{name}/restart": {
@@ -4087,13 +7110,26 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/tun": {
@@ -4105,31 +7141,66 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/tun/remove": {
       "post": {
         "operationId": "post_api_tun_remove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tun/setup": {
       "post": {
         "operationId": "post_api_tun_setup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/tun/{action}": {
@@ -4145,37 +7216,92 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate",
+        "x-token-scope-actions": [
+          "off"
+        ]
       }
     },
     "/api/updates": {
       "get": {
         "operationId": "get_api_updates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/updates/apply": {
       "post": {
         "operationId": "post_api_updates_apply",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "allow_major": {
+                    "type": "boolean"
+                  },
+                  "allow_pinned": {
+                    "type": "boolean"
+                  },
+                  "confirm": {
+                    "type": "string"
+                  },
+                  "no_backup": {
+                    "type": "boolean"
+                  },
+                  "target": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/updates/auto": {
@@ -4187,77 +7313,148 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_updates_auto",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "every": {
+                    "type": "string"
+                  },
+                  "mode": {
+                    "type": "string"
+                  },
+                  "time": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/updates/auto/ack": {
       "post": {
         "operationId": "post_api_updates_auto_ack",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/updates/inventory": {
       "get": {
         "operationId": "get_api_updates_inventory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "fresh",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/updates/pin": {
       "post": {
         "operationId": "post_api_updates_pin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "pin": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/updates/plan": {
       "get": {
         "operationId": "get_api_updates_plan",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "target",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
-      }
-    },
-    "/api/users": {
-      "get": {
-        "operationId": "get_api_users",
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        },
-        "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/warp": {
@@ -4269,125 +7466,280 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/warp/apps": {
       "get": {
         "operationId": "get_api_warp_apps",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "probe",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       },
       "post": {
         "operationId": "post_api_warp_apps",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/warp/connect": {
       "post": {
         "operationId": "post_api_warp_connect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/warp/disconnect": {
       "post": {
         "operationId": "post_api_warp_disconnect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/warp/install": {
       "post": {
         "operationId": "post_api_warp_install",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/warp/ip": {
       "post": {
         "operationId": "post_api_warp_ip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "operate"
       }
     },
     "/api/warp/mode": {
       "post": {
         "operationId": "post_api_warp_mode",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/warp/strict": {
       "post": {
         "operationId": "post_api_warp_strict",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/warp/sysproxy": {
       "post": {
         "operationId": "post_api_warp_sysproxy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/warp/uninstall": {
       "post": {
         "operationId": "post_api_warp_uninstall",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/api/webrtc": {
@@ -4399,19 +7751,37 @@
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "read"
       }
     },
     "/api/webrtc/firefox": {
       "post": {
         "operationId": "post_api_webrtc_firefox",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
           }
         },
         "x-level": "full",
-        "x-token": true
+        "x-token": true,
+        "x-token-scope": "full"
       }
     },
     "/healthz": {

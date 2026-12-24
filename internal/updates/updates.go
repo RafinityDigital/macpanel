@@ -197,7 +197,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 func validTarget(t string) string {
 	switch {
 	case t == "panel":
-		return "MacPanel diperbarui lewat make deploy, bukan dari panel"
+		return "MacPanel diperbarui lewat Terminal: git pull --ff-only, lalu ./install.sh --yes"
 	case t == "lib:all":
 	case strings.HasPrefix(t, "newver:"):
 		if m := newverMise.FindStringSubmatch(t); m != nil {

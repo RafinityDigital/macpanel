@@ -441,6 +441,7 @@ const server: Record<string, string> = {
   "audit.det.locked": "diblokir sementara: terlalu banyak password salah",
   "audit.det.wrong_password": "password salah",
   "audit.det.idle": "{a} -> {b} menit",
+  "audit.det.busy": "sibuk, tidak dijalankan",
   "audit.det.sessions_out": "sesi lain dicabut",
   "audit.det.sessions_trust": "sesi lain dan perangkat tepercaya dicabut",
   "audit.det.of_sessions_trust": "{name} (sesi dan perangkat tepercaya dicabut)",

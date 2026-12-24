@@ -518,7 +518,7 @@ const err: Record<string, string> = {
   "err.tasks.workers_do_not_use": "workers do not use a schedule",
   "err.tasks.only_allowed_runstart_subcommand": "{program} is only allowed with the run/start subcommand",
   "err.tasks.not_expanded_use_absolute": "~ is not expanded; use an absolute or relative path",
-  "err.updates.macpanel_updated_make_deploy": "MacPanel is updated with make deploy, not from the panel",
+  "err.updates.macpanel_updated_terminal": "MacPanel is updated in Terminal: git pull --ff-only, then ./install.sh --yes",
   "err.updates.open_preview_first": "open the preview first",
   "err.updates.could_not_read_installed": "could not read the installed packages",
   "err.updates.could_not_read_unused": "could not read the unused libraries",

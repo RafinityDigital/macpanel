@@ -36,7 +36,6 @@ export type GetPath =
   | `/api/docker/apps/${string}/versions`
   | "/api/docker/catalog/sources"
   | `/api/docker/compose/${string}/logs`
-  | `/api/docker/compose/${string}/ps`
   | `/api/docker/containers/${string}/logs`
   | "/api/docker/dependents"
   | "/api/docker/location"
@@ -94,7 +93,6 @@ export type GetPath =
   | `/api/sites/${string}/stats`
   | "/api/sys/disk"
   | "/api/sys/dns"
-  | "/api/sys/docker"
   | "/api/sys/drive/check"
   | "/api/sys/drives"
   | "/api/sys/procs"
@@ -110,7 +108,6 @@ export type GetPath =
   | "/api/updates/auto"
   | "/api/updates/inventory"
   | "/api/updates/plan"
-  | "/api/users"
   | "/api/warp"
   | "/api/warp/apps"
   | "/api/webrtc"
@@ -296,6 +293,9 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/accounts/{name}/remove",
   "POST /api/accounts/{name}/reset",
   "POST /api/accounts/{name}/role",
+  "POST /api/alerts/history/clear",
+  "POST /api/alerts/read",
+  "POST /api/audit/prune",
   "POST /api/auth/login",
   "POST /api/auth/logout",
   "POST /api/auth/stepup",
@@ -318,9 +318,14 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/db/{engine}/{name}/dbusers/{user}/privs",
   "POST /api/db/{engine}/{name}/dbusers/{user}/remove",
   "POST /api/dbroot/{engine}/passwd",
+  "POST /api/docker/location/forget-backup",
+  "POST /api/docker/location/move",
   "POST /api/exposure/allow",
   "POST /api/exposure/revoke",
+  "POST /api/history/retention",
   "POST /api/hw/thresholds",
+  "POST /api/jobs/delete",
+  "POST /api/jobs/{id}/delete",
   "GET /api/me/2fa",
   "POST /api/me/2fa/disable",
   "POST /api/me/2fa/enable",
@@ -349,4 +354,6 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/security/session-idle",
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
+  "POST /api/sys/drive",
+  "POST /api/sys/vol/scan",
 ];

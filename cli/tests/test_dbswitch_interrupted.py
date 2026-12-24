@@ -365,6 +365,7 @@ def test_a_closed_output_never_skips_the_rollback(plain, fail, nth):
 
 SIGNAL_SCRIPT = """
 import os, signal, sys, time
+signal.signal(signal.SIGINT, signal.default_int_handler)  # pytest di latar mewariskan SIGINT yang diabaikan
 sys.path[:0] = [{cli!r}, {tests!r}]
 from labcli import dbcut, dbswitch as sw
 from test_dbcut import DBS, Fake

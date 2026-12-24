@@ -51,15 +51,15 @@ NEW = r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?"
         ("internal/sites/access.go", r"var aliasLabel = regexp\.MustCompile\(`\^(.*?)\$`\)", SITE),
         ("cli/addsite.sh", r"valid_name\(\) \{ \[\[ \"\$1\" =~ \^(.*?)\$ \]\]", SITE),
         ("internal/sites/install.go", r"var newSiteRE = regexp\.MustCompile\(`\^(.*?)\$`\)", NEW),
-        ("ui/src/pages/Installer.tsx", r"const NAME = /\^(.*?)\$/;", NEW),
+        ("ui/src/pages/Installer.tsx", r'const NAME = "(.*?)";', NEW),
     ],
 )
 def test_site_name_rules(path, pattern, want):
-    assert source(path, pattern) == want
+    assert source(path, pattern).replace(r"\\-", "-") == want  # atribut `pattern` di browser meminta tanda hubung di-escape
 
 
 def test_site_name_rules_in_lab():
-    assert nginx.LABEL == SITE and apache.NAME_RE.pattern == f"^{SITE}$"
+    assert nginx.LABEL == SITE and apache.NAME_RE.pattern == f"^{SITE}\\Z"
     assert projects.new_name.__defaults__[1] == NEW
     for ok in ("toko", "a", "my-site", "a1", "x" * 40):
         assert re.fullmatch(nginx.LABEL, ok), ok

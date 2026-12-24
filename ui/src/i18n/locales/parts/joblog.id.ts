@@ -88,6 +88,7 @@ const joblog: Record<string, string> = {
   "joblog.deploy.no_fpm": "situs ini tidak memakai FPM",
   "joblog.deploy.fpm_restarted": "FPM dimulai ulang",
   "joblog.deploy.fpm_silent": "FPM tidak menjawab",
+  "joblog.deploy.fpm_off": "FPM {a} sedang dimatikan, jadi tidak dimulai ulang",
   "joblog.deploy.no_step": "langkah tidak tersedia untuk proyek ini: {a}",
   "joblog.deploy.no_git": "bukan repo git",
   "joblog.deploy.step_failed": "-- {a}: gagal (kode {b})",

@@ -441,6 +441,7 @@ const server: Record<string, string> = {
   "audit.det.locked": "temporarily blocked: too many wrong passwords",
   "audit.det.wrong_password": "wrong password",
   "audit.det.idle": "{a} -> {b} minutes",
+  "audit.det.busy": "busy, not run",
   "audit.det.sessions_out": "other sessions signed out",
   "audit.det.sessions_trust": "other sessions and trusted devices revoked",
   "audit.det.of_sessions_trust": "{name} (sessions and trusted devices revoked)",

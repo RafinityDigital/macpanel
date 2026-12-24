@@ -87,6 +87,7 @@ const joblog: Record<string, string> = {
   "joblog.deploy.no_fpm": "this site does not use FPM",
   "joblog.deploy.fpm_restarted": "FPM restarted",
   "joblog.deploy.fpm_silent": "FPM is not responding",
+  "joblog.deploy.fpm_off": "FPM {a} is switched off, so it was not restarted",
   "joblog.deploy.no_step": "step not available for this project: {a}",
   "joblog.deploy.no_git": "not a git repository",
   "joblog.deploy.step_failed": "-- {a}: failed (code {b})",

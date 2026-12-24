@@ -48,7 +48,7 @@ Di bagian atas setiap halaman ada, dari kiri ke kanan:
 - **Cari** (`Ctrl K` atau `Cmd K`): lompat ke halaman, situs, layanan, database, tugas, atau dokumen.
 - **Muat ulang** (ikon putar, pintasan **Shift+R**): meminta data terbaru untuk semua kartu di halaman yang sedang dibuka tanpa memuat ulang browser. Data lama tetap tampil sampai yang baru tiba; tooltip menyebut jam pembaruan terakhir. Hanya membaca ulang: aksi berat seperti hitung ulang pemakaian disk atau scan tetap lewat tombol masing-masing.
 - **Peringatan** (lonceng): angka peringatan yang belum dibaca, merah bila ada yang penting. Klik membuka daftar bertab Semua, Penting, dan Perhatian; tiap baris membawa ke halaman terkait. **Riwayat** menampilkan peringatan 30 hari terakhir. Tanpa peringatan, daftar menampilkan "Semua normal".
-- **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Angkanya menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
+- **Pekerjaan**: semua pekerjaan panel di latar belakang (pemasangan, pembaruan, penghapusan, backup). Angkanya menunjukkan berapa yang sedang antre atau berjalan. Klik membuka daftar bertab **Semua, Berjalan, Antre, Selesai, Gagal, Waktu habis** dengan jumlahnya; klik satu baris untuk melihat detail dan keluarannya. Pekerjaan terus berjalan di server walau tab ditutup atau halaman dimuat ulang. Rinciannya ada di bab Akun dan keamanan. Proses macOS (CPU dan memori) ada di **Sistem > Proses**.
 - **Tema**: terang, gelap, atau mengikuti sistem. Di layar yang sangat sempit tombol ini pindah ke menu profil.
 - **Profil**: bahasa, **Profil saya** (nama, avatar, kata sandi, 2FA), Pengaturan, dan keluar.
 
@@ -177,7 +177,7 @@ Konfigurasi yang gagal pada `nginx -t` tidak diterapkan.
 - Proyek Go, Python, dan Next.js belum bisa dikloning.
 
 ## Menjeda dan menghapus
-- **Jeda** menonaktifkan situs tanpa menghapus berkas.
+- **Jeda** menonaktifkan situs tanpa menghapus berkas. Halaman situs yang dijeda punya tombol **Aktifkan** dan kartu **Hapus situs**.
 - **Hapus** menghapus konfigurasi, sertifikat, webhook, dan pengguna kata sandi dasarnya; folder proyek tidak dihapus. Anda harus mengetik ulang nama situs.
 - Menjeda atau menghapus situs juga menutup akses publiknya.
 - Situs sistem tidak dapat dijeda atau dihapus.
@@ -335,6 +335,7 @@ Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di at
 - **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
 - Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**).
+- **Hasil terakhir** menyebut **Berhasil** atau **Gagal** dengan kode keluarnya. Saringan **Jalan terakhir gagal** menampilkan cron yang perlu diperiksa, dan **Jalankan sekarang** menjalankan sebuah cron di luar jadwalnya.
 - Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat jalur lengkapnya.
 
 ### Saran untuk proyek Laravel
@@ -401,6 +402,7 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Peringatan "backup terakhir sudah lama" mengikuti jadwal: harian 36 jam, tiap N hari = N hari ditambah 12 jam.
 
 ## Halaman Backup
+- Kartu **Backup terakhir** menyebut kapan dan di disk mana backup terakhir dibuat, jadwalnya, dan apakah `.env` dan kata sandi ikut. Keadaannya **Bisa dibaca**, **Terlambat**, **Sebagian**, **Disk tidak terpasang**, atau **Satu disk dengan datanya**.
 - Lihat daftar arsip dan ukurannya.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Hanya berkas berpola dump atau ekstrak yang dihapus.
 - **Pulihkan dari backup**: untuk pindah ke Mac baru. Situs, database, worker, dan cron yang Anda centang dikembalikan sekaligus; yang sudah ada tidak ditimpa. Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda. Langkahnya ada di bab Pasang ulang.
@@ -482,7 +484,7 @@ dnsmasq menjawab semua `*.lab` dengan alamat jaringan privat Mac ini, dan nginx 
 # Pemantauan dan sistem
 
 ## Ringkasan dan Pantau
-Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya berisi pengukuran nyata; bila satu nilai gagal dibaca, titiknya kosong (bukan 0).
+Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya berisi pengukuran nyata; bila satu nilai gagal dibaca, titiknya kosong (bukan 0). Bila ada layanan yang mati atau peringatan, judul Ringkasan menyebut berapa hal yang perlu dicek; klik sebuah butir untuk membuka halamannya.
 
 - **CPU**: pemakaian total, beban rata-rata 1, 5, dan 15 menit dengan keadaan (Ringan bila di bawah separuh jumlah inti, Sibuk, atau Penuh bila melebihi jumlah inti), dan tiga proses tersibuk saat ini. Persen proses dihitung per satu inti seperti Activity Monitor, jadi bisa lebih dari 100%.
 - **Memori**: App Memory + Wired + Compressed, sama dengan definisi Activity Monitor macOS (memori yang dipakai cache tidak dihitung terpakai). Di bawah persen ada bilah rincian: Aplikasi, Wired (sistem), Dikompresi, dan Cache berkas (diarsir, bisa dilepas kapan saja), plus Swap dan Tekanan memori (Normal, Mulai berat, Kritis), serta tiga proses yang paling banyak memakai memori (RSS: memori fisik yang sedang dipegang proses; angkanya bisa sedikit berbeda dari kolom Memori di Activity Monitor, dan aplikasi seperti Chrome tampil per proses, bukan digabung). Swap "Belum dipakai" berarti macOS belum membuat berkas swap sama sekali; itu kondisi sehat. Nilai yang gagal dibaca tidak ditampilkan, bukan ditulis 0.
@@ -806,7 +808,7 @@ Di bawah daftar, admin memilih **Keluar sendiri setelah**: 15 menit, 30 menit (b
 ### Peringatan login
 Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi aktif, dikirim ke ponsel:
 - **Percobaan login gagal berulang**: 5 atau lebih kata sandi atau kode 2FA salah dalam 15 menit (semua akun). Bila ada percobaan yang ditolak karena terkunci, peringatannya menjadi penting. Hilang sendiri setelah 15 menit tanpa percobaan baru.
-- **Login dari perangkat baru**: login berhasil dari IP yang belum pernah dipakai akun itu. Hanya sekali per perangkat; login pertama sebuah akun menjadi patokan, dan riwayat login lama dari jejak audit dihitung sebagai perangkat yang sudah dikenal. Tampil 24 jam, atau sampai Anda memilih **Ini saya** di halaman Keamanan.
+- **Login dari perangkat baru**: login berhasil dari IP yang belum pernah dipakai akun itu. Hanya sekali per perangkat; login pertama sebuah akun menjadi patokan, dan riwayat login lama dari jejak audit dihitung sebagai perangkat yang sudah dikenal. Tampil 24 jam, atau sampai Anda memilih **Ini saya** (**Dikenali** untuk akun lain) di halaman Keamanan.
 
 ## Verifikasi ulang untuk aksi berbahaya
 Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigurasi, dan memasang aplikasi meminta **kata sandi ulang**. Setelah benar, aksi lain berlaku tanpa bertanya lagi selama 15 menit. Tebakan salah kena pembatasan yang sama dengan login. Aksi penghapusan juga meminta Anda mengetik ulang nama.
@@ -856,7 +858,7 @@ Riwayat panel **tidak menumpuk tanpa batas**: panel memangkasnya sendiri kira-ki
 ### Pekerjaan di latar belakang dan riwayat
 Aksi yang lama (pasang atau hapus aplikasi Docker, pasang PHP atau runtime, backup, pembaruan, ganti versi database, deploy) berjalan di latar belakang, bukan di tab browser. Menutup atau memuat ulang halaman **tidak membatalkannya**.
 
-- **Tombol Pekerjaan** di bilah atas menampilkan jumlah pekerjaan yang antre atau berjalan. Klik membuka **Pekerjaan dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Timeout** beserta jumlahnya (status Terputus dan Sebagian berhasil ikut tab Gagal). Klik sebuah baris untuk membuka rinciannya. Daftarnya memuat 50 pekerjaan terbaru ditambah semua yang masih aktif; **Semua aktivitas** membuka riwayat lengkap dengan pencarian.
+- **Tombol Pekerjaan** di bilah atas menampilkan jumlah pekerjaan yang antre atau berjalan. Klik membuka **Pekerjaan dan riwayat** dengan tab **Semua, Berjalan, Antre, Selesai, Gagal, Waktu habis** beserta jumlahnya (status Terputus dan Sebagian berhasil ikut tab Gagal). Klik sebuah baris untuk membuka rinciannya. Daftarnya memuat 50 pekerjaan terbaru ditambah semua yang masih aktif; **Semua aktivitas** membuka riwayat lengkap dengan pencarian.
 - **Baki pekerjaan** (pojok kanan bawah) menampilkan tiap pekerjaan yang antre atau berjalan: nama dalam kalimat biasa, lama berjalan, dan baris keluaran terbaru (mis. unduhan layer image). Setelah halaman dimuat ulang atau dibuka dari perangkat lain, baki memuat ulang pekerjaan yang masih berjalan. Yang sukses hilang sendiri; yang gagal tetap tampil sampai Anda menutupnya.
 - **Antre**: pekerjaan panjang dijalankan satu per satu. Yang kedua berstatus **Antre** (dengan penjelasan) sampai yang pertama selesai, lalu berubah menjadi **Berjalan**. Aksi cepat, misalnya menjeda situs, hanya menunggu 20 detik. Sesudah itu panel menjawab bahwa tidak ada yang diubah; ulangi setelah pekerjaannya selesai.
 - **Aktivitas > Pekerjaan dan riwayat** adalah tabel semua pekerjaan: waktu, nama, pengguna, status, dan durasi. Tombol **Detail** membuka keluaran lengkap, lama menunggu antrean, kode keluar, dan tombol salin; untuk pekerjaan yang masih berjalan, keluarannya diperbarui langsung. Pintasan di atas tabel menyaring menurut status.
@@ -929,6 +931,7 @@ Semua di tingkat 2, lalu paket Homebrew bundel, data database, CA mkcert, `~/.co
 - Sebelum apa pun dihapus, backup akhir dibuat ke folder **di luar** `~/MacPanel` dan diverifikasi (hash dan keterbacaan arsip). Bila ruang kosong kurang atau verifikasinya gagal, tidak ada yang dihapus.
 - Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini.
 - Database yang bukan dipasang MacPanel tidak ikut backup, jadi datanya tidak dihapus. Berkas Anda sendiri di `~/MacPanel` yang bukan buatan panel juga dibiarkan. Rencana menyebut keduanya.
+- `cloudflared` dibiarkan bila Anda punya tunnel sendiri di luar MacPanel, misalnya untuk SSH.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 
@@ -1343,8 +1346,7 @@ Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat to
 - riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, dan pemulihan dari backup;
-- menghapus riwayat pekerjaan, audit, dan peringatan, mengubah masa simpannya, melepas disk eksternal, dan memindahkan data Docker.
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, pemulihan dari backup, melepas atau memindai disk eksternal, lokasi data Docker, serta riwayat (pekerjaan, peringatan, jejak audit, dan masa simpannya).
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 
@@ -1372,14 +1374,14 @@ panelctl job <id>                    # status satu pekerjaan
 panelctl --wait ...         # tunggu aksi latar belakang selesai
 ```
 Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bila salah pakai. Konfigurasi:
-- `PANEL_URL` (bawaan `https://panel.lab`). Bila akhiran domain Anda bukan `.lab`, isi dengan alamat panel Anda
+- `PANEL_URL` (bawaan: akhiran domain Mac ini, mis. `https://panel.lab`; di komputer lain isi sendiri bila akhirannya bukan `.lab`)
 - `PANEL_TOKEN`, atau simpan token di `~/.config/macpanel/token` dengan izin 0600 (izin lebih longgar ditolak)
 - `PANEL_CA`: berkas CA lokal bila perangkat belum memercayainya (mkcert terdeteksi otomatis)
 
 Dari komputer lain, perintah ini hanya jalan bila perangkat itu ada di jaringan privat yang sama dan DNS-nya mengenali `panel.lab`.
 
 ## HTTP langsung
-Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint. Kolom `min_scope` hanya membedakan baca (`read`) dan ubah (`operate`); aksi yang butuh verifikasi ulang tetap perlu token `full`. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.
+Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint. Kolom `min_scope` menyebut tingkat token yang dibutuhkan. Bila `min_actions` ada, tingkat itu hanya cukup untuk aksi yang disebut di sana; aksi lain di rute yang sama butuh `full`. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.
 
 Contoh:
 ```
@@ -1471,6 +1473,7 @@ Yang sengaja **tidak** ada: aplikasi yang butuh akses socket Docker (mis. Portai
 
 - **Pasang**: pilih versi dari daftar tertutup di manifest (versi dipin, bukan `latest`), lalu panel menyiapkan compose, `.env`, mengunduh image, menyalakan container, membuat situs nginx, dan menguji bahwa aplikasinya menjawab. Bila jaringan memutus unduhan, panel mengulang otomatis. Pemasangan berjalan di latar belakang: aman menutup atau memuat ulang halaman, dan kemajuannya terlihat di baki pekerjaan (pojok kanan bawah) serta di menu **Aktivitas** (lihat bagian Pekerjaan di latar belakang di bab Akun dan keamanan). Aplikasi berbasis kode sumber (mis. ScopeWeaver) mengambil rilis dari GitHub dan membangunnya; itu bisa 10 sampai 20 menit dan sekitar 3 GB.
 - **Hapus**: container dan situs dihapus, tetapi data, `.env`, dan volume **disimpan** supaya bisa dipasang lagi dengan cepat. Centang **Hapus juga semua data** (wajib mengetik ulang id aplikasi) untuk menghapus volume, image, dan folder secara permanen.
+- Aplikasi yang sedang berhenti punya tombol **Jalankan**. Yang sudah dihapus tetapi datanya disimpan punya tombol **Hapus data**.
 - Kunci API (misalnya kunci 9Router) diisi sendiri di berkas `.env` aplikasi, tidak lewat panel dan tidak lewat chat. Untuk ScopeWeaver isi juga nama modelnya (`SCOPEWEAVER_LLM_MODEL`). Setelah diisi, jalankan ulang dari tab Proyek Compose.
 - Hanya pasang aplikasi keamanan seperti ScopeWeaver untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.
 
@@ -1626,7 +1629,7 @@ Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. 
 - Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `lab warp install`.
 - macOS bisa meminta persetujuan ekstensi jaringan di Pengaturan Sistem. Itu harus Anda setujui sendiri di layar; panel tidak bisa melakukannya.
 - **Hapus** (ketik ulang `warp`) memutus WARP, menghapus registrasi, lalu mencopot aplikasi lewat penghapus resmi Cloudflare. Ditolak selama proxy sistem menyala lewat WARP. Pendaftaran baru dibuat bila dipasang lagi.
-- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
+- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
 
 ## Penjaga otomatis
 

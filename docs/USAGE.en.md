@@ -48,7 +48,7 @@ At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
 - **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as measuring disk usage again or scans keep their own buttons.
 - **Alerts** (bell): badge with the number of unread alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. **History** shows the alerts of the last 30 days. With no alerts the list shows "All clear".
-- **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
+- **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timed out** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
 - **Theme**: light, dark, or follow the system. On very narrow screens this button moves into the profile menu.
 - **Profile**: language, **My profile** (name, avatar, password, 2FA), Settings, and sign out.
 
@@ -177,7 +177,7 @@ A configuration that fails `nginx -t` is not applied.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
-- **Pause** disables the site without deleting its files.
+- **Pause** disables the site without deleting its files. The page of a paused site has a **Resume** button and a **Delete site** card.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users; the project folder is not deleted. You must retype the site name.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.
@@ -335,6 +335,7 @@ The **Workers and cron** menu replaces Supervisor and crontab, and runs on top o
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
 - Tasks restored from a backup are saved turned off until you press **Turn on**.
 - The log for each worker and cron job can be viewed from the same page (the **Log** button).
+- **Last result** says **Succeeded** or **Failed** with the exit code. The **Last run failed** filter lists the cron jobs to check, and **Run now** runs a cron job outside its schedule.
 - The **Type and command** column shows the task type (icon) and its short command, for example `php artisan schedule:run`; hover to see the full path.
 
 ### Suggestions for Laravel projects
@@ -401,6 +402,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
 
 ## The Backups page
+- The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. Only files matching the dump or extraction pattern are deleted.
 - **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.
@@ -482,7 +484,7 @@ dnsmasq answers every `*.lab` name with this Mac's private-network address, and 
 # Monitoring and system
 
 ## Overview and Monitor
-The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0).
+The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0). When a service is down or there are alerts, the Overview headline says how many things need attention; click an item to open its page.
 
 - **CPU**: total usage, 1, 5, and 15 minute load averages with a state (Light below half the core count, Busy, or Full above the core count), and the three busiest processes right now. Process percentages are per core like Activity Monitor, so they can exceed 100%.
 - **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used). Below the percentage a breakdown bar shows Apps, Wired (system), Compressed, and File cache (hatched, can be released at any time), plus Swap and Memory pressure (Normal, Getting heavy, Critical), and the three processes using the most memory (RSS: physical memory the process holds right now; it can differ slightly from the Memory column in Activity Monitor, and apps like Chrome show per process, not combined). Swap "Not in use" means macOS has not created any swap file yet, which is healthy. Values that cannot be read are hidden, never shown as 0.
@@ -556,7 +558,7 @@ In **Settings > Phone notifications**, important alerts can be sent to your phon
 
 1. In Settings, click **Generate random topic**, then **Save**. Copy the topic that appears (shown only once) and subscribe to that topic in the ntfy app on your phone.
 2. Click **Send test message** to confirm it reaches your phone, then **Enable**.
-3. Choose the level: important only, or important and warning.
+3. Choose the level: important only, or important and attention.
 4. Choose the **Message language**: Bahasa Indonesia or English. It can differ from the panel language.
 
 Good to know:
@@ -568,10 +570,10 @@ Good to know:
 
 ## Setting alert thresholds
 
-In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "critical" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
+In **Settings** there is a card "Temperature and memory alert thresholds". It holds the "attention" and "important" limits for CPU/GPU temperature, SSD temperature, memory pressure, and the swap limit. The default values are only reasoned guesses, so it is best to adjust them after you have looked at the charts in Monitor for a few days: set the limit slightly above your machine's normal peak so that the alerts that appear are meaningful.
 
 - Changes are used immediately by the bell in the top bar and by phone notifications, without restarting the panel.
-- The "attention" limit must be lower than the "critical" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
+- The "attention" limit must be lower than the "important" limit. Values outside a sensible range (for example a temperature below 40 °C, which would make the alert fire constantly) are rejected with a clear message.
 - A decimal comma may be used (72,5).
 - The "Restore defaults" button resets everything.
 - Only an admin can change them. Read-only users and API tokens can only view. Every change is recorded in Activity.
@@ -806,7 +808,7 @@ Below the list, admins choose **Sign out automatically after**: 15 minutes, 30 m
 ### Sign-in alerts
 Alerts appear under the **Alerts** button in the top bar and, when notifications are on, are sent to your phone:
 - **Repeated failed sign-ins**: 5 or more wrong passwords or 2FA codes within 15 minutes (all accounts). If any attempt was refused because of a lockout, the alert becomes important. It clears itself after 15 minutes without new attempts.
-- **Sign-in from a new device**: a successful sign-in from an IP the account has not used before. Only once per device; an account's first sign-in is the baseline, and earlier sign-ins in the audit trail count as known devices. Shown for 24 hours, or until you choose **This was me** on the Security page.
+- **Sign-in from a new device**: a successful sign-in from an IP the account has not used before. Only once per device; an account's first sign-in is the baseline, and earlier sign-ins in the audit trail count as known devices. Shown for 24 hours, or until you choose **This was me** (**Recognized** for another account) on the Security page.
 
 ## Re-verification for dangerous actions
 Actions such as deleting a site or database, viewing credentials, changing configuration, and installing apps ask for your **password again**. Once it is correct, other actions go through without asking again for 15 minutes. Wrong guesses are subject to the same rate limiting as login. Delete actions also ask you to retype the name.
@@ -856,7 +858,7 @@ The panel's history **does not pile up without limit**: the panel trims it by it
 ### Background jobs and history
 Long actions (installing or removing a Docker app, installing PHP or a runtime, backups, updates, changing the database version, deploys) run in the background, not in a browser tab. Closing or reloading the page **does not cancel them**.
 
-- **The Jobs button** in the top bar shows the number of queued or running jobs. Clicking it opens **Jobs and history** with the tabs **All, Running, Queued, Done, Failed, Timeout** and their counts (the Interrupted and Partly done statuses are included in the Failed tab). Click a row to open its details. The list contains the 50 most recent jobs plus all that are still active; **All activity** opens the full history with search.
+- **The Jobs button** in the top bar shows the number of queued or running jobs. Clicking it opens **Jobs and history** with the tabs **All, Running, Queued, Done, Failed, Timed out** and their counts (the Interrupted and Partly done statuses are included in the Failed tab). Click a row to open its details. The list contains the 50 most recent jobs plus all that are still active; **All activity** opens the full history with search.
 - **The job tray** (bottom right corner) shows each queued or running job: the name in plain language, how long it has been running, and the latest output line (e.g. image layer download). After the page is reloaded or opened from another device, the tray reloads the jobs that are still running. Successful ones disappear on their own; failed ones stay visible until you close them.
 - **Queued**: long jobs run one at a time. The second one has the status **Queued** (with an explanation) until the first finishes, then changes to **Running**. Quick actions, such as pausing a site, only wait 20 seconds. After that the panel answers that nothing was changed; try again when the job is done.
 - **Activity > Jobs and history** is a table of all jobs: time, name, user, status, and duration. The **Details** button opens the full output, the time spent waiting in the queue, the exit code, and a copy button; for jobs that are still running, the output updates live. The shortcuts above the table filter by status.
@@ -929,6 +931,7 @@ Everything in level 2, and then the bundled Homebrew packages, database data, th
 - Before anything is deleted, a final backup is made to a folder **outside** `~/MacPanel` and verified (hash and archive readability). If there is not enough free space or the verification fails, nothing is deleted.
 - You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation.
 - Databases that MacPanel did not install are not in the backup, so their data is not deleted. Your own files in `~/MacPanel` that the panel did not create are left alone too. The plan names both.
+- `cloudflared` is left in place when you have a tunnel of your own outside MacPanel, for example for SSH.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - The final backup folder contains `config.tar.gz`, which holds credentials; store it carefully (permissions 0600).
 
@@ -1343,8 +1346,7 @@ Read-only accounts always get the `read` level. **Never available through a toke
 - sign-in history and the devices allowed to open the panel (`/api/security`), and managing panel accounts (`/api/accounts`);
 - database credentials (`creds`), database root passwords (`/api/dbroot`), and a site's `.env` contents;
 - phone notifications (`/api/notify`);
-- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, and restore from backup;
-- deleting the job, audit, and alert history, changing how long it is kept, unmounting external disks, and moving Docker data.
+- changing the following (reading is allowed): database users, alert thresholds, services marked as intentionally open, disk cleanup, restore from backup, ejecting or scanning an external disk, the Docker data location, and history (jobs, alerts, the audit log, and how long they are kept).
 
 Features that need the Mac login password (e.g. the local domain, WARP, encrypted DNS) still require it in the request body. Do not give that password to a script or agent.
 
@@ -1372,14 +1374,14 @@ panelctl job <id>                    # status of one job
 panelctl --wait ...         # wait for the background action to finish
 ```
 Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, and 2 on wrong usage. Configuration:
-- `PANEL_URL` (default `https://panel.lab`). If your domain suffix is not `.lab`, set it to your panel's address
+- `PANEL_URL` (default: this Mac's domain suffix, e.g. `https://panel.lab`; on another computer, set it yourself if the suffix is not `.lab`)
 - `PANEL_TOKEN`, or store the token in `~/.config/macpanel/token` with permissions 0600 (looser permissions are rejected)
 - `PANEL_CA`: the local CA file, if the device does not yet trust it (mkcert is detected automatically)
 
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
 
 ## Direct HTTP
-Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field only separates reading (`read`) from changing (`operate`); actions that require re-verification still need a `full` token. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
+Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there; the other actions on the route need `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
 
 Example:
 ```
@@ -1471,6 +1473,7 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 
 - **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the job tray (bottom right corner) and in the **Activity** menu (see the Background jobs section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
 - **Remove**: the container and site are deleted, but the data, `.env`, and volumes are **kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
+- An app that has stopped has a **Start** button. One that was removed with its data kept has a **Delete data** button.
 - API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel and not through chat. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
 
@@ -1626,7 +1629,7 @@ If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. T
 - Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `lab warp install`.
 - macOS may ask for approval of a network extension in System Settings. You must approve that yourself on screen; the panel cannot do it.
 - **Remove** (retype `warp`) disconnects WARP, deletes the registration, then uninstalls the app through Cloudflare's official uninstaller. It is refused while the system proxy is going through WARP. A new registration is created if it is installed again.
-- An installation that stopped halfway, for example because the registration failed, is resumed with `lab warp install` in Terminal. The package is not downloaded again.
+- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `lab warp install` in Terminal. The package is not downloaded again.
 
 ## Automatic guard
 

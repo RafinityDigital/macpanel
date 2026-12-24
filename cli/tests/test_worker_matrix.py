@@ -298,9 +298,17 @@ def test_restart_that_fails_is_reported_as_failed(quiet):
     """Dulu selalu keluar 0, jadi panel mencatat "ok" untuk worker yang tidak pernah dimulai ulang."""
     _cmd(quiet, "worker", "api")
     quiet.loaded.clear()
+    quiet.fail_bootstrap = True
     with pytest.raises(SystemExit) as e:
         lab("worker", "restart", "api")
     assert e.value.code not in (0, None)
+
+
+def test_restart_brings_back_a_task_that_is_no_longer_loaded(quiet):
+    _cmd(quiet, "worker", "api")
+    quiet.loaded.clear()
+    lab("worker", "restart", "api")
+    assert quiet.loaded == {worker.label("worker", "api")}
 
 
 def test_removing_one_worker_leaves_a_different_one_with_a_numbered_name(quiet):
