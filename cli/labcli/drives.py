@@ -11,6 +11,8 @@ Partisi EFI, Microsoft Reserved, recovery, dan volume sistem APFS disembunyikan.
 
 Sebelum melepas/mengeluarkan, dicek: data Docker (Colima) yang sedang berjalan, backup yang sedang berjalan ke disk itu
 (keduanya tidak bisa dipaksa), dan file yang masih dibuka proses lain (`lsof`, hanya proses milik pengguna ini).
+
+Disk image (.dmg) yang terpasang di /Volumes dibaca dari `hdiutil info -plist` dan hanya bisa dikeluarkan; berkasnya tidak disentuh.
 """
 
 import json
@@ -24,6 +26,8 @@ from labcli.core import ROOT, die
 
 DISKUTIL = "/usr/sbin/diskutil"
 LSOF = "/usr/sbin/lsof"
+HDIUTIL = "/usr/bin/hdiutil"
+APFS_CONTAINER = "EF57347C-0000-11AA-AA11-00306543ECAC"  # disk sintetis; yang dikeluarkan adalah disk image-nya sendiri
 ID_RE = re.compile(r"^disk[0-9]+(s[0-9]+)?$")
 # backup.sh membuat folder kunci ini (berisi pid) selama berjalan
 BACKUP_LOCK = ROOT / "backup/.lock"
@@ -168,6 +172,35 @@ def layout():
             }
         )
     return disks
+
+
+def images():
+    """Disk image yang volumenya terpasang langsung di /Volumes. Image milik sistem dan aplikasi (dipasang di tempat lain) tidak ikut."""
+    out = []
+    for img in _plist([HDIUTIL, "info", "-plist"]).get("images") or []:
+        whole, mounted = "", []
+        for e in img.get("system-entities") or []:
+            ident = (e.get("dev-entry") or "").removeprefix("/dev/")
+            if not ID_RE.match(ident):
+                continue
+            if "s" not in ident[4:] and not whole and e.get("content-hint") != APFS_CONTAINER:
+                whole = ident
+            if re.match(r"^/Volumes/[^/]+$", e.get("mount-point") or ""):
+                mounted.append((ident, e["mount-point"]))
+        if not whole or not mounted:
+            continue
+        vols = [_volume(i, whole, {**info(i), "MountPoint": mp}, name=mp.rsplit("/", 1)[-1]) for i, mp in mounted]
+        out.append({"id": whole, "name": vols[0]["name"], "size": sum(v["size"] for v in vols), "bus": "Disk Image", "ejectable": True, "image": True, "volumes": vols})
+    return out
+
+
+def resolve_any(ident):
+    """Seperti resolve, ditambah disk image: hanya untuk memeriksa dan mengeluarkan."""
+    for d in images() if ID_RE.match(ident or "") else []:
+        for v in d["volumes"]:
+            if v["id"] == ident:
+                return v, d
+    return resolve(ident)
 
 
 def resolve(ident, disks=None):
@@ -360,20 +393,22 @@ def unmount(ident, force=False, dry=False):
 
 
 def eject(ident, force=False, dry=False):
-    v, d = resolve(ident)
+    v, d = resolve_any(ident)
     if not d.get("ejectable", True):
         die(f"disk {d['name']} tidak bisa dikeluarkan lewat perangkat lunak; lepas volumenya saja")
     _guard([x["mount"] for x in d["volumes"] if x["mounted"]], force)
     if force:
         _exec([DISKUTIL, "unmountDisk", "force", d["id"]], dry)
     _exec([DISKUTIL, "eject", d["id"]], dry)
-    if not dry:
+    if not dry and d.get("image"):
+        print(f"OK: disk image {v['name']} dikeluarkan. Berkas unduhannya tidak dihapus")
+    elif not dry:
         print(f"OK: disk {d['name']} dikeluarkan. Aman dicabut; colok ulang untuk memakainya lagi")
     return 0
 
 
 def check_json(ident, whole=False):
-    v, d = resolve(ident)
+    v, d = resolve_any(ident)
     mounts = [x["mount"] for x in d["volumes"] if x["mounted"]] if whole else [v["mount"]] if v["mounted"] else []
     out = {"id": ident, "disk": d["id"], "name": v["name"], "mounts": mounts, **in_use(mounts)}
     print(json.dumps(out))
@@ -381,7 +416,7 @@ def check_json(ident, whole=False):
 
 def sys_drive(a):
     if a.dact == "list":
-        print(json.dumps({"disks": layout()}))
+        print(json.dumps({"disks": layout(), "images": images()}))
         return 0
     if a.dact == "check":
         return check_json(a.id, whole=a.eject)

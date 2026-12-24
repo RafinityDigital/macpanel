@@ -129,6 +129,7 @@ const jobsum: Record<string, string> = {
   "jobsum.drive_mounted": "volume {name} terpasang",
   "jobsum.drive_unmounted": "{name} dilepas. Disk tetap tercolok dan bisa dipasang lagi dari panel",
   "jobsum.drive_ejected": "disk {name} dikeluarkan. Aman dicabut; colok ulang untuk memakainya lagi",
+  "jobsum.drive_image_ejected": "disk image {name} dikeluarkan. Berkas unduhannya tidak dihapus",
   "jobsum.docker_usernet_reaped": "membersihkan {n} proses limactl usernet yatim dari start Colima yang gagal",
   "jobsum.px_replaced": "pengaturan koneksi diganti",
   "jobsum.px_renamed": "nama koneksi disimpan",

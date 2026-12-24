@@ -69,7 +69,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                 const tone = fullness(pct);
                 const Icon = v.kind === "external" ? Usb : HardDrive;
                 const canOpen = !!onOpen && (v.kind === "internal" || v.kind === "external");
-                const ext = v.kind === "external" ? driveVolAt(disks, v.mount) : null;
+                const ext = v.kind === "external" ? driveVolAt(disks, v.mount) : v.kind === "image" ? driveVolAt(dq.data?.images ?? [], v.mount) : null;
                 return (
                   <li key={v.mount} className="vol">
                     <div className="row vol-head">
@@ -95,8 +95,8 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                           </button>
                         )}
                         {ext && (
-                          <button className="btn" onClick={() => setRelease(ext)} aria-label={t("drive.releaseOf", { name: v.name })}>
-                            {t("drive.release")}
+                          <button className="btn" onClick={() => setRelease(ext)} aria-label={t(ext.drive.image ? "drive.ejectOf" : "drive.releaseOf", { name: v.name })}>
+                            {t(ext.drive.image ? "drive.eject" : "drive.release")}
                           </button>
                         )}
                       </div>

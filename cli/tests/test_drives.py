@@ -381,3 +381,55 @@ def test_refusals_and_notes_are_in_the_error_catalog(fake, monkeypatch, tmp_path
 
     fake.info["disk4"]["Ejectable"] = False
     assert err_code(_refusal(capsys, D.eject, "disk5s1")) == ("err.system.drive_not_ejectable", {"name": "SA400"})
+
+
+# ---- disk image (.dmg)
+
+IMAGES = {
+    "images": [
+        {
+            "image-path": "/x/pemasang.dmg",
+            "system-entities": [
+                {"dev-entry": "/dev/disk21", "content-hint": D.APFS_CONTAINER},
+                {"dev-entry": "/dev/disk21s1", "mount-point": "/Volumes/Pemasang"},
+                {"dev-entry": "/dev/disk20", "content-hint": "GUID_partition_scheme"},
+                {"dev-entry": "/dev/disk20s1", "content-hint": "Apple_APFS"},
+            ],
+        },
+        {"image-path": "/x/cache.zip", "system-entities": [{"dev-entry": "/dev/disk30"}, {"dev-entry": "/dev/disk30s1"}]},
+        {"image-path": "/x/sim.dmg", "system-entities": [{"dev-entry": "/dev/disk31"}, {"dev-entry": "/dev/disk31s1", "mount-point": "/Library/Developer/CoreSimulator/Volumes/iOS"}]},
+    ]
+}
+
+
+@pytest.fixture
+def dmg(fake, monkeypatch):
+    fake.info["disk21s1"] = {"VolumeName": "Pemasang", "FilesystemType": "apfs", "TotalSize": 1000, "MountPoint": "/Volumes/Pemasang"}
+    run = lambda argv, timeout=30: subprocess.CompletedProcess(argv, 0, plistlib.dumps(IMAGES), b"") if argv[0] == D.HDIUTIL else fake(argv, timeout)  # noqa: E731
+    monkeypatch.setattr(D, "_run", run)
+    return fake
+
+
+def test_only_images_mounted_in_volumes_are_listed(dmg):
+    assert [(d["id"], d["name"], [v["id"] for v in d["volumes"]]) for d in D.images()] == [("disk20", "Pemasang", ["disk21s1"])]
+    assert "disk21s1" not in vols(D.layout())
+
+
+def test_eject_image_targets_the_image_not_its_apfs_container(dmg, capsys):
+    assert D.eject("disk21s1") == 0
+    assert dmg.actions() == [[DU, "eject", "disk20"]]
+    assert "Berkas unduhannya tidak dihapus" in capsys.readouterr().out
+
+
+def test_eject_image_refused_while_its_app_is_open(dmg, capsys):
+    dmg.lsof["/Volumes/Pemasang"] = "p10\ncInstaller\n"
+    with pytest.raises(SystemExit):
+        D.eject("disk21s1")
+    assert not dmg.actions() and "Installer" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("ident", ["disk30s1", "disk31s1"])
+def test_images_of_apps_and_the_system_are_never_touched(dmg, ident):
+    with pytest.raises(SystemExit):
+        D.eject(ident)
+    assert not dmg.actions()

@@ -129,6 +129,7 @@ const jobsum: Record<string, string> = {
   "jobsum.drive_mounted": "volume {name} mounted",
   "jobsum.drive_unmounted": "{name} unmounted. The disk stays connected and can be mounted again from the panel",
   "jobsum.drive_ejected": "disk {name} ejected. Safe to unplug; plug it in again to use it",
+  "jobsum.drive_image_ejected": "disk image {name} ejected. The downloaded file was not deleted",
   "jobsum.docker_usernet_reaped": "cleaned up {n} orphaned limactl usernet processes left by failed Colima starts",
   "jobsum.px_replaced": "connection settings replaced",
   "jobsum.px_renamed": "connection name saved",

@@ -17,11 +17,14 @@ const disks: Drive[] = [
   { id: "disk4", name: "SA400", size: 240 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk5s1", disk: "disk4", name: "SSD - Ext", size: 240 * GB, fs: "APFS", fs_type: "apfs", mounted: true, mount: "/Volumes/SSD - Ext", locked: false, mountable: true }] },
   { id: "disk6", name: "HDD", size: 500 * GB, bus: "USB", ejectable: true, volumes: [{ id: "disk6s1", disk: "disk6", name: "HDD - RA", size: 500 * GB, fs: "ExFAT", fs_type: "exfat", mounted: false, mount: "", locked: false, mountable: true }] },
 ];
+const images: Drive[] = [
+  { id: "disk20", name: "Pemasang", size: GB, bus: "Disk Image", ejectable: true, image: true, volumes: [{ id: "disk21s1", disk: "disk20", name: "Pemasang", size: GB, fs: "APFS", fs_type: "apfs", mounted: true, mount: "/Volumes/Pemasang", locked: false, mountable: true }] },
+];
 
 vi.mock("../../api", () => ({
   get: async (u: string) => {
     gets.push(u);
-    if (u === "/api/sys/drives") return { disks };
+    if (u === "/api/sys/drives") return { disks, images };
     if (u.startsWith("/api/sys/drive/check")) return check;
     return {};
   },
@@ -112,6 +115,17 @@ describe("kartu Disk terpasang: pasang dan lepas", () => {
     });
     fireEvent.click(go);
     await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "eject", id: "disk5s1", force: false, confirm: "" } }]));
+  });
+
+  it("disk image: Keluarkan tanpa pilihan lepas saja, dan dikatakan berkasnya tidak dihapus", async () => {
+    render(<VolumesCard q={{ ...q, data: { volumes: [...volumes, vol({ name: "Pemasang", mount: "/Volumes/Pemasang", kind: "image", readonly: true })] } }} onOpen={() => {}} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Keluarkan Pemasang" }));
+    const dlg = await screen.findByRole("dialog");
+    expect(within(dlg).queryAllByRole("radio")).toEqual([]);
+    expect(within(dlg).getByText(/tidak dihapus/)).toBeTruthy();
+    await within(dlg).findByText("Tidak ada yang sedang memakai disk ini.");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Keluarkan" }));
+    await waitFor(() => expect(posts).toEqual([{ url: "/api/sys/drive", body: { action: "eject", id: "disk21s1", force: false, confirm: "" } }]));
   });
 
   it("Docker yang berjalan memblokir tanpa pilihan paksa", async () => {

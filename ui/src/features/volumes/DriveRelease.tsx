@@ -16,7 +16,7 @@ type Mode = "unmount" | "eject";
  */
 export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: DriveVol; drive: Drive; onClose: () => void; onDone: (ok: boolean, msg: string) => void }) {
   const t = useT();
-  const [mode, setMode] = useState<Mode>("unmount");
+  const [mode, setMode] = useState<Mode>(drive.image ? "eject" : "unmount");
   const [chk, setChk] = useState<DriveCheck | null>(null);
   const [chkErr, setChkErr] = useState("");
   const [force, setForce] = useState(false);
@@ -51,8 +51,8 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
     setErr("");
     try {
       const r = await post<{ job: number }>("/api/sys/drive", { action: mode, id: vol.id, force: needForce && force, confirm: needForce && force ? "paksa" : "" });
-      const label = t(mode === "eject" ? "drive.job.eject" : "drive.job.unmount", { name: mode === "eject" ? drive.name : vol.name });
-      trackJob(r.job, label, (j) => onDone(j.status === "ok", t(j.status === "ok" ? (mode === "eject" ? "drive.done.eject" : "drive.done.unmount") : "drive.fail", { name: vol.name })));
+      const label = t(mode === "eject" ? "drive.job.eject" : "drive.job.unmount", { name: mode === "eject" && !drive.image ? drive.name : vol.name });
+      trackJob(r.job, label, (j) => onDone(j.status === "ok", t(j.status === "ok" ? (drive.image ? "drive.done.image" : mode === "eject" ? "drive.done.eject" : "drive.done.unmount") : "drive.fail", { name: vol.name })));
       onClose();
     } catch (e) {
       setErr(errText(e));
@@ -62,9 +62,9 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
 
   const pn = chk ? procNames(chk.busy) : { names: [], more: 0 };
   return (
-    <Modal title={t("drive.title", { name: vol.name })} onClose={onClose}>
+    <Modal title={t(drive.image ? "drive.ejectOf" : "drive.title", { name: vol.name })} onClose={onClose}>
       <div className="stack">
-        <fieldset className="loc-pick drive-pick" disabled={busy}>
+        {drive.image ? <p>{t("drive.imageHelp")}</p> : <fieldset className="loc-pick drive-pick" disabled={busy}>
           <legend className="small">{t("drive.how")}</legend>
           {(["unmount", "eject"] as const).map((m) => (
             <label key={m} className={`loc-opt${mode === m ? " on" : ""}`}>
@@ -75,7 +75,7 @@ export default function DriveRelease({ vol, drive, onClose, onDone }: { vol: Dri
               </span>
             </label>
           ))}
-        </fieldset>
+        </fieldset>}
         {mode === "eject" && others.length > 0 && <Alert tone="warn">{t("drive.ejectOthers", { list: others.map((v) => v.name).join(", ") })}</Alert>}
 
         <div aria-live="polite" className="stack">

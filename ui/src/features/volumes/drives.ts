@@ -20,11 +20,14 @@ export interface Drive {
   size: number;
   bus: string;
   ejectable: boolean;
+  image?: boolean;
   volumes: DriveVol[];
 }
 
-export type DrivesLoad = { data: { disks: Drive[] } | null; loading: boolean; error: string; reload: () => void };
-export const loadDrives = () => get<{ disks: Drive[] }>("/api/sys/drives");
+/** `images` = disk image (.dmg) yang terpasang; hanya bisa dikeluarkan. */
+export type DrivesData = { disks: Drive[]; images?: Drive[] };
+export type DrivesLoad = { data: DrivesData | null; loading: boolean; error: string; reload: () => void };
+export const loadDrives = () => get<DrivesData>("/api/sys/drives");
 
 /** Hasil `lab sys drive check`: block tidak bisa dipaksa (Docker/backup berjalan); busy = proses yang membuka file (bisa dipaksa). */
 export interface DriveCheck {
