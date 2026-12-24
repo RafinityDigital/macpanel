@@ -8,17 +8,17 @@ describe("norm", () => {
 });
 
 describe("filterItems", () => {
-  const sites = ["api.lab", "blog.lab", "urusin-demo.lab", "Urusin Landlord"];
+  const sites = ["api.lab", "blog.lab", "untung-demo.lab", "Untung Landlord"];
   it("kueri kosong mengembalikan salinan semua, bukan referensi yang sama", () => {
     const r = filterItems(sites, "", (s) => s);
     expect(r).toEqual(sites);
     expect(r).not.toBe(sites);
   });
   it("kueri hanya spasi dianggap kosong", () => expect(filterItems(sites, "   ", (s) => s)).toHaveLength(4));
-  it("tak peka huruf besar", () => expect(filterItems(sites, "URUSIN", (s) => s)).toEqual(["urusin-demo.lab", "Urusin Landlord"]));
+  it("tak peka huruf besar", () => expect(filterItems(sites, "UNTUNG", (s) => s)).toEqual(["untung-demo.lab", "Untung Landlord"]));
   it("semua kata harus cocok (AND)", () => {
-    expect(filterItems(sites, "urusin demo", (s) => s.replace("-", " "))).toEqual(["urusin-demo.lab"]);
-    expect(filterItems(sites, "urusin tidakada", (s) => s)).toEqual([]);
+    expect(filterItems(sites, "untung demo", (s) => s.replace("-", " "))).toEqual(["untung-demo.lab"]);
+    expect(filterItems(sites, "untung tidakada", (s) => s)).toEqual([]);
   });
   it("karakter regex dicari apa adanya, tanpa galat", () => {
     expect(filterItems(["a.b", "axb", "a(b"], "a.b", (s) => s)).toEqual(["a.b"]);

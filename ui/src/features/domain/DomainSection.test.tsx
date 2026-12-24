@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 const status = {
   tld: "lab",
   old: null as string | null,
-  sites: [{ name: "urusin", kind: "managed", hosts: ["urusin.lab"], wildcard: false, cert: true, cert_ours: true, system: false }],
+  sites: [{ name: "untung", kind: "managed", hosts: ["untung.lab"], wildcard: false, cert: true, cert_ours: true, system: false }],
   other_confs: [],
   compose_apps: ["gitea"],
   job_hits: ["job.nightly"],
@@ -22,7 +22,7 @@ vi.mock("../../api", () => ({
   get: async () => cur,
   post: async (path: string, body: Record<string, unknown>) => {
     posts.push({ path, body });
-    if (path === "/api/domain/check") return { ...cur, plan: { old: "lab", new: body.tld, sites: [{ name: "urusin", to: [`urusin.${body.tld}`] }] } };
+    if (path === "/api/domain/check") return { ...cur, plan: { old: "lab", new: body.tld, sites: [{ name: "untung", to: [`untung.${body.tld}`] }] } };
     if (path === "/api/domain/set" && setFail) throw new Error(setFail);
     return setReply;
   },
@@ -89,7 +89,7 @@ describe("DomainSection", () => {
     await open();
     typeCustom("test");
     fireEvent.click(cont());
-    await waitFor(() => expect(screen.getByText("urusin.test")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("untung.test")).toBeTruthy());
     expect(posts.map((p) => p.path)).toEqual(["/api/domain/check"]);
     expect(posts[0].body).toEqual({ tld: "test" });
     expect(screen.getByText(/Tailscale/)).toBeTruthy();
@@ -121,7 +121,7 @@ describe("DomainSection", () => {
     typeCustom("mycompany");
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(cont());
-    await waitFor(() => expect(screen.getByText("urusin.mycompany")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("untung.mycompany")).toBeTruthy());
     fireEvent.click(cont());
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "mycompany" } });
     fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "Rahasia-1" } });
@@ -135,7 +135,7 @@ describe("DomainSection", () => {
     await open();
     typeCustom("test");
     fireEvent.click(cont());
-    await waitFor(() => expect(screen.getByText("urusin.test")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("untung.test")).toBeTruthy());
     fireEvent.click(cont());
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "test" } });
     fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "salah-1" } });
@@ -150,7 +150,7 @@ describe("DomainSection", () => {
     await open();
     typeCustom("test");
     fireEvent.click(cont());
-    await waitFor(() => expect(screen.getByText("urusin.test")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("untung.test")).toBeTruthy());
     fireEvent.click(cont());
     fireEvent.change(screen.getAllByRole("textbox")[0], { target: { value: "test" } });
     fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "Rahasia-1" } });

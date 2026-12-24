@@ -20,7 +20,7 @@ func TestDBSizesReturnsOnlyValidNamesAndKnownEngines(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &r); err != nil {
 		t.Fatalf("bukan JSON: %v %s", err, body)
 	}
-	if r.Sizes["mysql"]["urusin_demo"] != 2048 || r.Sizes["pgsql"]["dev"] != 7000000 || r.Sizes["pgsql"]["proj"] != 123 {
+	if r.Sizes["mysql"]["untung_demo"] != 2048 || r.Sizes["pgsql"]["dev"] != 7000000 || r.Sizes["pgsql"]["proj"] != 123 {
 		t.Fatalf("ukuran sah harus lewat: %s", body)
 	}
 	if _, bad := r.Sizes["mysql"]["Bad Name"]; bad || strings.Contains(body, "Bad Name") {

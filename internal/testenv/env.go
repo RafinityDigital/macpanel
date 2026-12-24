@@ -69,7 +69,7 @@ const fakeWarp = `case "$1 $2" in
 "warp install"|"warp uninstall") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK $2, pw=$line";;
 "doh status") printf '{"installed":true,"enabled":false,"provider":"","providers":["cloudflare","quad9","google"],"agent":false,"guard":false,"snippet":false,"upstream_ok":false,"system_ok":false,"services":[{"name":"Wi-Fi","dns":[],"ours":false}]}';;
 "docker overview") printf '{"status":{"installed":true,"running":true},"containers":[{"name":"sw-app-1","state":"running","project":"sw","status":"Up"},{"name":"sw-db-1","state":"running","project":"sw","status":"Up"},{"name":"old-1","state":"exited","project":"old","status":"Exited"}],"images":[],"projects":[]}';;
-"domain status") printf '{"tld":"lab","old":null,"sites":[{"name":"urusin","kind":"managed","hosts":["urusin.lab"],"wildcard":false,"cert":true,"cert_ours":true,"system":false}],"other_confs":[],"compose_apps":[],"env_hits":[],"dns":{"conf":true,"ip":"100.64.0.1","tlds":["lab"],"resolver":{"exists":true,"managed_by_tailscale":false}},"panel_origins":["https://panel.lab"],"recommended":["lab","test","internal","home.arpa"]}';;
+"domain status") printf '{"tld":"lab","old":null,"sites":[{"name":"untung","kind":"managed","hosts":["untung.lab"],"wildcard":false,"cert":true,"cert_ours":true,"system":false}],"other_confs":[],"compose_apps":[],"env_hits":[],"dns":{"conf":true,"ip":"100.64.0.1","tlds":["lab"],"resolver":{"exists":true,"managed_by_tailscale":false}},"panel_origins":["https://panel.lab"],"recommended":["lab","test","internal","home.arpa"]}';;
 "domain check") printf '{"tld":"lab","check":{"tld":"%s","ok":true,"level":"ok","code":"recommended"}}' "$3";;
 "domain set"|"domain finish"|"domain rollback") if [ "$line" = "salah" ]; then echo "lab: password sudo salah" >&2; exit 3; fi; echo "OK: {\"pw\":\"$line\"}";;
 "doh test") printf '{"provider":"cloudflare","plain":"182.0.*.*","doh":"104.22.*.*","system":"","intercepted":true,"system_uses_doh":false}';;
@@ -413,7 +413,7 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	if fakeBody == "" {
 		fakeBody = `case "$1 $2" in
 "site list") printf 'db.lab\nhome.lab\n';;
-"db sizes") printf '{"mariadb":{},"mysql":{"urusin_demo":2048,"Bad Name":5,"neg":-1},"pgsql":{"dev":7000000,"proj":123},"zzz":{"x":1}}';;
+"db sizes") printf '{"mariadb":{},"mysql":{"untung_demo":2048,"Bad Name":5,"neg":-1},"pgsql":{"dev":7000000,"proj":123},"zzz":{"x":1}}';;
 "db list") printf 'MySQL:\n  (kosong)\nPostgreSQL:\n  dev\n  proj\n';;
 *) echo "ok $1 $2";; esac`
 	}

@@ -114,11 +114,11 @@ def test_parse_state():
 
 
 def test_mask_ip_never_returns_a_full_address():
-    assert W.mask_ip("109.123.232.156") == "109.123.*.*"
+    assert W.mask_ip("203.0.113.31") == "203.0.*.*"
     assert W.mask_ip("2606:4700:4700::1111") == "2606:4700::*"
     for junk in ("", None, "abc", "1.2.3", "999"):
         assert "." not in W.mask_ip(junk) or W.mask_ip(junk).endswith("*.*")
-    assert "232" not in W.mask_ip("109.123.232.156") and "156" not in W.mask_ip("109.123.232.156")
+    assert "113" not in W.mask_ip("203.0.113.31") and "31" not in W.mask_ip("203.0.113.31")
 
 
 def test_bypass_covers_everything_that_must_not_go_through_warp():
@@ -430,15 +430,15 @@ def test_ip_check_hidden_only_when_ips_differ_and_warp_is_on(monkeypatch):
 
     def run(argv, timeout=16):
         proxied = "--socks5-hostname" in argv
-        t = "ip=104.28.1.2\ncolo=SIN\nwarp=on\n" if proxied else "ip=109.123.232.156\ncolo=SIN\nwarp=off\n"
+        t = "ip=104.28.1.2\ncolo=SIN\nwarp=on\n" if proxied else "ip=203.0.113.31\ncolo=SIN\nwarp=off\n"
         return subprocess.CompletedProcess(argv, 0, t, "")
 
     r = W.ip_check(run)
-    assert r["hidden"] is True and r["direct"]["ip"] == "109.123.*.*" and r["proxy"]["ip"] == "104.28.*.*"
+    assert r["hidden"] is True and r["direct"]["ip"] == "203.0.*.*" and r["proxy"]["ip"] == "104.28.*.*"
     shown = str(r["direct"]) + str(r["proxy"])  # hanya kolom IP; cap waktu `at` bisa kebetulan memuat angka itu
     assert "232" not in shown and "156" not in shown and "1.2" not in shown, "alamat penuh tidak boleh keluar"
 
-    same = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 0, "ip=109.123.232.156\nwarp=off\n", "")  # noqa: E731
+    same = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 0, "ip=203.0.113.31\nwarp=off\n", "")  # noqa: E731
     assert W.ip_check(same)["hidden"] is False, "IP sama = tidak tersembunyi"
 
     fail = lambda argv, timeout=16: subprocess.CompletedProcess(argv, 28, "", "")  # noqa: E731
@@ -474,7 +474,7 @@ def test_ip_check_retries_once_per_route(monkeypatch):
             n = calls[k]
         if k == "proxy" and n == 1:
             return subprocess.CompletedProcess(argv, 56, "", "")
-        t = "ip=104.28.1.2\nwarp=on\n" if k == "proxy" else "ip=109.123.232.156\nwarp=off\n"
+        t = "ip=104.28.1.2\nwarp=on\n" if k == "proxy" else "ip=203.0.113.31\nwarp=off\n"
         return subprocess.CompletedProcess(argv, 0, t, "")
 
     r = W.ip_check(flaky)
@@ -485,11 +485,11 @@ def test_ip_check_retries_once_per_route(monkeypatch):
     down = lambda argv, timeout=16: (
         (calls.__setitem__("proxy", calls["proxy"] + 1) or subprocess.CompletedProcess(argv, 97, "", ""))
         if "--socks5-hostname" in argv
-        else subprocess.CompletedProcess(argv, 0, "ip=109.123.232.156\nwarp=off\n", "")
+        else subprocess.CompletedProcess(argv, 0, "ip=203.0.113.31\nwarp=off\n", "")
     )  # noqa: E731
     r = W.ip_check(down)
     assert calls["proxy"] == 2 and r["unknown"] is True and r["hidden"] is False
-    assert r["proxy"]["error"] == "proxy menolak sambungan (curl 97)" and r["direct"]["ip"] == "109.123.*.*"
+    assert r["proxy"]["error"] == "proxy menolak sambungan (curl 97)" and r["direct"]["ip"] == "203.0.*.*"
 
 
 def test_ip_check_hidden_requires_both_different_ips_and_warp_on():

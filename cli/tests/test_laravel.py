@@ -49,7 +49,7 @@ class Kernel {
     protected function schedule($schedule) {
         $schedule->command('backup:clean')->daily();
         // $schedule->command('mati')->daily();
-        $schedule->command('urusin:backup')->daily();
+        $schedule->command('untung:backup')->daily();
         Schedule::command('x')->hourly();
     }
 }
@@ -63,11 +63,11 @@ def one(env):
 
 
 def test_schedule_counted_ignoring_comments_and_recommended(env):
-    make(env, "urusin", kernel=KERNEL, env_text="QUEUE_CONNECTION=sync\nAPP_KEY=base64:JANGANBOCOR\n")
+    make(env, "untung", kernel=KERNEL, env_text="QUEUE_CONNECTION=sync\nAPP_KEY=base64:JANGANBOCOR\n")
     p = one(env)
     assert p["schedule"]["count"] == 3
     assert p["schedule"]["state"] == "recommended"
-    assert p["schedule"]["name"] == "urusin-scheduler" and p["schedule"]["cmd"] == "php artisan schedule:run"
+    assert p["schedule"]["name"] == "untung-scheduler" and p["schedule"]["cmd"] == "php artisan schedule:run"
     assert p["php"] == "8.3" and p["laravel"] == "^11.0"
 
 

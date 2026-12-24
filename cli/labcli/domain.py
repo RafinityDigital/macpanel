@@ -213,7 +213,7 @@ def cert_sans(pem):
 
 
 def wildcard_names(pem, old, new):
-    """Wildcard di sertifikat lama (mis. *.urusin.lab) dipetakan ke akhiran baru (*.urusin.test)."""
+    """Wildcard di sertifikat lama (mis. *.untung.lab) dipetakan ke akhiran baru (*.untung.test)."""
     rx = host_re(old)
     out = []
     for n in cert_sans(pem):

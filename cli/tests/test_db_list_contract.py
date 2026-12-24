@@ -14,7 +14,7 @@ GOLDEN = Path(__file__).parent / "golden/db_list.txt"
 
 def test_cmd_list_prints_exactly_the_golden_format(monkeypatch, capsys):
     monkeypatch.setattr(db, "ENG", {"mariadb": {"label": "MariaDB 11.8"}, "mysql": {"label": "MySQL 8.4"}})
-    out = {"mariadb": "", "mysql": "urusin_demo\nurusin_landlord\n"}
+    out = {"mariadb": "", "mysql": "untung_demo\nuntung_landlord\n"}
     monkeypatch.setattr(db, "my_run", lambda sql, args=(), eng="mysql", **k: SimpleNamespace(returncode=0, stdout=out[eng], stderr=""))
     monkeypatch.setattr(db, "pg_run", lambda sql, args=(), **k: SimpleNamespace(returncode=0, stdout="dev\ntokoku\n", stderr=""))
     db.cmd_list(SimpleNamespace())

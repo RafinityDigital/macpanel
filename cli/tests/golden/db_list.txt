@@ -1,8 +1,8 @@
 MariaDB 11.8:
   (kosong)
 MySQL 8.4:
-  urusin_demo
-  urusin_landlord
+  untung_demo
+  untung_landlord
 PostgreSQL:
   dev
   tokoku

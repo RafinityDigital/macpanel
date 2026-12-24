@@ -613,10 +613,10 @@ def test_guard_tolerates_a_blip(env):
 
 
 def test_test_flags_interception_and_masks_addresses(env):
-    seen = {("1.1.1.1", 53): ["182.0.193.31"], (D.LISTEN_HOST, D.UPSTREAM_PORT): ["104.22.225.71"], (D.LISTEN_HOST, D.SYSTEM_PORT): ["104.22.225.71"]}
+    seen = {("1.1.1.1", 53): ["198.51.100.133"], (D.LISTEN_HOST, D.UPSTREAM_PORT): ["104.22.225.71"], (D.LISTEN_HOST, D.SYSTEM_PORT): ["104.22.225.71"]}
     r = D.test("cloudflare", probe=lambda h, p, n, t=0: seen.get((h, p)))
     assert r["intercepted"] and r["system_uses_doh"]
-    assert (r["plain"], r["doh"]) == ("182.0.*.*", "104.22.*.*")
+    assert (r["plain"], r["doh"]) == ("198.51.*.*", "104.22.*.*")
     assert "193" not in str(r) and "225" not in str(r)
 
 
@@ -659,7 +659,7 @@ def test_test_not_intercepted_when_both_paths_agree():
 
 
 def test_test_cannot_claim_interception_without_a_doh_answer():
-    r = D.test("cloudflare", probe=lambda h, p, n, t=0: ["182.0.1.1"] if p == 53 and h == "1.1.1.1" else None)
+    r = D.test("cloudflare", probe=lambda h, p, n, t=0: ["198.51.100.9"] if p == 53 and h == "1.1.1.1" else None)
     assert not r["intercepted"] and r["doh"] == ""
 
 

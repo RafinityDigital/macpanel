@@ -52,12 +52,12 @@ def test_default_global_used_outside_projects(env):
 
 def test_site_version_wins_over_default_and_matches_subfolders(env):
     pd.set_default("8.4")
-    proj = env.tmp / "www/urusin"
+    proj = env.tmp / "www/untung"
     (proj / "app/Http").mkdir(parents=True)
-    env.site("urusin", proj, "8.3")
+    env.site("untung", proj, "8.3")
     assert env.run(proj, "php").stdout.strip() == "PHP 8.3"
     assert env.run(proj / "app/Http", "php").stdout.strip() == "PHP 8.3"
-    other = env.tmp / "www/urusin-lain"
+    other = env.tmp / "www/untung-lain"
     other.mkdir()
     assert env.run(other, "php").stdout.strip() == "PHP 8.4"  # awalan nama yang sama bukan situs itu
 

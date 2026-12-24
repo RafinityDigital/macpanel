@@ -54,7 +54,7 @@ def test_check_cred_rejects_spaces_control_and_non_ascii(bad):
 
 
 def test_mask_ip_never_shows_middle():
-    assert P.mask_ip("109.123.232.156") == "109.123.*.*" and P.mask_ip("8.8.4.4") == "8.8.*.*" and P.mask_ip("") == "(kosong)"
+    assert P.mask_ip("203.0.113.31") == "203.0.*.*" and P.mask_ip("8.8.4.4") == "8.8.*.*" and P.mask_ip("") == "(kosong)"
     assert P.mask_ip("2001:db8::9") == "2001:db8::*"
 
 
@@ -263,7 +263,7 @@ def test_test_source_refuses_unready_tor_and_masks_ips(env, monkeypatch):
     def run(argv, timeout=30, input=None):
         if "--socks5-hostname" in argv:
             return subprocess.CompletedProcess(argv, 0, json.dumps({"IsTor": True, "IP": "185.220.101.5"}), "")
-        return subprocess.CompletedProcess(argv, 0, "109.123.232.156\n", "")
+        return subprocess.CompletedProcess(argv, 0, "203.0.113.31\n", "")
 
     r = P.test_source("tor", run)
     assert r["different"] is True and r["is_tor"] is True and r["via"] == "185.220.*.*"
