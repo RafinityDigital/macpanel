@@ -33,6 +33,14 @@ describe("i18n", () => {
     expect(translate("en", "fmt.day", { n: 1 })).toBe("1 day");
     expect(translate("id", "common.alerts", { n: 1 })).toBe("1 peringatan");
   });
+  it("en: angka diikuti kata benda jamak punya bentuk tunggal, supaya tidak tertulis '1 services'", () => {
+    // Nilainya tetap atau selalu lebih dari satu, atau dikirim sebagai teks.
+    const always = new Set(["ov.chip.sites", "jobsum.tun_trial", "manage.traffic.lines", "ops.hist.keepMin", "alert.net.internet.d", "alert.login.failures.d", "alert.login.locked.d", "audit.det.bytes", "settings.tok.full", "system.cl.ap.limit"]);
+    const en = LOCALES.en.messages;
+    const bad = Object.keys(en).filter((k) => !/^(err|lab|policy)\.|\.one$/.test(k) && !always.has(k) && !(`${k}.one` in en) && /\{n\} (?:[a-z-]+ ){0,2}?(?!others|this|its|has|was|does)[a-z]{3,}s\b/.test(en[k]));
+    expect(bad).toEqual([]);
+    expect(translate("en", "ov.attention", { n: 1 })).toBe("1 service needs attention");
+  });
   it("kode bahasa aneh tidak membuat galat", () => {
     expect(translate("xx-yy", "common.alerts", { n: 3 })).toBe("3 peringatan");
   });

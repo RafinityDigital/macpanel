@@ -148,7 +148,7 @@ EN = {
     "lab backup gagal": "lab backup failed",
     "op tidak dikenal: {op}": "unknown op: {op}",
     "jangan jalankan sebagai root; sudo dipanggil per langkah": "do not run this as root; sudo is called per step",
-    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac mini itself, or add --allow-remote-cut if you accept that.",
+    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac itself, or add --allow-remote-cut if you accept that.",
     "Tailscale tidak terpasang lewat Homebrew; tidak ada yang dilepas (versi aplikasi: hapus lewat Finder)": "Tailscale is not installed through Homebrew; nothing to remove (app version: delete it in Finder)",
     "{mp} tidak ada; tidak ada yang bisa dilepas": "{mp} does not exist; there is nothing to remove",
     "{mp} tidak tampak seperti instalasi MacPanel (tanpa folder server/); dibatalkan": "{mp} does not look like a MacPanel installation (no server/ folder); canceled",

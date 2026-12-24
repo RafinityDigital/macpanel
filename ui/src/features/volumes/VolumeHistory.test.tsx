@@ -39,7 +39,7 @@ describe("riwayat disk tambahan di Pantau", () => {
     expect(screen.getByText(/15% terpakai, 425 GB bebas dari 500 GB/)).toBeTruthy();
     expect(screen.getByText(/arah perubahan muncul setelah 2 titik/)).toBeTruthy();
     expect(screen.getByText(/Kesehatan dan suhu tidak dilaporkan disk ini/)).toBeTruthy();
-    expect(screen.queryByText("Tidak terpasang")).toBeNull();
+    expect(screen.queryByText("Tidak tersambung")).toBeNull();
   });
 
   it("naik, turun, dan tetap ditulis dengan angka berkoma", () => {
@@ -61,7 +61,7 @@ describe("riwayat disk tambahan di Pantau", () => {
 
   it("disk yang dicabut tetap terlihat, ditandai, dengan waktu terakhir terlihat dan tanpa klaim kesehatan", () => {
     const { container } = render(<VolumeHistory vols={[hist("HDD - RA", { mounted: false, last_t: 1_800_000_000, used: 490 * GB, points: [[1, 98], [2, 98]] })]} volumes={[]} label="7 hari" />);
-    expect(screen.getByText("Tidak terpasang")).toBeTruthy();
+    expect(screen.getByText("Tidak tersambung")).toBeTruthy();
     expect(screen.getByText(/Terakhir terlihat/)).toBeTruthy();
     expect(screen.queryByText(/Kesehatan/)).toBeNull();
     expect(screen.queryByText("Penuh")).toBeNull();

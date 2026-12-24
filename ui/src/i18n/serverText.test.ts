@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { alertDetail, errFromBody, errMsg, failReason, matchServerText, summaryLine, svcDesc } from "../serverText";
+import { alertDetail, auditDetail, auditUser, errFromBody, errMsg, failReason, matchServerText, summaryLine, svcDesc } from "../serverText";
 import { errText, ApiError } from "../api";
 import { jobLabel, jobSummary, lastLineText } from "../jobs";
 import { LOCALES, setLang } from "./index";
@@ -169,6 +169,41 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("web: privileged tidak diizinkan")).toBe("web: privileged tidak diizinkan");
   });
 
+  it("setiap entri lab.*, policy.*, dan jobsum.* menemukan terjemahannya sendiri, tidak tertutup pola lain yang lebih umum", () => {
+    const { id, en } = LOCALES;
+    const bad: string[] = [];
+    let n = 0;
+    for (const [k, v] of Object.entries(id.messages)) {
+      const sum = k.startsWith("jobsum.");
+      if (!sum && !/^(lab|policy)\./.test(k)) continue;
+      n++;
+      const hit = matchServerText(sum ? "jobsum." : ["err.", "policy.", "lab."], v.replace(/\{(\w+)\}/g, (_, a) => (a === "term" ? "jam" : `<${a}>`)));
+      const want = k.replace(/\.one$/, "");
+      if (!hit || en.messages[hit.key] !== en.messages[want]) bad.push(`${k} -> ${hit?.key}`);
+    }
+    expect(n).toBeGreaterThan(600);
+    expect(bad).toEqual([]);
+  });
+
+  it("alasan CLI lab: penolakan, alasan di dalam alasan, dan pesan beberapa baris diterjemahkan", () => {
+    setLang("en");
+    expect(errMsg("lab: simpan 1-60 backup")).toBe("keep 1-60 backups");
+    expect(errMsg("lab: pecl install gagal (penyebab di atas)")).toBe("pecl install failed (see the cause above)");
+    expect(errMsg("lab: sumber 'tor' belum melayani di 127.0.0.1:9050")).toBe("connection 'tor' is not serving on 127.0.0.1:9050 yet");
+    // alasan bertingkat, dan kata tetap di dalam pesan
+    expect(errMsg("lab: --cron: jam: di luar rentang 0-23")).toBe("--cron: hour: outside the range 0-23");
+    expect(errMsg("lab: brew uninstall gagal")).toBe("brew uninstall failed");
+    // baris pertama dari lab, sisanya keluaran alat apa adanya
+    expect(errMsg("lab: nginx -t menolak konfigurasi baru:\nnginx: [emerg] unexpected end of file")).toBe("nginx -t rejected the new configuration:\nnginx: [emerg] unexpected end of file");
+    // skrip addsite.sh menolak tanpa awalan "lab: "
+    expect(errText(new ApiError(422, "HTTP 422", { job: 4, status: "gagal", output: "FPM 8.3 belum jalan (brew services start php@8.3)" }))).toBe("Failed\nFPM 8.3 is not running yet (brew services start php@8.3)");
+    expect(summaryLine("PERINGATAN LOKASI BACKUP: rsync gagal (salinan kerja: /b/1)")).toMatchObject({ kind: "warn", text: "BACKUP LOCATION: rsync failed (working copy: /b/1)" });
+    // kata yang harus diketik tidak ikut diterjemahkan
+    expect(errMsg("ketik pasang untuk konfirmasi")).toBe("type pasang to confirm");
+    setLang("id");
+    expect(errMsg("lab: simpan 1-60 backup")).toBe("simpan 1-60 backup");
+  });
+
   it("detail peringatan offsite menerjemahkan galat server", () => {
     setLang("en");
     const d = alertDetail({ title: "x", detail: "mentah", code: "backup.offsite", args: { err: "disk tujuan tidak terpasang atau salinan hilang" } });
@@ -227,19 +262,6 @@ describe("judul, status, dan ringkasan job", () => {
     expect(jobSummary(out)[0].text).toBe("PHP 8.4 terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php 8.4");
   });
 
-  it("setiap pola ringkasan jobsum.* masih ada di sumber CLI lab (setiap bagian tetapnya)", () => {
-    const all = files(join(repo, "cli/labcli"), ".py")
-      .map((p) => readFileSync(p, "utf8"))
-      .join("\n");
-    for (const [k, v] of Object.entries(LOCALES.id.messages)) {
-      if (!k.startsWith("jobsum.")) continue;
-      for (const part of v.split(/\{\w+\}/)) {
-        const fixed = part.replace(/^[\s,.:;]+|[\s,.:;]+$/g, "");
-        if (fixed.length >= 3) expect(all.includes(fixed), `${k}: "${fixed}" tidak ditemukan di cli/labcli`).toBe(true);
-      }
-    }
-  });
-
   it("alasan pembaruan yang ditahan pin tampil dalam bahasa UI", () => {
     setLang("en");
     expect(failReason("lab: upgrade php@8.2 ditahan: ikut menaikkan krb5, yang dipakai postgresql@17 (di-pin). Tunggu Homebrew membangun ulang postgresql@17, lalu periksa lagi")).toBe(
@@ -252,6 +274,90 @@ describe("judul, status, dan ringkasan job", () => {
     setLang("en");
     expect(summaryLine("GAGAL: tidak ada pustaka yang naik. Cek: brew doctor")?.text).toBe("none of the libraries were upgraded. Check: brew doctor");
     expect(summaryLine("OK: 3 paket diperbarui, 2 dependent ikut")?.text).toBe("3 packages updated, 2 dependents along");
+    expect(summaryLine("OK: 1 pustaka diperbarui")?.text).toBe("1 library updated");
+    expect(summaryLine("OK: 1 backup dihapus, 12 MB dibebaskan")?.text).toBe("1 backup deleted, 12 MB freed");
+    expect(summaryLine("OK: backup harian pukul 03:15, simpan 7 terakhir")?.text).toBe("backup daily at 03:15, keeping the last 7");
+    expect(summaryLine("OK: backup tiap 3 hari pukul 03:15, simpan 7 terakhir")?.text).toBe("backup every 3 days at 03:15, keeping the last 7");
+    expect(summaryLine("OK: DNS terenkripsi menyala. Langkah: paket, dnscrypt-proxy, doh menjawab, rantai ok, dns sistem")?.text).toBe(
+      "encrypted DNS is on. Steps: package, dnscrypt-proxy, DoH answers, chain ok, system DNS",
+    );
+    expect(summaryLine("OK: imagick enable pada PHP 8.4; FPM dimulai ulang dan termuat (php -m)")?.text).toBe("imagick enable on PHP 8.4; FPM restarted and loaded (php -m)");
     expect(summaryLine("SEBAGIAN BERHASIL. Perlu perhatian:")).toMatchObject({ kind: "partial", label: "Partly done", text: "needs attention:" });
+  });
+});
+
+describe("log audit", () => {
+  afterEach(() => setLang("id"));
+  const go = () => files(join(repo, "internal"), ".go").filter((f) => !f.includes("/testenv/")).map((f) => readFileSync(f, "utf8")).join("\n");
+  const CODE = "[a-z0-9]+(?:_[a-z0-9]+)+";
+  // Aksi yang dirangkai di Go ("docker_"+act): isi yang mungkin ditulis di sini, awalan baru membuat tes ini merah.
+  const BUILT: Record<string, string[]> = {
+    docker_: ["start", "stop", "restart", "remove"],
+    docker_compose_: ["up", "down"],
+    catalog_source_: ["sync", "remove"],
+    site_: ["enable", "disable"],
+    install_: ["wordpress", "laravel", "nextjs", "python", "go"],
+    drive_: ["mount", "unmount", "eject"],
+    egress_: ["start", "stop", "remove", "use", "refresh"],
+    egress_server_: ["add", "remove", "rename"],
+    tun_: ["setup", "trial", "keep", "off", "remove"],
+    warp_: ["install", "uninstall"],
+    ext_: ["install", "enable", "disable", "remove"],
+    composer_: ["install", "update"],
+    service_: ["start", "stop", "restart"],
+    service_autostart_: ["on", "off"],
+    _add: ["worker", "job"],
+    _restart: ["worker", "job"],
+    _enable: ["worker", "job"],
+    _remove: ["worker", "job"],
+  };
+
+  it("setiap aksi yang dicatat server (Audit, Record, StartAsync, RunSudo) punya label di kedua bahasa", () => {
+    const src = go();
+    const seen = new Set<string>(["deploy"]);
+    for (const m of src.matchAll(new RegExp(`(?:\\.Audit|\\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\\([^\\n"]*(?:"(?:webhook|otomatis)", )?"(${CODE})"`, "g"))) seen.add(m[1]);
+    for (const m of src.matchAll(new RegExp(`\\b(?:act|action|kind) :?= "(${CODE})"`, "g"))) seen.add(m[1]);
+    for (const m of src.matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?|[rR]unSudo)\([^\n]*?(?:"([a-z0-9_]+_)" ?\+|\+ ?"(_[a-z_]+)")/g)) {
+      const part = m[1] ?? m[2];
+      expect(BUILT, `awalan aksi baru, tulis isinya di BUILT: ${part}`).toHaveProperty(part);
+      for (const x of BUILT[part]) seen.add(m[1] ? part + x : x + part);
+    }
+    expect(seen.size).toBeGreaterThan(190);
+    for (const l of Object.values(LOCALES)) expect([...seen].filter((a) => !(`audit.act.${a}` in l.messages))).toEqual([]);
+  });
+
+  it("detail audit berbahasa Indonesia dari server punya terjemahan", () => {
+    const base = Object.entries(LOCALES.id.messages).filter(([k]) => k.startsWith("audit.det.")).map(([, v]) => v);
+    const bad: string[] = [];
+    let n = 0;
+    for (const m of go().matchAll(/(?:\.Audit|\.Record|StartAsync(?:Then|Limit)?)\((.*)$/gm)) {
+      for (const s of m[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
+        const text = s[1].replace(/^ -> /, "").trim();
+        if (!/\b(sesi|perangkat|dicabut|hari|baris|salah|sebelum|lokal|mulai|gagal|bawaan|nama|dipasang|untuk|tidak|nonaktif|aktif)\b/.test(text)) continue;
+        n++;
+        const fixed = text.split(/%[sd]/).map((x) => x.trim()).filter((x) => x.length > 2);
+        if (!base.some((v) => fixed.every((x) => v.includes(x)))) bad.push(text);
+      }
+    }
+    expect(n).toBeGreaterThan(8);
+    expect(bad).toEqual([]);
+  });
+
+  it("detail dan pelaku audit tampil dalam bahasa UI; nama dan nilai lain tidak disentuh", () => {
+    setLang("en");
+    expect(auditDetail("lokal -> mulai")).toBe("local -> started");
+    expect(auditDetail("- -> gagal")).toBe("failed");
+    expect(auditDetail("toko [pull,build] a1b2c3 -> ok")).toBe("toko [pull,build] a1b2c3 -> ok");
+    expect(auditDetail("budi -> viewer (sesi dan token dicabut)")).toBe("budi -> viewer (sessions and tokens revoked)");
+    expect(auditDetail("1 sesi")).toBe("1 session");
+    expect(auditDetail("Chrome di macOS, 100.64.0.1")).toBe("Chrome on macOS, 100.64.0.1");
+    expect(auditDetail("server, tingkat=warn, topik diganti, aktif")).toBe("server, level=warn, topic changed, on");
+    expect(auditDetail("#7 dipasang 2, dilewati 1; jq 1.7 -> 1.8; fd 9 -> 10; gagal: git -> failed")).toBe("#7 installed 2, skipped 1; jq 1.7 -> 1.8; fd 9 -> 10; failed: git -> failed");
+    expect(auditDetail("audit 90->30 hari, job 30->7 hari, dipangkas sekarang: audit 12, job 3")).toBe("audit 90->30 days, jobs 30->7 days, pruned now: audit 12, jobs 3");
+    expect(auditDetail("#12 docker_app_install x (gagal)")).toBe("#12 docker_app_install x (failed)");
+    expect(auditDetail("teks lain apa adanya")).toBe("teks lain apa adanya");
+    expect([auditUser("otomatis"), auditUser("budi")]).toEqual(["automatic", "budi"]);
+    setLang("id");
+    expect(auditDetail("lokal -> mulai")).toBe("lokal -> mulai");
   });
 });
