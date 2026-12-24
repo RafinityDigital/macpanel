@@ -1035,6 +1035,25 @@ def test_warp_moves_to_its_full_tunnel_and_back(full):
     assert full.mode == "proxy" and not warpfull.is_on() and not warpfull.PLIST.exists()
 
 
+def test_warp_the_owner_disconnected_stays_disconnected(full, monkeypatch):
+    full.answer({"trial": ("trial", "")})
+    tun.trial()
+    info = warp.warp_info
+    monkeypatch.setattr(warp, "warp_info", lambda run=None: {**info(run), "state": "disconnected", "proxy_alive": False})
+    full.calls.clear()
+    warpfull.restore()
+    assert full.mode == "proxy" and ["connect"] not in full.calls
+
+
+def test_a_short_disconnect_while_returning_is_waited_out(full, monkeypatch):
+    full.answer({"trial": ("trial", "")})
+    tun.trial()
+    info, seen = warp.warp_info, []
+    monkeypatch.setattr(warp, "warp_info", lambda run=None: seen.append(1) or {**info(run), **({"state": "disconnected", "proxy_alive": False} if 1 < len(seen) < 6 else {})})
+    warpfull.restore()
+    assert warp.warp_info()["proxy_alive"] and len(seen) >= 6
+
+
 def test_exclusions_are_in_place_before_the_routes_move(full):
     full.answer({"trial": ("trial", "")})
     tun.trial()

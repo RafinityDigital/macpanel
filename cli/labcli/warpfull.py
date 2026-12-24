@@ -28,7 +28,7 @@ LOG = HOME / "Library" / "Logs" / "macminiops-warp-full.log"
 CONTROL = ("controlplane.tailscale.com", "login.tailscale.com", "log.tailscale.com")
 NEAR = 5  # wilayah relay terdekat yang ikut dikecualikan, selain wilayah yang sedang dipakai
 EVERY = 20  # detik antara dua pemeriksaan penjaga
-READY_TRIES = 15
+READY_TRIES = 20  # detik
 GONE_S = 60  # detik cakupannya boleh tidak memberi kabar sebelum WARP dikembalikan
 REFRESH_S = 6 * 3600  # daftar server Tailscale bisa berubah
 RETRY_S = 300  # Tailscale terputus: daftar disegarkan paling sering sekali dalam waktu ini
@@ -134,7 +134,7 @@ def exclude(run=None):
     return len(new)
 
 
-def _mode(mode, run=None):
+def _mode(mode, run=None, connect=True):
     now = warp.warp_info(run)
     if now["mode"] != mode:
         r = warp._warp(["mode", mode], run=run)
@@ -143,7 +143,7 @@ def _mode(mode, run=None):
         now = warp.warp_info(run)
         if now["mode"] != mode:
             raise warp.WarpError(f"mode tidak berubah (sekarang '{now['mode']}')")
-    if now["state"] == "disconnected":
+    if connect and now["state"] == "disconnected":
         warp._warp(["connect"], run=run)
 
 
@@ -163,13 +163,16 @@ def restore(run=None, from_guard=False):
     d = load()
     if d.get("on") is not True:
         return False
+    wanted = bool(warp.cli_path()) and warp.warp_info(run)["state"] in ("connected", "connecting")  # yang sengaja diputus tidak disambungkan
     if warp.cli_path():
-        _mode("proxy", run)
+        _mode("proxy", run, wanted)
     save({**d, "on": False, "gone": None})
-    for _ in range(READY_TRIES):  # port proxynya baru dibuka sesudah WARP tersambung lagi; yang memanggil bisa langsung membutuhkannya
-        i = warp.warp_info(run)
-        if i["proxy_alive"] or i["state"] in ("disconnected", "unavailable"):
+    for i in range(READY_TRIES if wanted else 0):  # port proxynya baru dibuka sesudah WARP tersambung lagi; yang memanggil bisa langsung membutuhkannya
+        now = warp.warp_info(run)
+        if now["proxy_alive"]:
             break
+        if now["state"] == "disconnected" and i % 5 == 4:  # sekejap terputus saat ganti mode itu wajar; yang menetap disambungkan lagi
+            warp._warp(["connect"], run=run)
         time.sleep(1)
     remove_guard(from_guard)
     return True
