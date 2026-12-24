@@ -423,6 +423,8 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	e.App.LabBin, e.App.Home, e.App.SitesDir = bin, home, filepath.Join(home, "sites")
 	e.App.ApacheDir = filepath.Join(home, "apache", "sites")
 	e.App.Root, e.App.Wwwroot = home, filepath.Join(home, "Developer")
+	e.App.NginxDir, e.App.CertDir = filepath.Join(home, "nginx"), filepath.Join(home, "certs") // tes tidak boleh menulis ke config mesin
+	e.App.LogDir, e.App.ErrLog = filepath.Join(home, "logs"), filepath.Join(home, "error.log")
 	e.App.Timeout = 5 * time.Second
 	e.App.ProbeAddr = "" // tes tidak boleh menyentuh jaringan
 	os.WriteFile(filepath.Join(home, "sites/demo.conf"), []byte("server {\n    root "+home+"/Developer/proj/public;\n    fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-8.4.sock;\n}"), 0o644)

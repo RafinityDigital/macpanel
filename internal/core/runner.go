@@ -81,6 +81,9 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 	return a.runLab(args, stdin, timeout, nil)
 }
 
+// StopGrace: waktu untuk lab membereskan sendiri setelah batas waktunya habis (menghapus folder, database, dan worker yang baru dibuat).
+var StopGrace = 30 * time.Second
+
 // runLab: onTick (opsional) dipanggil tiap 2 detik dengan keluaran sementara (sudah disamarkan) selama perintah berjalan.
 func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -90,8 +93,9 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 	cmd.Dir = a.Home
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.WaitDelay = 2 * time.Second
+	// SIGTERM dulu: lab membatalkan pekerjaan setengah jadinya (cli/labcli/undo.py). Yang belum selesai setelah StopGrace di-SIGKILL.
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
+	cmd.WaitDelay = StopGrace
 	var buf limitedBuf
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	if onTick != nil {
@@ -115,6 +119,9 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 		}()
 	}
 	err := cmd.Run()
+	if ctx.Err() != nil && cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // sisa grup proses, termasuk anak yang mengabaikan SIGTERM
+	}
 	res := Result{Out: Scrub(buf.String())}
 	var ee *exec.ExitError
 	switch {
