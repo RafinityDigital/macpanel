@@ -188,10 +188,16 @@ def gost_config(port, scheme, host, uport, user=None, password=None):
         node["dialer"]["tls"] = {"serverName": host}
     if user:
         node["connector"]["auth"] = {"username": user, "password": password or ""}
-    return {
+    out = {
         "services": [{"name": "local", "addr": f"{HOST}:{int(port)}", "handler": {"type": "auto", "chain": "up"}, "listener": {"type": "tcp"}}],
         "chains": [{"name": "up", "hops": [{"name": "h", "nodes": [node]}]}],
     }
+    from labcli import proxyacct
+
+    if proxyacct.public_name(host):
+        node["resolver"] = "own"
+        out["resolvers"] = [{"name": "own", "nameservers": [{"addr": x} for x in proxyacct.OWN_DNS]}]
+    return out
 
 
 def launchd_plist(sid, argv):
@@ -213,6 +219,25 @@ def launchd_plist(sid, argv):
 
 def _uid():
     return os.getuid()
+
+
+def own_dns(sid, s, run=None):
+    """Koneksi dari versi lama belum mencari nama servernya sendiri: tulis ulang dan jalankan lagi sebelum DNS macOS dipindah ke dalamnya."""
+    from labcli import proxyacct
+
+    if s.get("kind") != "custom" or not proxyacct.public_name(s["host"]):
+        return False
+    try:
+        if "resolvers" in json.loads((DIR / f"gost-{sid}.json").read_text()):
+            return False
+    except (OSError, ValueError):
+        pass
+    start_source(sid, run=run)
+    for _ in range(20):
+        if alive(s["port"]):
+            break
+        time.sleep(0.25)
+    return True
 
 
 def bootstrap(sid, argv, run=None):

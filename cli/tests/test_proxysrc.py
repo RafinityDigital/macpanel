@@ -460,3 +460,18 @@ def test_a_stopped_source_does_not_come_back_at_the_next_login(env):
     assert P.plist_path("tor").exists()
     P.stop_source("tor", ok)
     assert not P.plist_path("tor").exists() and "tor" in P.load()["sources"]
+
+
+def test_a_custom_proxy_looks_up_its_own_server_name(monkeypatch, tmp_path):
+    c = P.gost_config(1, "https", "up.example", 1)
+    assert c["chains"][0]["hops"][0]["nodes"][0]["resolver"] == c["resolvers"][0]["name"]
+    assert "resolvers" not in P.gost_config(1, "https", "203.0.113.4", 1) and "resolvers" not in P.gost_config(1, "https", "nas.local", 1)
+    monkeypatch.setattr(P, "DIR", tmp_path)
+    ran = []
+    monkeypatch.setattr(P, "start_source", lambda sid, run=None: ran.append(sid))
+    monkeypatch.setattr(P, "alive", lambda port: True)
+    rec = {"kind": "custom", "host": "up.example", "port": 1}
+    (tmp_path / "gost-x.json").write_text("{}")
+    assert P.own_dns("x", rec) and ran == ["x"]
+    (tmp_path / "gost-x.json").write_text(json.dumps(c))
+    assert not P.own_dns("x", rec) and not P.own_dns("x", {**rec, "host": "203.0.113.4"}) and not P.own_dns("x", {"kind": "tor"}) and ran == ["x"]

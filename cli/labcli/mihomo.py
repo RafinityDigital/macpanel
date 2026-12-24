@@ -145,6 +145,14 @@ def usable(doc):
     return [s for s in doc["servers"] if s["key"] not in blocked]
 
 
+def _dns(hosts):
+    if not any(map(proxyacct.public_name, hosts)):
+        return {"enable": False}
+    out = {"enable": True, "ipv6": True, "enhanced-mode": "normal", "use-hosts": False, "use-system-hosts": False, "nameserver": [*proxyacct.OWN_DNS, "system"]}
+    names = sorted({h for h in hosts if not proxyacct.public_name(h) and re.fullmatch(r"[A-Za-z0-9.-]*[A-Za-z][A-Za-z0-9.-]*", h)})
+    return out | ({"nameserver-policy": {h: ["system"] for h in names}} if names else {})
+
+
 def render(items):
     """items: [(id, catatan registry, server yang dipakai)] -> konfigurasi mihomo lengkap. Tidak ada satu pun bagian yang berasal dari langganan
     selain isian server yang sudah disaring; nama server memakai kunci buatan sendiri."""
@@ -159,7 +167,7 @@ def render(items):
         "unified-delay": True,
         "external-controller-unix": sock_path().name,
         "profile": {"store-selected": False, "store-fake-ip": False},
-        "dns": {"enable": False},
+        "dns": _dns([x["proxy"]["server"] for _, _, servers in items for x in servers]),
         "listeners": [],
         "proxies": [],
         "proxy-groups": [],

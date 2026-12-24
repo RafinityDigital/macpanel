@@ -367,6 +367,8 @@ def _udp_link(sid, port):
     """1 bila koneksinya terbukti membawa UDP, selain itu 0."""
     reg = P.load()
     if (reg["sources"].get(sid) or {}).get("kind") != "proxy":
+        with contextlib.suppress(P.SourceError):
+            P.own_dns(sid, reg["sources"].get(sid) or {})
         return int(warpfull.carries_udp(port))
     with contextlib.suppress(P.SourceError):
         mihomo.apply(reg)

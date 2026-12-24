@@ -286,7 +286,8 @@ pass_list() { # satu rute per baris, argumen route(8)
 
 # ---------------------------------------------------------------- inti
 
-# Urutan aturan: yang tidak boleh masuk VPN dulu; lalu DNS yang ditanyakan langsung oleh aplikasi dijawab lewat koneksi; UDP lain
+# Urutan aturan: yang tidak boleh masuk VPN dulu; lalu semua DNS biasa ke internet, juga milik macOS dan dnsmasq, dijawab lewat koneksi. DNS
+# terenkripsi (dnscrypt-proxy) ikut aturan terakhir. Terbukti 2026-12-24: selama keduanya jalan langsung, operator jaringan membelokkannya. UDP lain
 # ikut lewat koneksi bila terbukti membawanya, selain itu ditolak, bukan dibocorkan; sisanya (IPv4; IPv6 sudah ditolak rute) ke koneksi yang dipilih. Satu-satunya nilai dari luar adalah nomor port yang sudah diperiksa.
 write_config() {
   local udp=false no_udp='"NETWORK,UDP,REJECT", '
@@ -305,8 +306,8 @@ write_config() {
   "rules": [
     "PROCESS-NAME,tailscaled,DIRECT", "PROCESS-NAME,io.tailscale.ipn.macsys.network-extension,DIRECT", "PROCESS-NAME,IPNExtension,DIRECT",
     "PROCESS-NAME,mihomo,DIRECT", "PROCESS-NAME,tor,DIRECT", "PROCESS-NAME,gost,DIRECT", "PROCESS-NAME,CloudflareWARP,DIRECT",
-    "PROCESS-NAME,mDNSResponder,DIRECT", "PROCESS-NAME,dnsmasq,DIRECT", "PROCESS-NAME,dnscrypt-proxy,DIRECT", "PROCESS-NAME,timed,DIRECT",
-    "AND,((NETWORK,UDP),(DST-PORT,53)),dns-out", $no_udp"MATCH,chosen"
+    "AND,((NETWORK,UDP),(DST-PORT,53)),dns-out",
+    "PROCESS-NAME,mDNSResponder,DIRECT", "PROCESS-NAME,timed,DIRECT", $no_udp"MATCH,chosen"
   ]
 }
 EOF

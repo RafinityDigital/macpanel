@@ -65,6 +65,14 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(document.querySelector("input[type=password]")).toBeTruthy();
   });
 
+  it("WARP penuh mengganti DNS: dikatakan, bukan ditulis seolah penyedia pilihan sedang dipakai", async () => {
+    doh = { ...ON, provider: "google", taken_by: "warp" };
+    render(<EncryptedDnsCard />);
+    expect(await screen.findByText("Ditangani WARP")).toBeTruthy();
+    expect(screen.queryByText("Menyala")).toBeNull();
+    expect(text()).toMatch(/lewat Cloudflare\. Google \(8\.8\.8\.8\) dipakai lagi/);
+  });
+
   it("menyala: penyedia, uji dengan tiga resolver, DNS tiap layanan, dan mematikan tanpa password", async () => {
     doh = ON;
     result = { ...result, plain: "a", doh: "a", system: "b", intercepted: false };

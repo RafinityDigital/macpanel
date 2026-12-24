@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- With All apps on through any connection other than WARP, the Mac's own DNS now goes through that connection too; before, it went out directly and the network operator could redirect it. The DNS card says when WARP is handling DNS. All apps has to be set up once more.
 - Alerts can be marked as read, and a 30-day history shows when each alert appeared and was resolved. Closing a disk image or releasing a disk from the panel no longer raises an alert.
 - After a restart, a VPN connection whose network is not ready yet shows Connecting and is retested every few seconds, instead of showing Cannot connect. Spare servers with an old failed test are tested again when their list is opened.
 - WARP for all apps no longer reconnects each time Tailscale's control server addresses rotate: their published ranges are excluded once, and the list is left alone while the network is changing.

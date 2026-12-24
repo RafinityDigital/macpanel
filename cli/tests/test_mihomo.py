@@ -120,7 +120,7 @@ def test_config_is_ours_and_only_opens_loopback(env):
         "proxy-groups",
         "rules",
     }
-    assert c["allow-lan"] is False and c["log-level"] == "silent" and c["dns"] == {"enable": False} and c["rules"] == ["MATCH,REJECT"]
+    assert c["allow-lan"] is False and c["log-level"] == "silent" and c["dns"]["enable"] and "listen" not in c["dns"] and c["rules"] == ["MATCH,REJECT"]
     assert "external-controller" not in c and "tun" not in c
     assert [(x["listen"], x["port"], x["proxy"]) for x in c["listeners"]] == [("127.0.0.1", rec("dua")["port"], "g-dua"), ("127.0.0.1", rec("satu")["port"], "g-satu")]
     assert {rec("satu")["port"], rec("dua")["port"]} <= set(range(40300, 40390)) and all(warp.panel_port(p) for p in (40300, 40389))
@@ -771,3 +771,11 @@ def test_an_interrupted_trial_leaves_no_secret_behind(env):
     M.save_doc(P.TRIAL, {"servers": []})
     M.add("xx", TJ)
     assert not M.secret_path(P.TRIAL).exists()
+
+
+def test_server_names_are_looked_up_outside_the_connection():
+    """Selama Semua aplikasi menyala DNS macOS lewat koneksi ini; tanpa DNS sendiri, server bernama domain tidak bisa disambung lagi sesudah putus."""
+    assert M._dns(["203.0.113.4", "2001:db8::1", "nas.local", "vps", "vps.ekor.ts.net"]) == {"enable": False}
+    d = M._dns(["sg.penyedia.example", "vps.ekor.ts.net", "203.0.113.4", "2001:db8::1"])
+    assert d["enable"] and d["nameserver"] == [*A.OWN_DNS, "system"] and d["nameserver-policy"] == {"vps.ekor.ts.net": ["system"]}
+    assert "listen" not in d and "nameserver-policy" not in M._dns(["sg.penyedia.example"])

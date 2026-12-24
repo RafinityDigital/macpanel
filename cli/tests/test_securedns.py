@@ -41,6 +41,8 @@ class World:
                     return subprocess.CompletedProcess(argv, 1, "", "ditolak")
                 self.dns[a[1]] = [] if a[2:] == ["Empty"] else list(a[2:])
                 return ok()
+        if exe.endswith("scutil"):
+            return ok(getattr(self, "scutil", "resolver #1\n  nameserver[0] : 127.0.0.1\n"))
         if exe.endswith("brew") and a[:2] == ["install", "dnscrypt-proxy"]:
             return subprocess.CompletedProcess(argv, self.brew_rc, "", "gagal" if self.brew_rc else "")
         raise AssertionError(f"perintah tak terduga: {argv}")
@@ -491,3 +493,11 @@ def test_guard_command_writes_nothing_when_nothing_happened(monkeypatch, capsys)
     monkeypatch.setattr(D, "guard_once", lambda: "ok")
     assert D.doh_cmd(types.SimpleNamespace(act="guard")) == 0
     assert capsys.readouterr().out == ""
+
+
+def test_status_says_when_warp_answers_dns_instead_of_the_chosen_provider(env):
+    """Regresi 2026-12-24: kartu menulis Google, padahal WARP penuh mengganti DNS macOS dan situs uji melihat Cloudflare."""
+    on(env)
+    assert D.status(run=env.run, probe=env.probe)["taken_by"] == ""
+    env.scutil = "DNS configuration\n\nresolver #1\n  nameserver[0] : 127.0.2.2\n  nameserver[1] : 127.0.2.3\n"
+    assert D.status(run=env.run, probe=env.probe)["taken_by"] == "warp"

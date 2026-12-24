@@ -728,6 +728,24 @@ def lookup(host):
     return sorted({a[4][0].split("%")[0] for a in socket.getaddrinfo(host, None, type=socket.SOCK_STREAM)})
 
 
+# Nama server VPN dicari langsung dari Mac lewat DNS terenkripsi, bukan lewat DNS macOS: selama Semua aplikasi menyala DNS macOS lewat koneksi
+# itu sendiri, jadi sesudah putus keduanya akan saling menunggu.
+OWN_DNS = ("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
+LOCAL_NAMES = ("local", "lan", "home", "internal", "arpa", "localhost", "test", "invalid", "ts.net")
+
+
+def public_name(host):
+    """Nama host di internet: bukan alamat IP dan bukan nama jaringan sendiri, yang hanya dikenal DNS macOS."""
+    from labcli.core import tld
+
+    try:
+        ipaddress.ip_address(host.strip("[]"))
+        return False
+    except ValueError:
+        h = "." + host.lower().rstrip(".")
+        return h.count(".") > 1 and not h.endswith(tuple("." + x for x in (*LOCAL_NAMES, tld())))
+
+
 def resolve(hosts, seconds=RESOLVE_S, workers=32):
     """{host: [ip]}; nama yang tidak terjawab sampai batas waktu bernilai []. Thread daemon supaya DNS yang macet tidak menahan lab."""
     out, todo, done = {}, queue.Queue(), queue.Queue()

@@ -15,6 +15,8 @@ export type DohStatus = {
   upstream_ok: boolean;
   system_ok: boolean;
   services: DohService[];
+  /** "warp" = WARP penuh sedang menggantikan DNS macOS, jadi penyedia yang dipilih tidak dipakai. */
+  taken_by?: string;
 };
 
 export type DohTest = {
@@ -27,10 +29,11 @@ export type DohTest = {
 };
 
 /** off = belum menyala; on = menyala dan rantai menjawab; broken = menyala tetapi rantai tidak menjawab; held = penjaga memakai DNS biasa untuk sementara. */
-export type DohPhase = "off" | "on" | "broken" | "held";
+export type DohPhase = "off" | "on" | "broken" | "held" | "warp";
 
 export function dohPhase(d: DohStatus): DohPhase {
   if (!d.enabled) return "off";
+  if (d.taken_by === "warp") return "warp";
   if (d.held) return "held";
   return d.upstream_ok && d.system_ok ? "on" : "broken";
 }

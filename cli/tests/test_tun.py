@@ -497,8 +497,12 @@ def test_the_core_gets_only_the_port_and_excludes_what_must_stay_out(root):
     assert c["tun"]["dns-mode"] == "disabled" and c["tun"]["dns-hijack"] == [] and c["ipv6"] is False and "inet6-address" not in c["tun"]
     rules = c["rules"]
     stop = rules.index("NETWORK,UDP,REJECT")
-    for name in ("tailscaled", "mihomo", "tor", "gost", "CloudflareWARP", "mDNSResponder", "dnsmasq", "dnscrypt-proxy", "timed"):
+    for name in ("tailscaled", "mihomo", "tor", "gost", "CloudflareWARP", "mDNSResponder", "timed"):
         assert rules.index(f"PROCESS-NAME,{name},DIRECT") < stop
+    # Regresi 2026-12-24: DNS macOS keluar langsung dan dibelokkan operator jaringan.
+    assert "dnsmasq" not in raw and "dnscrypt" not in raw
+    assert rules.index("AND,((NETWORK,UDP),(DST-PORT,53)),dns-out") < rules.index("PROCESS-NAME,mDNSResponder,DIRECT")
+    assert rules.index("PROCESS-NAME,tailscaled,DIRECT") < rules.index("AND,((NETWORK,UDP),(DST-PORT,53)),dns-out")
     assert rules[stop + 1 :] == ["MATCH,chosen"]
     assert not any(k in raw for k in ("external-controller", "listeners", "secret"))
 

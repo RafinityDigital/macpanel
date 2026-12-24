@@ -462,6 +462,12 @@ def _point(services, value, run):
 # ----------------------------------------------------------------- status dan uji
 
 
+def taken_by(run=None):
+    """ "warp" bila DNS yang benar-benar dipakai macOS sekarang milik WARP (terowongan penuh menggantinya), selain itu ""."""
+    m = re.search(r"nameserver\[0\] : (\S+)", (run or _run)(["/usr/sbin/scutil", "--dns"]).stdout or "")
+    return "warp" if m and m[1].startswith("127.0.2.") else ""
+
+
 def status(run=None, state_path=None, probe=query_a):
     run = run or _run
     st = load_state(state_path)
@@ -481,6 +487,7 @@ def status(run=None, state_path=None, probe=query_a):
         "upstream_ok": bool(probe(LISTEN_HOST, UPSTREAM_PORT, "example.com", 1.5)) if st["enabled"] else False,
         "system_ok": bool(probe(LISTEN_HOST, SYSTEM_PORT, "example.com", 1.5)),
         "services": svcs,
+        "taken_by": taken_by(run),
     }
 
 
