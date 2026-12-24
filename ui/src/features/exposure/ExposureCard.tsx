@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { ShieldAlert, ShieldBan, ShieldCheck } from "lucide-react";
-import { errText, fmtTime, get, post } from "../../api";
+import { errText, fmtTime, post } from "../../api";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "../../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, State } from "../../ui";
 import BlockDialog from "../firewall/BlockDialog";
 import type { FwStatus } from "../firewall/model";
 import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
-import { blockOff, blockable, displayName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
+import { blockOff, blockable, displayName, entryName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak (bentuknya berbeda, jadi tidak hanya bergantung pada warna). ShieldBan = blokir.
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
 interface Props {
+  q: { data: ExView | null; error: string; loading: boolean; reload: () => Promise<void> };
   /** Status firewall yang sedang berlaku; null selama belum terbaca. */
   fw: FwStatus | null;
   fwReload: () => Promise<void>;
@@ -23,10 +24,8 @@ interface Props {
 }
 
 /** Layanan yang bisa dijangkau dari luar Mac ini, dengan tindakan di barisnya: blokir, atau tandai wajar. */
-export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
+export default function ExposureCard({ q, fw, fwReload, sshKeyOnly }: Props) {
   const t = useT();
-  // Data berubah tiap 5 menit di server; 60 detik cukup untuk melihat hasil setelah mengubah tanda.
-  const q = usePoll(() => get<ExView>("/api/exposure"), 60000);
   const [ask, setAsk] = useState<ExItem | null>(null);
   const [block, setBlock] = useState<ExItem | null>(null);
   const [note, setNote] = useState<Note>(null);
@@ -45,12 +44,13 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
   }, [note]);
 
   const revoke = async (entry: string) => {
+    if (busy) return;
     setBusy(entry);
     setNote(null);
     try {
       await post("/api/exposure/revoke", { entry });
       await q.reload();
-      setNote({ tone: "ok", text: t("system.ex.revoked", { entry }) });
+      setNote({ tone: "ok", text: t("system.ex.revoked", { entry: entryName(entry) }) });
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
     } finally {
@@ -124,10 +124,7 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                 <p className="small mono ex-local">{local.join(", ")}</p>
               </Fold>
             )}
-            <Fold title={t("proxy.more")}>
-              {v.now && <p className="small">{t("system.ex.checked", { at: fmtTime(v.now.at), ip: v.now.lan_ip ?? t("system.ex.noip"), min: Math.round(v.interval / 60), samples: v.confirm_samples })}</p>}
-              <p className="small">{t("system.ex.limit")}</p>
-              <h3 className="h3">{t("system.ex.allowTitle")}</h3>
+            <Fold title={t("system.ex.allowTitle")} meta={String(v.allowed.length)}>
               <p className="small muted">{t("system.ex.allowHint")}</p>
               {v.allowed.length === 0 ? (
                 <EmptyState kind="start" compact title={t("empty.exallow.t")} desc={t("empty.exallow.d")} />
@@ -135,14 +132,14 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                 <ul className="list">
                   {v.allowed.map((e) => (
                     <li key={e} className="list-row">
-                      <span className="mono">
-                        {e}
+                      <span>
+                        {entryName(e)}
                         {isDefaultEntry(e, v.defaults) && <span className="muted small"> {t("system.ex.default")}</span>}
                       </span>
                       {v.can_edit && (
-                        <button type="button" className="btn btn-sm" disabled={busy === e} onClick={() => void revoke(e)}>
+                        <button type="button" className="btn btn-sm" aria-disabled={busy === e} onClick={() => void revoke(e)}>
                           {busy === e ? t("system.ex.revoking") : t("system.ex.revoke")}
-                          <span className="sr"> {e}</span>
+                          <span className="sr"> {entryName(e)}</span>
                         </button>
                       )}
                     </li>
@@ -150,6 +147,10 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
                 </ul>
               )}
               {!v.can_edit && <p className="small muted">{t("system.ex.adminOnly")}</p>}
+            </Fold>
+            <Fold title={t("proxy.more")}>
+              {v.now && <p className="small">{t("system.ex.checked", { at: fmtTime(v.now.at), ip: v.now.lan_ip ?? t("system.ex.noip"), min: Math.round(v.interval / 60), samples: v.confirm_samples })}</p>}
+              <p className="small">{t("system.ex.limit")}</p>
             </Fold>
           </div>
         )}
@@ -170,11 +171,11 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
           title={t("system.ex.confirmTitle", { name: displayName(ask), port: ask.port })}
           word={t("system.ex.word")}
           verb={t("system.ex.mark")}
-          body={<p>{t("system.ex.confirmBody", { entry: ask.key })}</p>}
+          body={<p>{t("system.ex.confirmBody", { entry: entryName(ask.key) })}</p>}
           onConfirm={async () => {
             await post("/api/exposure/allow", { entry: ask.key });
             await q.reload();
-            setNote({ tone: "ok", text: t("system.ex.allowed", { entry: ask.key }) });
+            setNote({ tone: "ok", text: t("system.ex.allowed", { entry: entryName(ask.key) }) });
           }}
           onClose={() => setAsk(null)}
         />

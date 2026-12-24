@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ageLabel, appUsedMb, estimate, group, groupName, isOld, isStale, memLevel, parseRun, runSummary, suggestionText, scanAge, sizeLabel, type Scan } from "./model";
+import { setLang } from "../../i18n";
+import { ageLabel, appUsedMb, estimate, group, groupName, isOld, isStale, jobSummary, memLevel, parseRun, runSummary, suggestionText, scanAge, sizeLabel, skipList, type Scan } from "./model";
 
 const row = (id: string, tier: "safe" | "careful" | "show", bytes: number, complete = true) => ({ id, label: id, tier, bytes, complete, why: "", cost: "", paths: [] });
 const scan: Scan = { at: 1000, safe_bytes: 0, careful_bytes: 0, disk_free: 1, rows: [row("a", "safe", 100), row("b", "safe", 50), row("bk:x", "careful", 1000), row("hermes", "show", 99999)] };
@@ -11,6 +12,16 @@ describe("analisis disk", () => {
     expect(g.careful).toHaveLength(1);
     expect(g.show).toHaveLength(1);
     expect(group(null)).toEqual({ safe: [], careful: [], show: [], detected: [] });
+  });
+  it("Docker yang tidak dipasang dibedakan dari Docker yang mati", () => {
+    const docker = [row("docker-prune", "safe", 0, false), row("docker-build-all", "careful", 0, false)];
+    const ids = (colima: number) => {
+      const g = group({ ...scan, rows: [...docker, row("colima-data", "show", colima)] });
+      return [...g.safe, ...g.careful].map((r) => r.id);
+    };
+    expect(ids(5e9)).toEqual(["docker-prune", "docker-build-all"]); // ada datanya: Docker hanya sedang mati
+    expect(ids(0)).toEqual([]);
+    expect(group({ ...scan, rows: [row("docker-prune", "safe", 700), row("colima-data", "show", 0)] }).safe).toHaveLength(1); // terbaca tanpa Colima
   });
   it("perkiraan menjumlah yang dipilih, mengabaikan show dan id basi", () => {
     expect(estimate(scan, ["a", "b"])).toBe(150);
@@ -38,6 +49,22 @@ describe("analisis disk", () => {
 });
 
 describe("hasil pembersihan", () => {
+  it("daftar yang dilewati menyebut nama entri, bukan id", () => {
+    setLang("id");
+    expect(skipList([{ id: "docker-prune", reason: "x", code: "docker_down" }])).toMatch(/^Image Docker yatim/);
+    expect(skipList([{ id: "ap:0123456789ab", reason: "sebab", code: "" }])).toBe("1 aplikasi (sebab)");
+  });
+  it("ukuran yang tidak terbaca sama sekali tidak ditulis 0", () => {
+    setLang("id");
+    expect(sizeLabel({ bytes: 0, complete: false })).toBe("Tidak terbaca");
+    expect(sizeLabel({ bytes: 0, complete: true })).toBe("0 B");
+  });
+  it("pekerjaan gagal tanpa hasil bukan 'Selesai'; hasil sebagian tetap dirinci", () => {
+    const part = JSON.stringify({ items: [{ id: "a", bytes: 5, error: "izin" }], skipped: [], bytes: 0 });
+    for (const st of ["gagal", "timeout", "terputus"] as const) expect(jobSummary("", st)).toEqual({ tone: "bad", text: expect.stringMatching(/^Pembersihan tidak selesai/) });
+    expect(jobSummary(part, "sebagian").tone).toBe("warn");
+    expect(jobSummary("", "ok").text).toMatch(/^Selesai/);
+  });
   const ok = JSON.stringify({ dry_run: false, items: [{ id: "a", label: "a", tier: "safe", bytes: 1048576, error: null }], skipped: [], bytes: 1048576 });
   it("membaca JSON di baris terakhir dan menolak sampah", () => {
     expect(parseRun("log awal\n" + ok)?.bytes).toBe(1048576);
@@ -53,6 +80,13 @@ describe("hasil pembersihan", () => {
     expect(s.text).toContain("sebagian gagal");
     expect(s.text).toContain("proses go berjalan");
     expect(runSummary(null).tone).toBe("warn");
+  });
+  it("yang dipindah ke Tempat Sampah belum membebaskan ruang; jadwal otomatis tidak punya ukuran", () => {
+    const run = (id: string, bytes: number, error: string | null = null) => runSummary({ dry_run: false, items: [{ id, label: id, tier: "careful", bytes, error }], skipped: [], bytes: error ? 0 : bytes } as never).text;
+    for (const id of ["in:0123456789ab", "ap:0123456789ab"]) expect(run(id, 5_000_000)).toBe("1 entri (5 MB) dipindah ke Tempat Sampah. Ruangnya kembali setelah Tempat Sampah dikosongkan.");
+    expect(run("la:0123456789ab", 0)).toBe("1 jadwal otomatis diperbarui.");
+    for (const id of ["go-build", "pg:0123456789ab", "op:saved-state"]) expect(run(id, 5_000_000)).toBe("5 MB dibebaskan dari 1 entri.");
+    expect(run("in:0123456789ab", 5_000_000, "izin")).toBe("1 entri sebagian gagal."); // tidak ada yang pindah: Tempat Sampah tidak disebut
   });
 });
 

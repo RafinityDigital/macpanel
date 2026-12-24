@@ -1182,9 +1182,9 @@ tr.row-off td { color: var(--muted); }
 .urows { list-style: none; margin: 0; padding: 0; display: grid; }
 .urow { display: grid; grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px 48px; gap: var(--s3); align-items: center; min-height: 40px; border-top: 1px solid var(--line-soft); }
 .urows-plain .urow { grid-template-columns: minmax(120px, 280px) minmax(80px, 1fr) 96px; }
-.urows-plain .urow-name { white-space: normal; overflow-wrap: anywhere; }
 .urow:first-child { border-top: 0; }
-.urow-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nama dibungkus, tidak dipotong: dua folder berawalan sama harus tetap bisa dibedakan di ponsel. */
+.urow-name { overflow-wrap: anywhere; }
 .urow-track { height: 8px; border-radius: 999px; background: var(--raised); overflow: hidden; }
 .urow-fill { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 .urow-size { text-align: right; font-variant-numeric: tabular-nums; }

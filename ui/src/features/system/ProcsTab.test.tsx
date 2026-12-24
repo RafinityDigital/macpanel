@@ -93,7 +93,8 @@ describe("tab Proses", () => {
     const dlg = screen.getByRole("dialog");
     fireEvent.change(within(dlg).getByRole("textbox"), { target: { value: "node" } });
     fireEvent.click(dlg.querySelector(".btn-danger")!);
-    await screen.findByText(/node was asked to stop but is still running/);
+    const still = await screen.findByText(/node was asked to stop but is still running/);
+    expect(still.closest(".alert")!.className).toContain("alert-warn"); // belum berhasil, jadi tidak hijau
     expect(document.body.textContent).not.toContain("terkirim");
     setLang("id");
   });

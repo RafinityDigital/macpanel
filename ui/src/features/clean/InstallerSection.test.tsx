@@ -6,7 +6,7 @@ type Row = { id: string; name: string; where: string; bytes: number; age_days: n
 const row = (i: number, age: number, bytes = 1000 * (i + 1)): Row => ({ id: `in:${String(i).padStart(12, "0")}`, name: `app${i}.dmg`, where: "Downloads", bytes, age_days: age });
 let reply: unknown;
 const posts: [string, unknown][] = [];
-let jobDone: ((j: { output: string }) => void) | null = null as ((j: { output: string }) => void) | null;
+let jobDone: ((j: { output: string; status?: string }) => void) | null = null as ((j: { output: string; status?: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async () => {
     if (reply instanceof Error) throw reply;
@@ -19,7 +19,7 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_id: number, _label: string, cb: (j: { output: string }) => void) => { jobDone = cb; } }));
+vi.mock("../../jobs", () => ({ trackJob: (_id: number, _label: string, cb: (j: { output: string; status?: string }) => void) => { jobDone = cb; } }));
 
 import { INST_PAGE, InstallerSection } from "./InstallerSection";
 
@@ -81,8 +81,8 @@ describe("InstallerSection", () => {
     expect(JSON.stringify(posts[0][1])).not.toMatch(/Downloads|\.dmg|\//);
     await waitFor(() => expect(jobDone).toBeTruthy());
     reply = ok([row(0, 90), row(1, 5), row(3, 30), row(4, 29)]);
-    jobDone!({ output: "HASIL" });
-    expect(done).toHaveBeenCalledWith("HASIL");
+    jobDone!({ output: "HASIL", status: "ok" });
+    expect(done).toHaveBeenCalledWith("HASIL", "ok");
     await waitFor(() => expect(boxes().length).toBe(4));
     expect(boxes().every((b) => !b.checked)).toBe(true);
     expect(document.querySelector(".sticky-bar")?.textContent).not.toMatch(/\b1\b/); // tidak ada pilihan basi yang tersisa

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { setLang } from "../../i18n";
 
 const row = (id: string, tier: string, bytes: number, extra: object = {}) => ({ id, label: id, tier, bytes, complete: true, why: "w", cost: "", paths: [], ...extra });
@@ -32,16 +32,17 @@ vi.mock("../../api", () => ({
       wl = { ids: [...s] };
       return wl;
     }
-    return { preview: { dry_run: true, items: [], skipped: [], bytes: 0 } };
+    return { job: 7, preview: { dry_run: true, items: [], skipped: [], bytes: 0 } };
   },
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: () => {} }));
+let jobCb: ((j: { output: string; status: string }) => void) | null = null as ((j: { output: string; status: string }) => void) | null;
+vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { output: string; status: string }) => void) => { jobCb = cb; } }));
 
 import Section from "./CleanSection";
 
-const an = { tick: 0, busy: false, error: "", all: () => {}, caches: () => {} };
+const an = { tick: 0, round: 0, busy: false, error: "", all: () => {}, caches: () => {} };
 const CleanSection = () => <Section an={an} />;
 
 // Urutan baris tetap (ukuran menurun): 0 = go-build (100 B), 1 = npm-cache (40 B). Label diterjemahkan, jadi tidak dipilih lewat nama.
@@ -98,6 +99,26 @@ describe("CleanSection: daftar perlindungan", () => {
     fireEvent.click(prots()[GO]);
     await waitFor(() => expect(box(GO).disabled).toBe(false));
     expect(posts).toContainEqual(["/api/clean/whitelist", { id: "go-build", protect: false }]);
+  });
+
+  it("Tinjau tidak dimatikan saat memuat, klik kedua diabaikan, dan Esc mengembalikan fokus ke tombolnya", async () => {
+    render(<CleanSection />);
+    await waitFor(() => expect(box(GO).disabled).toBe(false));
+    fireEvent.click(box(GO));
+    const b = review(0);
+    b.focus();
+    fireEvent.click(b);
+    // Tombol mati tidak bisa memegang fokus: dialognya mencatat <body> sebagai pemicu.
+    expect(b.disabled).toBe(false);
+    expect(b.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(b);
+    const dlg = await screen.findByRole("dialog");
+    await waitFor(() => expect(dlg.contains(document.activeElement)).toBe(true)); // efeknya sudah berjalan: pendengar Esc terpasang
+    expect(posts.filter(([u]) => u === "/api/clean/preview")).toHaveLength(1);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(b));
+    expect(b.getAttribute("aria-disabled")).toBe("false");
   });
 
   it("daftar rusak (server menolak): peringatan jelas dan tombol tinjau dikunci", async () => {
@@ -212,6 +233,107 @@ describe("CleanSection: daftar perlindungan", () => {
     render(<CleanSection />);
     await waitFor(() => expect(screen.getByRole("button", { name: /Delete|Hapus/ })).toBeTruthy());
     await waitFor(() => expect((screen.getByRole("button", { name: /Delete|Hapus/ }) as HTMLButtonElement).disabled).toBe(true));
+  });
+});
+
+describe("CleanSection: yang tidak terbaca dan hasil pembersihan", () => {
+  beforeEach(() => {
+    setLang("id");
+    posts.length = 0;
+    jobCb = null;
+    wl = { ids: [] };
+    scan = {
+      at: Math.floor(Date.now() / 1000),
+      disk_free: 1e9,
+      safe_bytes: 100,
+      careful_bytes: 0,
+      rows: [row("go-build", "safe", 100), row("composer-cache", "safe", 0), row("docker-prune", "safe", 0, { complete: false }), row("trash", "safe", 0, { complete: false }), row("docker-build-all", "careful", 0, { complete: false })],
+    };
+  });
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+  const rowOf = (name: string) => screen.getByText(name, { selector: ".clean-name" }).closest<HTMLElement>(".crow")!;
+
+  it("Docker mati atau Tempat Sampah tanpa izin: Tidak terbaca dengan sebabnya, bukan 'sudah kosong'", async () => {
+    render(<CleanSection />);
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(3));
+    expect(screen.getByText("1 lokasi sudah kosong")).toBeTruthy();
+    const docker = rowOf("Image Docker yatim dan cache build lama");
+    expect(docker.textContent).toContain("Tidak terbaca");
+    expect(docker.textContent).toContain("Docker tidak menjawab");
+    expect(docker.textContent).not.toContain("0 B");
+    expect(docker.querySelector<HTMLInputElement>("input")!.disabled).toBe(true);
+    expect(rowOf("Tempat Sampah").textContent).toContain("Isinya tidak terbaca");
+    fireEvent.click(screen.getAllByRole("button", { name: "Pilih semua" })[0]);
+    expect(bar(0)).toMatch(/^1 dipilih/);
+    const del = rowOf("Semua cache build Docker").querySelector<HTMLButtonElement>(".btn-danger")!;
+    expect(del.disabled).toBe(true);
+  });
+
+  const cleanGo = async () => {
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(3));
+    fireEvent.click(rowOf("Cache build Go").querySelector("input")!);
+    await waitFor(() => expect(review(0).disabled).toBe(false));
+    fireEvent.click(review(0));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(dlg.querySelector("input")!, { target: { value: "bersihkan" } });
+    fireEvent.click(dlg.querySelector(".btn-danger")!);
+    await waitFor(() => expect(jobCb).toBeTruthy());
+  };
+
+  it("Mac tanpa Docker: tidak disuruh menyalakan Docker, dan tidak ada tombol Hapus untuk cache 0 B", async () => {
+    const s = scan as { rows: object[] };
+    s.rows.push(row("colima-cache", "careful", 0), row("colima-data", "show", 0), row("bk:kosong", "careful", 0, { items: [], age_days: 3 }));
+    render(<CleanSection />);
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBe(2)); // Cache build Go dan Tempat Sampah
+    const names = [...document.querySelectorAll(".clean-name")].map((e) => e.textContent).join("|");
+    expect(names).not.toMatch(/Docker|Colima/);
+    expect(document.body.textContent).not.toContain("Docker tidak menjawab");
+    expect(rowOf("kosong").querySelector<HTMLButtonElement>(".btn-danger")!.disabled).toBe(false); // folder backup kosong tetap bisa dihapus
+  });
+
+  it("Hanya ditampilkan: yang tidak ada di Mac ini tidak ditulis 0 B, yang tidak terbaca tetap disebut", async () => {
+    scan = { at: Math.floor(Date.now() / 1000), disk_free: 1e9, safe_bytes: 0, careful_bytes: 0, rows: [row("zz-ada", "show", 5000), row("zz-tidak-ada", "show", 0), row("zz-gelap", "show", 0, { complete: false })] };
+    const { container } = render(<CleanSection />);
+    await waitFor(() => expect(container.querySelectorAll(".urow").length).toBe(2));
+    const rows = [...container.querySelectorAll(".urow")].map((e) => e.textContent);
+    expect(rows[0]).toContain("zz-ada");
+    expect(rows[1]).toMatch(/zz-gelap.*(Tidak terbaca|Unreadable)/);
+  });
+
+  it("pekerjaan yang gagal tidak ditulis 'Selesai'", async () => {
+    render(<CleanSection />);
+    await cleanGo();
+    act(() => jobCb!({ output: "lab: disk tidak bisa ditulisi", status: "gagal" }));
+    expect(screen.getByText(/^Pembersihan tidak selesai/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Selesai, tetapi/);
+  });
+
+  it("pesan hasil hilang sendiri", async () => {
+    render(<CleanSection />);
+    await cleanGo();
+    vi.useFakeTimers();
+    act(() => jobCb!({ output: JSON.stringify({ items: [{ id: "go-build", bytes: 100, error: null }], skipped: [], bytes: 100 }), status: "ok" }));
+    expect(screen.getByText(/^100 B dibebaskan/)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(11_000));
+    expect(screen.queryByText(/^100 B dibebaskan/)).toBeNull();
+  });
+
+  it("hasilnya ditulis di kartu tempat tombolnya ditekan", async () => {
+    scan = { ...(scan as object), rows: [row("go-build", "safe", 100), row("bk:migrasi-x", "careful", 5, { items: ["a"], age_days: 30 })] };
+    render(<CleanSection />);
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Hapus…/ })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: /^Hapus…/ }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /^Hapus…/ }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(dlg.querySelector("input")!, { target: { value: "migrasi-x" } });
+    fireEvent.click(dlg.querySelector(".btn-danger")!);
+    await waitFor(() => expect(jobCb).toBeTruthy());
+    act(() => jobCb!({ output: "", status: "gagal" }));
+    const card = screen.getByText(/^Pembersihan tidak selesai/).closest("section")!;
+    expect(card.querySelector("h2")!.textContent!.trim()).toBe("Perlu Anda putuskan");
   });
 });
 

@@ -4,9 +4,9 @@ import { errText, get, post } from "../../api";
 import { cleanCost, cleanLabel, cleanWhy } from "../../serverText";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
-import { useExpire } from "../ui/useExpire";
+import { useExpire, useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
 import UsageRows from "../volumes/UsageRows";
 import { AppsSection } from "./AppsSection";
@@ -18,11 +18,14 @@ import { MaintenanceSection } from "./MaintenanceSection";
 import { ProtectButton } from "./ProtectButton";
 import { PurgeSection } from "./PurgeSection";
 import type { Analysis } from "./useAnalysis";
-import { ageLabel, canPick, estimate, group, isBusy, isStale, parseRun, runSummary, scanAge, sizeLabel, skipList, sumBytes, tierBytes, type RunResult, type Scan, type ScanRow } from "./model";
+import { ageLabel, canPick, estimate, group, isBusy, isStale, isUnread, jobSummary, scanAge, sizeLabel, skipList, sumBytes, tierBytes, unreadWhy, type RunResult, type Scan, type ScanRow } from "./model";
 
 // Ikon: Eraser = bersihkan, TriangleAlert = perlu keputusan pemilik, SlidersHorizontal = lain-lain, ScanSearch = analisis, Trash2 = hapus.
 
 const shortId = (id: string) => id.replace(/^(bk|cx):/, "");
+
+/** Kartu tempat aksinya ditekan: hasilnya ditulis di sana, bukan di kartu lain yang sedang tidak terlihat. */
+type Where = "can" | "decide" | "other";
 
 /** Pembersihan disk internal: yang aman, yang perlu diputuskan, lalu sisanya. Analisisnya dijalankan dari satu tombol di kartu pemakaian. */
 export default function CleanSection({ an }: { an: Analysis }) {
@@ -32,9 +35,12 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const scan = q.data?.scan ?? null;
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [working, setWorking] = useState(false);
+  /** Tinjauan sedang diambil. Tombolnya tidak dimatikan: dialog mengembalikan fokus ke pemicunya, dan tombol mati tidak bisa memegang fokus. */
+  const [opening, setOpening] = useState(false);
   const [err, setErr] = useState("");
-  const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
+  const [note, setNote] = useState<{ where: Where; tone: "ok" | "warn" | "bad"; text: string } | null>(null);
   useExpire(err, () => setErr(""));
+  useNoteExpire(note, () => setNote(null));
   const [review, setReview] = useState<{ ids: string[]; preview: RunResult } | null>(null);
   const [ack, setAck] = useState(false);
   const [careful, setCareful] = useState<ScanRow | null>(null);
@@ -48,7 +54,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
   const busy = working || an.busy;
 
   const detIds = g.detected.filter((r) => canPick(r) && !wl.has(r.id)).map((r) => r.id);
-  const safeIds = g.safe.filter((r) => !isBusy(r) && !wl.has(r.id)).map((r) => r.id);
+  const safeIds = g.safe.filter((r) => !isBusy(r) && !isUnread(r) && !wl.has(r.id)).map((r) => r.id);
   const sel = [...safeIds, ...detIds].filter((id) => picked.has(id));
   const selBytes = estimate(scan, new Set(sel.filter((id) => safeIds.includes(id)))) + sumBytes(g.detected, sel);
   const needsAck = !!review && review.ids.some((id) => g.detected.find((r) => r.id === id)?.cls === "tinjau");
@@ -72,11 +78,12 @@ export default function CleanSection({ an }: { an: Analysis }) {
       setErr(t("system.cl.wlFail", { err: errText(e) }));
     }
   };
-  const afterRun = (output: string) => {
+  const afterRun = (where: Where) => (output: string, status: JobStatus) => {
     setHk((k) => k + 1);
-    setNote(runSummary(parseRun(output)));
+    setNote({ where, ...jobSummary(output, status) });
     an.caches();
   };
+  const noteIn = (where: Where) => note?.where === where && <Alert tone={note.tone}>{note.text}</Alert>;
   const toggle = (id: string) =>
     setPicked((p) => {
       const n = new Set(p);
@@ -85,8 +92,9 @@ export default function CleanSection({ an }: { an: Analysis }) {
       return n;
     });
   const openReview = async () => {
+    if (opening) return;
     setErr("");
-    setWorking(true);
+    setOpening(true);
     try {
       const r = await post<{ preview: RunResult }>("/api/clean/preview", { ids: sel });
       setAck(false);
@@ -94,15 +102,15 @@ export default function CleanSection({ an }: { an: Analysis }) {
     } catch (e) {
       setErr(errText(e));
     } finally {
-      setWorking(false);
+      setOpening(false);
     }
   };
-  const run = async (body: object, label: string) => {
+  const run = async (where: Where, body: object, label: string) => {
     const r = await post<{ job: number }>("/api/clean/run", body);
     setWorking(true);
     trackJob(r.job, label, (j) => {
       setWorking(false);
-      afterRun(j.output);
+      afterRun(where)(j.output, j.status);
     });
   };
 
@@ -116,7 +124,10 @@ export default function CleanSection({ an }: { an: Analysis }) {
     );
 
   const filled = g.safe.filter((r) => r.bytes > 0).sort((x, y) => y.bytes - x.bytes);
-  const empty = g.safe.filter((r) => r.bytes === 0);
+  const unread = g.safe.filter(isUnread);
+  const empty = g.safe.filter((r) => r.bytes === 0 && r.complete);
+  // Folder backup yang kosong tetap bisa dihapus; cache 0 B (mis. Colima di Mac tanpa Docker) tidak menawarkan apa pun.
+  const keepable = g.careful.filter((r) => r.items || r.bytes > 0 || !r.complete).sort((x, y) => y.bytes - x.bytes);
   // Yang aplikasinya sedang berjalan tidak bisa dipilih, jadi tidak ikut dijanjikan.
   const waiting = g.safe.filter((r) => isBusy(r) && !wl.has(r.id)).reduce((a, r) => a + r.bytes, 0);
   const total = Math.max(0, tierBytes(scan, "safe", wl) - waiting);
@@ -131,11 +142,11 @@ export default function CleanSection({ an }: { an: Analysis }) {
             {isStale(scan.at, now) && <Alert tone="warn">{t("system.cl.stale")}</Alert>}
             {wlBad && <Alert tone="bad">{t("system.cl.wlError")}</Alert>}
             {err && <Alert>{err}</Alert>}
-            {note && <Alert tone={note.tone}>{note.text}</Alert>}
-            {filled.length > 0 && (
+            {noteIn("can")}
+            {filled.length + unread.length > 0 && (
               <ul className="cgrid">
-                {filled.map((r) => {
-                  const locked = isBusy(r) || wl.has(r.id);
+                {[...filled, ...unread].map((r) => {
+                  const locked = isBusy(r) || isUnread(r) || wl.has(r.id);
                   return (
                     <li key={r.id} className="crow crow-act">
                       <label className={`clean-pick ${locked ? "is-locked" : ""}`}>
@@ -146,6 +157,11 @@ export default function CleanSection({ an }: { an: Analysis }) {
                           {isBusy(r) && (
                             <span className="small block warn-text">
                               <Lock aria-hidden="true" size={12} /> {t("system.cl.busy", { procs: (r.busy ?? []).join(", ") })}
+                            </span>
+                          )}
+                          {isUnread(r) && (
+                            <span className="small block warn-text">
+                              <Lock aria-hidden="true" size={12} /> {unreadWhy(r)}
                             </span>
                           )}
                           {wl.has(r.id) && <span className="small block muted">{t("system.cl.protNote")}</span>}
@@ -164,7 +180,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
               </Fold>
             )}
             {g.detected.length > 0 && (
-              <Fold title={t("system.cl.det.title")} meta={t("system.cl.foldMeta", { n: detIds.length, size: fmtBytes(sumBytes(g.detected, detIds)) })}>
+              <Fold title={t("system.cl.det.title")} meta={t("system.cl.foldCan", { n: detIds.length, size: fmtBytes(sumBytes(g.detected, detIds)) })}>
                 <DetectedList rows={g.detected} wl={wl} picked={picked} toggle={toggle} pick={(ids) => setPicked((p) => new Set([...p, ...ids]))} busy={busy} onProtect={(id, on) => void setProtect(id, on)} />
               </Fold>
             )}
@@ -175,27 +191,28 @@ export default function CleanSection({ an }: { an: Analysis }) {
                   <button type="button" className="btn" onClick={() => setPicked((p) => new Set([...p, ...filled.map((r) => r.id).filter((id) => safeIds.includes(id))]))} disabled={busy || filled.length === 0}>
                     {t("system.cl.selAll")}
                   </button>
-                  <button type="button" className="btn btn-primary" onClick={() => void openReview()} disabled={busy || wlLock || sel.length === 0}>
+                  <button type="button" className="btn btn-primary" onClick={() => void openReview()} disabled={busy || wlLock || sel.length === 0} aria-disabled={opening}>
                     <Eraser aria-hidden="true" size={16} /> {t("system.cl.review")}
                   </button>
                 </span>
               </div>
             )}
-            <InstallerSection onDone={afterRun} />
-            <PurgeSection tick={an.tick} onDone={afterRun} />
+            <InstallerSection tick={an.round} onDone={afterRun("can")} />
+            <PurgeSection tick={an.tick} onDone={afterRun("can")} />
           </div>
         </State>
       </Card>
 
       <Card title={t("system.cl.decide")} icon={TriangleAlert}>
         <p className="small muted">{t("system.cl.decideHint")}</p>
-        <Fold title={t("system.cl.careful")} meta={t("system.cl.foldMeta", { n: g.careful.length, size: fmtBytes(tierBytes(scan, "careful", wl)) })}>
+        {noteIn("decide")}
+        <Fold title={t("system.cl.careful")} meta={t("system.cl.foldMeta", { n: keepable.length, size: fmtBytes(tierBytes(scan, "careful", wl)) })}>
           <p className="small muted">{t("system.cl.carefulHint")}</p>
-          {g.careful.length === 0 ? (
+          {keepable.length === 0 ? (
             <EmptyState kind="ok" compact title={t("empty.careful.t")} />
           ) : (
             <ul className="cgrid">
-              {[...g.careful].sort((x, y) => y.bytes - x.bytes).map((r) => {
+              {keepable.map((r) => {
                 const it = r.items ?? [];
                 const name = r.items ? shortId(r.id) : cleanLabel(r);
                 return (
@@ -203,11 +220,16 @@ export default function CleanSection({ an }: { an: Analysis }) {
                     <div>
                       <p className={r.items ? "mono clean-name" : "clean-name"}>{name}</p>
                       <p className="small muted">{r.items ? `${ageLabel(r.age_days)} · ${it.length ? `${it.slice(0, 3).join(", ")}${it.length > 3 ? ` ${t("system.cl.more", { n: it.length - 3 })}` : ""}` : t("system.cl.emptyWord")}` : `${cleanWhy(r)} ${cleanCost(r)}`}</p>
+                      {isUnread(r) && (
+                        <p className="small warn-text">
+                          <Lock aria-hidden="true" size={12} /> {unreadWhy(r)}
+                        </p>
+                      )}
                     </div>
                     <span className="mono csize">{sizeLabel(r)}</span>
                     <span className="row">
                       <ProtectButton label={name} on={wl.has(r.id)} onToggle={() => void setProtect(r.id, !wl.has(r.id))} />
-                      <button type="button" className="btn btn-danger" onClick={() => setCareful(r)} disabled={busy || wlLock || wl.has(r.id)}>
+                      <button type="button" className="btn btn-danger" onClick={() => setCareful(r)} disabled={busy || wlLock || isUnread(r) || wl.has(r.id)}>
                         <Trash2 aria-hidden="true" size={16} /> {t("system.cl.del")}
                       </button>
                     </span>
@@ -217,18 +239,19 @@ export default function CleanSection({ an }: { an: Analysis }) {
             </ul>
           )}
         </Fold>
-        <AppsSection tick={an.tick} onDone={afterRun} />
+        <AppsSection tick={an.tick} onDone={afterRun("decide")} />
         <LargeFilesSection tick={an.tick} />
       </Card>
 
       <Card title={t("system.cl.other")} icon={SlidersHorizontal}>
-        <MaintenanceSection onDone={afterRun} />
+        {noteIn("other")}
+        <MaintenanceSection tick={an.round} onDone={afterRun("other")} />
         <Fold title={t("system.cl.show")} meta={fmtBytes(g.show.reduce((a, r) => a + r.bytes, 0))}>
           <p className="small muted">{t("system.cl.showHint")}</p>
-          <UsageRows rows={g.show.map((r) => ({ name: cleanLabel(r), bytes: r.bytes, size: r.complete ? undefined : `≥ ${fmtBytes(r.bytes)}` }))} used={0} label={t("system.cl.show")} />
+          <UsageRows rows={g.show.filter((r) => r.bytes > 0 || !r.complete).map((r) => ({ name: cleanLabel(r), bytes: r.bytes, size: isUnread(r) ? t("system.cl.unread") : r.complete ? undefined : `≥ ${fmtBytes(r.bytes)}` }))} used={0} label={t("system.cl.show")} />
           <p className="small muted">{t("system.cl.fda")}</p>
         </Fold>
-        <CleanHistory key={hk} />
+        <CleanHistory tick={hk} />
       </Card>
 
       {review && (
@@ -252,7 +275,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
           }
           onConfirm={async () => {
             if (needsAck && !ack) throw new Error(t("system.cl.det.ackNeeded"));
-            await run({ ids: review.ids, review_ack: needsAck ? ack : true }, t("system.cl.job.clean"));
+            await run("can", { ids: review.ids, review_ack: needsAck ? ack : true }, t("system.cl.job.clean"));
           }}
         />
       )}
@@ -272,7 +295,7 @@ export default function CleanSection({ an }: { an: Analysis }) {
           }
           onConfirm={async () => {
             const name = shortId(careful.id);
-            await run({ ids: [careful.id], typed: name }, t("apps.job.remove", { name }));
+            await run("decide", { ids: [careful.id], typed: name }, t("apps.job.remove", { name }));
           }}
         />
       )}

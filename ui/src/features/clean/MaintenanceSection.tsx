@@ -2,10 +2,11 @@ import { useState } from "react";
 import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
-import { Alert, ConfirmDialog, State, useLoad } from "../../ui";
+import { trackJob, type JobStatus } from "../../jobs";
+import { ConfirmDialog, State, useLoad } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { AgentsSection } from "./AgentsSection";
+import { LockedWhy } from "./LockedWhy";
 import { parseOptimize, taskRunnable, type OptTask } from "./model";
 
 const KEY: Record<OptTask["id"], { name: string; why: string }> = {
@@ -13,17 +14,20 @@ const KEY: Record<OptTask["id"], { name: string; why: string }> = {
   "op:ql-cache": { name: "system.cl.op.ql", why: "system.cl.op.qlWhy" },
 };
 
+/** Aplikasi yang berjalan tidak bisa diperiksa: belum diketahui ada yang perlu dikerjakan atau tidak, jadi jangan bilang "tidak ada". */
+const blind = (x: OptTask) => x.id === "op:saved-state" && !x.procs_ok;
+
 /** Jadwal otomatis yatim + tugas pemeliharaan macOS. Semua opt-in; klien hanya mengirim id dari daftar tetap. */
-export function MaintenanceSection({ onDone }: { onDone: (output: string) => void }) {
+export function MaintenanceSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
-  const q = useLoad(() => get<unknown>("/api/clean/optimize"));
+  const q = useLoad(() => get<unknown>("/api/clean/optimize"), [tick]);
   const data = parseOptimize(q.data);
   const bad = !!q.error || (q.data !== null && !data);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const tasks = data?.tasks ?? [];
-  const runnable = tasks.filter(taskRunnable).map((x) => x.id as string);
+  const runnable = tasks.filter((x) => taskRunnable(x) && !blind(x)).map((x) => x.id as string);
   const sel = [...picked].filter((id) => runnable.includes(id));
   const toggle = (id: string) =>
     setPicked((p) => {
@@ -37,31 +41,27 @@ export function MaintenanceSection({ onDone }: { onDone: (output: string) => voi
     <>
       <Fold title={t("system.cl.op.title")}>
         <p className="small muted">{t("system.cl.op.hint")}</p>
-        <State loading={q.loading && !q.data} error="" skeleton="rows">
-          {bad ? (
-            <Alert tone="warn">{t("system.cl.op.bad")}</Alert>
-          ) : (
-            <ul className="cgrid">
-              {tasks.map((x) => {
-                const can = taskRunnable(x) && (x.id !== "op:saved-state" || x.procs_ok);
-                return (
-                  <li key={x.id} className="crow">
-                    <label className="clean-pick">
-                      <input type="checkbox" checked={can && picked.has(x.id)} disabled={!can} onChange={() => toggle(x.id)} aria-label={t("system.cl.pick", { label: t(KEY[x.id].name as never) })} />
-                      <span>
-                        <span className="clean-name">{t(KEY[x.id].name as never)}</span>
-                        <span className="small muted block">{t(KEY[x.id].why as never, { days: x.days })}</span>
-                        {!x.procs_ok && x.id === "op:saved-state" && <span className="small muted block">{t("system.cl.op.procs")}</span>}
-                        {x.skipped > 0 && x.procs_ok && <span className="small muted block">{t("system.cl.op.skippedN", { n: x.skipped })}</span>}
-                        {!can && <span className="small muted block">{t("system.cl.op.nothing")}</span>}
-                      </span>
-                    </label>
-                    <span className="mono csize">{can ? fmtBytes(x.bytes) : ""}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+        <State loading={q.loading && !q.data} error={bad ? t("system.cl.op.bad") : ""} stale={!!data} onRetry={q.reload} skeleton="rows">
+          <ul className="cgrid">
+            {tasks.map((x) => {
+              const can = runnable.includes(x.id);
+              return (
+                <li key={x.id} className="crow">
+                  <label className={`clean-pick ${can ? "" : "is-locked"}`}>
+                    <input type="checkbox" checked={can && picked.has(x.id)} disabled={!can} onChange={() => toggle(x.id)} aria-label={t("system.cl.pick", { label: t(KEY[x.id].name as never) })} />
+                    <span>
+                      <span className="clean-name">{t(KEY[x.id].name as never)}</span>
+                      <span className="small muted block">{t(KEY[x.id].why as never, { days: x.days })}</span>
+                      {blind(x) && <LockedWhy warn>{t("system.cl.op.procs")}</LockedWhy>}
+                      {x.skipped > 0 && x.procs_ok && <span className="small muted block">{t("system.cl.op.skippedN", { n: x.skipped })}</span>}
+                      {!can && !blind(x) && <span className="small muted block">{t("system.cl.op.nothing")}</span>}
+                    </span>
+                  </label>
+                  <span className="mono csize">{can ? fmtBytes(x.bytes) : ""}</span>
+                </li>
+              );
+            })}
+          </ul>
         </State>
         {runnable.length > 0 && (
           <div className="sticky-bar">
@@ -90,7 +90,7 @@ export function MaintenanceSection({ onDone }: { onDone: (output: string) => voi
                 setBusy(false);
                 setPicked(new Set());
                 q.reload();
-                onDone(j.output);
+                onDone(j.output, j.status);
               });
             }}
           />

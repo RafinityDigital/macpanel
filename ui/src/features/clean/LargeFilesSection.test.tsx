@@ -8,7 +8,7 @@ const scanOf = (rows: Row[], over: object = {}) => ({ at: Math.floor(Date.now() 
 let reply: unknown;
 const posts: string[] = [];
 let postErr: Error | null = null;
-let jobDone: (() => void) | null = null as (() => void) | null;
+let jobDone: ((j: { status: string }) => void) | null = null as ((j: { status: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async () => {
     if (reply instanceof Error) throw reply;
@@ -22,7 +22,7 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: () => void) => { jobDone = cb; } }));
+vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { status: string }) => void) => { jobDone = cb; } }));
 
 import { LARGE_PAGE, LargeFilesSection } from "./LargeFilesSection";
 
@@ -66,7 +66,27 @@ describe("LargeFilesSection", () => {
     expect(findBtn().disabled).toBe(true);
     expect(findBtn().textContent).toMatch(/Bekerja|Working/);
     reply = scanOf([row(0)]);
-    jobDone!();
+    jobDone!({ status: "ok" });
+    await waitFor(() => expect(rowsText().length).toBe(1));
+    expect(document.body.textContent).not.toMatch(/did not finish|tidak selesai/);
+  });
+
+  it("pencarian yang gagal dikatakan, bukan diam seolah belum pernah dijalankan", async () => {
+    render(<LargeFilesSection />);
+    await waitFor(() => expect(findBtn()).toBeTruthy());
+    fireEvent.click(findBtn());
+    await waitFor(() => expect(jobDone).toBeTruthy());
+    jobDone!({ status: "gagal" });
+    expect((await screen.findByRole("alert")).textContent).toMatch(/did not finish.*Jobs|tidak selesai.*Pekerjaan/);
+    expect(findBtn().disabled).toBe(false);
+  });
+
+  it("daftar yang gagal dibaca bisa dicoba lagi dari tempatnya", async () => {
+    reply = new Error("putus");
+    render(<LargeFilesSection />);
+    const again = await screen.findByRole("button", { name: /Coba lagi|Try again|Retry/ });
+    reply = scanOf([row(0)]);
+    fireEvent.click(again);
     await waitFor(() => expect(rowsText().length).toBe(1));
   });
 

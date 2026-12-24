@@ -4,7 +4,7 @@ import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { Alert, Card, Chip, State, useLoad } from "../../ui";
+import { Alert, Card, Chip, State, Tag, useLoad } from "../../ui";
 import { EmptyState } from "../ui/EmptyState";
 import { useNoteExpire } from "../ui/useExpire";
 import DriveRelease from "./DriveRelease";
@@ -42,6 +42,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
     reload();
   };
   const mount = async (vol: DriveVol) => {
+    if (mounting !== null) return;
     setNote(null);
     setMounting(vol.id);
     try {
@@ -75,8 +76,8 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                     <div className="row vol-head">
                       <Icon size={18} className="icon" aria-hidden="true" />
                       <strong>{v.name}</strong>
-                      <Chip tone="mute">{t(KIND_KEY[v.kind])}</Chip>
-                      {v.ssd !== null && <Chip tone="mute">{v.ssd ? "SSD" : "HDD"}</Chip>}
+                      <Tag>{t(KIND_KEY[v.kind])}</Tag>
+                      {v.ssd !== null && <Tag>{v.ssd ? "SSD" : "HDD"}</Tag>}
                       {v.readonly && <Chip tone="warn">{t("vol.readonly")}</Chip>}
                       <Chip tone={tone}>{tone === "ok" ? t("vol.ok") : tone === "warn" ? t("vol.nearFull") : t("vol.full")}</Chip>
                     </div>
@@ -127,7 +128,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                       <div className="row vol-head">
                         <Usb size={18} className="icon" aria-hidden="true" />
                         <strong>{vol.name}</strong>
-                        <Chip tone="mute">{t("vol.kind.external")}</Chip>
+                        <Tag>{t("vol.kind.external")}</Tag>
                         <Chip tone="warn">{t("drive.unmounted")}</Chip>
                         {vol.locked && <Chip tone="warn">{t("drive.locked")}</Chip>}
                       </div>
@@ -139,7 +140,7 @@ export default function VolumesCard({ q, show, onOpen, missing = [] }: { q: Volu
                         <p className="small muted">{t("drive.unknownFs")}</p>
                       ) : (
                         <div className="row vol-actions">
-                          <button className="btn btn-primary" disabled={mounting !== null} onClick={() => mount(vol)} aria-label={t("drive.mountOf", { name: vol.name })}>
+                          <button className="btn btn-primary" aria-disabled={mounting !== null} onClick={() => mount(vol)} aria-label={t("drive.mountOf", { name: vol.name })}>
                             {mounting === vol.id ? t("drive.mounting") : t("drive.mount")}
                           </button>
                         </div>

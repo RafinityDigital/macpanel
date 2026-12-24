@@ -56,7 +56,7 @@ function Disk({ name, used, an }: { name?: string; used?: number; an: Analysis }
       title={name ? t("system.disk.titleOf", { name }) : t("system.disk.title")}
       icon={FolderOpen}
       action={
-        <button type="button" className="btn" onClick={an.all} disabled={an.busy}>
+        <button type="button" className="btn" onClick={an.all} aria-disabled={an.busy}>
           <ScanSearch aria-hidden="true" size={16} /> {t(an.busy ? "system.an.busy" : "system.cl.rescan")}
         </button>
       }
@@ -67,8 +67,12 @@ function Disk({ name, used, an }: { name?: string; used?: number; an: Analysis }
           <>
             <p className="px-line">{t("system.disk.d1", { free: fmtBytes(q.data.free), total: fmtBytes(q.data.total) })}</p>
             {typeof q.data.at === "number" && <p className="small muted">{t("vol.scan.meta", { age: scanAge(q.data.at, now) })}</p>}
-            <UsageRows rows={q.data.rows.map((r) => ({ name: r.name, bytes: r.kb * 1024 }))} used={usedNow} label={t("system.disk.title")} />
-            <p className="small muted">{t("system.disk.rest", { sum: fmtBytes(listed), rest: fmtBytes(Math.max(0, usedNow - listed)) })}</p>
+            {q.data.rows.length > 0 && (
+              <>
+                <UsageRows rows={q.data.rows.map((r) => ({ name: r.name, bytes: r.kb * 1024 }))} used={usedNow} label={t("system.disk.title")} />
+                <p className="small muted">{t("system.disk.rest", { sum: fmtBytes(listed), rest: fmtBytes(Math.max(0, usedNow - listed)) })}</p>
+              </>
+            )}
           </>
         )}
       </State>

@@ -26,6 +26,13 @@ export default function BlockedPortsCard({ q }: Props) {
   useNoteExpire(note, () => setNote(null));
   const [del, setDel] = useState<number | null>(null);
   const [uninst, setUninst] = useState(false);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const pending = !!fw?.helper.pending;
+  // Tombol yang ditekan hilang bersama barisnya atau formulirnya; fokus pindah ke hasilnya. Kecuali ada yang menunggu Pertahankan: fokusnya milik tombol itu.
+  useEffect(() => {
+    if (note && !pending) noteRef.current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [note]);
   const ready = !!fw && helperReady(fw);
   const pfOff = ready && fw.helper.pf_enabled === false;
   const broken = pfOff || (ready && fw.ports.some((r) => ruleState(r.port, fw.helper.reachable, fw.helper.active) === "down"));
@@ -49,7 +56,7 @@ export default function BlockedPortsCard({ q }: Props) {
 
   return (
     <Card title={t("fw.title")} icon={ShieldBan}>
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      {note && <div ref={noteRef} tabIndex={-1} className="ex-note"><Alert tone={note.tone}>{note.text}</Alert></div>}
       <State loading={q.loading && !fw} error={q.error} stale={!!fw} onRetry={() => void q.reload()}>
         {fw && (
           <div className="stack">
@@ -135,7 +142,12 @@ export default function BlockedPortsCard({ q }: Props) {
       {uninst && (
         <ConfirmDialog
           title={t("fw.uninstall.title")}
-          body={t("fw.uninstall.body")}
+          body={
+            <div className="stack">
+              <p>{t("fw.uninstall.body")}</p>
+              {fw && fw.ports.length > 0 && <p>{t("fw.uninstall.ports", { list: fw.ports.map((r) => r.port).join(", ") })}</p>}
+            </div>
+          }
           word="firewall"
           verb={t("fw.uninstall")}
           onClose={() => setUninst(false)}
@@ -164,20 +176,25 @@ export default function BlockedPortsCard({ q }: Props) {
  * Hitung mundur pembatalan otomatis, paling atas di tab: waktunya terbatas, jadi tidak boleh tersembunyi di kartu yang harus digulir.
  * Tetap ada walau pembacaan status berikutnya gagal. Tombolnya tidak dimatikan saat 0: jam ponsel bisa berbeda dari Mac, dan helper yang memutuskan.
  */
-export function PendingChange({ until, reload }: { until: number | null; reload: () => Promise<void> }) {
+export function PendingChange({ until, reload }: { until: number | null | undefined; reload: () => Promise<void> }) {
   const t = useT();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
   const box = useRef<HTMLDivElement>(null);
-  const waiting = until !== null;
+  const waiting = until != null; // undefined = status belum terbaca
+  const idle = useRef(false); // status pernah terbaca tanpa perubahan yang menunggu
+  useEffect(() => {
+    if (until === null) idle.current = true;
+  }, [until]);
   useEffect(() => {
     if (!waiting) return;
     setNote(null);
     setNow(Date.now());
-    // Aturannya ditambah dari kartu di bawah: bawa pengguna ke tombol yang harus ditekan.
-    box.current?.focus();
+    // Aturannya ditambah dari kartu di bawah: bawa pengguna ke tombol yang harus ditekan. Yang sudah menunggu saat tab dibuka
+    // tidak merebut fokus yang sedang dipakai, misalnya bilah tab yang dijelajahi dengan panah.
+    if (idle.current || document.activeElement === document.body) box.current?.focus();
     const id = window.setInterval(() => {
       setNow(Date.now());
     }, 1000);
@@ -185,7 +202,12 @@ export function PendingChange({ until, reload }: { until: number | null; reload:
       window.clearInterval(id);
     };
   }, [waiting]);
+  // Setelah dipertahankan, tombolnya hilang: fokus pindah ke hasilnya.
+  useEffect(() => {
+    if (note) box.current?.focus();
+  }, [note]);
   const keep = async () => {
+    if (busy) return;
     setBusy(true);
     setNote(null);
     try {
@@ -205,7 +227,7 @@ export function PendingChange({ until, reload }: { until: number | null; reload:
       {waiting && (
         <div className="alert alert-warn px-app">
           <span role="status">{s > 0 ? t("fw.pending", { s }) : t("fw.pendingDone")}</span>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void keep()}>
+          <button type="button" className="btn btn-primary" aria-disabled={busy} onClick={() => void keep()}>
             <Check size={18} aria-hidden="true" />
             {t("fw.confirm")}
           </button>
@@ -224,29 +246,27 @@ function Setup({ fw, busy, onInstall }: { fw: FwStatus; busy: boolean; onInstall
       <p>{t(fw.helper.outdated ? "fw.outdated" : "fw.setup.body")}</p>
       <CommandRow cmd={fw.install_cmd} />
       <p className="small muted">{t("fw.setup.after")}</p>
-      {!fw.helper.outdated && (
-        <form
-          className="stack"
-          autoComplete="off"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!pw || busy) return;
-            const secret = pw;
-            setPw(""); // dibuang dari state segera; tidak disimpan di mana pun di sisi browser
-            onInstall(secret);
-          }}
-        >
-          <Field label={t("fw.install.pw")} hint={t("fw.install.pwHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
-          </Field>
-          <div className="row">
-            <button className="btn btn-primary" disabled={busy || !pw}>
-              <BrickWallShield size={18} aria-hidden="true" />
-              {t("fw.install.go")}
-            </button>
-          </div>
-        </form>
-      )}
+      <form
+        className="stack"
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!pw || busy) return;
+          const secret = pw;
+          setPw(""); // dibuang dari state segera; tidak disimpan di mana pun di sisi browser
+          onInstall(secret);
+        }}
+      >
+        <Field label={t("fw.install.pw")} hint={t("fw.install.pwHint")}>
+          {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} readOnly={busy} onChange={(e) => setPw(e.target.value)} />}
+        </Field>
+        <div className="row">
+          <button className="btn btn-primary" disabled={!busy && !pw} aria-disabled={busy}>
+            <BrickWallShield size={18} aria-hidden="true" />
+            {busy ? t("common.processing") : t(fw.helper.outdated ? "fw.install.again" : "fw.install.go")}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
@@ -257,7 +277,16 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
   const [mode, setMode] = useState<FwMode>("tailnet");
   const n = parsePort(port);
   const prot = n === null ? "" : protectedReason(n, mode, fw);
-  const err = port.trim() === "" ? "" : n === null ? t("fw.err.port") : prot === "any" ? t("fw.err.protAny", { port: n }) : prot === "none" ? t("fw.err.protNone", { port: n }) : "";
+  const old = fw.ports.find((r) => r.port === n)?.mode;
+  // Aturan yang tertulis tetapi tidak berlaku boleh dikirim lagi: portnya masih terbuka.
+  const live = n !== null && fw.helper.pf_enabled !== false && ruleState(n, fw.helper.reachable, fw.helper.active) === "active";
+  const err =
+    port.trim() === "" ? ""
+    : n === null ? t("fw.err.port")
+    : prot === "any" ? t("fw.err.protAny", { port: n })
+    : prot === "none" ? t("fw.err.protNone", { port: n })
+    : old === mode && live ? t("fw.err.same", { port: n })
+    : "";
   return (
     <form
       className="stack px-add"
@@ -279,13 +308,14 @@ function AddRule({ fw, busy, onAdd, onCancel }: { fw: FwStatus; busy: boolean; o
             </select>
           )}
         </Field>
-        <button className="btn btn-primary" disabled={busy || n === null || !!err}>
+        <button className="btn btn-primary" disabled={!busy && (n === null || !!err)} aria-disabled={busy}>
           <ShieldBan size={18} aria-hidden="true" />
           {busy ? t("common.processing") : t("fw.add.apply")}
         </button>
         <button type="button" className="btn" onClick={onCancel}>{t("common.cancel")}</button>
       </div>
       <p id="fw-add-err" className={err ? "small px-why" : "sr"} role="status">{err}</p>
+      {!err && n !== null && old && old !== mode && <p className="small muted">{t("fw.add.replaces", { port: n })}</p>}
       {mode === "none" && <p className="small muted">{t("fw.add.hintNone", { s: revertFor("none") })}</p>}
     </form>
   );

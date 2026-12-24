@@ -22,7 +22,7 @@ const scanOf = (rows: Row[], over: object = {}) => ({
 let reply: unknown;
 const posts: { u: string; b: unknown }[] = [];
 let postErr: Error | null = null;
-let jobDone: ((j: { output: string }) => void) | null = null as ((j: { output: string }) => void) | null;
+let jobDone: ((j: { output: string; status?: string }) => void) | null = null as ((j: { output: string; status?: string }) => void) | null;
 vi.mock("../../api", () => ({
   get: async () => {
     if (reply instanceof Error) throw reply;
@@ -36,7 +36,7 @@ vi.mock("../../api", () => ({
   errText: (e: unknown) => String(e),
   fmtTime: (n: number) => String(n),
 }));
-vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { output: string }) => void) => { jobDone = cb; } }));
+vi.mock("../../jobs", () => ({ trackJob: (_id: number, _l: string, cb: (j: { output: string; status?: string }) => void) => { jobDone = cb; } }));
 
 import { PURGE_PAGE, PurgeSection } from "./PurgeSection";
 
@@ -64,7 +64,7 @@ describe("PurgeSection", () => {
     await waitFor(() => expect(names().length).toBe(6));
     const b = boxes();
     expect(b.map((x) => x.disabled)).toEqual([false, true, true, true, true, true]);
-    for (const w of ["Can be removed|Bisa dihapus", "Served by nginx|Dilayani nginx", "In use by a process|Dipakai proses", "Processes unchecked|Proses belum diperiksa", "No lockfile|Tanpa lockfile", "Changed recently|Baru diubah"]) {
+    for (const w of ["Can be removed|Bisa dihapus", "served by nginx|dilayani nginx", "In use by a process|dipakai sebuah proses", "could not check running processes|tidak bisa memeriksa proses", "No lockfile|Tidak ada lockfile", "within the last 30 days|Belum 30 hari tanpa perubahan"]) {
       expect(document.querySelector(".fold")!.textContent).toMatch(new RegExp(w));
     }
     for (const x of b.slice(1)) fireEvent.click(x);
@@ -103,8 +103,8 @@ describe("PurgeSection", () => {
     expect(posts[0].b).toEqual({ ids: ["pg:000000000000", "pg:000000000002"] });
     await waitFor(() => expect(jobDone).toBeTruthy());
     reply = scanOf([row(1, "served")]);
-    jobDone!({ output: "selesai" });
-    await waitFor(() => expect(done).toHaveBeenCalledWith("selesai"));
+    jobDone!({ output: "selesai", status: "ok" });
+    await waitFor(() => expect(done).toHaveBeenCalledWith("selesai", "ok"));
     await waitFor(() => expect(names().length).toBe(1));
     expect(document.querySelector(".sticky-bar")).toBeNull();
     // proyek yang sama muncul lagi (dipasang ulang): tidak boleh tercentang sendiri oleh seleksi lama

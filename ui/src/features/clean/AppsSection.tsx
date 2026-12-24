@@ -3,7 +3,7 @@ import { AppWindow, Lock, Trash2 } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, Chip, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import type { Tone } from "../../ui";
 import { Fold } from "../ui/Fold";
@@ -16,7 +16,7 @@ export const APPS_PAGE = 8;
 const TONE: Record<Exclude<AppState, "cask">, Tone> = { ok: "ok", root: "mute", protected: "info", unknown: "mute", procs: "warn", running: "info" };
 
 /** Aplikasi macOS milik pengguna. Klien hanya mengirim id; CLI memindai ulang dan menolak yang tidak layak. */
-export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string) => void }) {
+export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
   const q = useLoad(() => get<{ apps: unknown }>("/api/clean/apps"), [tick]);
   const raw = q.data?.apps;
@@ -56,8 +56,9 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
     setErr("");
     post<{ job: number }>("/api/clean/apps/scan", {})
       .then((r) =>
-        trackJob(r.job, t("system.cl.ap.job"), () => {
+        trackJob(r.job, t("system.cl.ap.job"), (j) => {
           setBusy(false);
+          if (j.status !== "ok") setErr(t("system.an.oneFailed"));
           setPicked(new Set());
           q.reload();
         }),
@@ -69,12 +70,10 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
   };
 
   return (
-    <Fold title={t("system.cl.ap.title")} meta={ok.length > 0 ? t("system.cl.foldMeta", { n: ok.length, size: fmtBytes(appBytes(rows, ok)) }) : undefined}>
+    <Fold title={t("system.cl.ap.title")} meta={ok.length > 0 ? t("system.cl.foldCan", { n: ok.length, size: fmtBytes(appBytes(rows, ok)) }) : undefined}>
       <p className="small muted">{t("system.cl.ap.hint")}</p>
-      <State loading={q.loading && !q.data} error="" skeleton="rows">
-        {bad ? (
-          <Alert tone="warn">{t("system.cl.ap.bad")}</Alert>
-        ) : !data ? (
+      <State loading={q.loading && !q.data} error={bad ? t("system.cl.ap.bad") : ""} stale={!!data} onRetry={q.reload} skeleton="rows">
+        {!data ? (
           <EmptyState kind="start" compact icon={AppWindow} title={t("system.cl.ap.none")} desc={t("empty.scan.d")} action={{ label: t(busy ? "system.cl.working" : "system.cl.ap.find"), onClick: scan, disabled: busy }} />
         ) : (
           <>
@@ -156,7 +155,7 @@ export function AppsSection({ tick = 0, onDone }: { tick?: number; onDone: (outp
               setBusy(false);
               setPicked(new Set());
               q.reload();
-              onDone(j.output);
+              onDone(j.output, j.status);
             });
           }}
         />

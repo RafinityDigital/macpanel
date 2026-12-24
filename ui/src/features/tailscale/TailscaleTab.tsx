@@ -7,7 +7,7 @@ import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
-import { actionsFor, osName, phase, shortName, sortDevices, type Action, type Phase, type TsDevice, type TsInfo } from "./model";
+import { actionsFor, osName, phase, shortName, sortDevices, viaApp, type Action, type Phase, type TsDevice, type TsInfo } from "./model";
 
 // Ikon: Waypoints = jalur tailnet, MonitorSmartphone = perangkat, SquareTerminal = perintah untuk dijalankan sendiri.
 
@@ -30,7 +30,7 @@ export default function TailscaleTab() {
         </Card>
       )}
       {/* Tanpa data tidak ada perintah: "jalankan Tailscale" untuk layanan yang mungkin sedang berjalan hanya menyesatkan. */}
-      {p && <Manage p={p} />}
+      {d && p && !viaApp(d) && <Manage p={p} />}
     </div>
   );
 }
@@ -38,15 +38,18 @@ export default function TailscaleTab() {
 function Status({ d, p }: { d: TsInfo; p: Phase }) {
   const t = useT();
   const n = d.tailnet;
+  const app = viaApp(d);
   const offline = p === "running" && !!n && !n.self_online;
+  // Tailscale.app diatur lewat aplikasinya, jadi langkahnya menyebut aplikasi itu, bukan perintah.
+  const next = app && (offline || p !== "running") ? `system.ts.app.${offline ? "offline" : p}` : `system.ts.next.${offline ? "offline" : p}`;
   return (
     <div className="stack">
       <p className="px-line" role="status">{offline ? t("system.ts.st.offline") : t(`system.ts.st.${p}`, { name: shortName(n?.name) || t("common.thisMac") })}</p>
-      <p>{offline ? t("system.ts.next.offline") : t(`system.ts.next.${p}`)}</p>
+      <p>{t(next)}</p>
       {p === "unknown" && d.error && <Alert tone="warn">{errMsg(d.error)}</Alert>}
       {n && n.health.length > 0 && <Alert tone="warn">{t("system.ts.health", { list: n.health.join("; ") })}</Alert>}
       {/* Hanya saat sudah tersambung: selain itu ada satu hal yang harus dibereskan lebih dulu, dan dua saran sekaligus membingungkan. */}
-      {p === "running" && !offline && !d.daemon_plist && (
+      {p === "running" && !offline && !app && !d.daemon_plist && (
         <Alert tone="warn">
           <div className="stack">
             <span>{t("system.ts.noBoot")}</span>
@@ -60,10 +63,11 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
           <ul className="list">
             {n.name && <li className="list-row"><span>{t("system.ts.name")}</span><span className="mono wrap-any">{n.name}</span></li>}
             {n.version && <li className="list-row"><span>{t("apps.col.version")}</span><span className="mono wrap-any">{n.version}</span></li>}
-            <li className="list-row"><span>{t("system.ts.boot")}</span><span>{t(d.daemon_plist ? "system.ts.yes" : "system.ts.no")}</span></li>
+            {!app && <li className="list-row"><span>{t("system.ts.boot")}</span><span>{t(d.daemon_plist ? "system.ts.yes" : "system.ts.no")}</span></li>}
           </ul>
         </Fold>
       )}
+      {app && <p className="small muted">{t("system.ts.app.how")}</p>}
     </div>
   );
 }

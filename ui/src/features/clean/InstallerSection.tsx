@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { get, post } from "../../api";
 import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
-import { trackJob } from "../../jobs";
+import { trackJob, type JobStatus } from "../../jobs";
 import { Alert, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
 import { Fold } from "../ui/Fold";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
@@ -12,9 +12,9 @@ import { OLD_DAYS, ageLabel, installerBytes, olderThan, parseInstallers } from "
 export const INST_PAGE = 8;
 
 /** Installer lama di Downloads/Desktop. Klien hanya mengirim id; CLI memindai ulang dan memindahkan ke Tempat Sampah. */
-export function InstallerSection({ onDone }: { onDone: (output: string) => void }) {
+export function InstallerSection({ tick = 0, onDone }: { tick?: number; onDone: (output: string, status: JobStatus) => void }) {
   const t = useT();
-  const q = useLoad(() => get<unknown>("/api/clean/installers"));
+  const q = useLoad(() => get<unknown>("/api/clean/installers"), [tick]);
   const data = parseInstallers(q.data);
   const rows = data?.rows ?? [];
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -36,38 +36,34 @@ export function InstallerSection({ onDone }: { onDone: (output: string) => void 
   return (
     <Fold title={t("system.cl.inst.title")} meta={rows.length > 0 ? t("system.cl.foldMeta", { n: rows.length, size: fmtBytes(installerBytes(rows, ids)) }) : undefined}>
       <p className="small muted">{t("system.cl.inst.hint")}</p>
-      <State loading={q.loading && !q.data} error="" skeleton="rows">
-        {q.error || (q.data !== null && !data) ? (
-          <Alert tone="warn">{t("system.cl.inst.bad")}</Alert>
-        ) : (
-          <>
-            {data && data.unreadable.length > 0 && <Alert tone="warn">{t("system.cl.inst.unreadable", { list: data.unreadable.join(", ") })}</Alert>}
-            {rows.length === 0 ? (
-              <EmptyState kind="ok" compact title={t("system.cl.inst.none")} />
-            ) : (
-              <>
-                <ListSearch lv={lv} label={t("system.cl.inst.search")} hint={t("system.cl.inst.searchHint")} minItems={INST_PAGE + 1} />
-                {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
-                <ul className="cgrid">
-                  {lv.view.rows.map((r) => (
-                    <li key={r.id} className="crow">
-                      <label className="clean-pick">
-                        <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label={t("system.cl.pick", { label: r.name })} />
-                        <span>
-                          <span className="clean-name mono">{r.name}</span>
-                          <span className="small muted block">{r.where} · {ageLabel(r.age_days)}</span>
-                        </span>
-                      </label>
-                      <span className="mono csize">{fmtBytes(r.bytes)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <Pager lv={lv} />
-                {data?.truncated && <p className="small muted">{t("system.cl.inst.truncated", { n: rows.length })}</p>}
-              </>
-            )}
-          </>
-        )}
+      <State loading={q.loading && !q.data} error={q.error || (q.data !== null && !data) ? t("system.cl.inst.bad") : ""} stale={!!data} onRetry={q.reload} skeleton="rows">
+        <>
+          {data && data.unreadable.length > 0 && <Alert tone="warn">{t("system.cl.inst.unreadable", { list: data.unreadable.join(", ") })}</Alert>}
+          {rows.length === 0 ? (
+            <EmptyState kind="ok" compact title={t("system.cl.inst.none")} />
+          ) : (
+            <>
+              <ListSearch lv={lv} label={t("system.cl.inst.search")} hint={t("system.cl.inst.searchHint")} minItems={INST_PAGE + 1} />
+              {lv.filteredCount === 0 && <ListEmpty lv={lv} compact />}
+              <ul className="cgrid">
+                {lv.view.rows.map((r) => (
+                  <li key={r.id} className="crow">
+                    <label className="clean-pick">
+                      <input type="checkbox" checked={picked.has(r.id)} onChange={() => toggle(r.id)} aria-label={t("system.cl.pick", { label: r.name })} />
+                      <span>
+                        <span className="clean-name mono">{r.name}</span>
+                        <span className="small muted block">{r.where} · {ageLabel(r.age_days)}</span>
+                      </span>
+                    </label>
+                    <span className="mono csize">{fmtBytes(r.bytes)}</span>
+                  </li>
+                ))}
+              </ul>
+              <Pager lv={lv} />
+              {data?.truncated && <p className="small muted">{t("system.cl.inst.truncated", { n: rows.length })}</p>}
+            </>
+          )}
+        </>
       </State>
       {rows.length > 0 && (
         <div className="sticky-bar">
@@ -106,7 +102,7 @@ export function InstallerSection({ onDone }: { onDone: (output: string) => void 
               setBusy(false);
               setPicked(new Set());
               q.reload();
-              onDone(j.output);
+              onDone(j.output, j.status);
             });
           }}
         />

@@ -22,7 +22,7 @@ export default function UsageRows({
         const pct = share ? (r.bytes / used) * 100 : 0;
         return (
           <li key={r.name} className="urow">
-            <span className={share ? "urow-name mono" : "urow-name"} title={r.name}>
+            <span className={share ? "urow-name mono" : "urow-name"}>
               {r.name}
             </span>
             <span className="urow-track" aria-hidden="true">
