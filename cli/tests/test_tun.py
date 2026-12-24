@@ -1210,3 +1210,18 @@ def test_paths_still_in_use_are_never_taken_away_when_moving(root):
     log = (root.f / "route-log").read_text()
     gone = {x.removeprefix("delete ") for x in log.split("\n") if x.startswith("delete ")}
     assert root.status()["link"] == 2 and not keep & gone and "-inet -host 203.0.113.9 192.168.0.1" in gone and SIX not in root.routes()
+
+
+@pytest.mark.parametrize("server", [True, False])
+def test_a_process_that_lags_behind_its_file_is_reloaded_once(lab, monkeypatch, server):
+    """Regresi uji nyata 2026-12-24: VLESS dan Trojan membawa UDP, tetapi mihomo tidak pernah memuat berkas yang mengizinkannya."""
+    lab({"trial": ("trial", "")})
+    write_status()
+    P.save({"active": "p", "sources": {"p": {"kind": "proxy", "port": 40301, "enabled": True}}})
+    loads = []
+    monkeypatch.setattr(mihomo, "apply", lambda reg, *a, **k: None)
+    monkeypatch.setattr(mihomo, "reload", lambda: loads.append(1))
+    monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: server and bool(loads))
+    monkeypatch.setattr(tun, "endpoints", lambda sid, reg: [])
+    tun.trial()
+    assert loads == [1] and tun.status()["udp"] is server

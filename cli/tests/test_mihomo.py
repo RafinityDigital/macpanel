@@ -382,6 +382,18 @@ def test_pick_persists_and_touches_only_this_connection(env):
         M.pick("xx", "tidak-ada")
 
 
+def test_pick_after_an_upgrade_loads_the_new_configuration(env):
+    """Regresi 2026-12-24: berkasnya ditulis tanpa dimuat, lalu apply() mengira tidak ada yang berubah dan UDP tidak pernah terbuka."""
+    M.add("xx", f"{TJ}\n{VL}")
+    M.start("xx")
+    old = json.loads(M.cfg_path().read_text())
+    old["listeners"][0]["udp"] = False
+    P.write_private(M.cfg_path(), json.dumps(old))
+    n = len(env.loaded)
+    M.pick("xx", keys()["VL"])
+    assert len(env.loaded) == n + 1 and json.loads(M.cfg_path().read_text())["listeners"][0]["udp"] is True
+
+
 # ---- langganan
 
 

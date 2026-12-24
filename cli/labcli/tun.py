@@ -348,9 +348,15 @@ def trial(run=None):
 def _udp_link(sid, port):
     """1 bila koneksinya terbukti membawa UDP, selain itu 0."""
     reg = P.load()
-    if (reg["sources"].get(sid) or {}).get("kind") == "proxy":
-        with contextlib.suppress(P.SourceError):  # mihomo yang dinyalakan versi lama belum menerima UDP; konfigurasi yang sama tidak dimuat ulang
-            mihomo.apply(reg)
+    if (reg["sources"].get(sid) or {}).get("kind") != "proxy":
+        return int(warpfull.carries_udp(port))
+    with contextlib.suppress(P.SourceError):
+        mihomo.apply(reg)
+    if warpfull.carries_udp(port):
+        return 1
+    # Terbukti 2026-12-24: berkasnya sudah mengizinkan UDP, tetapi mihomo yang berjalan masih memakai isi lama.
+    with contextlib.suppress(P.SourceError):
+        mihomo.reload()
     return int(warpfull.carries_udp(port))
 
 

@@ -317,6 +317,21 @@ def _load(text):
         raise SourceError("mihomo tidak mau berjalan; coba lagi atau pasang ulang paketnya")
 
 
+def reload():
+    """Muat ulang berkas yang tersimpan. Prosesnya bisa tertinggal dari berkasnya, dan apply() hanya membandingkan berkas."""
+    with contextlib.suppress(OSError):
+        _load(cfg_path().read_text(encoding="utf-8"))
+
+
+def _same_but_order(old, new):
+    """Dua konfigurasi hanya berbeda pilihan servernya? Selain itu mihomo harus memuatnya, bukan sekadar berpindah pilihan."""
+    try:
+        a = json.loads(old)
+    except ValueError:
+        return False
+    return {**a, "proxy-groups": 0} == {**new, "proxy-groups": 0}
+
+
 def enabled(reg):
     return [(i, s) for i, s in sorted(reg["sources"].items()) if s["kind"] == "proxy" and s.get("enabled")]
 
@@ -958,7 +973,10 @@ def pick(sid, want):
             conf = render([(i, x, usable(load_doc(i))) for i, x in enabled(reg)])
             if _test(conf) is not None:
                 raise SourceError(REFUSED)
+            old = cfg_path().read_text(encoding="utf-8") if cfg_path().exists() else ""
             P.write_private(cfg_path(), _dump(conf))
+            if not _same_but_order(old, conf):  # misalnya sesudah panel diperbarui
+                _load(_dump(conf))
             if ctl("PUT", f"/proxies/g-{sid}", {"name": f"a-{sid}" if want == "auto" else f"{sid}|{want}"})[0] != 204:
                 _load(_dump(conf))
             drop_connections(sid)
