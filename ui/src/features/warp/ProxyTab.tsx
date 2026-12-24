@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { get } from "../../api";
 import { State, usePoll } from "../../ui";
+import { useRefocus } from "../ui/useRefocus";
 import AppsStillOn from "./AppsStillOn";
 import ConnectionsCard from "./ConnectionsCard";
 import ProtectionCard from "./ProtectionCard";
@@ -18,6 +19,7 @@ const toStatus = () => {
 
 /** Tab Proxy: apa yang terjadi sekarang (Status), lewat mana (Koneksi), dan pengaman tambahan (Perlindungan). */
 export default function ProxyTab() {
+  useRefocus();
   const wq = usePoll(() => get<WarpStatus>("/api/warp"), 20000);
   const eq = usePoll(() => get<EgressStatus>("/api/egress"), 10000);
   // Percobaan dan penyalaan berjalan dalam hitungan detik, jadi keadaannya dibaca lebih sering selama itu.

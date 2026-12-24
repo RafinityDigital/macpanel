@@ -31,7 +31,8 @@ function pair(name: string, w: number, b: number, lo: number, hi: number): strin
 
 /** "" bila sah; selain itu pesan galat pertama. Rentang sama dengan server. */
 export function thrError(v: Thr): string {
-  for (const k of Object.keys(v) as (keyof Thr)[]) if (typeof v[k] !== "number" || !Number.isFinite(v[k])) return t("system.thr.nan");
+  const nan = THR_FIELDS.find((f) => !Number.isFinite(v[f.key]));
+  if (nan) return t("system.thr.nan", { label: nan.label });
   return pair(t("system.thr.n.cpu"), v.cpu_warn, v.cpu_bad, 40, 120) || pair(t("system.thr.n.ssd"), v.ssd_warn, v.ssd_bad, 40, 110) || pair(t("system.thr.n.press"), v.press_warn, v.press_bad, 30, 100) || (v.swap_mb >= 256 && v.swap_mb <= 65536 ? "" : t("system.thr.swap"));
 }
 

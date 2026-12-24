@@ -39,6 +39,8 @@ export default function Coverage(p: Props) {
   const t = useT();
   const { tun, v, sel, busy } = p;
   const chip = (c: Cover) => (v.cover === c && v.exit === "via" ? <Chip tone="ok">{t("proxy.cover.now")}</Chip> : c === "all" && tun && !tunEngaged(tun) && needsSetup(tun) ? <Chip tone="mute">{t("proxy.cover.setup")}</Chip> : null);
+  // Selagi menyala, ikut tidaknya UDP sudah terukur dan ditulis di bawah pilihannya; "diuji saat dinyalakan" tidak lagi benar.
+  const reach = v.cover === "all" && tun?.state === "on" && tun.udp !== undefined ? "on" : udpWith(v.chosen);
   return (
     <fieldset className="px-cover">
       <legend className="small">{t("proxy.cover")}</legend>
@@ -48,7 +50,7 @@ export default function Coverage(p: Props) {
             <input type="radio" name="px-cover" value={c} checked={sel === c} disabled={!!busy || !tun || tun.state === "starting"} onChange={() => p.onSel(c)} aria-describedby={`px-cover-${c}`} />
             <span className="loc-main">
               <span className="loc-head"><strong>{t(`proxy.cover.${c}`)}</strong>{chip(c)}</span>
-              <span className="small" id={`px-cover-${c}`}>{t(c === "all" ? `proxy.cover.all.${udpWith(v.chosen)}` : "proxy.limits")}</span>
+              <span className="small" id={`px-cover-${c}`}>{t(c === "all" ? `proxy.cover.all.${reach}` : "proxy.limits")}</span>
             </span>
           </label>
         ))}
@@ -101,7 +103,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
       <div className="stack">
         {tun.state === "on" && tun.udp !== undefined && <p className="small">{t(tun.udp ? "proxy.all.udpOn" : "proxy.all.udpOff", { name })}</p>}
         {!tun.strict && <p className="small">{t("proxy.all.notStrict")}</p>}
-        {tun.state === "on" && tun.outdated && <Setup again={t("proxy.all.againUpdated")} live={name} busy={busy} act={act} />}
+        {tun.state === "on" && tun.outdated && <SetupLater live={name} busy={busy} act={act} />}
       </div>
     );
   // WARP dari luar panel memang memegang rute; perbedaannya bukan sisa yang perlu dibereskan.
@@ -157,6 +159,26 @@ function SudoForm({ id, run, label, working, ok, danger, busy, act }: Act & { id
   );
 }
 
+/** Tombol "Siapkan ulang" membuka formulir di tempat lain di kartu ini: bawa pandangan dan fokus ke judulnya. */
+export const toSetup = () => {
+  const h = document.getElementById("px-setup");
+  h?.scrollIntoView?.({ block: "center" });
+  h?.focus({ preventScroll: true });
+};
+
+/** Selagi menyala, penyiapan ulang tidak mendesak dan memutus internet sebentar: akibatnya dulu, kata sandinya sesudah tombolnya ditekan. */
+function SetupLater({ live, busy, act }: Act & { live: string }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  if (open) return <Setup again={t("proxy.all.againUpdated")} live={live} busy={busy} act={act} />;
+  return (
+    <div className="alert alert-warn px-app" role="status">
+      <span>{t("proxy.all.againUpdated")} {t("proxy.all.againLive")}</span>
+      <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setOpen(true); setTimeout(toSetup, 0); }}>{t("proxy.all.setupTitleAgain")}</button>
+    </div>
+  );
+}
+
 /** `live` = nama koneksi yang sedang (atau mungkin masih) membawa semua aplikasi. Yang tadinya menyala dinyalakan lagi oleh server; hasilnya dibaca
  *  dari keadaannya, karena sambungan browser di Mac yang sama putus saat rutenya berpindah. */
 function Setup({ again, live, busy, act }: Act & { again: string; live?: string }) {
@@ -170,11 +192,11 @@ function Setup({ again, live, busy, act }: Act & { again: string; live?: string 
   };
   return (
     <div className="stack">
-      <h3 className="h3">{t(again ? "proxy.all.setupTitleAgain" : "proxy.all.setupTitle")}</h3>
+      <h3 className="h3 swap-anchor" id="px-setup" tabIndex={-1}>{t(again ? "proxy.all.setupTitleAgain" : "proxy.all.setupTitle")}</h3>
       {again && <p className="small">{again}</p>}
-      <p className="small">{t("proxy.all.setupWhy")}</p>
+      <p className="small">{t("proxy.all.setupWhy")}{!live && ` ${t("proxy.all.setupStaysOff")}`}</p>
       {live && <Alert tone="warn">{t("proxy.all.setupLive", { name: live })}</Alert>}
-      <SudoForm id="setup" run={run} label={t("proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={() => t(on.current ? "proxy.all.setupBack" : "proxy.all.setupDone")} busy={busy} act={act} />
+      <SudoForm id="setup" run={run} label={t(again ? "proxy.all.setupTitleAgain" : "proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={() => t(on.current ? "proxy.all.setupBack" : "proxy.all.setupDone")} busy={busy} act={act} />
       <Fold title={t("proxy.all.setupTerm")}>
         <ol className="px-setup">
           {SETUP.map((cmd, i) => <li key={cmd}><CommandRow label={t(`proxy.all.step${i + 1}`)} cmd={cmd} /></li>)}

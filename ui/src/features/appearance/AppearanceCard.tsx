@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { fileToLogo, LOGOS, setLogo, useLogo } from "./logo";
 import { Check, ImageUp, Palette, RotateCcw } from "lucide-react";
-import { Card, Chip } from "../../ui";
+import { Card, Tag } from "../../ui";
 import { useT } from "../../i18n";
 import { setAccent, setDevicePref, setSkin, useAccent, useHasDeviceSkin, useSkin, useThemePref, type Pref } from "../../settings";
 import { ACCENTS, DEFAULT_SKIN, isHex, SKINS, type Mode, type Skin } from "../../skins";
@@ -54,7 +54,7 @@ export default function AppearanceCard() {
                   <span className="skin-name">
                     {s.label}
                     {skin === s.id && <Check size={16} aria-hidden="true" />}
-                    {s.id === DEFAULT_SKIN && <Chip tone="mute">{t("settings.look.skinDefault")}</Chip>}
+                    {s.id === DEFAULT_SKIN && <Tag>{t("settings.look.skinDefault")}</Tag>}
                   </span>
                   <span className="small muted">{s.desc}</span>
                 </button>

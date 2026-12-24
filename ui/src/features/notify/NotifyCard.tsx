@@ -4,7 +4,9 @@ import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { errMsg } from "../../serverText";
+import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
+import { focusIn } from "../ui/useStep";
 import { genTopic, lastText, serverError, topicError, type NotifyCfg } from "./model";
 
 // Ikon BellRing: kartu ini tentang pesan ke ponsel, jadi lonceng relevan dengan isinya.
@@ -85,17 +87,19 @@ export default function NotifyCard() {
       <State loading={q.loading && !c} error={q.error} stale={!!c} onRetry={q.reload}>
         {c && (
           <div className="stack">
-            {note && <Alert tone={note.tone}>{note.text}</Alert>}
+            <ActionNote note={note} />
             {shown && (
-              <Alert tone="warn">
-                {t("settings.notify.yourTopic", { topic: shown })}{" "}
-                <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard.writeText(shown).then(() => setNote({ tone: "ok", text: t("settings.notify.topicCopied") }), () => setNote({ tone: "bad", text: t("settings.copyFail") }))}>
-                  {t("settings.notify.copyTopic")}
-                </button>{" "}
-                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShown("")}>
-                  {t("settings.notify.copiedIt")}
-                </button>
-              </Alert>
+              <div ref={focusIn} tabIndex={-1} className="stack">
+                <Alert tone="warn">{t("settings.notify.yourTopic", { topic: shown })}{!c.enabled && ` ${t("settings.notify.thenEnable")}`}</Alert>
+                <div className="row">
+                  <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard.writeText(shown).then(() => setNote({ tone: "ok", text: t("settings.notify.topicCopied") }), () => setNote({ tone: "bad", text: t("settings.copyFail") }))}>
+                    {t("settings.notify.copyTopic")}
+                  </button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => setShown("")}>
+                    {t("settings.notify.copiedIt")}
+                  </button>
+                </div>
+              </div>
             )}
             <p>
               <Chip tone={c.enabled ? "ok" : "mute"}>{c.enabled ? t("settings.enabled") : t("settings.disabled")}</Chip> <span className="small muted">{lastText(c.last, Math.floor(Date.now() / 1000))}</span>

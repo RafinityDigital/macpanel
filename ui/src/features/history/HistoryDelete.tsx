@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
+import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 
 /** Status job yang dihitung gagal (sama dengan store.JobFailedStatuses di server). */
@@ -99,6 +100,7 @@ export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: s
     <Fold title={t("ops.del.auditSummary")}>
       <div className="stack">
         <p className="small muted">{t("ops.del.auditHelp")}</p>
+        <CommandRow label={t("ops.del.auditVerify")} cmd="~/MacPanel/server/panel/panel audit verify" />
         <div className="row">
           <Field label={t("ops.del.auditBefore")} hint={bad ? t("ops.del.auditBad") : undefined}>
             {(id, d) => <input id={id} type="date" max={max} value={day} onChange={(e) => setDay(e.target.value)} aria-describedby={d} aria-invalid={bad} />}

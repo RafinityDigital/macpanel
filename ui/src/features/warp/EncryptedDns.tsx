@@ -4,8 +4,10 @@ import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, Field, State, usePoll } from "../../ui";
 import { useLanding } from "../ui/useLanding";
+import { useRefocus } from "../ui/useRefocus";
+import { focusIn, useStep } from "../ui/useStep";
 import { Fold } from "../ui/Fold";
-import { defaultProvider, dohPhase, servicesLabel, testVerdict, type DohStatus, type DohTest } from "./dohModel";
+import { defaultProvider, dohPhase, servicesLabel, testVerdict, VERDICT_TONE, type DohStatus, type DohTest } from "./dohModel";
 import { useAct } from "./useAct";
 
 // Ikon: ShieldCheck = perlindungan / menyalakan, ShieldOff = mematikan, FlaskConical = uji pencegatan.
@@ -19,7 +21,8 @@ export default function EncryptedDnsCard() {
   const t = useT();
   const q = useDoh();
   const { busy, note, act } = useAct(q.reload);
-  const [form, setForm] = useState(false);
+  useRefocus();
+  const form = useStep();
   const [pw, setPw] = useState("");
   const [prov, setProv] = useState("");
   const [test, setTest] = useState<DohTest | null>(null);
@@ -38,7 +41,7 @@ export default function EncryptedDnsCard() {
     const secret = pw;
     setTest(null); // hasil uji hanya berlaku untuk keadaan saat diuji
     setPw("");
-    if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"))) setForm(false);
+    if (await act("on", () => post("/api/doh/on", { password: secret, provider: prov || (d ? defaultProvider(d) : "cloudflare") }), t("doh.enabled"))) form.hide();
   };
 
   return (
@@ -56,11 +59,11 @@ export default function EncryptedDnsCard() {
             {note && <Alert tone={note.tone}>{note.text}</Alert>}
             {(phase === "broken" || phase === "held") && <Alert tone="warn">{t(`doh.${phase}`)}</Alert>}
 
-            {!d.enabled && form ? (
+            {!d.enabled && form.open ? (
               <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void turnOn(); }}>
                 <Field label={t("doh.provider.label")} hint={t("doh.provider.hint")}>
                   {(id, h) => (
-                    <select id={id} aria-describedby={h} value={prov || defaultProvider(d)} disabled={!!busy} onChange={(e) => setProv(e.target.value)}>
+                    <select id={id} ref={focusIn} aria-describedby={h} value={prov || defaultProvider(d)} disabled={!!busy} onChange={(e) => setProv(e.target.value)}>
                       {d.providers.map((p) => <option key={p} value={p}>{t(`doh.prov.${p}`)}</option>)}
                     </select>
                   )}
@@ -70,18 +73,18 @@ export default function EncryptedDnsCard() {
                 </Field>
                 <div className="row">
                   <button className="btn btn-primary" disabled={!!busy || !pw}>{busy === "on" ? t("doh.enabling") : t("doh.enable")}</button>
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => { setForm(false); setPw(""); }}>{t("common.cancel")}</button>
+                  <button type="button" className="btn" disabled={!!busy} onClick={() => { form.hide(); setPw(""); }}>{t("common.cancel")}</button>
                 </div>
               </form>
             ) : (
               <div className="row">
                 {d.enabled ? (
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => { setTest(null); void act("off", () => post("/api/doh/off", {}), t("doh.disabled")); }}>
+                  <button type="button" ref={form.back ? focusIn : undefined} className="btn" disabled={!!busy} onClick={() => { setTest(null); void act("off", () => post("/api/doh/off", {}), t("doh.disabled")); }}>
                     <ShieldOff size={18} aria-hidden="true" />
                     {busy === "off" ? t("doh.disabling") : t("doh.disable")}
                   </button>
                 ) : (
-                  <button type="button" className="btn" disabled={!!busy} onClick={() => setForm(true)}>
+                  <button type="button" ref={form.back ? focusIn : undefined} className="btn" disabled={!!busy} onClick={form.show}>
                     <ShieldCheck size={18} aria-hidden="true" />
                     {t("doh.enable")}
                   </button>
@@ -95,9 +98,9 @@ export default function EncryptedDnsCard() {
 
             {test && verdict && (
               <div className="stack">
-                <Alert tone={verdict === "intercepted" ? "warn" : verdict === "clean" ? "ok" : "bad"}>{t(`doh.verdict.${verdict}`)}</Alert>
+                <Alert tone={VERDICT_TONE[verdict]}>{t(`doh.verdict.${verdict}`)}</Alert>
                 <ul className="list">
-                  <li className="list-row"><span>{t("doh.seen.plain")}</span><strong>{test.plain || t("doh.seen.none")}</strong></li>
+                  {!test.carried && <li className="list-row"><span>{t("doh.seen.plain")}</span><strong>{test.plain || t("doh.seen.none")}</strong></li>}
                   <li className="list-row"><span>{t("doh.seen.doh")}</span><strong>{test.doh || t("doh.seen.none")}</strong></li>
                   {d.enabled && <li className="list-row"><span>{t("doh.seen.system")}</span><strong>{test.system || t("doh.seen.none")}</strong></li>}
                 </ul>

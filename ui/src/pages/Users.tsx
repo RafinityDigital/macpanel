@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Lock, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../ui";
 import { SecretDialog } from "./DbUsers";
 import { Avatar } from "../features/profile/avatar";
+import { ActionNote } from "../features/ui/ActionNote";
 import { OK_MS, useExpire } from "../features/ui/useExpire";
+import { useRefocus } from "../features/ui/useRefocus";
+import { focusIn, useStep } from "../features/ui/useStep";
 import { useT } from "../i18n";
 
 interface Acc {
@@ -44,6 +47,7 @@ function Accounts() {
   const [secret, setSecret] = useState<Secret>(null);
   const [note, setNote] = useState("");
   useExpire(note, () => setNote(""), OK_MS);
+  useRefocus();
   const list = q.data?.accounts ?? [];
   return (
     <>
@@ -56,8 +60,8 @@ function Accounts() {
           </button>
         }
       />
-      {note && <Alert tone="ok">{note}</Alert>}
       <Card title={t("settings.users.list")}>
+        <ActionNote note={note ? { tone: "ok", text: note } : null} />
         <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} empty={!!q.data && list.length === 0} emptyState={{ kind: "start", icon: UserPlus, title: t("empty.users.t"), desc: t("empty.users.d"), action: { label: t("settings.users.add"), icon: UserPlus, onClick: () => setAdding(true) } }} onRetry={q.reload}>
           <ul className="list">
             {list.map((u) => (
@@ -75,7 +79,7 @@ function Accounts() {
                     {!!u.sessions && <> · {t("settings.users.sessions", { n: u.sessions })}</>}
                   </p>
                   <div className="row" style={{ flexWrap: "wrap" }}>
-                    <Chip tone={u.role === "admin" ? "info" : "mute"}>{u.role === "admin" ? t("role.admin") : t("role.viewer")}</Chip>
+                    <Tag>{u.role === "admin" ? t("role.admin") : t("role.viewer")}</Tag>
                     <Chip tone={u.totp_on ? "ok" : "warn"}>{u.totp_on ? t("settings.users.2faOn") : t("settings.users.2faOff")}</Chip>
                     {u.disabled && <Chip tone="bad">{t("settings.disabled")}</Chip>}
                     {u.must_change && <Chip tone="warn">{t("settings.users.mustChange")}</Chip>}
@@ -179,6 +183,7 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [del, setDel] = useState(false);
+  const off = useStep();
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
     setErr("");
@@ -213,10 +218,17 @@ function Manage({ acc, onClose, onChanged }: { acc: Acc; onClose: () => void; on
           </button>
           <ResetPassword busy={busy} run={run} base={base} acc={acc} onChanged={onChanged} />
           {!acc.totp_on && <p className="small muted">{t("settings.users.2faOffNote")}</p>}
-          {acc.totp_on && (
-            <button className="btn" disabled={busy} onClick={() => run(async () => { await post(`${base}/2fa-off`, {}); onChanged(t("settings.users.2faOffDone", { name: acc.name })); })}>
-              {t("settings.users.2faOffBtn")}
-            </button>
+          {acc.totp_on && !off.open && <button className="btn" ref={off.back ? focusIn : undefined} disabled={busy} onClick={off.show}>{t("settings.users.2faOffBtn")}</button>}
+          {acc.totp_on && off.open && (
+            <div className="stack sched" ref={focusIn} tabIndex={-1}>
+              <p>{t("settings.users.2faOffBody", { name: acc.name })}</p>
+              <div className="row-end">
+                <button className="btn" onClick={off.hide}>{t("common.cancel")}</button>
+                <button className="btn btn-danger" disabled={busy} onClick={() => run(async () => { await post(`${base}/2fa-off`, {}); onChanged(t("settings.users.2faOffDone", { name: acc.name })); })}>
+                  {t("settings.users.2faOffGo")}
+                </button>
+              </div>
+            </div>
           )}
           <button className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>
             {t("settings.users.delete")}
@@ -265,14 +277,15 @@ function PasswordField({ value, onChange, label }: { value: string; onChange: (v
 
 function ResetPassword({ busy, run, base, acc, onChanged }: { busy: boolean; run: (fn: () => Promise<void>) => void; base: string; acc: Acc; onChanged: (msg: string, secret?: Secret) => void }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const step = useStep();
   const [pw, setPw] = useState("");
-  if (!open) return <button className="btn" disabled={busy} onClick={() => setOpen(true)}>{t("settings.users.reset")}</button>;
+  if (!step.open) return <button className="btn" ref={step.back ? focusIn : undefined} disabled={busy} onClick={step.show}>{t("settings.users.reset")}</button>;
   return (
-    <div className="stack sched">
+    <div className="stack sched" ref={focusIn} tabIndex={-1}>
       <PasswordField value={pw} onChange={setPw} label={t("settings.users.tempOptNew")} />
-      <div className="row">
-        <button className="btn" onClick={() => { setOpen(false); setPw(""); }}>{t("common.cancel")}</button>
+      <p className="small muted">{t("settings.users.resetNote")}</p>
+      <div className="row-end">
+        <button className="btn" onClick={() => { step.hide(); setPw(""); }}>{t("common.cancel")}</button>
         <button className="btn btn-primary" disabled={busy || (pw !== "" && pw.length < 12)} onClick={() => run(async () => {
           const r = await post<{ temp_password?: string }>(`${base}/reset` as `/api/accounts/${string}/reset`, pw ? { password: pw } : {});
           if (!r.temp_password) return onChanged(t("settings.users.resetOwn", { name: acc.name }));

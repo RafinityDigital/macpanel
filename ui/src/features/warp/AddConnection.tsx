@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
+import { focusIn } from "../ui/useStep";
 import AccountForm from "./AccountForm";
 import UpstreamFields from "./UpstreamFields";
 import { WarpInstall } from "./WarpDetail";
@@ -41,7 +42,7 @@ export default function AddConnection({ w, e, reload, onClose }: Props) {
     <div className="stack px-add">
       <Field label={t("egress.f.kind")}>
         {(id) => (
-          <select id={id} value={kind} disabled={!!busy} onChange={(ev) => {
+          <select id={id} ref={focusIn} value={kind} disabled={!!busy} onChange={(ev) => {
             const k = ev.target.value as Kind;
             setDirty(false);
             setKind(k);

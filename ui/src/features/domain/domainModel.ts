@@ -46,19 +46,31 @@ export interface DomainStatus {
 export type Manual = { code: "tailscale_dns" | "env_urls" | "restart_apps" | "jobs_urls" | "relogin"; tld?: string; ip?: string; n?: number; apps?: string[]; jobs?: string[]; host?: string };
 export interface SetResult { old: string; new: string; backup: string; manual: Manual[]; warn_certs: string[]; panel_restart: boolean }
 
-/** Keluaran `lab domain set` berakhir dengan satu baris `OK: {json}`; ambil JSON-nya. */
-export function parseResult(out: string): SetResult | null {
+/** Keluaran `lab domain set|finish|rollback` berakhir dengan satu baris `OK: {json}`; ambil JSON-nya. */
+function okLine<T>(out: string): T | null {
   for (const ln of out.split("\n").reverse()) {
     const i = ln.indexOf("OK: {");
     if (i >= 0) {
       try {
-        return JSON.parse(ln.slice(i + 4)) as SetResult;
+        return JSON.parse(ln.slice(i + 4)) as T;
       } catch {
         return null;
       }
     }
   }
   return null;
+}
+
+export const parseResult = (out: string) => okLine<SetResult>(out);
+
+/** Situs dan aplikasi yang dibuat atau diubah sesudah penggantian: rollback mempertahankannya, hanya nama hostnya yang kembali. */
+export const keptNames = (out: string): string[] => okLine<{ kept?: string[] }>(out)?.kept ?? [];
+
+/** Alamat panel yang berhenti bekerja sesudah aksi ini, bila halaman ini sedang dibuka lewat alamat itu; dan alamat penggantinya. */
+export function leavingHost(host: string, act: "finish" | "rollback", d: Pick<DomainStatus, "tld" | "old">): { host: string; next: string } | null {
+  if (!d.old) return null;
+  const [gone, stays] = act === "finish" ? [d.old, d.tld] : [d.tld, d.old];
+  return host.endsWith(`.${gone}`) ? { host, next: `panel.${stays}` } : null;
 }
 
 export type DomainPhase = "normal" | "transition";

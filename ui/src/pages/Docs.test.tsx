@@ -50,6 +50,42 @@ describe("Docs", () => {
     expect(document.querySelectorAll(".docs-copy")).toHaveLength(1);
   });
 
+  it("daftar bertingkat tetap bertingkat, dan langkah sesudah blok kode melanjutkan nomornya", async () => {
+    payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n- Gaya:\n  - Studio\n    lanjutan\n  - Terakota\n- Logo\n  baris kedua\n\n1. Satu\n2. Dua\n```\nlab status\n```\n3. Tiga\n   - rincian\n4. Empat\n")];
+    render(<Docs sub="01-pengenalan" />);
+    await wait();
+    const [ul, ...rest] = [...document.querySelectorAll<HTMLElement>(".docs-body > .docs-list")];
+    expect([...ul.children].map((li) => li.firstChild?.textContent)).toEqual(["Gaya:", "Logo baris kedua"]);
+    expect([...ul.querySelectorAll(":scope > li > ul > li")].map((li) => li.textContent)).toEqual(["Studio lanjutan", "Terakota"]);
+    const ols = rest as HTMLOListElement[];
+    expect(ols.map((o) => [o.tagName, o.start, o.children.length])).toEqual([["OL", 1, 2], ["OL", 3, 2]]);
+    expect(ols[1].querySelector("li > ul > li")?.textContent).toBe("rincian");
+  });
+
+  it("tabel bisa ditumpuk di ponsel: sel pertama menjadi judul barisnya, sel lain membawa judul kolomnya, sel kosong tanpa judul", async () => {
+    payload.docs = [D("01-pengenalan", "Pengenalan", "# Pengenalan\n| Bagian | `lab` | Anda |\n|---|---|---|\n| Situs | ya | |\n")];
+    render(<Docs sub="01-pengenalan" />);
+    await wait();
+    const row = document.querySelector(".docs-body .tbl-stack tbody tr")!;
+    expect(row.querySelector("th[scope=row]")?.textContent).toBe("Situs");
+    expect([...row.querySelectorAll("td")].map((c) => [c.dataset.label, c.textContent])).toEqual([["lab", "ya"], [undefined, ""]]);
+  });
+
+  it("blok kode: hasil salin tampil di tombolnya, dan kegagalannya diberitahukan", async () => {
+    const write = vi.fn(async (_: string) => {});
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+    render(<Docs sub="01-pengenalan" />);
+    await wait();
+    const btn = document.querySelector(".docs-copy") as HTMLButtonElement;
+    const before = btn.textContent;
+    fireEvent.click(btn);
+    await waitFor(() => expect(btn.textContent).not.toBe(before));
+    expect(write).toHaveBeenCalledWith("lab status");
+    write.mockRejectedValueOnce(new Error("diblokir"));
+    fireEvent.click(btn);
+    await waitFor(() => expect(document.querySelector(".docs-body [role=status]")).toBeTruthy());
+  });
+
   it("pager menunjuk bab sebelumnya dan berikutnya; bab pertama tanpa Sebelumnya", async () => {
     render(<Docs sub="02-website" />);
     await wait();

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://panel.lab/" }
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
@@ -184,5 +185,52 @@ describe("DomainSection", () => {
     fireEvent.click(screen.getAllByRole("button", { name: /Batalkan|Roll back/ }).at(-1)!);
     await waitFor(() => expect(posts.some((p) => p.path === "/api/domain/rollback")).toBe(true));
     expect(posts[0].body).toEqual({ password: "Rahasia-2" });
+  });
+
+  it("tiap langkah memindahkan fokus: isian, daftar langkah, lalu kolom konfirmasi", async () => {
+    await open();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText(/mis\. test|e\.g\. test/));
+    typeCustom("test");
+    fireEvent.click(cont());
+    await waitFor(() => expect(screen.getByText("untung.test")).toBeTruthy());
+    expect(document.activeElement).toBe(document.querySelector(".dom-steps"));
+    fireEvent.click(cont());
+    expect(document.activeElement).toBe(screen.getAllByRole("textbox")[0]);
+  });
+
+  it("Selesaikan dari alamat lama: diperingatkan sebelumnya, dan sesudahnya ada tautan ke alamat baru yang tidak hilang sendiri", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      cur = { ...status, tld: "test", old: "lab" };
+      render(<DomainSection />);
+      await waitFor(() => expect(screen.getByText(/Migrasi belum selesai|Migration not finished/)).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: /Selesaikan|Finish/ }));
+      expect(screen.getByRole("dialog").textContent).toMatch(/panel\.lab.*panel\.test/);
+      fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "Rahasia-1" } });
+      cur = { ...status, tld: "test", old: null };
+      fireEvent.click(screen.getAllByRole("button", { name: /Selesaikan|Finish/ }).at(-1)!);
+      const link = await screen.findByRole("link", { name: /panel\.test/ });
+      expect(link.getAttribute("href")).toBe("https://panel.test");
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(screen.queryByRole("link", { name: /panel\.test/ })).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Batalkan dari alamat lama tidak mengancam alamat ini, dan menyebut yang dipertahankan", async () => {
+    const before = setReply;
+    setReply = { output: '  - dipertahankan\nOK: {"restored": 3, "kept": ["situs-baru", "gitea"], "tld": "lab", "panel_restart": true}' };
+    cur = { ...status, tld: "test", old: "lab" };
+    render(<DomainSection />);
+    await waitFor(() => expect(screen.getByText(/Migrasi belum selesai|Migration not finished/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Batalkan|Roll back/ }));
+    expect(screen.getByRole("dialog").textContent).not.toContain("panel.lab");
+    fireEvent.change(document.querySelector('input[type="password"]')!, { target: { value: "Rahasia-2" } });
+    fireEvent.click(screen.getAllByRole("button", { name: /Batalkan|Roll back/ }).at(-1)!);
+    expect(await screen.findByText(/situs-baru, gitea/)).toBeTruthy();
+    expect(document.activeElement?.textContent).toMatch(/situs-baru, gitea/);
+    expect(screen.queryByRole("link")).toBeNull();
+    setReply = before;
   });
 });

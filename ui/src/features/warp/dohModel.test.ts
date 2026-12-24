@@ -30,6 +30,10 @@ describe("testVerdict", () => {
     expect(testVerdict(tr({ plain: "", intercepted: false }))).toBe("unknown");
     expect(testVerdict(tr({ plain: "", doh: "" }))).toBe("unknown");
   });
+  it("selama Semua aplikasi menyala tidak ada yang diuji, apa pun isi jalurnya", () => {
+    expect(testVerdict(tr({ plain: "", intercepted: false, carried: true }))).toBe("carried");
+    expect(testVerdict(tr({ plain: "", doh: "", intercepted: false, carried: true }))).toBe("carried");
+  });
 });
 
 describe("defaultProvider", () => {

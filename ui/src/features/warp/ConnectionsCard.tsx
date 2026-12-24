@@ -3,6 +3,8 @@ import { ChevronDown, Download, FlaskConical, Pencil, Play, Plug, Plus, Route, S
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, sentence, type Tone } from "../../ui";
+import { ActionNote } from "../ui/ActionNote";
+import { focusIn, useStep } from "../ui/useStep";
 import AddConnection from "./AddConnection";
 import EditConnection from "./EditConnection";
 import ServerPicker from "./ServerPicker";
@@ -33,7 +35,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
   const busy = own || (turning ? "trial" : "");
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [test, setTest] = useState<EgressTest | null>(null);
-  const [adding, setAdding] = useState(false);
+  const adding = useStep();
   const [edit, setEdit] = useState<EgressSource | null>(null);
   const [blocked, setBlocked] = useState<EgressSource | null>(null);
   const [blockedErr, setBlockedErr] = useState("");
@@ -62,6 +64,10 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
     setOpen((o) => ({ ...o, [s.id]: true }));
     setTest(null); // hasil uji lama belum tentu berlaku sesudah aksi ini
     return act(`${key}-${s.id}`, call, ok);
+  };
+  /** Tombol Pilih hilang dari koneksi yang dipilih, jadi fokus pindah ke Rincian di baris yang sama. */
+  const pick = async (s: EgressSource, name: string) => {
+    if (await act(`use-${s.id}`, () => moving(() => post(`/api/egress/${s.id}/use`, {}), isUsing(s.id, tunEngaged(tun))), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))) document.getElementById(`px-t-${s.id}`)?.focus({ preventScroll: true });
   };
   const remove = (s: EgressSource) => {
     setBlockedErr("");
@@ -114,7 +120,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
           </div>
           <div className="row px-conn-act">
             {!chosen && !old && (
-              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} aria-describedby={lock ? `px-l-${s.id}` : undefined} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => moving(() => post(`/api/egress/${s.id}/use`, {}), isUsing(s.id, tunEngaged(tun))), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
+              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} aria-describedby={lock ? `px-l-${s.id}` : undefined} disabled={!!busy || !ready} onClick={() => void pick(s, name)}>
                 {t("proxy.pick")}
               </button>
             )}
@@ -125,7 +131,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
               </button>
             )}
             {!old && (
-              <button type="button" className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={box} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
+              <button type="button" id={`px-t-${s.id}`} className="btn btn-sm px-toggle" aria-expanded={shown} aria-controls={shown ? box : undefined} aria-label={t("proxy.detailAria", { name })} onClick={() => setOpen((o) => ({ ...o, [s.id]: !shown }))}>
                 {t("proxy.detail")}
                 <ChevronDown size={16} aria-hidden="true" />
               </button>
@@ -178,7 +184,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
             )}
             <SourceFacts s={s} />
             {s.kind === "proxy" && <ServerPicker s={s} covered={chosen && tunEngaged(tun)} busy={busy} reload={reload} run={(key, call, ok) => run(s, key, call, ok)} />}
-            {warp && <WarpDetail w={w} busy={busy} chosen={chosen} onAllApps={onAllApps} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode: t(`warp.modeName.${mode}`) }))} />}
+            {warp && <WarpDetail w={w} busy={busy} chosen={chosen} reload={reload} onNote={setNote} onAllApps={onAllApps} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode: t(`warp.modeName.${mode}`) }))} />}
           </div>
         )}
       </li>
@@ -188,13 +194,13 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
   return (
     <Card title={<span className="with-icon" id="px-connections" tabIndex={-1}><Route size={18} aria-hidden="true" /> {t("egress.title")}</span>}>
       <div className="stack">
-        {note && <Alert tone={note.tone}>{note.text}</Alert>}
-        {e.sources.length > 0 ? <ul className="px-conns">{e.sources.map(row)}</ul> : !adding && <EmptyState kind="start" compact icon={Route} title={t("empty.connections.t")} desc={t("empty.connections.d")} />}
-        {adding ? (
-          <AddConnection w={w} e={e} reload={reload} onClose={(n) => { setAdding(false); setNote(n ?? null); void reload(); }} />
+        <ActionNote note={note} />
+        {e.sources.length > 0 ? <ul className="px-conns">{e.sources.map(row)}</ul> : !adding.open && <EmptyState kind="start" compact icon={Route} title={t("empty.connections.t")} desc={t("empty.connections.d")} />}
+        {adding.open ? (
+          <AddConnection w={w} e={e} reload={reload} onClose={(n) => { adding.hide(); setNote(n ?? null); void reload(); }} />
         ) : (
           <div className="row">
-            <button type="button" className="btn" disabled={!!busy} onClick={() => { setNote(null); setAdding(true); }}>
+            <button type="button" ref={adding.back ? focusIn : undefined} className="btn" disabled={!!busy} onClick={() => { setNote(null); adding.show(); }}>
               <Plus size={18} aria-hidden="true" />
               {t("egress.add")}
             </button>

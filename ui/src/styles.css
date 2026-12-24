@@ -432,7 +432,7 @@ textarea.mono { width: 100%; }
 .docs-index a[aria-current="page"] { background: var(--tint); color: var(--on-tint); font-weight: 600; }
 .docs-body { max-width: 78ch; line-height: 1.65; overflow-wrap: anywhere; }
 .docs-body > * + * { margin-top: var(--s3); }
-.docs-h1 { font-size: var(--t-l); margin-top: 0; } .docs-h2 { font-size: var(--t-m); margin-top: var(--s5) !important; } .docs-h3 { font-size: var(--t-s); font-weight: 700; margin-top: var(--s4) !important; }
+.docs-h1 { font-size: var(--t-l); margin-top: 0; } .docs-h2 { font-size: var(--t-l); margin-top: var(--s5) !important; } .docs-h3 { font-size: var(--t-m); font-weight: 700; margin-top: var(--s4) !important; }
 .docs-pre { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s3); overflow-x: auto; font-size: var(--t-xs); line-height: 1.5; white-space: pre; }
 .docs-body code.mono { background: var(--raised); border-radius: var(--r-s); padding: 1px 6px; font-size: .92em; }
 .docs-pre code.mono { background: transparent; padding: 0; }
@@ -440,7 +440,6 @@ textarea.mono { width: 100%; }
 .docs-quote { border-left: 3px solid var(--primary); margin-left: 0; padding: 2px 0 2px var(--s3); color: var(--muted); }
 .docs-body .tbl { min-width: 0; }
 .docs-body .tbl td, .docs-body .tbl th { white-space: normal; vertical-align: top; }
-@media (max-width: 900px) { .docs-layout { grid-template-columns: minmax(0, 1fr); } .docs-nav { position: static; } .docs-index { flex-direction: row; flex-wrap: wrap; } }
 
 /* Dokumentasi: daftar bernomor/bullet terlihat, tabel selebar kartu. */
 .docs-body ul.docs-list { list-style: disc; } .docs-body ol.docs-list { list-style: decimal; }
@@ -817,16 +816,16 @@ textarea.mono { width: 100%; }
 /* Dialog log: jarak antara kotak log dan tombol */
 .log-actions { margin-top: var(--s3); }
 
-/* Dokumentasi: navigasi berikon, artikel, daftar isi, pager */
+/* Dokumentasi: navigasi berikon, artikel, daftar isi, pager. Kolomnya mengikuti lebar isi halaman, bukan lebar layar: menu samping bisa diciutkan. */
 .docs-layout { grid-template-columns: 280px minmax(0, 1fr); }
-.docs-nav { top: var(--s4); max-height: calc(100vh - var(--s6)); overflow-y: auto; }
+.docs-nav, .docs-toc { --docs-top: calc(64px + var(--safe-t)); top: var(--docs-top); max-height: calc(100vh - var(--docs-top) - var(--s4)); overflow-y: auto; }
 .docs-index a { display: flex; align-items: flex-start; gap: var(--s2); }
 .docs-index a .docs-ic { flex: none; margin-top: 2px; color: var(--muted); }
 .docs-index a[aria-current="page"] .docs-ic { color: var(--primary); }
 .docs-item { display: grid; gap: 2px; min-width: 0; flex: 1; }
 .docs-item-title { overflow-wrap: anywhere; }
 .docs-snip { overflow-wrap: anywhere; }
-.docs-snip mark, .docs-found + .docs-index mark { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; border-radius: 3px; padding: 0 1px; }
+.docs-snip mark, .docs-found + .docs-index mark { background: color-mix(in srgb, var(--primary) 25%, transparent); color: var(--text); border-radius: 3px; padding: 0 1px; }
 .docs-count { flex: none; min-width: 24px; text-align: center; font-size: var(--t-xs); font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--raised); color: var(--muted); font-variant-numeric: tabular-nums; }
 .docs-none { padding: var(--s3); }
 .docs-found { margin: 0; padding: 0 var(--s1); }
@@ -835,7 +834,7 @@ textarea.mono { width: 100%; }
 .docs-head { display: flex; align-items: center; gap: var(--s3); padding-bottom: var(--s3); border-bottom: 1px solid var(--line); }
 .docs-tile { flex: none; width: 48px; height: 48px; border-radius: var(--r-ctl); background: var(--tint); color: var(--on-tint); display: inline-flex; align-items: center; justify-content: center; }
 .docs-tile .docs-ic { color: var(--primary); }
-.docs-title { margin: 0; font-size: var(--t-l); line-height: 1.25; overflow-wrap: anywhere; }
+.docs-title { margin: 0; font-size: var(--t-xl); line-height: 1.25; overflow-wrap: anywhere; }
 .docs-meta { display: flex; flex-wrap: wrap; gap: var(--s3); margin: var(--s1) 0 0; }
 .docs-meta span { display: inline-flex; align-items: center; gap: 6px; }
 .docs-body { max-width: 74ch; }
@@ -843,11 +842,15 @@ textarea.mono { width: 100%; }
 .docs-h2 { padding-top: var(--s3); border-top: 1px solid var(--line-soft); }
 .docs-h2:focus, .docs-h3:focus { outline: none; }
 .docs-h2:focus-visible, .docs-h3:focus-visible { outline: 2px solid var(--primary); outline-offset: 4px; border-radius: var(--r-s); }
-.docs-code { position: relative; }
-.docs-code .docs-pre { padding-top: calc(var(--s3) + 4px); padding-right: 96px; }
-.docs-copy { position: absolute; top: 6px; right: 6px; gap: 6px; background: var(--surface); }
-.docs-toc { position: sticky; top: var(--s4); display: none; max-height: calc(100vh - var(--s6)); overflow-y: auto; }
-.docs-toc-title { display: flex; align-items: center; gap: 6px; font-size: var(--t-xs); font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 0 0 var(--s2); }
+/* Tombolnya di kolom sendiri: melayang di atas kode, ia menutupi ujung baris yang sedang digeser. */
+.docs-code { display: flex; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+.docs-code .docs-pre { flex: 1; min-width: 0; background: transparent; border: 0; }
+.docs-copy { flex: none; margin: 6px; gap: 6px; background: var(--surface); }
+@media (max-width: 600px) { .docs-copy { width: 44px; padding: 0; } .docs-copy span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.docs-list .docs-list { margin-top: 4px; }
+@container main (max-width: 720px) { .docs-body .tbl-stack td:empty { display: none; } }
+.docs-toc { position: sticky; display: none; }
+.docs-toc-title { display: flex; align-items: center; gap: 6px; font-size: var(--t-s); font-weight: 700; color: var(--muted); margin: 0 0 var(--s2); }
 .docs-toc-list { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--line); }
 .docs-toc-list li.sub { padding-left: var(--s3); }
 .docs-toc-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-left: 2px solid transparent; margin-left: -1px; padding: 6px var(--s3); min-height: var(--ctl); color: var(--muted); font: inherit; font-size: var(--t-s); cursor: pointer; overflow-wrap: anywhere; }
@@ -863,8 +866,8 @@ textarea.mono { width: 100%; }
 .docs-pg > span { display: grid; gap: 2px; min-width: 0; }
 .docs-pg strong { display: inline-flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
 .docs-pg.next strong { justify-content: flex-end; }
-@media (min-width: 1280px) { .docs-main { grid-template-columns: minmax(0, 1fr) 220px; } .docs-toc { display: block; } .docs-toc-m { display: none; } }
-@media (max-width: 900px) {
+@container main (min-width: 1100px) { .docs-main { grid-template-columns: minmax(0, 1fr) 220px; } .docs-toc { display: block; } .docs-toc-m { display: none; } }
+@container main (max-width: 860px) {
   .docs-layout { grid-template-columns: minmax(0, 1fr); }
   .docs-nav { position: static; max-height: none; overflow: visible; }
   .docs-index:not(.searching) { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: var(--s1); }
@@ -1374,6 +1377,9 @@ html { text-size-adjust: 100%; }
 .un-lists section { display: grid; gap: var(--s2); align-content: start; min-width: 0; overflow-wrap: anywhere; }
 .tbl tbody th.swap-name { font-weight: 400; }
 .swap-proc { font-weight: 600; color: var(--text); }
+
+/* Hasil aksi menempel di bawah bilah atas selama kartunya terlihat. Cincin sewarna kartu memisahkannya dari isi yang lewat di bawahnya. */
+.act-note { position: sticky; top: calc(64px + var(--safe-t)); z-index: 3; border-radius: var(--r-ctl); box-shadow: 0 0 0 4px var(--surface); }
 
 /* Sistem > Proxy. Satu baris besar menjawab "lewat mana saya keluar"; sakelarnya di sebelahnya, turun ke bawah di layar sempit. */
 .px-now { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }

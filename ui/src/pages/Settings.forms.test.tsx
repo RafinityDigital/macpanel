@@ -25,6 +25,7 @@ vi.mock("../api", () => ({
   },
   post: async (u: string, b: Record<string, unknown>) => {
     posts.push({ u, b });
+    if (u === "/api/me/tokens") return { token: "mp_baru", scope: b.scope };
     return u === "/api/settings" ? { name: "MacPanel", theme: b.theme ?? "system" } : {};
   },
   getRole: () => "admin",
@@ -34,7 +35,7 @@ vi.mock("../api", () => ({
   fmtTime: (n: number) => `t${n}`,
 }));
 
-import Settings from "./Settings";
+import Settings, { TwoFactor } from "./Settings";
 import { THR_FIELDS } from "../features/hardware/thresholds";
 
 const show = async () => {
@@ -53,6 +54,22 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     for (const f of THR_FIELDS) thr[f.key] = 80.5;
   });
   afterEach(() => { cleanup(); setLang("id"); });
+
+  it("tautan #/pengaturan/domain mendarat di kartu Domain lokal, alamat biasa tidak menggulir", async () => {
+    const seen: string[] = [];
+    const was = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function () { seen.push(this.id); };
+    try {
+      await show();
+      expect(seen).toEqual([]);
+      cleanup();
+      render(<Settings sub="domain" />);
+      await waitFor(() => expect(seen).toContain("domain"));
+      expect(document.querySelector("#domain h2")?.textContent).toMatch(/Domain lokal/);
+    } finally {
+      Element.prototype.scrollIntoView = was;
+    }
+  });
 
   it("mengganti tema bawaan tidak membuang nama panel yang sedang diketik", async () => {
     await show();
@@ -94,5 +111,87 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     tokens = [tk(1), tk(2)];
     await show();
     await screen.findByText(/Batas 2 token/);
+  });
+
+  it("mencabut token mengabarkan hasilnya, dan fokus pindah ke sana karena barisnya hilang", async () => {
+    tokens = [{ id: 7, name: "agen-ci", prefix: "mp_x", scope: "read", created: 1, expires: 2, last_used: 0, last_ip: "" }];
+    await show();
+    const btn = await waitFor(() => { const b = document.querySelector<HTMLButtonElement>(".tok-item button"); expect(b?.textContent).toBe("Cabut agen-ci"); return b!; });
+    fireEvent.click(btn);
+    const box = document.querySelector("[role=dialog]")!;
+    fireEvent.change(box.querySelector("input")!, { target: { value: "agen-ci" } });
+    tokens = [];
+    fireEvent.click([...box.querySelectorAll("button")].at(-1)!);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Token agen-ci dicabut."));
+    expect(posts).toEqual([{ u: "/api/me/tokens/revoke", b: { id: 7 } }]);
+  });
+
+  describe("token yang baru dibuat hanya tampil sekali", () => {
+    const make = async () => {
+      await show();
+      fireEvent.change(screen.getByPlaceholderText("mis. agen-ci"), { target: { value: "uji" } });
+      fireEvent.click(screen.getByRole("button", { name: "Buat token" }));
+      await screen.findByText("mp_baru");
+    };
+    const esc = () => fireEvent.keyDown(document, { key: "Escape" });
+
+    it("belum disalin: Escape atau sentuhan di luar dialog memperingatkan dulu, percobaan kedua menutup", async () => {
+      await make();
+      esc();
+      expect(screen.getByText("mp_baru")).toBeTruthy();
+      expect(screen.getByText(/Belum disalin/)).toBeTruthy();
+      fireEvent.mouseDown(document.querySelector(".scrim")!);
+      expect(screen.queryByText("mp_baru")).toBeNull();
+    });
+
+    it("sudah disalin: langsung menutup", async () => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
+      await make();
+      expect(document.activeElement?.textContent).toBe("Salin token");
+      fireEvent.click(screen.getByRole("button", { name: "Salin token" }));
+      await screen.findByText(/disalin/);
+      esc();
+      expect(screen.queryByText("mp_baru")).toBeNull();
+    });
+  });
+
+  it("arti tiap tingkat token tampil di bawah pilihannya", async () => {
+    await show();
+    const level = screen.getByLabelText("Tingkat") as HTMLSelectElement;
+    const hint = () => document.getElementById(level.getAttribute("aria-describedby")!)!.textContent;
+    const seen = ["read", "operate", "full"].map((v) => { fireEvent.change(level, { target: { value: v } }); return hint(); });
+    expect(new Set(seen).size).toBe(3);
+    expect(seen.join()).not.toMatch(/settings\./);
+    // Server menolak deploy untuk "operate" (RequireStepUp di internal/deploy); hanya "full" yang boleh.
+    expect(seen[1]).toMatch(/Deploy dan aksi lain .* ditolak/);
+    expect(seen[2]).toMatch(/^Juga deploy/);
+  });
+
+  describe("2FA di Profil", () => {
+    const show2fa = (enabled: boolean, recovery_left: number) => {
+      replies["/api/me/2fa"] = () => ({ enabled, recovery_left });
+      render(<TwoFactor />);
+    };
+
+    it("recovery code hampir habis: tertulis cara mendapat yang baru; selama masih cukup tidak memperingatkan", async () => {
+      show2fa(true, 2);
+      await screen.findByText(/tinggal 2\. .*matikan lalu nyalakan lagi 2FA/);
+      cleanup();
+      show2fa(true, 3);
+      await screen.findByText(/tersisa: 3/);
+      expect(screen.queryByText(/tinggal 3/)).toBeNull();
+    });
+
+    it("sesudah dimatikan fokus pindah ke pesan hasilnya, karena tombolnya ikut hilang", async () => {
+      show2fa(true, 9);
+      fireEvent.click(await screen.findByRole("button", { name: "Matikan 2FA" }));
+      const box = screen.getByRole("dialog");
+      fireEvent.change(box.querySelector("input[type=password]")!, { target: { value: "contoh" } });
+      fireEvent.change(box.querySelector("input.code-input")!, { target: { value: "123456" } });
+      replies["/api/me/2fa"] = () => ({ enabled: false, recovery_left: 0 });
+      fireEvent.submit(box.querySelector("form")!);
+      await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^2FA dimatikan/));
+      expect(posts.at(-1)?.u).toBe("/api/me/2fa/disable");
+    });
   });
 });

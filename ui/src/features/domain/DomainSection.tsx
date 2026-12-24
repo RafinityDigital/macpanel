@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { ArrowRight, Check, Copy, Globe, Network, RotateCcw, ShieldCheck, TriangleAlert } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { currentTld, useT } from "../../i18n";
 import { Alert, Card, Chip, Field, Modal, State, useLoad, type Tone } from "../../ui";
+import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { Fold } from "../ui/Fold";
-import { canReview, confirmMatches, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
+import { canReview, confirmMatches, keptNames, leavingHost, parseResult, phaseOf, RECOMMENDED, tailscaleTarget, validateTld, type Check as TldCheck, type DomainStatus, type SetResult } from "./domainModel";
 
 const LEVEL_TONE: Record<string, Tone> = { ok: "ok", warn: "warn", bad: "bad" };
 
@@ -38,8 +39,9 @@ function CopyValue({ value, label }: { value: string; label: string }) {
   );
 }
 
-/** Dialog yang meminta password sudo untuk satu aksi (selesaikan/batalkan migrasi). Password dibuang dari state segera setelah dikirim. */
-function SudoDialog({ title, body, verb, busyText, onSubmit, onClose }: { title: string; body: string; verb: string; busyText: string; onSubmit: (pw: string) => Promise<void>; onClose: () => void }) {
+/** Dialog yang meminta password sudo untuk satu aksi (selesaikan/batalkan migrasi). Password dibuang dari state segera setelah dikirim.
+ *  `leaving`: halaman ini sedang dibuka lewat alamat yang akan dimatikan aksi itu. */
+function SudoDialog({ title, body, leaving, verb, busyText, onSubmit, onClose }: { title: string; body: string; leaving: { host: string; next: string } | null; verb: string; busyText: string; onSubmit: (pw: string) => Promise<void>; onClose: () => void }) {
   const t = useT();
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,11 +62,12 @@ function SudoDialog({ title, body, verb, busyText, onSubmit, onClose }: { title:
     <Modal title={title} onClose={onClose}>
       <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void go(); }}>
         <p>{body}</p>
+        {leaving && <Alert tone="warn">{t("settings.dom.leaving", leaving)}</Alert>}
         <Field label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")}>
           {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="current-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
         </Field>
         {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-        <div className="row">
+        <div className="row-end">
           <button type="button" className="btn" onClick={onClose} disabled={busy}>{t("common.cancel")}</button>
           <button className="btn btn-primary" disabled={busy || pw === ""}>{busy ? busyText : verb}</button>
         </div>
@@ -73,11 +76,11 @@ function SudoDialog({ title, body, verb, busyText, onSubmit, onClose }: { title:
   );
 }
 
-function StepsBar({ step }: { step: number }) {
+function StepsBar({ step, at }: { step: number; at: Ref<HTMLOListElement> }) {
   const t = useT();
   const names = [t("settings.dom.step1"), t("settings.dom.step2"), t("settings.dom.step3")];
   return (
-    <ol className="dom-steps" aria-label={t("settings.dom.steps")}>
+    <ol className="dom-steps" ref={at} tabIndex={-1} aria-label={t("settings.dom.steps")}>
       {names.map((n, i) => (
         <li key={n} aria-current={i === step ? "step" : undefined} className={i < step ? "done" : i === step ? "on" : ""}>
           <span className="dom-step-n" aria-hidden="true">{i < step ? <Check size={14} /> : i + 1}</span>
@@ -127,12 +130,15 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
   const [err, setErr] = useState("");
   const [result, setResult] = useState<SetResult | null>(null);
   const first = useRef<HTMLInputElement>(null);
+  const steps = useRef<HTMLOListElement>(null);
   const c: TldCheck = validateTld(raw);
   const same = c.ok && c.tld === d.tld;
   const ip = d.dns.ip ?? "";
 
+  // Tombol Lanjut dan Kembali ikut terlepas saat langkahnya berganti: fokus pindah ke isian langkah itu, atau ke daftar langkahnya.
   useEffect(() => {
-    if (step === 0) first.current?.focus();
+    if (step === 1) steps.current?.focus();
+    else first.current?.focus();
   }, [step]);
 
   const review = async () => {
@@ -187,7 +193,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
   return (
     <Modal title={t("settings.dom.dlgTitle")} onClose={onClose} wide>
       <div className="stack">
-        <StepsBar step={step} />
+        <StepsBar step={step} at={steps} />
         {step === 0 && (
           <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (canReview(c, d.tld, risk) && !busy) void review(); }}>
             <div role="radiogroup" aria-label={t("settings.dom.suggested")} className="dom-picks">
@@ -216,7 +222,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
               </label>
             )}
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-            <div className="row">
+            <div className="row-end">
               <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
               <button className="btn btn-primary" disabled={!canReview(c, d.tld, risk) || busy}>{busy ? t("state.loading") : t("settings.dom.continue")}</button>
             </div>
@@ -245,7 +251,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
               <li><ArrowRight size={18} aria-hidden="true" /> {t("settings.dom.chg.both", { old: d.tld })}</li>
               <li><Globe size={18} aria-hidden="true" /> {t("settings.dom.chg.panel", { new: c.tld })}</li>
             </ul>
-            {plan.env_hits.length > 0 && <Alert tone="warn">{t("settings.dom.attn.env", { n: plan.env_hits.length })}</Alert>}
+            {plan.env_hits.length > 0 && <Alert tone="warn">{t("settings.dom.attn.env", { n: plan.env_hits.length, tld: d.tld })}</Alert>}
             {plan.compose_apps.length > 0 && <Alert tone="warn">{t("settings.dom.attn.apps", { apps: plan.compose_apps.join(", ") })}</Alert>}
             {plan.job_hits.length > 0 && <Alert tone="warn">{t("settings.dom.attn.jobs", { jobs: plan.job_hits.join(", ") })}</Alert>}
             <div className="dom-ts">
@@ -253,7 +259,7 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
               <p className="small">{t("settings.dom.ts.how")}</p>
               <p className="small">{t("settings.dom.f.domain")}: <CopyValue value={target.domain} label={t("settings.dom.f.domain")} /> · {t("settings.dom.f.ns")}: <CopyValue value={target.nameserver || "-"} label={t("settings.dom.f.ns")} /></p>
             </div>
-            <div className="row">
+            <div className="row-end">
               <button type="button" className="btn" onClick={() => setStep(0)}>{t("settings.dom.back")}</button>
               <button type="button" className="btn btn-primary" onClick={() => setStep(2)}>{t("settings.dom.continue")}</button>
             </div>
@@ -263,13 +269,13 @@ function ChangeDialog({ d, onClose, onDone }: { d: DomainStatus; onClose: () => 
           <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (!busy && pw !== "" && confirmMatches(typed, c.tld)) void apply(); }}>
             <p>{t("settings.dom.confirmIntro", { old: d.tld, new: c.tld })}</p>
             <Field label={t("settings.dom.typeLabel", { tld: c.tld })}>
-              {(id) => <input id={id} className="mono" placeholder={c.tld} value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
+              {(id) => <input id={id} ref={first} className="mono" placeholder={c.tld} value={typed} autoComplete="off" spellCheck={false} disabled={busy} onChange={(e) => setTyped(e.target.value)} />}
             </Field>
             <Field label={t("settings.dom.pw")} hint={t("settings.dom.pwHint")}>
               {(id, h) => <input id={id} aria-describedby={h} type="password" autoComplete="current-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={busy} onChange={(e) => setPw(e.target.value)} />}
             </Field>
             {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
-            <div className="row">
+            <div className="row-end">
               <button type="button" className="btn" onClick={() => setStep(1)} disabled={busy}>{t("settings.dom.back")}</button>
               <button className="btn btn-primary" disabled={busy || pw === "" || !confirmMatches(typed, c.tld)}>{busy ? t("settings.dom.changing") : t("settings.dom.apply")}</button>
             </div>
@@ -287,14 +293,19 @@ export default function DomainSection() {
   const [dlg, setDlg] = useState<"" | "change" | "finish" | "rollback">("");
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
+  // Alamat halaman ini baru saja dimatikan: tidak hilang sendiri, karena sesudahnya hanya tautan ini yang masih berguna.
+  const [left, setLeft] = useState<{ host: string; next: string } | null>(null);
   const d = q.data;
   const phase = d ? phaseOf(d) : "normal";
   const tld = d?.tld ?? currentTld();
+  const leaving = (act: "finish" | "rollback") => (d ? leavingHost(location.hostname, act, d) : null);
 
   const run = (act: "finish" | "rollback") => async (password: string) => {
-    await post(`/api/domain/${act}`, { password });
+    const r = await post<{ output?: string }>(`/api/domain/${act}`, { password });
+    const kept = act === "rollback" ? keptNames(r.output ?? "") : [];
     setDlg("");
-    setNote({ tone: "ok", text: t(act === "finish" ? "settings.dom.finished" : "settings.dom.rolledBack") });
+    setLeft(leaving(act));
+    setNote({ tone: "ok", text: [t(act === "finish" ? "settings.dom.finished" : "settings.dom.rolledBack"), kept.length > 0 && t("settings.dom.kept", { names: kept.join(", ") })].filter(Boolean).join(" ") });
     await q.reload();
   };
 
@@ -302,12 +313,18 @@ export default function DomainSection() {
   const resolverText = !r ? "" : r.managed_by_tailscale ? t("settings.dom.res.ts") : r.exists ? t("settings.dom.res.manual", { tld }) : t("settings.dom.res.none");
 
   return (
-    <Card title={t("settings.dom.title")} action={d && phase === "normal" ? <button type="button" className="btn" onClick={() => setDlg("change")}>{t("settings.dom.change")}</button> : undefined}>
+    <Card title={t("settings.dom.title")} icon={Globe} action={d && phase === "normal" ? <button type="button" className="btn" onClick={() => setDlg("change")}>{t("settings.dom.change")}</button> : undefined}>
+      {left && (
+        <div className="alert alert-warn px-app" role="status">
+          <span>{t("settings.dom.left", { host: left.host })}</span>
+          <a className="btn btn-sm" href={`https://${left.next}`}>{t("settings.dom.openNew", { host: left.next })}</a>
+        </div>
+      )}
       <State loading={q.loading && !d} error={q.error} stale={!!d} onRetry={q.reload} skeleton="rows">
         {d && (
           <div className="stack">
             <p className="small muted">{t("settings.dom.desc")}</p>
-            {note && <Alert tone={note.tone}>{note.text}</Alert>}
+            <ActionNote note={note} focus />
             {phase === "transition" && (
               <div className="dom-transition" role="status">
                 <p><TriangleAlert size={18} aria-hidden="true" /> <strong>{t("settings.dom.tr.title")}</strong></p>
@@ -326,7 +343,7 @@ export default function DomainSection() {
               <div><dt>{t("settings.dom.row.panel")}</dt><dd className="mono">{d.panel_origins.join(", ") || "-"}</dd></div>
             </dl>
             {d.env_hits.length > 0 && (
-              <Fold title={t("settings.dom.attn.env", { n: d.env_hits.length })}>
+              <Fold title={t("settings.dom.attn.env", { n: d.env_hits.length, tld: d.old ?? d.tld })}>
                 <ul className="list">
                   {d.env_hits.map((h) => (
                     <li key={`${h.file}:${h.key}`} className="mono small">{h.file} · {h.key}</li>
@@ -341,10 +358,10 @@ export default function DomainSection() {
       </State>
       {d && dlg === "change" && <ChangeDialog d={d} onClose={() => setDlg("")} onDone={() => void q.reload()} />}
       {d && dlg === "finish" && (
-        <SudoDialog title={t("settings.dom.finishTitle")} body={t("settings.dom.finishBody", { old: d.old ?? "", new: d.tld })} verb={t("settings.dom.finish")} busyText={t("settings.dom.changing")} onSubmit={run("finish")} onClose={() => setDlg("")} />
+        <SudoDialog title={t("settings.dom.finishTitle")} body={t("settings.dom.finishBody", { old: d.old ?? "", new: d.tld })} leaving={leaving("finish")} verb={t("settings.dom.finish")} busyText={t("settings.dom.changing")} onSubmit={run("finish")} onClose={() => setDlg("")} />
       )}
       {d && dlg === "rollback" && (
-        <SudoDialog title={t("settings.dom.rollbackTitle")} body={t("settings.dom.rollbackBody", { new: d.tld })} verb={t("settings.dom.rollback")} busyText={t("settings.dom.changing")} onSubmit={run("rollback")} onClose={() => setDlg("")} />
+        <SudoDialog title={t("settings.dom.rollbackTitle")} body={t("settings.dom.rollbackBody", { new: d.tld })} leaving={leaving("rollback")} verb={t("settings.dom.rollback")} busyText={t("settings.dom.changing")} onSubmit={run("rollback")} onClose={() => setDlg("")} />
       )}
     </Card>
   );

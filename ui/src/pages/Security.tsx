@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { errText, fmtTime, get, getRole, post } from "../api";
+import { useMe } from "../features/profile/avatar";
 import LoginHistoryCard from "../features/security/LoginHistoryCard";
 import PanelAccessCard from "../features/security/PanelAccessCard";
 import SessionsCard, { Where } from "../features/security/SessionsCard";
@@ -8,10 +9,12 @@ import TrustedDevicesCard from "../features/security/TrustedDevicesCard";
 import { uaText, type NewLoginRow } from "../features/security/model";
 import { Alert, Card, EmptyState, PageHead, State, useLoad } from "../ui";
 import { useExpire } from "../features/ui/useExpire";
+import { useRefocus } from "../features/ui/useRefocus";
 import { useT } from "../i18n";
 
 export default function Security() {
   const t = useT();
+  useRefocus();
   const admin = getRole() === "admin";
   return (
     <>
@@ -31,6 +34,7 @@ export default function Security() {
 function NewLogins() {
   const t = useT();
   const q = useLoad(() => get<{ rows: NewLoginRow[] }>("/api/security/new-logins"));
+  const me = useMe().user;
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   useExpire(err, () => setErr(""));
@@ -55,10 +59,13 @@ function NewLogins() {
       setBusy(false);
     }
   };
+  // Admin juga melihat login akun lain: "Ini saya" dan saran mengeluarkan sesi sendiri tidak berlaku untuk baris itu.
+  const others = rows.some((r) => r.user !== me);
   return (
     <Card title={t("sec.new.title")} className="sec-new">
       <div className="stack">
         <p className="small muted">{t("sec.new.help")}</p>
+        {others && <p className="small muted">{t("sec.new.helpOther")} <a href="#/pengguna">{t("sec.new.openUsers")}</a></p>}
         {err && <Alert>{err}</Alert>}
         <ul className="list">
           {rows.map((r) => (
@@ -68,7 +75,7 @@ function NewLogins() {
                 <Where device={r.device} ip={r.ip} />
               </span>
               <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void ack(r.id)}>
-                {t("sec.new.ack")}
+                {t(r.user === me ? "sec.new.ack" : "sec.new.ackOther")}
                 <span className="sr"> {r.user} {r.ip}</span>
               </button>
             </li>

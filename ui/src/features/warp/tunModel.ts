@@ -39,5 +39,5 @@ export const lastWord = (s?: TunStatus | null) => !!s && (s.state === "failed" |
 /** 161 -> "2:41". */
 export const clock = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.max(0, Math.floor(s)) % 60).padStart(2, "0")}`;
 
-export const SCRIPT = "~/macpanel-semua-aplikasi.sh";
+export const SCRIPT = "~/macpanel-tun.sh";
 export const SETUP = [`lab tun script install > ${SCRIPT}`, `less ${SCRIPT}`, `sudo /bin/bash ${SCRIPT}`] as const;
