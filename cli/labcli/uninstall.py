@@ -483,7 +483,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     for w in env.workers:
         P.append(step(2, "L2 worker", "exec", f"hentikan {w}", argv=["/bin/launchctl", "bootout", f"{gl}/{w}"], tolerate=True))
         P.append(step(2, "L2 worker", "save_agent", f"simpan definisi {w} ke {saved_dir(env)}", path=str(la / f"{w}.plist"), dest=str(saved_dir(env) / f"{w}.plist")))
-    P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
+    if "colima" in env.formulas:
+        P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
     agent_steps(unknown_agents(env), 2, "L2 aplikasi")
     for s in ours(env.services - set(env.undumped), USER_SERVICES):  # layanan dan paket klaster milik Anda ikut dibiarkan
@@ -844,7 +845,10 @@ def remove_panel_site(env, runner, path, main, strict, now=time.time):
 class Runner:
     def run(self, argv, sudo=False):
         full = (["/usr/bin/sudo"] + argv) if sudo else argv
-        return subprocess.run(full).returncode
+        try:
+            return subprocess.run(full).returncode
+        except FileNotFoundError:
+            return 127  # programnya tidak ada: sama dengan jawaban shell, dan langkah yang boleh gagal tetap boleh gagal
 
     def net_problems(self, stops_dns):
         return net_problems(stops_dns)

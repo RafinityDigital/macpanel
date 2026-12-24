@@ -440,7 +440,11 @@ def test_mise_attestation_failure_suggests_updating_mise():
     assert update.mise_hint("") == ""
 
 
-def test_mise_apply_prints_hint_only_on_failure(monkeypatch, capsys):
+def test_mise_apply_prints_hint_only_on_failure(monkeypatch, capsys, tmp_path):
+    mise = tmp_path / "mise"  # jangan bergantung pada mise yang kebetulan terpasang di mesin ini
+    mise.write_text("#!/bin/sh\n")
+    mise.chmod(0o755)
+    monkeypatch.setattr(update, "MISE", str(mise))
     err = "GitHub artifact attestations verification failed"
     monkeypatch.setattr(update, "stream_tee", lambda cmd: (1, err))
     with pytest.raises(SystemExit) as ex:

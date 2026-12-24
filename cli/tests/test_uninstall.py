@@ -817,3 +817,28 @@ def test_the_full_warp_tunnel_is_returned_before_its_guard_is_removed():
     from labcli import uninstall as U
 
     assert "com.macminiops.warp-full" in U.PANEL_AGENTS and "com.macminiops.warp-full" in U.NET_AGENTS
+
+
+def test_a_mac_without_docker_is_not_asked_to_stop_it(tmp_path):
+    """Pernah terjadi di Mac bersih: Docker tidak pernah dipasang, lalu penghapusan berhenti di tengah karena `colima` tidak ada."""
+    env = make_env(tmp_path)
+    asks = lambda: any(s.get("argv", [""])[0].endswith("bin/colima") for s in U.build_plan(env, 2))
+    assert asks()
+    env.formulas -= {"colima"}
+    assert not asks()
+
+
+def test_a_missing_program_is_an_exit_code_not_a_crash(tmp_path):
+    """Langkah yang boleh gagal tetap boleh gagal bila programnya sudah tidak ada; langkah wajib tetap menghentikan penghapusan."""
+    env, gone = make_env(tmp_path), str(tmp_path / "tidak-ada")
+    assert U.Runner().run([gone]) == 127
+    after = env.home / "Library/Logs/panel.log"
+    after.parent.mkdir(parents=True, exist_ok=True)
+    after.write_text("x")
+    real = types.SimpleNamespace(run=U.Runner().run, net_problems=lambda stops_dns: [], fw_pending=lambda: False, tun_present=lambda: False)
+    plan = [U.step(2, "L2 aplikasi", "exec", "hentikan contoh", argv=[gone]), U.step(2, "L2 aplikasi", "rm", "hapus contoh", path=str(after))]
+    with_tolerance = [{**plan[0], "tolerate": True}, plan[1]]
+    U.execute(env, plan, real, io.StringIO())
+    assert after.exists()
+    U.execute(env, with_tolerance, real, io.StringIO())
+    assert not after.exists()

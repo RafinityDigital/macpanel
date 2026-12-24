@@ -614,7 +614,7 @@ def test_guard_tolerates_a_blip(env):
 
 def test_test_flags_interception_and_masks_addresses(env):
     seen = {("1.1.1.1", 53): ["198.51.100.133"], (D.LISTEN_HOST, D.UPSTREAM_PORT): ["104.22.225.71"], (D.LISTEN_HOST, D.SYSTEM_PORT): ["104.22.225.71"]}
-    r = D.test("cloudflare", probe=lambda h, p, n, t=0: seen.get((h, p)))
+    r = D.test("cloudflare", probe=lambda h, p, n, t=0: seen.get((h, p)), nsid=lambda ip: False)
     assert r["intercepted"] and r["system_uses_doh"]
     assert (r["plain"], r["doh"]) == ("198.51.*.*", "104.22.*.*")
     assert "193" not in str(r) and "225" not in str(r)
