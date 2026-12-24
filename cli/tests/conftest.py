@@ -108,7 +108,8 @@ def _isolate_system_proxy(tmp_path, monkeypatch):
     monkeypatch.setattr(warp, "STATE", tmp_path / "wp" / "state.json")
     monkeypatch.setattr(warp, "PLIST", tmp_path / "wp" / "guard.plist")
     monkeypatch.setattr(warp, "LOG", tmp_path / "wp" / "guard.log")
-    monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, 1, "", "diblokir di tes"))
+    # Tanpa layanan jaringan sama sekali: pembacaannya berhasil (yang gagal kini galat), tetapi tidak ada yang bisa diubah.
+    monkeypatch.setattr(warp, "_run", lambda argv, timeout=20: subprocess.CompletedProcess(argv, int("-listallnetworkservices" not in argv), "", "diblokir di tes"))
     monkeypatch.setattr(warp, "_launchctl", lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
 
 
@@ -126,6 +127,7 @@ def _isolate_tun(tmp_path, monkeypatch):
     from labcli import tun, warpfull
 
     monkeypatch.setattr(tun, "DIR", tmp_path / "Library" / "MacPanelTun")
+    monkeypatch.setattr(tun, "NOTE", tmp_path / "wf" / "tun-setup.json")
     monkeypatch.setattr(warpfull, "REC", tmp_path / "wf" / "warp-full.json")
     monkeypatch.setattr(warpfull, "PLIST", tmp_path / "wf" / "guard.plist")
     monkeypatch.setattr(warpfull, "LOG", tmp_path / "wf" / "guard.log")

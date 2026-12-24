@@ -679,4 +679,19 @@ var ErrTexts = []ErrText{
 	{"err.updates.outdated_unreadable", "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan atau Homebrew); tidak ada yang diubah. Cek: brew doctor"},
 	{"err.updates.brew_unreadable", "Homebrew tidak terbaca, jadi tidak ada yang dihapus: {reason}"},
 	{"err.sites.stay_inside_root", "alamat harus tetap di dalam root (tanpa '..'; variabel hanya $uri atau $1-$9)"},
+	// Jaringan (warp.py): pembacaan atau perubahan networksetup yang gagal dilaporkan, bukan dianggap berhasil.
+	{"err.warp.services_unreadable", "daftar layanan jaringan macOS tidak terbaca; tidak ada yang diubah, coba lagi"},
+	{"err.warp.no_services", "tidak ada layanan jaringan yang aktif di macOS, jadi proxy sistem tidak bisa dinyalakan"},
+	{"err.warp.proxy_still_on", "proxy sistem masih menyala untuk {services}; coba lagi, atau matikan di Pengaturan Sistem > Jaringan"},
+	{"err.warp.dns_not_restored", "DNS untuk {services} tidak bisa dikembalikan, jadi DNS terenkripsi tetap berjalan di sana; coba lagi"},
+	{"err.warp.dnsmasq_refused", "dnsmasq tidak bisa dimulai ulang (belum berjalan sebagai layanan sistem?); semua diurungkan, DNS sistem tidak diubah"},
+	{"err.warp.dns_no_services", "layanan jaringan macOS yang aktif tidak ada atau tidak terbaca; tidak ada yang diubah di DNS sistem"},
+	// Menyiapkan ulang Semua aplikasi selagi menyala (tun.py).
+	{"err.tun.setup", "penyiapan ulangnya gagal"},
+	{"err.tun.setup_wait", "koneksi yang dipakai sedang tidak menjawab, jadi Semua aplikasi tidak bisa dinyalakan lagi sesudah disiapkan ulang; tunggu sampai pulih, atau matikan proxy dulu"},
+	{"err.tun.remote_lost", "Tailscale terputus sesudah disiapkan ulang, jadi akses jarak jauh akan hilang"},
+	{"err.tun.now_off", "Semua aplikasi sekarang MATI dan aplikasi di Mac ini keluar tanpa proxy; sebabnya: {reason}"},
+	// Pindah dari dan menghentikan koneksi yang sedang dipakai (proxysrc.py).
+	{"err.px.switch_dead", "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai"},
+	{"err.px.stop_in_use", "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan"},
 }

@@ -75,6 +75,18 @@ def test_refused_when_it_would_not_work(ff, err_code, admin, user, why):
     assert err_code(str(e.value))[0] == f"err.warp.webrtc_{why}" and ff.user == user
 
 
+@pytest.mark.parametrize("other", [{}, {"Homepage__URL": "http://a"}])
+def test_it_can_be_turned_off_without_a_record_of_the_original(ff, other):
+    """Kebijakan yang sama ditulis sendiri, atau catatannya hilang bersama ~/.config: sakelarnya tampil menyala, dan mematikannya dijawab OK tanpa mengubah apa pun."""
+    ff.user = {**W.WANT, **other}
+    assert not W.STATE.exists() and W.firefox(ff)["on"]
+    W.turn_off(ff)
+    assert not W.firefox(ff)["on"] and ff.user == {"EnterprisePoliciesEnabled": True, **other}, "kebijakan lain mungkin masih dipakai"
+    before = dict(ff.user)
+    W.turn_off(ff)
+    assert ff.user == before
+
+
 def test_a_failed_write_is_undone(ff):
     ff.fail = "__Status"
     with pytest.raises(P.SourceError, match="gagal menulis"):

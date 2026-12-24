@@ -98,7 +98,11 @@ func buildAddArgs(in addIn) ([]string, string) {
 			if !credRE.MatchString(in.User) || !credRE.MatchString(in.Password) {
 				return nil, "login proxy tidak valid (tanpa spasi atau karakter kendali, maks 128)"
 			}
-			args = append(args, "--user", in.User)
+			user := []string{"--user", in.User}
+			if in.User[0] == '-' { // argparse mengiranya pilihan lain
+				user = []string{"--user=" + in.User}
+			}
+			args = append(args, user...)
 		} else if in.Password != "" {
 			return nil, "password diberikan tanpa user"
 		}
@@ -141,9 +145,9 @@ func EgressAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if in.Kind == "proxy" {
 		stdin = in.Accounts
 	}
-	unlock := lockNet(a)
+	a.Mu.Lock()
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	unlock()
+	a.Mu.Unlock()
 	if in.Password != "" {
 		res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
 	}
@@ -154,8 +158,9 @@ func EgressAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	a.Record(w, ss, a.ClientIP(r), "egress_add", in.Kind+" "+in.ID, res)
 }
 
-// actionTimeout di bawah WriteTimeout server (150 detik): mengunduh langganan, memeriksa ratusan server, lalu mengujinya bisa lama.
-const actionTimeout = 120 * time.Second
+// actionTimeout lebih lama daripada jumlah semua langkah lab: menguji ratusan server, menunggu layanan root, lalu kembali ke koneksi lama bila gagal.
+// Panel yang berhenti lebih dulu juga mematikan pengembaliannya. WriteTimeout server (150 detik) tidak membatasi: WriteJSON memberi tenggat baru.
+const actionTimeout = 300 * time.Second
 
 // hideLines membuang setiap baris rahasia dari keluaran. Lab memang tidak mencetaknya; ini lapis kedua sebelum disimpan sebagai job.
 func hideLines(out, secret string) string {
@@ -193,9 +198,9 @@ func EgressPick(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	unlock := lockNet(a)
+	a.Mu.Lock()
 	res := a.RunLabTimeout([]string{"egress", "pick", id, in.Server}, "", actionTimeout)
-	unlock()
+	a.Mu.Unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_pick", id, res)
 }
 
@@ -279,9 +284,9 @@ func EgressEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	unlock := lockNet(a)
+	a.Mu.Lock()
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	unlock()
+	a.Mu.Unlock()
 	res.Out = hideLines(res.Out, stdin)
 	if in.Password != "" {
 		res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
@@ -332,9 +337,9 @@ func EgressServerEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	unlock := lockNet(a)
+	a.Mu.Lock()
 	res := a.RunLabTimeout(args, stdin, actionTimeout)
-	unlock()
+	a.Mu.Unlock()
 	res.Out = hideLines(res.Out, stdin)
 	a.Record(w, ss, a.ClientIP(r), "egress_server_"+in.Op, id, res)
 }
@@ -361,7 +366,13 @@ func EgressAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	unlock := lockNet(a)
+	var unlock func()
+	if act == "use" || act == "stop" || act == "remove" { // bergantung pada proxy sistem menyala atau tidak, jadi bergiliran dengan tombol mati
+		unlock = lockBoth(a, netMu(a))
+	} else {
+		a.Mu.Lock()
+		unlock = a.Mu.Unlock
+	}
 	res := a.RunLabTimeout([]string{"egress", act, id}, "", actionTimeout)
 	unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_"+act, id, res)
@@ -383,7 +394,7 @@ func EgressInstallTool(a *core.App, w http.ResponseWriter, r *http.Request, ss *
 		return
 	}
 	a.Mu.Lock()
-	res := a.RunLabTimeout([]string{"egress", "install-tool", in.Kind}, "", 900*time.Second)
+	res := a.RunLabTimeout([]string{"egress", "install-tool", in.Kind}, "", 960*time.Second)
 	a.Mu.Unlock()
 	a.Record(w, ss, a.ClientIP(r), "egress_install_tool", in.Kind, res)
 }

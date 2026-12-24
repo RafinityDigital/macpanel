@@ -4,7 +4,7 @@ Model keamanan: perintah ini dijalankan USER di terminal; sudo dipanggil per lan
 Yang berjalan sebagai root hanyalah loader milik root di /usr/local/libexec (disalin dengan `install`, bukan dari folder user)
 dan berkas daftar port milik root. Panel hanya menampilkan perintahnya.
 
-Aturan per port: loopback boleh; tailnet (100.64.0.0/10 lewat antarmuka Tailscale) boleh bila mode `tailnet`; sisanya diblokir
+Aturan per port: loopback boleh; tailnet (IPv4 dan IPv6, lewat antarmuka Tailscale) boleh bila mode `tailnet`; sisanya diblokir
 (TCP dan UDP). Saat boot, loader memblokir DULU baru menunggu Tailscale, jadi tidak ada celah terbuka.
 
 Anchor `macminiops-block` berbagi /etc/pf.macminiops.conf dengan kunci RustDesk (anchor `macminiops-rustdesk`), jadi keduanya
@@ -29,6 +29,7 @@ PLIST = f"/Library/LaunchDaemons/{LABEL}.plist"
 LOG = "/var/log/macminiops-pf-block.log"
 RUSTDESK_ANCHOR = "macminiops-rustdesk"
 MODES = ("tailnet", "none")
+TAILNET = ("100.64.0.0/10", "fd7a:115c:a1e0::/48")
 PROTECTED = {22: "SSH: memblokirnya dari LAN bisa mengunci Anda dari mesin ini; atur lewat konfigurasi SSH"}
 MAX_PORTS = 50
 HELPER_SOCK = "/var/run/macminiops-fw.sock"
@@ -77,7 +78,7 @@ def render_anchor(ports, tsif):
     lines = ["pass in quick on lo0 all"]
     for p in sorted(ports):
         if ports[p] == "tailnet" and tsif:
-            lines.append(f"pass in quick on {tsif} proto {{ tcp udp }} from 100.64.0.0/10 to any port {p}")
+            lines += [f"pass in quick on {tsif} proto {{ tcp udp }} from {net} to any port {p}" for net in TAILNET]
         lines.append(f"block drop in quick proto tcp from any to any port {p}")
         lines.append(f"block drop in quick proto udp from any to any port {p}")
     return "\n".join(lines) + "\n"
@@ -103,7 +104,7 @@ render() {
     case "$port" in *[!0-9]*) continue;; esac
     [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || continue
     if [ "$mode" = tailnet ] && [ -n "$1" ]; then
-      echo "pass in quick on $1 proto { tcp udp } from 100.64.0.0/10 to any port $port"
+      for net in @TAILNET@; do echo "pass in quick on $1 proto { tcp udp } from $net to any port $port"; done
     fi
     echo "block drop in quick proto tcp from any to any port $port"
     echo "block drop in quick proto udp from any to any port $port"
@@ -155,7 +156,7 @@ def render_loader(ports_file=PORTS_FILE, anchor=ANCHOR_FILE, conf=CONF, pfctl="/
     for v in (ports_file, anchor, conf, pfctl, ifconfig):
         if not re.fullmatch(r"/[A-Za-z0-9._/-]+", v):
             raise FirewallError(f"path tidak aman untuk loader: {v!r}")
-    s = LOADER_TEMPLATE
+    s = LOADER_TEMPLATE.replace("@TAILNET@", " ".join(TAILNET))
     for k, v in (("@PORTS@", ports_file), ("@ANCHOR@", anchor), ("@CONF@", conf), ("@PFCTL@", pfctl), ("@IFCONFIG@", ifconfig), ("@WAIT@", str(int(wait))), ("@MAXLOOPS@", str(int(max_loops)))):
         s = s.replace(k, v)
     return s

@@ -1,6 +1,7 @@
 """Cakupan "Semua aplikasi" (TUN). Skrip root dijalankan sungguhan oleh /bin/bash, tetapi sebagai akun biasa di folder sementara, dengan route,
 netstat, sudo, launchctl, dan inti mihomo palsu: tidak ada rute, DNS, atau layanan mesin ini yang disentuh."""
 
+import contextlib
 import hashlib
 import json
 import os
@@ -23,7 +24,8 @@ FAKES = {
     "chown": 'echo "$*" >>"$F/chown"',
     "sw_vers": "echo 27.3",
     "uname": "echo arm64",
-    "pkill": ":",
+    # Seperti `pkill -KILL -U 0 -x macpanel-tun` di mesin nyata, tetapi hanya untuk inti tiruan milik tes ini.
+    "pkill": '[ "$*" != "-KILL -U 0 -x macpanel-tun" ] || /usr/bin/pkill -KILL -f "^/bin/bash ${F%/f}/Library/MacPanelTun/macpanel-tun "; :',
     "sudo": 'shift 3; exec "$@"',  # -n -u nobody <perintah>
     "stat": 'if [ "$2" = %u ]; then n=$(basename "$3"); [ -f "$F/owner-$n" ] && cat "$F/owner-$n" || echo 0; else /usr/bin/stat "$@"; fi',
     "pgrep": '[ "$*" = "-x dnscrypt-proxy" ] && [ -f "$F/doh" ] && echo 77',
@@ -84,7 +86,7 @@ class Root:
         self.core = CORE.replace("@F@", str(self.f)).encode()
         self.over = {"PATH": f"{self.bin}:/usr/bin:/bin:/usr/sbin:/sbin", "DIR": str(self.dir), "PLIST": str(tmp / "daemon.plist"), "LOCAL": str(tmp / "mihomo")}
         self.over |= {"TRIAL": "5", "GRACE": "2", "PROBE": "1", "SETTLE": "1", "FUSE": "2", "HANG": "60"}
-        self.proc = None
+        self.proc, self.procs = None, []
 
     def set(self, **kw):
         for k, v in kw.items():
@@ -108,6 +110,7 @@ class Root:
 
     def start(self):
         self.proc = subprocess.Popen(["/bin/bash", str(self.dir / "tun.sh"), "run"], start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        self.procs.append(self.proc)
         return self
 
     def trial(self, **kw):
@@ -149,9 +152,25 @@ class Root:
         return self
 
     def kill(self):
-        if self.proc and self.proc.poll() is None:
-            os.killpg(self.proc.pid, signal.SIGKILL)
-            self.proc.wait()
+        """Seperti launchd saat job mati: seluruh grup prosesnya dimatikan. Juga bila pengawasnya sudah mati lebih dulu: inti dan anak lain masih
+        hidup di grup yang sama (regresi 2026-12-24: tiap tes layanan beku meninggalkan satu proses inti tiruan)."""
+        for p in self.procs:
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.killpg(p.pid, signal.SIGKILL)
+            p.wait()
+
+    def left(self, s=3):
+        """Proses yang masih memakai folder tes ini; "" bila bersih."""
+        end = time.monotonic() + s
+        while True:
+            out = subprocess.run(["pgrep", "-fl", str(self.dir.parent.parent)], capture_output=True, text=True).stdout.strip()
+            if not out or time.monotonic() > end:
+                return out
+            time.sleep(0.1)
+
+    @staticmethod
+    def alive(pid):
+        return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("", "Z")
 
 
 @pytest.fixture
@@ -159,6 +178,7 @@ def root(tmp_path):
     r = Root(tmp_path)
     yield r
     r.kill()
+    assert r.left() == "", "tes meninggalkan proses"
 
 
 # ---- percobaan
@@ -624,7 +644,7 @@ def test_scripts_are_complete_and_change_their_revision_with_their_content(monke
 def test_root_scripts_never_reach_into_user_folders():
     """Satu-satunya jalur milik akun biasa di skrip root adalah salinan mihomo yang sidik jarinya diperiksa saat memasang."""
     for n in ("tun", "stop", "remove"):
-        body = tun._part(f"{n}.sh", {})
+        body = tun._part(f"{n}.sh", {"DIR": "/Library/MacPanelTun"})  # bukan tun.DIR: di tes itu folder sementara, yang bisa saja ada di bawah /Users
         assert not re.search(r"/opt/homebrew|/Users/|\$HOME|~/|eval |source ", body), n
     assert tun.script("install").count("/opt/homebrew") == 1
 
@@ -673,6 +693,7 @@ def lab(monkeypatch):
     monkeypatch.setattr(warpfull, "carries_udp", lambda port, timeout=4: False)
     monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": False, "installed": False, "mode": "unknown", "proxy_port": 40000, "proxy_alive": False})
     monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: True)
+    monkeypatch.setattr(P, "reaches", lambda port: True, raising=False)
     P.save({"active": "a", "sources": {"a": {"kind": "custom", "port": 40200, "scheme": "http", "host": "vpn.example", "up_port": 1, "user": ""}, "tor": {"kind": "tor", "port": 40010}}})
     monkeypatch.setattr(proxyacct, "resolve", lambda hosts, **kw: {h: ["93.184.216.34", "100.100.1.1", "10.0.0.2", "2606:4700::1", "fd7a:115c:a1e0::1"] for h in hosts})
     asked = []
@@ -713,6 +734,22 @@ def test_off_clears_the_message_of_a_failed_or_expired_trial(lab, monkeypatch):
     write_status("failed", "crash", port=40200, strict=False, nonce="0" * 16)
     monkeypatch.setattr(tun, "loaded", lambda: False)
     assert tun.off()["state"] == "failed" and len(asked) == 2
+
+
+def test_turning_off_survives_another_request_written_over_it(lab):
+    """Berkas permintaannya hanya satu. Penyegaran langganan atau pindah koneksi yang menulis tepat sesudahnya dulu menelan perintah mati."""
+    write_status("on")
+    turns = []
+
+    def root(_):
+        turns.append(1)
+        if len(turns) == 1:  # proses lain, sebelum layanan root sempat membaca
+            tun._write(tun.request_text("set", 40300, nonce="f" * 16))
+            return
+        head = (tun.DIR / "box/request").read_text().split(" ")
+        write_status(*(("off", "stopped") if head[3] == "off" else ("on", "")), nonce=head[1])
+
+    assert tun.send("off", sleep=root)["state"] == "off" and len(turns) < 4
 
 
 def test_everything_is_harmless_when_not_installed(lab, err_code):
@@ -802,6 +839,91 @@ def test_a_connection_in_use_by_all_apps_cannot_be_removed(lab, state, err_code)
     assert err_code(str(e.value))[0] == "err.tun.carries" and "a" in P.load()["sources"]
 
 
+@pytest.mark.parametrize("state", ["on", "held", "trial", "waiting"])
+def test_a_connection_in_use_by_all_apps_cannot_be_stopped(lab, monkeypatch, state, err_code):
+    """Sama dengan menghapusnya: 45 detik tanpa internet, lalu semua aplikasi keluar tanpa proxy, padahal panel hanya berkata "dihentikan"."""
+    stopped = []
+    monkeypatch.setattr(P, "bootout", lambda sid, *a, **k: stopped.append(sid))
+    write_status(state, port=40200)
+    with pytest.raises(P.SourceError) as e:
+        P.stop_source("a")
+    assert err_code(str(e.value))[0] == "err.px.stop_in_use" and stopped == []
+    P.stop_source("tor")
+    write_status("off", port=40200)
+    P.stop_source("a")
+    assert stopped == ["tor", "a"]
+
+
+@pytest.fixture
+def moving(lab, monkeypatch):
+    """Cakupan yang menyala lewat port 40200. `bad` = {port: keadaan} yang dijawab sisi root bila diarahkan ke sana."""
+    s = SimpleNamespace(bad={}, asked=[])
+
+    def write(text):
+        _, nonce, _, act, port, strict, link = text.split("\n")[0].split(" ")
+        s.asked.append(f"{act} {port}")
+        write_status(*s.bad.get(int(port), ("on", "")), nonce=nonce, port=int(port), strict=strict == "1", link=int(link))
+
+    monkeypatch.setattr(tun, "_write", write)
+    monkeypatch.setattr(P, "alive", lambda port, timeout=2.0: True)
+    monkeypatch.setattr(P, "tor_progress", lambda log=None: 100)
+    write_status("on", port=40200)
+    return s
+
+
+@pytest.mark.parametrize("answer", [("waiting", "tun_failed"), ("held", "other_vpn"), ("waiting", "crash")])
+def test_a_switch_that_does_not_come_up_goes_back_to_the_connection_that_worked(moving, answer, err_code):
+    """Panduan: "Bila gagal, tetap ke koneksi lama". Dulu dijawab OK, dan tanpa mode ketat semua aplikasi keluar tanpa proxy."""
+    moving.bad = {40010: answer}
+    with pytest.raises(P.SourceError) as e:
+        P.switch_to("tor")
+    assert err_code(str(e.value))[0] == f"err.tun.{answer[1]}"
+    assert P.active_id() == "a" and moving.asked == ["set 40010", "set 40200"]
+    assert (tun.status()["state"], tun.status()["source"]) == ("on", "a")
+
+
+@pytest.mark.parametrize("state", ["on", "held", "waiting"])
+def test_all_apps_never_moves_to_a_connection_that_reaches_nothing(moving, monkeypatch, state, err_code):
+    """Penerus lokalnya menjawab, jadi dulu sisi root diarahkan ke sana; 45 detik kemudian semua aplikasi keluar tanpa proxy."""
+    write_status(state, port=40200)
+    asked = []
+    monkeypatch.setattr(P, "reaches", lambda port: asked.append(port), raising=False)
+    with pytest.raises(P.SourceError) as e:
+        P.switch_to("tor")
+    assert err_code(str(e.value))[0] == "err.px.switch_dead" and asked == [40010]
+    assert P.active_id() == "a" and moving.asked == []
+
+
+def test_choosing_while_nothing_is_on_needs_no_internet(moving, monkeypatch):
+    write_status("off", port=0)
+    monkeypatch.setattr(P, "reaches", lambda port: pytest.fail("tidak ada yang sedang lewat koneksi"), raising=False)
+    assert P.switch_to("tor") is False and P.active_id() == "tor" and moving.asked == []
+
+
+def test_a_switch_that_ended_all_apps_is_an_error(moving, err_code):
+    """Sisi root menyerah sama sekali (rute penahannya tidak bisa dipasang): tidak ada lagi yang bisa dikembalikan, tetapi jangan berkata OK."""
+    moving.bad = {40010: ("failed", "fence")}
+    with pytest.raises(P.SourceError) as e:
+        P.switch_to("tor")
+    assert err_code(str(e.value))[0] == "err.tun.fence" and P.active_id() == "a" and moving.asked == ["set 40010"]
+
+
+def test_a_switch_the_root_side_never_answered_is_undone_there_too(moving, monkeypatch):
+    real, seen = tun.send, []
+
+    def send(act, port=0, *a, **k):
+        st = real(act, port, *a, **k)
+        seen.append(port)
+        if port == 40010:
+            raise tun.fail("no_answer")
+        return st
+
+    monkeypatch.setattr(tun, "send", send)
+    with pytest.raises(P.SourceError):
+        P.switch_to("tor")
+    assert P.active_id() == "a" and tun.status()["source"] == "a", "pilihan di panel dan jalur sebenarnya tidak boleh berbeda"
+
+
 def test_a_silent_root_side_is_not_reported_as_running(lab):
     write_status("on", beat=time.time() - 60)
     assert tun.status()["state"] == "unknown"
@@ -877,7 +999,7 @@ def test_root_part_is_run_from_memory_with_the_password_only_on_stdin(monkeypatc
 
 
 def test_root_part_is_refused_with_a_wrong_password_or_while_on(monkeypatch):
-    a = SimpleNamespace(act="setup", password_stdin=True)
+    a = SimpleNamespace(act="remove", password_stdin=True)
     code = _sudo(monkeypatch, good=False)
     assert tun.root_cmd(a, _never) == code
     _sudo(monkeypatch, state={"state": "on"})
@@ -1285,9 +1407,17 @@ def test_a_frozen_service_is_killed_so_launchd_can_start_it_again(root):
     root.put().trial()
     root.ask("confirm")
     root.wait("on")
+    old = root.tun_pid()
     os.kill(root.proc.pid, signal.SIGSTOP)
     assert root.proc.wait(20) == -9
     assert "macet lebih dari 2 detik" in (root.dir / "events.log").read_text() and (root.dir / "run" / "kept").exists()
+    # Pengawasnya dimatikan paksa, jadi intinya tertinggal tanpa induk. launchd mematikan sisa grup proses job yang mati; itu sengaja tidak ditiru
+    # di sini, supaya terbukti layanan yang dinyalakan lagi membuang sendiri inti lama sebelum melanjutkan mode yang sudah dipertahankan.
+    assert root.alive(old)
+    root.over["HANG"] = "60"
+    (root.dir / "tun.sh").write_text(tun._part("tun.sh", root.over))
+    root.start().wait("waiting", "dead").wait("on", s=30)
+    assert not root.alive(old) and root.tun_pid() not in (0, old)
 
 
 def test_choosing_a_connection_while_the_service_is_stuck_is_an_error_not_silence(lab, err_code):
@@ -1308,6 +1438,222 @@ def test_a_stuck_service_can_be_set_up_again(lab, monkeypatch):
         tun.root_cmd(a, run=done)
     write_status("starting", port=40200, beat=time.time() - 500)
     assert tun.root_cmd(a, run=done) == 0 and runs == [1]
+
+
+# ---- menyiapkan ulang selagi menyala
+
+
+@pytest.fixture
+def setup(lab, monkeypatch):
+    """Sisi root tiruan untuk `lab tun setup`. Seperti install.sh, hasil pemasangannya selalu mati; `during` berjalan sesudah yang lama dihentikan."""
+    quiet = lambda: None  # noqa: E731
+    s = SimpleNamespace(installs=0, fail="", stopped=True, trial=("trial", ""), asked=[], during=quiet, sent=quiet, nap=quiet, at={"port": 0, "strict": False, "link": 0})
+
+    def before(state="on", reason="", **kw):
+        write_status(state, reason, **{"port": 40200, "kept": True, "link": 0, **kw})
+        (tun.DIR / "version").write_text("lama\n")
+
+    def write(text):
+        _, nonce, _, act, port, strict, link = text.split("\n")[0].split(" ")
+        s.asked.append(act)
+        if act in ("trial", "set"):
+            s.at = {"port": int(port), "strict": strict == "1", "link": int(link)}
+        if act == "trial":
+            s.sent()
+        write_status(*{"trial": s.trial, "off": ("off", "stopped")}.get(act, ("on", "")), nonce=nonce, kept=act in ("confirm", "set"), **s.at)
+
+    def sudo(argv, **kw):
+        s.installs += 1
+        if s.stopped:
+            write_status("off", "emergency", port=0)
+        s.during()
+        if s.fail:
+            return subprocess.CompletedProcess(argv, 1, f"BATAL: {s.fail}\n", "")
+        write_status(port=0, beat=0)
+        return subprocess.CompletedProcess(argv, 0, "OK\n", "")
+
+    monkeypatch.setattr(tun, "_write", write)
+    monkeypatch.setattr(tun, "_calm", lambda: None)
+    monkeypatch.setattr(tun.time, "sleep", lambda n: s.nap())
+    s.before, s.run = before, lambda: tun.root_cmd(SimpleNamespace(act="setup", password_stdin=False), run=sudo)
+    return s
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("stuck", [False, True])
+def test_setting_up_again_while_on_turns_the_same_connection_back_on(setup, monkeypatch, capsys, strict, stuck):
+    """Regresi 2026-12-24: menyiapkan ulang selagi menyala mematikan VPN tanpa berkata apa-apa, dan IP asli terlihat lagi."""
+    monkeypatch.setattr(warp, "is_strict", lambda *a: strict)
+    setup.before(strict=strict, beat=time.time() - (500 if stuck else 0))
+    assert setup.run() == 0 and setup.installs == 1
+    st = tun.status()
+    assert (st["state"], st["source"], st["strict"], st["outdated"]) == ("on", "a", strict, False)
+    assert setup.asked == ["trial", "confirm"]
+    out = capsys.readouterr().out
+    assert "menyala lagi" in out and "masih mati" not in out
+
+
+@pytest.mark.parametrize("before", [None, ("off", ""), ("off", "stopped"), ("failed", "crash"), ("trial", ""), ("starting", "")])
+def test_setting_up_turns_nothing_on_that_was_not_on(setup, capsys, before):
+    """Pemasangan pertama, yang memang mati, dan percobaan macet yang belum pernah dipastikan: semuanya tetap berakhir mati."""
+    if before:
+        setup.before(*before, beat=time.time() - 500)
+    assert setup.run() == 0 and setup.asked == [] and tun.status()["state"] == "off"
+    assert "masih mati" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("why", ["held", "waiting", "answers", "dead", "warp_mode", "trial"])
+def test_setup_is_refused_when_what_is_on_could_not_come_back(setup, monkeypatch, why, err_code):
+    """Ditolak sebelum apa pun dihentikan: mode ketat yang sedang menahan akan terbuka, dan aplikasi keluar tanpa proxy."""
+    setup.before(why if why in ("held", "waiting", "trial") else "on", answers=why != "answers")
+    if why == "dead":
+        monkeypatch.setattr(warp, "_port_serving", lambda sid, port, probe=False: False)
+    elif why == "warp_mode":
+        monkeypatch.setattr(warp, "warp_info", lambda run=None: {"cli": True, "mode": "warp", "state": "connected", "proxy_port": 40000, "proxy_alive": False})
+    was = tun.raw_status()
+    with pytest.raises(P.SourceError) as e:
+        setup.run()
+    code = {"trial": "busy", "warp_mode": "warp_mode"}.get(why, "setup_wait")
+    assert err_code(str(e.value))[0] == f"err.tun.{code}" and setup.installs == 0 and tun.raw_status() == was
+
+
+@pytest.mark.parametrize("then", ["off", "on"])
+def test_a_vpn_that_does_not_come_back_is_reported_until_it_is_dealt_with(setup, err_code, then):
+    """Browser di Mac yang sama terputus saat rutenya berpindah, jadi jawaban galatnya bisa tidak pernah sampai: keadaannya sendiri harus mengatakannya."""
+    setup.before()
+    setup.trial = ("failed", "no_internet")
+    with pytest.raises(P.SourceError) as e:
+        setup.run()
+    code, args = err_code(str(e.value))
+    assert code == "err.tun.now_off" and err_code(args["reason"])[0] == "err.tun.no_internet"
+    st = tun.shown()
+    assert (st["state"], st["reason"], st["kept"]) == ("failed", "no_internet", True) and st["since"] > time.time() - 60
+    if then == "off":  # pesannya ditutup
+        tun.off()
+    else:  # dinyalakan lagi sendiri
+        setup.trial = ("trial", "")
+        tun.trial(), tun.keep()
+    assert tun.shown()["state"] == then and not tun.NOTE.exists()
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_failed_setup_says_whether_the_vpn_is_still_on(setup, stopped, err_code):
+    setup.before()
+    setup.stopped, setup.fail = stopped, "unduhan gagal"
+    with pytest.raises(P.SourceError) as e:
+        setup.run()
+    code, args = err_code(str(e.value))
+    if stopped:
+        assert (code, args) == ("err.tun.now_off", {"reason": "unduhan gagal"}) and (tun.shown()["state"], tun.shown()["reason"]) == ("failed", "setup")
+    else:
+        assert str(e.value) == "unduhan gagal" and tun.shown()["state"] == "on", "yang lama tidak pernah dihentikan"
+    assert "trial" not in setup.asked and tun.NOTE.exists() is stopped
+
+
+@pytest.mark.parametrize("when", ["during", "sent", "nap"])
+def test_turning_it_off_during_setup_wins(setup, capsys, when):
+    """Selagi dipasang, tepat sebelum permintaan percobaannya sampai (sisi root masih "mati", jadi tidak ada yang dikirim), atau selagi diperiksa."""
+    setup.before()
+    setattr(setup, when, tun.off)
+    assert setup.run() == 0 and "masih mati" in capsys.readouterr().out
+    assert tun.shown()["state"] == "off" and "confirm" not in setup.asked
+
+
+def test_the_trial_waits_for_launchd_and_dns_but_not_forever(monkeypatch):
+    """launchd menjalankan layanan yang baru dimuat sekali tanpa permintaan; permintaan yang tiba tepat saat ia selesai bisa terlewat."""
+    clock, runs, names = [0.0], iter(["\tpid = 77\n", "\tpid = 77\n"]), iter([set(), set()])
+    monkeypatch.setattr(tun.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(tun.time, "sleep", lambda n: clock.__setitem__(0, clock[0] + n))
+    monkeypatch.setattr(P, "_run", lambda argv, *a, **k: subprocess.CompletedProcess(argv, 0, next(runs, "\tstate = not running\n"), ""))
+    monkeypatch.setattr(tun, "_looked_up", lambda: next(names, {"192.0.2.1"}))
+    tun._calm()
+    assert clock[0] == 4
+    monkeypatch.setattr(tun, "_looked_up", set)
+    tun._calm()
+    assert 40 <= clock[0] <= 50
+
+
+def test_a_connection_that_stops_answering_right_after_setup_is_not_kept(setup, err_code):
+    setup.before()
+    setup.nap = lambda: write_status("trial", port=40200, answers=False)
+    with pytest.raises(P.SourceError) as e:
+        setup.run()
+    assert err_code(err_code(str(e.value))[1]["reason"])[0] == "err.tun.dead" and setup.asked == ["trial", "off"]
+
+
+def test_a_setup_that_would_cut_remote_access_is_not_kept(setup, monkeypatch, err_code):
+    """Biasanya browser pengguna yang membuktikan panel masih terjangkau. Di sini tidak ada browser, jadi Tailscale yang diperiksa."""
+    monkeypatch.setattr(warpfull, "tailscale_online", lambda: True)  # sebelum disiapkan ulang
+    monkeypatch.setattr(warpfull, "wait_tailscale", lambda: False)
+    setup.before()
+    with pytest.raises(P.SourceError) as e:
+        setup.run()
+    assert err_code(err_code(str(e.value))[1]["reason"])[0] == "err.tun.remote_lost" and setup.asked == ["trial", "off"]
+
+
+def test_other_pages_see_it_starting_while_it_is_set_up_again(setup):
+    seen = []
+    setup.before()
+    setup.during = lambda: seen.append((tun.shown()["state"], tun.status()["state"]))
+    assert setup.run() == 0 and seen == [("starting", "off")] and tun.shown()["state"] == "on"
+
+
+def test_a_setup_that_died_halfway_is_not_silent(setup):
+    """Panel dimulai ulang atau batas waktunya habis di tengah jalan: tidak ada lagi yang menyalakannya, jadi harus terlihat."""
+    p = subprocess.Popen(["/usr/bin/true"])
+    p.wait()
+    setup.before("off", "emergency")
+    tun.NOTE.parent.mkdir(parents=True, exist_ok=True)
+    tun.NOTE.write_text(json.dumps({"pid": p.pid, "at": int(time.time())}))
+    assert (tun.shown()["state"], tun.shown()["reason"], tun.shown()["kept"]) == ("failed", "interrupted", True)
+    setup.before()
+    assert tun.shown()["state"] == "on", "yang benar-benar menyala tidak ditimpa catatan lama"
+
+
+@pytest.mark.parametrize("comes_back", [True, False])
+def test_setting_up_again_takes_warp_along(full, setup, comes_back):
+    """WARP sebagai terowongan penuh: penjaganya tidak boleh mengembalikannya ke mode Proxy di tengah penyiapan ulang, hanya sesudah gagal."""
+    seen = []
+    full.mode = "warp"
+    warpfull.save({"on": True, "at": 1})
+    setup.before(port=40000, link=2)
+    setup.during = lambda: seen.append((warpfull.guard_once(), full.mode))
+    if comes_back:
+        assert setup.run() == 0
+        assert (tun.status()["state"], tun.status()["source"], tun.raw_status()["link"], full.mode, warpfull.is_on()) == ("on", "warp", 2, "warp", True)
+    else:
+        setup.trial = ("failed", "no_internet")
+        with pytest.raises(P.SourceError):
+            setup.run()
+        assert full.mode == "proxy" and not warpfull.is_on()
+    assert seen == [("waiting", "warp")]
+
+
+@pytest.mark.macos
+def test_the_real_scripts_bring_the_vpn_back_after_being_set_up_again(root, lab, monkeypatch, capsys):
+    """tun.sh dan install.sh yang asli, dengan launchd tiruan: menyala, dipasang ulang, lalu menyala lagi di port yang sama."""
+    kept(root, port=40200)
+    script, write = tun.script, tun._write
+    Path(root.over["LOCAL"]).write_bytes(root.core)
+    monkeypatch.setattr(tun, "DIR", root.dir)
+    monkeypatch.setattr(tun, "PINS", {"27": ("0" * 64, hashlib.sha256(root.core).hexdigest())})
+    monkeypatch.setattr(tun, "script", lambda kind: script(kind, **root.over))
+    monkeypatch.setattr(tun, "revision", lambda: tun._digest(tun._install(root.over)))
+    monkeypatch.setattr(tun, "_calm", lambda: None)
+    monkeypatch.setattr(tun, "LOOK_S", 0.2)
+    monkeypatch.setattr(tun, "_write", lambda text: (write(text), root.proc.poll() is None or root.start()))  # WatchPaths
+
+    def sudo(argv, **kw):
+        root.proc.send_signal(signal.SIGTERM)  # launchctl bootout
+        root.proc.wait(20)
+        r = subprocess.run(["/bin/bash", "-c", argv[-1]], env={"PATH": "/usr/bin:/bin", "SUDO_UID": "501"}, **kw)
+        assert root.status()["state"] == "off" and root.clean(), "install.sh selalu berakhir mati"
+        root.start().ended()  # RunAtLoad
+        return r
+
+    assert tun.root_cmd(SimpleNamespace(act="setup", password_stdin=False), run=sudo) == 0
+    st = root.wait("on").status()
+    assert st["port"] == 40200 and (root.dir / "run" / "kept").exists() and "menyala lagi" in capsys.readouterr().out
 
 
 def test_switching_back_to_warp_does_not_touch_an_exclusion_list_that_is_already_good(full, monkeypatch):

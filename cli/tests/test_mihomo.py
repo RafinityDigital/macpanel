@@ -555,6 +555,26 @@ def test_use_refuses_a_connection_whose_servers_do_not_answer(env):
         P.use_source("xx")
 
 
+def test_moving_retests_a_connection_whose_last_success_is_old(env, monkeypatch, err_code):
+    """mihomo tidak menguji koneksi yang tidak dipakai. Server yang mati sejak uji terakhirnya dulu tetap tercatat menjawab, jadi pindah ke sana dijawab OK
+    dan semua aplikasi kehilangan internet."""
+    M.add("aa", TJ)
+    M.add("bb", VL)
+    M.start("aa")
+    M.start("bb")
+    P.save({**P.load(), "active": "aa"})
+    env.delays = {k: 80 for k in (*keys("aa").values(), *keys("bb").values())}  # sukses, 2 hari yang lalu
+    moved = []
+    monkeypatch.setattr(warp, "sysproxy_info", lambda run=None: {"enabled": True, "services": []})
+    monkeypatch.setattr(warp, "sysproxy_on", lambda *a, **k: moved.append(P.active_id()))
+    env.answers = ()
+    with pytest.raises(P.SourceError) as e:
+        P.switch_to("bb")
+    assert err_code(str(e.value))[0] == "err.px.not_connected" and P.active_id() == "aa" and moved == []
+    env.answers = {p["server"] for p in env.loaded[-1]["proxies"] if p["name"].startswith("bb|")}
+    assert P.switch_to("bb") is True and P.active_id() == "bb" and moved == ["bb"]
+
+
 def test_lock_is_released(env):
     with M.lock():
         with pytest.raises(P.SourceError, match="masih berjalan"):
@@ -708,6 +728,37 @@ def test_removing_the_picked_server_returns_to_automatic(running):
     M.pick("xx", "SG")
     M.server_remove("xx", "SG")
     assert rec()["pick"] == "auto" and names() == ["VL"] and PW not in M.cfg_path().read_text()
+
+
+@pytest.mark.parametrize("change", ["replace", "add", "remove", "refresh"])
+def test_udp_is_measured_again_when_the_servers_behind_all_apps_change(running, monkeypatch, change):
+    """Server lain belum tentu membawa UDP. Tanpa diukur lagi, panel tetap berkata panggilan video ikut lewat koneksi, padahal hilang di jalan."""
+    from labcli import tun
+
+    asked = []
+    running.answers = {"sg1.penyedia.example", "sg2.penyedia.example", "baru.example"}
+    if change == "refresh":
+        running.body = TJ
+        M.add("sub", URL)
+        M.start("sub")
+        P.save({**P.load(), "active": "sub"})
+        running.body = NEW
+    elif change == "remove":
+        M.server_add("xx", VL)
+        M.pick("xx", "SG")
+    monkeypatch.setattr(tun, "sync", lambda run=None, udp=False: asked.append(udp))
+    act = {"replace": lambda: M.replace("xx", NEW), "add": lambda: M.server_add("xx", VL), "remove": lambda: M.server_remove("xx", "SG"), "refresh": lambda: M.refresh("sub")}[change]
+    act()
+    assert asked == [True]
+
+
+def test_a_change_is_kept_when_all_apps_cannot_be_asked_about_udp(running, monkeypatch):
+    from labcli import tun
+
+    running.answers = {"baru.example"}
+    monkeypatch.setattr(tun, "sync", lambda run=None, udp=False: (_ for _ in ()).throw(tun.fail("no_answer")))
+    out = M.replace("xx", NEW)
+    assert out[0] == "OK: pengaturan koneksi diganti" and out[-1].startswith("PERINGATAN: ") and names() == ["Baru"]
 
 
 def test_a_dead_new_server_is_not_added(running):

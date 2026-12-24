@@ -22,7 +22,7 @@ func TunStatus(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 
 // TunSetup dan TunRemove memasang atau menghapus layanan root-nya. Password lewat stdin `lab`, dengan pembatas percobaan yang sama dengan firewall.
 func TunSetup(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	tunSudo(a, w, r, ss, "setup", 420*time.Second) // bisa mengunduh paket resmi mihomo
+	tunSudo(a, w, r, ss, "setup", 720*time.Second) // bisa mengunduh paket resmi mihomo, lalu menyalakan lagi yang tadinya menyala
 }
 
 func TunRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

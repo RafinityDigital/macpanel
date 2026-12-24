@@ -731,19 +731,20 @@ def lookup(host):
 # Nama server VPN dicari langsung dari Mac lewat DNS terenkripsi, bukan lewat DNS macOS: selama Semua aplikasi menyala DNS macOS lewat koneksi
 # itu sendiri, jadi sesudah putus keduanya akan saling menunggu.
 OWN_DNS = ("https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query")
+PLAIN_DNS = ("udp://1.1.1.1:53", "udp://8.8.8.8:53")
 LOCAL_NAMES = ("local", "lan", "home", "internal", "arpa", "localhost", "test", "invalid", "ts.net")
 
 
 def public_name(host):
     """Nama host di internet: bukan alamat IP dan bukan nama jaringan sendiri, yang hanya dikenal DNS macOS."""
-    from labcli.core import tld
+    from labcli.core import active_tlds
 
     try:
         ipaddress.ip_address(host.strip("[]"))
         return False
     except ValueError:
         h = "." + host.lower().rstrip(".")
-        return h.count(".") > 1 and not h.endswith(tuple("." + x for x in (*LOCAL_NAMES, tld())))
+        return h.count(".") > 1 and not h.endswith(tuple("." + x for x in (*LOCAL_NAMES, *active_tlds())))
 
 
 def resolve(hosts, seconds=RESOLVE_S, workers=32):

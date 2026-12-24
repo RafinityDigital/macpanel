@@ -131,6 +131,22 @@ def pf_guarded_ports(directory=None):
     return ports
 
 
+def guarded_ports():
+    """Port yang blokirnya terbukti AKTIF menurut helper root. Tanpa helper, buktinya hanya aturan yang tertulis."""
+    from labcli import firewall
+
+    written, h = pf_guarded_ports(), firewall.helper_info()
+    if not h["reachable"]:
+        return written
+    if not h["pf_enabled"]:
+        return set()
+    try:
+        listed = set(firewall.read_ports_file())
+    except firewall.FirewallError:
+        listed = written
+    return set(h["active"]) | (written - listed)  # kunci RustDesk lama punya anchor sendiri, yang tidak dilaporkan helper
+
+
 def build(lsof_rows, paths, reachable, ip, guarded=frozenset()):
     """Gabungkan hasil lsof, path proses, dan port yang terjangkau dari LAN (himpunan) menjadi daftar pendengar. Murni."""
     rows, known_ports = [], set()
@@ -178,4 +194,4 @@ def sys_exposure():
         reachable = scan(ip, ports)
     else:
         errors.append("Alamat jaringan rumah Mac ini tidak terbaca, jadi port yang terbuka tidak bisa diperiksa. Periksa Wi-Fi atau kabel jaringannya, lalu tekan Muat ulang.")
-    print(json.dumps({"at": int(time.time()), "lan_ip": ip, "listeners": build(rows, paths, reachable, ip, pf_guarded_ports()), "errors": errors}))
+    print(json.dumps({"at": int(time.time()), "lan_ip": ip, "listeners": build(rows, paths, reachable, ip, guarded_ports()), "errors": errors}))

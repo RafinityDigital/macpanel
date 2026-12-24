@@ -1,9 +1,15 @@
 """Tes sumber proxy: validasi, sisa versi lama (tunnel SSH), kerahasiaan login proxy kustom, registry, pembuat konfigurasi. Tanpa jaringan dan tanpa launchd nyata."""
 
+import http.server
 import json
+import os
+import socket
 import subprocess
+import threading
+import time
 
 import pytest
+from labcli import proxyacct
 from labcli import proxysrc as P
 
 
@@ -150,6 +156,18 @@ def test_removing_the_chosen_source_is_refused_while_the_system_proxy_is_on(env,
         P.remove_source("kantor")
     assert err_code(str(e.value))[0] == "err.vps.source_carries_proxy"
     assert P.active_id() == "kantor" and (P.SECRETS / "kantor").exists(), "yang ditolak tidak boleh berubah sedikit pun"
+
+
+def test_stopping_what_the_system_proxy_uses_is_refused(env, monkeypatch, err_code):
+    stopped = []
+    _chosen(monkeypatch)
+    monkeypatch.setattr(P, "bootout", lambda sid, *a, **k: stopped.append(sid))
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": True, "port": 40200}])
+    with pytest.raises(P.SourceError) as e:
+        P.stop_source("kantor")
+    assert err_code(str(e.value))[0] == "err.px.stop_in_use" and stopped == []
+    monkeypatch.setattr(P, "sysproxy_rows", lambda: [{"service": "Wi-Fi", "enabled": False, "port": 40200}])
+    assert P.stop_source("kantor") == "dihentikan" and stopped == ["kantor"]
 
 
 def test_a_source_the_system_proxy_still_points_at_is_refused_even_when_not_chosen(env, monkeypatch):
@@ -470,8 +488,93 @@ def test_a_custom_proxy_looks_up_its_own_server_name(monkeypatch, tmp_path):
     ran = []
     monkeypatch.setattr(P, "start_source", lambda sid, run=None: ran.append(sid))
     monkeypatch.setattr(P, "alive", lambda port: True)
-    rec = {"kind": "custom", "host": "up.example", "port": 1}
-    (tmp_path / "gost-x.json").write_text("{}")
-    assert P.own_dns("x", rec) and ran == ["x"]
+    rec = {"kind": "custom", "scheme": "https", "host": "up.example", "up_port": 1, "port": 1}
+    for old in ({}, {"resolvers": [{"name": "own", "nameservers": [{"addr": x} for x in proxyacct.OWN_DNS]}]}):  # dari versi lama
+        (tmp_path / "gost-x.json").write_text(json.dumps(old))
+        assert P.own_dns("x", rec) and ran.pop() == "x"
     (tmp_path / "gost-x.json").write_text(json.dumps(c))
-    assert not P.own_dns("x", rec) and not P.own_dns("x", {**rec, "host": "203.0.113.4"}) and not P.own_dns("x", {"kind": "tor"}) and ran == ["x"]
+    assert not P.own_dns("x", rec) and not P.own_dns("x", {**rec, "host": "203.0.113.4"}) and not P.own_dns("x", {"kind": "tor"}) and ran == []
+
+
+@pytest.mark.parametrize("codes,want", [({}, False), ({"b": "204"}, True), ({"a": "403", "b": "302"}, False), ({"a": "204"}, True)])
+def test_reaching_the_internet_takes_one_of_the_two_test_pages(monkeypatch, codes, want):
+    from labcli import mihomo
+
+    asked = []
+
+    def run(argv, timeout=0):
+        asked.append(argv)
+        code = codes.get(argv[-1])
+        return subprocess.CompletedProcess(argv, 0 if code else 97, code or "000", "")
+
+    monkeypatch.setattr(mihomo, "TEST_URLS", ("a", "b"))
+    assert P.reaches(40200, run) is want
+    assert all("127.0.0.1:40200" in a and "-m" in a and a[1] == "-q" for a in asked), "lewat port itu, dengan batas waktu, tanpa ~/.curlrc"
+
+
+def test_names_under_a_local_domain_being_replaced_are_still_local(monkeypatch, tmp_path):
+    """Selama akhiran .lab diganti, yang lama masih dilayani; DNS di internet tidak mengenal keduanya."""
+    from labcli import core
+
+    monkeypatch.setattr(core, "OPS", tmp_path)
+    (tmp_path / "tld").write_text("baru\n")
+    (tmp_path / "tld-old").write_text("lama\n")
+    assert [proxyacct.public_name(h) for h in ("vpn.baru", "VPN.Lama.", "vpn", "192.0.2.1", "2001:db8::1", "nas.tail1.ts.net", "vpn.contoh.example.")] == [False] * 6 + [True]
+
+
+@pytest.mark.skipif(not os.access(P.GOST_BIN, os.X_OK), reason="butuh gost")
+@pytest.mark.parametrize("doh", ["refused", "silent"])
+def test_a_network_that_blocks_doh_does_not_kill_a_custom_proxy(monkeypatch, tmp_path, doh):
+    """gost asli di loopback: satu sebagai proxy tujuan, satu sebagai koneksinya. Nama servernya hanya dikenal DNS biasa tiruan."""
+
+    def answer(sock):
+        while True:
+            try:
+                q, who = sock.recvfrom(1024)
+            except OSError:
+                return
+            i = 12
+            while q[i]:
+                i += q[i] + 1
+            a = b"\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04\x7f\x00\x00\x01" if q[i + 1 : i + 3] == b"\x00\x01" else b""
+            sock.sendto(q[:2] + b"\x81\x80" + q[4:6] + bytes([0, 1 if a else 0, 0, 0, 0, 0]) + q[12 : i + 5] + a, who)
+
+    socks = [socket.socket(socket.AF_INET, k) for k in (socket.SOCK_DGRAM, socket.SOCK_STREAM, socket.SOCK_STREAM, socket.SOCK_STREAM, socket.SOCK_STREAM)]
+    for k in socks:
+        k.bind(("127.0.0.1", 0))
+    dns, hole, dead, up, mine = socks
+    ports = [k.getsockname()[1] for k in socks]
+    hole.listen(50)  # menerima sambungan tetapi tidak pernah menjawab
+    for k in (dead, up, mine):
+        k.close()
+    threading.Thread(target=answer, args=(dns,), daemon=True).start()
+    site = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), type("Situs", (http.server.BaseHTTPRequestHandler,), {"do_GET": lambda h: (h.send_response(204), h.end_headers()), "log_message": lambda *a: None})
+    )
+    threading.Thread(target=site.serve_forever, daemon=True).start()
+    monkeypatch.setattr(proxyacct, "OWN_DNS", (f"https://127.0.0.1:{ports[1] if doh == 'silent' else ports[2]}/dns-query",))
+    monkeypatch.setattr(proxyacct, "PLAIN_DNS", (f"udp://127.0.0.1:{ports[0]}",))
+    server = {"services": [{"name": "u", "addr": f"127.0.0.1:{ports[3]}", "handler": {"type": "http"}, "listener": {"type": "tcp"}}]}
+    procs = []
+    try:
+        for name, conf in (("up", server), ("mine", P.gost_config(ports[4], "http", "vpn.contoh.example", ports[3]))):
+            (tmp_path / name).with_suffix(".json").write_text(json.dumps(conf))
+            procs.append(subprocess.Popen([P.GOST_BIN, "-C", str(tmp_path / f"{name}.json")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        for port in ports[3:]:
+            for _ in range(100):
+                if P.alive(port):
+                    break
+                time.sleep(0.05)
+        r = subprocess.run(
+            ["/usr/bin/curl", "-q", "-s", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}", "--socks5-hostname", f"127.0.0.1:{ports[4]}", f"http://127.0.0.1:{site.server_port}/"],
+            capture_output=True,
+            text=True,
+        )
+        assert (r.returncode, r.stdout) == (0, "204")
+    finally:
+        for p in procs:
+            p.kill()
+            p.wait()
+        site.shutdown()
+        site.server_close()
+        dns.close(), hole.close()

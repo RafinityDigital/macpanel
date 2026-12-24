@@ -30,6 +30,14 @@ def test_check_port_args():
     F.check_port_args(88, "none")
 
 
+def test_tailnet_mode_lets_the_whole_tailnet_in():
+    """Perangkat Linux di tailnet mencoba alamat IPv6 lebih dulu. Tanpa izin untuk rentang itu paketnya dibuang, dan tiap sambungan menggantung."""
+    t = F.render_anchor({5432: "tailnet", 88: "none"}, "utun3")
+    ok = [ln for ln in t.splitlines() if ln.startswith("pass in quick on utun3")]
+    assert [ln.split(" from ")[1] for ln in ok] == ["100.64.0.0/10 to any port 5432", "fd7a:115c:a1e0::/48 to any port 5432"]
+    assert t.index("fd7a:115c:a1e0::/48") < t.index("block drop in quick proto tcp from any to any port 5432")
+
+
 def test_render_anchor_rules():
     t = F.render_anchor({88: "tailnet"}, "utun3")
     assert t.splitlines()[0] == "pass in quick on lo0 all"
