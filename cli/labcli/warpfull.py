@@ -29,7 +29,7 @@ CONTROL = ("controlplane.tailscale.com", "login.tailscale.com", "log.tailscale.c
 NEAR = 5  # wilayah relay terdekat yang ikut dikecualikan, selain wilayah yang sedang dipakai
 EVERY = 20  # detik antara dua pemeriksaan penjaga
 READY_TRIES = 20  # detik
-GONE_S = 60  # detik cakupannya boleh tidak memberi kabar sebelum WARP dikembalikan
+GONE_S = 180  # detik cakupannya boleh tidak memberi kabar sebelum WARP dikembalikan; lebih lama daripada pemulihan sendiri di tun.sh (HANG)
 REFRESH_S = 6 * 3600  # daftar server Tailscale bisa berubah
 RETRY_S = 300  # Tailscale terputus: daftar disegarkan paling sering sekali dalam waktu ini
 STUN = (("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302))
@@ -86,13 +86,13 @@ def _public(text):
     return str(a) if a.is_global and not a.is_multicast else None
 
 
-def servers():
-    """Alamat server pusat Tailscale serta relay yang dipakai dan yang terdekat. Kosong bila Tailscale tidak ada."""
+def servers(nearby=True):
+    """Alamat server pusat Tailscale serta relay yang dipakai, dan yang terdekat bila diminta. Kosong bila Tailscale tidak ada."""
     regions = _ask("debug", "derp-map").get("Regions") or {}
     if not regions:
         return []
     home = (_ask("status", "--json").get("Self") or {}).get("Relay")
-    delay = _ask("netcheck", "--format=json", timeout=15).get("RegionLatency") or {}
+    delay = (_ask("netcheck", "--format=json", timeout=15).get("RegionLatency") or {}) if nearby else {}
     near = sorted((k for k in delay if k in regions), key=lambda k: delay[k])[:NEAR]
     pick = [r for k, r in regions.items() if r.get("RegionCode") == home or k in near] or list(regions.values())
     found = [n.get(k, "") for r in pick for n in r.get("Nodes") or [] for k in ("IPv4", "IPv6")]
@@ -116,18 +116,22 @@ def _listed(run=None):
     return out
 
 
-def exclude(run=None):
-    """Kecualikan server Tailscale dari WARP. Hanya alamat yang pernah ditambahkan di sini yang boleh dihapus lagi."""
-    want = servers()
+def exclude(run=None, renew=False):
+    """Kecualikan server Tailscale dari WARP. Hanya alamat yang pernah ditambahkan di sini yang boleh dihapus lagi.
+
+    Tiap alamat yang ditambah atau dihapus membuat WARP menyambung ulang (terbukti 2026-12-24: 30 perubahan setiap kali pindah koneksi), dan urutan
+    relay terdekat selalu sedikit berubah. Jadi yang terdekat hanya dicari sekali, dan daftarnya baru dirapikan bila Tailscale terputus (renew)."""
+    d = load()
+    mine = set(d.get("added") or [])
+    want = servers(nearby=renew or not mine)
     if not want:
         return 0
-    d, have = load(), _listed(run)
-    mine = set(d.get("added") or [])
+    have = _listed(run)
     new = [x for x in want if x not in have]
     for x in new:
         if warp._warp(["tunnel", "ip", "add", x], run=run).returncode == 0:
             mine.add(x)
-    for x in sorted((mine & have) - set(want)):
+    for x in sorted((mine & have) - set(want)) if renew else ():
         if warp._warp(["tunnel", "ip", "remove", x], run=run).returncode == 0:
             mine.discard(x)
     save({**load(), "added": sorted(mine), "listed_at": int(time.time())})
@@ -245,8 +249,9 @@ def guard_once(run=None, now=None):
         d = {**d, "gone": None}
         save(d)
     age = now - (d.get("listed_at") or 0)
-    if age > REFRESH_S or (age > RETRY_S and tailscale_online() is False):
-        n = exclude(run)
+    lost = age > RETRY_S and tailscale_online() is False
+    if lost or age > REFRESH_S:
+        n = exclude(run, renew=lost)
         save({**load(), "listed_at": int(now)})
         if n:
             warp._glog(f"{n} alamat server Tailscale baru dikecualikan dari WARP")

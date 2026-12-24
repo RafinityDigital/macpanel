@@ -771,13 +771,23 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(posts).toEqual([{ path: "/api/egress/warp/use", body: {} }]);
   });
 
+  it("layanan macet saat pindah: dikatakan belum berpindah, bukan server tidak terjangkau", async () => {
+    ready();
+    tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
+    await show();
+    cut["/api/egress/warp/use"] = () => { eg = { ...eg, active: "warp" }; tun = { ...tun, state: "unknown" }; };
+    click("Pilih Cloudflare WARP");
+    await screen.findByText(/Koneksi belum berpindah/);
+    expect(within(statusCard()).getByRole("button", { name: "Siapkan" })).toBeTruthy();
+  });
+
   it("pindah koneksi yang benar-benar tidak terjadi tetap dilaporkan gagal", async () => {
     ready();
     tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
     await show();
     cut["/api/egress/warp/use"] = () => undefined;
     click("Pilih Cloudflare WARP");
-    await screen.findByText("putus");
+    await screen.findByText(/Koneksi belum berpindah/);
   });
 
   it("menyalakan Semua aplikasi dari browser di Mac ini: putusnya jawaban tidak membatalkan penyalaan", async () => {

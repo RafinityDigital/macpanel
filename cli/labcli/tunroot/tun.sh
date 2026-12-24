@@ -29,6 +29,8 @@ NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
 WARP_PORT=40000
 WARP_NETS="162.159.192.0/21 2606:4700:100::/46" # pintu masuk Cloudflare WARP, bukan situs
 
+HANG=@HANG@            # detik tanpa kabar sebelum layanan ini dianggap macet
+
 KEPT=false # yang gagal adalah mode yang sudah dipertahankan, bukan percobaan
 AFTER_WARP=0 # WARP yang baru dilepas butuh beberapa detik untuk mencabut rutenya: berapa kali setengah detik ditunggu
 LINK=0     # 0 = UDP ditolak, 1 = UDP ikut lewat koneksi, 2 = WARP memegang rute sendiri (TCP dan UDP)
@@ -36,6 +38,10 @@ PHASE="" STATE=off REASON="" PORT=0 STRICT=0 NONCE="" CHANGED="" SINCE=0
 CORE_PID="" FUSE_PID="" PROBE_PID="" UP=0 GW4="" GW6="" TS_IF=""
 WHY="" BAD=0 GOOD=0 ANSWERS=true CRASHES=0 RETRY=0 T=0 LEFT=0
 EP=()
+
+# Perintah sistem dengan batas waktu; kode 142 = kehabisan waktu. Terbukti 2026-12-24: `route -n get` menunggu jawaban kernel yang tidak pernah
+# datang, dan seluruh layanan ikut berhenti.
+lim() { /usr/bin/perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 
 log() { echo "$(date '+%F %T') $*" >>"$DIR/events.log"; }
 
@@ -125,12 +131,12 @@ trusted() { # semua yang dijalankan root milik root, tidak bisa ditulis yang lai
 as_nobody() { sudo -n -u nobody "$@"; }
 http() { as_nobody curl -q -s -o /dev/null -w '%{http_code}' "$@" 2>/dev/null; }
 reach() {
-  local u by=(--socks5-hostname "127.0.0.1:$PORT")
+  local u by=(--socks5-hostname "127.0.0.1:$PORT") # $1 = batas detik per alamat
   if [ "$LINK" = 2 ]; then
     on_tun || return 1 # tanpa rute WARP jawaban apa pun datang dari jalur biasa
     by=(--noproxy '*')
   fi
-  for u in $URLS; do [ "$(http -m 6 "${by[@]}" "$u")" = 204 ] && return 0; done
+  for u in $URLS; do [ "$(http -m "${1:-6}" "${by[@]}" "$u")" = 204 ] && return 0; done
   return 1
 }
 through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi satu uji yang langsung gagal belum berarti apa-apa
@@ -149,9 +155,17 @@ through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi 
 }
 
 # Tanda I = rute khusus antarmuka (juga yang ditambahkan pass_up); yang dicari di sini rute bawaan utama.
-def4() { netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
-def6() { netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
-via() { route -n get "$@" 2>/dev/null | awk '$1 == "interface:" { print $2 }'; }
+def4() { lim 5 netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
+def6() { lim 5 netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
+via() { # antarmuka untuk alamat ini; kosong = tidak ada rute, "?" = tidak terjawab, yang tidak boleh dikira tidak ada rute
+  local out rc _
+  for _ in 1 2 3; do
+    out=$(lim 2 route -n get "$@" 2>/dev/null)
+    rc=$?
+    [ $rc = 142 ] || break
+  done
+  if [ $rc = 142 ]; then echo "?"; else echo "$out" | awk '$1 == "interface:" { print $2 }'; fi
+}
 on_tun() { # IPv4 lewat TUN, dan IPv6 tidak punya jalan keluar
   local i
   if [ "$LINK" = 2 ]; then # rute milik WARP: antarmuka utun lain, dan IPv6 lewat yang sama atau tidak ada
@@ -162,7 +176,7 @@ on_tun() { # IPv4 lewat TUN, dan IPv6 tidak punya jalan keluar
   [ "$(via 1.1.1.1)" = $IF ] || return 1
   case $(via -inet6 2606:4700:4700::1111) in "" | lo0) return 0 ;; *) return 1 ;; esac
 }
-dns() { scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
+dns() { lim 5 scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
 alive() { [ "$LINK" = 2 ] || running; } # WARP bukan proses kita; hidup matinya terlihat dari rutenya
 running() { [ -n "$CORE_PID" ] && jobs -rp | grep -qx "$CORE_PID"; }
 
@@ -359,7 +373,7 @@ rise() {
   if [ ! -f "$RUN/fence" ]; then
     WHY=other_vpn
     if [ "$LINK" != 2 ]; then
-      for ((i = 0; i < AFTER_WARP; i++)); do [ "$(via 1.1.1.1)" = "${d4#* }" ] && break; sleep 0.5; done
+      for ((i = 0; i < AFTER_WARP; i++)); do [ "$(via 1.1.1.1)" = "${d4#* }" ] && break; status; sleep 0.5; done
       [ "$(via 1.1.1.1)" = "${d4#* }" ] || return 1
     fi
     snapshot
@@ -376,8 +390,8 @@ rise() {
   for ((i = 0; LINK == 2 ? SECONDS - t0 < 40 : i < 40; i++)); do
     alive || return 1
     # Rute WARP bisa muncul beberapa detik sebelum terowongannya meneruskan apa pun.
-    on_tun && { [ "$LINK" != 2 ] || reach; } && break
-    [ "$STATE" = starting ] && [ $((i % 8)) = 7 ] && status # tetap memberi kabar selama menunggu WARP
+    on_tun && { [ "$LINK" != 2 ] || reach 3; } && break
+    [ "$STATE" = starting ] && status # tetap memberi kabar selama menunggu WARP
     sleep 0.5
   done
   on_tun || return 1
@@ -540,6 +554,22 @@ loop() {
   done
 }
 
+# Putaran utama yang tidak memberi kabar selama HANG detik dimatikan; launchd menyalakannya lagi dan mode yang sudah dipertahankan dilanjutkan.
+# Diperiksa dua kali, supaya Mac yang baru bangun dari tidur tidak dikira macet.
+watch_up() {
+  (
+    n=0
+    while sleep "$((HANG / 9 + 1))"; do
+      kill -0 $$ 2>/dev/null || exit 0
+      if [ $(($(date +%s) - $(stat -f %m "$BOX/status.json"))) -gt "$HANG" ]; then n=$((n + 1)); else n=0; fi
+      [ $n -ge 2 ] || continue
+      log "macet lebih dari $HANG detik; dimulai ulang"
+      kill -KILL $$
+      exit 0
+    done
+  ) >/dev/null 2>&1 &
+}
+
 run() {
   local boot
   [ "$(id -u)" = 0 ] || { echo "harus dijalankan root (launchd)" >&2; exit 1; }
@@ -548,6 +578,8 @@ run() {
   trap 'lower; compare; LEFT=0; to off interrupted; exit 0' TERM INT HUP
   tail -n 300 "$DIR/events.log" >"$RUN/log.new" 2>/dev/null && cat "$RUN/log.new" >"$DIR/events.log"
   rm -f "$RUN/probe"
+  touch "$BOX/status.json"
+  watch_up
   # Rute tidak bertahan melewati reboot, catatannya bertahan. Sesudah mati listrik catatan lama tidak boleh dikira pagar yang masih berdiri.
   boot=$(sysctl -n kern.bootsessionuuid)
   [ "$(cat "$RUN/boot" 2>/dev/null)" = "$boot" ] || rm -f "$RUN/fence" "$RUN/pass" "$RUN/before.dns"

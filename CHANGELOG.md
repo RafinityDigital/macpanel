@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Switching to WARP no longer hangs or takes half a minute: system commands in the All apps service have a time limit, a frozen service restarts itself, and the Tailscale exclusion list is left alone when it is already good. A stuck service can be set up again from the Proxy tab. All apps has to be set up once more.
 - Switching connections from a browser on the same Mac no longer shows an error when the network change cuts the reply: the panel reads the result instead. Uninstall also returns WARP to Proxy mode and removes its guard.
 - Proxy tab is clearer: the Status card now says when WARP already carries all apps from its own app instead of claiming there is no proxy, the WARP mode list shows the real mode and offers Full (TCP and UDP), each coverage says what happens to TCP and UDP, and a set up that has to be repeated is visible right away.
 - All apps now carries UDP, so video calls and games go through the connection. The panel measures whether a VPN server really carries UDP; if it does not, UDP stays closed and the panel says so. Cloudflare WARP uses its full tunnel for this, with the Tailscale servers excluded so remote access stays up, and returns to Proxy mode afterwards. All apps has to be set up once more from the Proxy tab.

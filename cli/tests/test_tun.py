@@ -38,6 +38,10 @@ FAKES = {
     [ -s "$F/tun" ] || [ -f "$F/warpif" ] && cat "$F/inet" || echo 000 ;;
 esac""",
     "route": """shift; op=$1; shift
+if [ "$op" = get ] && [ -f "$F/hang" ]; then
+  n=$(cat "$F/hang"); [ "$n" = 1 ] && rm -f "$F/hang" || echo $((n - 1)) >"$F/hang"
+  exec sleep 60
+fi
 up() { [ -s "$F/tun" ] && kill -0 "$(cat "$F/tun")" 2>/dev/null; }
 case $op in
   add) if grep -qxF -e "$*" "$F/routes"; then echo "route: writing to routing socket: File exists"; else echo "$*" >>"$F/routes"; echo "add net $*"; fi ;;
@@ -77,7 +81,7 @@ class Root:
         self.set(conn="204", seen="400", inet="204", gw="192.168.0.1", dns="1.1.1.1", iface="en1", routes="")
         self.core = CORE.replace("@F@", str(self.f)).encode()
         self.over = {"PATH": f"{self.bin}:/usr/bin:/bin:/usr/sbin:/sbin", "DIR": str(self.dir), "PLIST": str(tmp / "daemon.plist"), "LOCAL": str(tmp / "mihomo")}
-        self.over |= {"TRIAL": "5", "GRACE": "2", "PROBE": "1", "SETTLE": "1", "FUSE": "2"}
+        self.over |= {"TRIAL": "5", "GRACE": "2", "PROBE": "1", "SETTLE": "1", "FUSE": "2", "HANG": "60"}
         self.proc = None
 
     def set(self, **kw):
@@ -1016,7 +1020,7 @@ def full(lab, monkeypatch, tmp_path):
     monkeypatch.setattr(warpfull, "REC", tmp_path / "wf.json")
     monkeypatch.setattr(warpfull, "PLIST", tmp_path / "wf.plist")
     monkeypatch.setattr(warpfull, "install_guard", lambda: warpfull.PLIST.write_text("x"))
-    monkeypatch.setattr(warpfull, "servers", lambda: ["203.0.113.1", "203.0.113.2"])
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", "203.0.113.2"])
     monkeypatch.setattr(warpfull, "tailscale_online", lambda: s.online)
     monkeypatch.setattr(warpfull.time, "sleep", lambda x: None)
     P.save({**P.load(), "active": "warp"})
@@ -1104,7 +1108,7 @@ def test_the_guard_returns_warp_when_nobody_else_does(full):
     write_status("on", port=40000, link=2, beat=now - 500)  # layanan root tidak memberi kabar
     assert warpfull.guard_once(now=now) == "waiting" and full.mode == "warp"
     assert warpfull.guard_once(now=now + 30) == "waiting"
-    assert warpfull.guard_once(now=now + 61) == "restored" and full.mode == "proxy"
+    assert warpfull.guard_once(now=now + warpfull.GONE_S + 1) == "restored" and full.mode == "proxy"
     warpfull.save({"on": True, "at": now - 300, "listed_at": now})
     full.mode = "warp"
     write_status("off", "timeout", port=40000, link=2, since=int(now))  # percobaan yang tidak dipertahankan
@@ -1126,9 +1130,9 @@ def test_the_guard_follows_new_tailscale_servers_and_keeps_the_owners_own_entrie
     write_status("on", port=40000, link=2, beat=now)
     assert warpfull.guard_once(now=now) == "ok"
     full.online = False
-    monkeypatch.setattr(warpfull, "servers", lambda: ["203.0.113.2", "203.0.113.3"])
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.2", "203.0.113.3"])
     assert warpfull.guard_once(now=now) == "refreshed" and full.ips == {"203.0.113.2", "203.0.113.3", "198.51.100.7"}
-    monkeypatch.setattr(warpfull, "servers", list)
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: [])
     warpfull.exclude()
     assert "203.0.113.2" in full.ips, "daftar yang tidak terbaca tidak menghapus apa pun"
 
@@ -1225,3 +1229,72 @@ def test_a_process_that_lags_behind_its_file_is_reloaded_once(lab, monkeypatch, 
     monkeypatch.setattr(tun, "endpoints", lambda sid, reg: [])
     tun.trial()
     assert loads == [1] and tun.status()["udp"] is server
+
+
+# ---- perintah sistem yang menggantung
+
+
+@pytest.mark.macos
+def test_a_route_command_that_never_answers_does_not_stop_the_service(root):
+    """Regresi 2026-12-24: satu `route -n get` menggantung saat pindah ke WARP; status membeku dan semua permintaan berikutnya diabaikan."""
+    root.put().trial()
+    root.ask("confirm")
+    root.wait("on")
+    root.set(warpif="utun6", hang="2")
+    root.ask("set", port=40000, link=2)
+    root.wait("on", s=25)
+    end = time.monotonic() + 20
+    while root.status()["link"] != 2 and time.monotonic() < end:
+        time.sleep(0.1)
+    root.wait("on", s=25)
+    assert root.status()["link"] == 2 and not (root.f / "hang").exists()
+
+
+@pytest.mark.macos
+def test_an_unanswered_route_question_is_not_taken_for_no_ipv6(root):
+    src = (tun.SRC / "tun.sh").read_text()
+    parts = src[src.index("lim() {") : src.index("\nlog() {")] + "\n" + src[src.index("via() {") : src.index("\non_tun() {")]
+    root.set(hang="9")
+    r = subprocess.run(["/bin/bash", "-c", parts + "\nvia -inet6 2606:4700:4700::1111"], env={"PATH": root.over["PATH"]}, capture_output=True, text=True, timeout=30)
+    assert r.stdout.strip() == "?"
+
+
+@pytest.mark.macos
+def test_a_frozen_service_is_killed_so_launchd_can_start_it_again(root):
+    root.over["HANG"] = "2"
+    root.put().trial()
+    root.ask("confirm")
+    root.wait("on")
+    os.kill(root.proc.pid, signal.SIGSTOP)
+    assert root.proc.wait(20) == -9
+    assert "macet lebih dari 2 detik" in (root.dir / "events.log").read_text() and (root.dir / "run" / "kept").exists()
+
+
+def test_choosing_a_connection_while_the_service_is_stuck_is_an_error_not_silence(lab, err_code):
+    lab({})
+    write_status("starting", port=40200, beat=time.time() - 500)
+    with pytest.raises(P.SourceError) as e:
+        tun.sync()
+    assert err_code(str(e.value))[0] == "err.tun.no_answer"
+
+
+def test_a_stuck_service_can_be_set_up_again(lab, monkeypatch):
+    lab({})
+    runs = []
+    done = lambda *a, **k: runs.append(1) or subprocess.CompletedProcess(a, 0, "OK", "")  # noqa: E731
+    a = SimpleNamespace(act="setup", password_stdin=False)
+    write_status("starting", port=40200, beat=time.time())
+    with pytest.raises(P.SourceError):
+        tun.root_cmd(a, run=done)
+    write_status("starting", port=40200, beat=time.time() - 500)
+    assert tun.root_cmd(a, run=done) == 0 and runs == [1]
+
+
+def test_switching_back_to_warp_does_not_touch_an_exclusion_list_that_is_already_good(full, monkeypatch):
+    """Regresi 2026-12-24: tiap alamat yang ditambah atau dihapus membuat WARP menyambung ulang, dan urutan relay terdekat selalu berubah."""
+    asked = []
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: asked.append(nearby) or (["203.0.113.1", "203.0.113.2"] if nearby else ["203.0.113.1"]))
+    warpfull.exclude()
+    full.calls.clear()
+    warpfull.exclude()
+    assert asked == [True, False] and not [c for c in full.calls if c[2] in ("add", "remove")] and len(full.ips) == 2

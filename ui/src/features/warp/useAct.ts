@@ -20,6 +20,7 @@ export function useAct(reload: () => Promise<unknown>) {
       return true;
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });
+      void reload().catch(() => undefined); // aksi yang gagal pun bisa mengubah keadaan; kartunya tidak boleh menampilkan yang lama
       return false;
     } finally {
       setBusy("");

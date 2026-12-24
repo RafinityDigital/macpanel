@@ -92,7 +92,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
     return (
       <div className="stack">
         <Alert tone="warn">{t("proxy.all.unknown")}</Alert>
-        <CommandRow cmd={`sudo /bin/bash ${tun.folder}/stop.sh`} />
+        <Setup again={t(tun.outdated ? "proxy.all.againUpdated" : "proxy.all.againStuck")} busy={busy} act={act} />
       </div>
     );
   if (tunEngaged(tun))

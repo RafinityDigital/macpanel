@@ -33,7 +33,7 @@ PLIST = f"/Library/LaunchDaemons/{LABEL}.plist"
 ROOT_UID = 0
 TRIAL_S = 180
 MAX_EP = 32
-STALE_S = 20
+STALE_S = 30
 VERSION = "1.19.35"
 # macOS -> (SHA-256 paket Homebrew, SHA-256 bin/mihomo di dalamnya). Diperbarui bersama rilis MacPanel, sesudah aturannya diuji dengan versi itu.
 PINS = {
@@ -91,6 +91,7 @@ def _part(name, over):
         "PROBE": "15",
         "FUSE": "15",
         "SETTLE": "10",
+        "HANG": "90",
         "VERSION": VERSION,
         "LOCAL": mihomo.BIN,
         **over,
@@ -170,6 +171,23 @@ def _expired(st):
     """Pesan percobaan yang gagal atau habis waktunya hilang sendiri. Mode yang sudah dipertahankan lalu gagal, dan jaringan yang belum kembali, tidak."""
     told = st["state"] == "failed" or (st["state"] == "off" and st["reason"] not in ("", "stopped"))
     return told and not st["kept"] and not st["changed"] and time.time() - st["since"] > MESSAGE_S
+
+
+def _silent(st):
+    return abs(time.time() - st.get("beat", time.time())) > STALE_S
+
+
+def _after_move(sleep=time.sleep):
+    """Keadaan sesudah perpindahan yang sedang berjalan selesai. Macet = galat, bukan dilewati diam-diam."""
+    st = raw_status()
+    for _ in range(100):
+        if not st or st["state"] != "starting" or _silent(st):
+            break
+        sleep(0.5)
+        st = raw_status()
+    if st and st["state"] == "starting":
+        raise fail("no_answer")
+    return st
 
 
 def loaded():
@@ -416,7 +434,7 @@ def _off():
 def sync(run=None, udp=False):
     """Koneksi terpilih atau mode ketat berubah: sesuaikan yang sudah dikonfirmasi. Selama percobaan atau saat mati tidak ada yang dikirim.
     udp=True: server di koneksi yang sama berganti, jadi kemampuan UDP-nya diperiksa lagi."""
-    st = raw_status()
+    st = _after_move()
     if not st or st["state"] not in ("on", "held", "waiting"):
         return False
     sid, port = warp.active_source(run)
@@ -449,7 +467,7 @@ def root_cmd(a, run=subprocess.run):
             print("lab: password sudo salah", file=sys.stderr)
             return EXIT_BAD_PASSWORD
     st = raw_status()
-    if st and st["state"] in (*ACTIVE, "waiting"):
+    if st and st["state"] in (*ACTIVE, "waiting") and not _silent(st):  # yang macet justru harus bisa dipasang ulang
         raise fail("busy")
     text = "exec </dev/null\n" + script("install" if a.act == "setup" else "remove")
     sudo = ["sudo"] if pw is None else ["sudo", "-S", "-p", ""]

@@ -34,7 +34,7 @@ fi
 echo "Dihentikan. Rute bawaan sekarang:"
 netstat -rn -f inet | awk '$1 == "default"'
 if [ -s "$DIR/run/before.route4" ]; then echo "Sebelum mode ini dinyalakan: $(cat "$DIR/run/before.route4")"; fi
-if route -n get 1.1.1.1 2>/dev/null | grep -q 'interface: utun233'; then
+if /usr/bin/perl -e 'alarm shift; exec @ARGV' 5 route -n get 1.1.1.1 2>/dev/null | grep -q 'interface: utun233'; then
   echo "GAGAL: rute masih menunjuk ke TUN. Mulai ulang Mac untuk membersihkannya."
   exit 1
 fi
