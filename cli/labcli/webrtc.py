@@ -130,9 +130,12 @@ def turn_on(run=None):
 
 def turn_off(run=None):
     run = run or P._run
+    prev = _load_prev()
     if not STATE.exists():
-        return
-    _restore(_load_prev(), run, read_domain(USER_DOMAIN, run))
+        if not firefox(run)["on"]:
+            return
+        prev = {"EnterprisePoliciesEnabled": True}  # catatannya tidak ada: hanya kebijakan WebRTC yang dilepas, yang lain mungkin masih dipakai
+    _restore(prev, run, read_domain(USER_DOMAIN, run))
     STATE.unlink(missing_ok=True)
 
 

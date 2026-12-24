@@ -57,8 +57,8 @@ func DohOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		core.WriteError(w, 400, "penyedia tidak dikenal")
 		return
 	}
-	defer lockNet(a)()
-	runSudo(a, w, r, ss, "doh_on", []string{"doh", "on", "--provider", in.Provider, "--password-stdin"}, in.Password, 420*time.Second)
+	defer lockBoth(a, dohMu(a))()
+	runSudo(a, w, r, ss, "doh_on", []string{"doh", "on", "--provider", in.Provider, "--password-stdin"}, in.Password, 720*time.Second)
 	in.Password = ""
 }
 
@@ -71,5 +71,5 @@ func DohOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "doh_off", "-", turnOff(a, []string{"doh", "off"}))
+	a.Record(w, ss, a.ClientIP(r), "doh_off", "-", release(a, dohMu(a), []string{"doh", "off"}))
 }

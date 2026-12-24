@@ -1,5 +1,6 @@
 """lab sys exposure: parsing lsof, klasifikasi alamat bind, dan penggabungan (murni, tanpa jaringan)."""
 
+import pytest
 from labcli import exposure as E
 
 LSOF = """p100
@@ -133,6 +134,24 @@ def test_pf_guarded_ports_reads_only_our_block_rules(tmp_path):
     (tmp_path / "other").write_text("block drop in quick proto tcp from any to any port 9999\n")
     assert E.pf_guarded_ports(str(tmp_path)) == {21118, 7000, 7001}
     assert E.pf_guarded_ports(str(tmp_path / "tidak-ada")) == set()
+
+
+@pytest.mark.parametrize(
+    "helper,want",
+    [
+        ({"reachable": False}, {8080, 5432, 21118}),  # tanpa helper: yang tertulis adalah satu-satunya bukti
+        ({"reachable": True, "pf_enabled": True, "active": [8080]}, {8080, 21118}),  # 5432 tertulis, tetapi tidak dimuat kernel
+        ({"reachable": True, "pf_enabled": False, "active": [8080, 5432]}, set()),  # aturannya ada, pf-nya mati
+    ],
+)
+def test_a_port_counts_as_guarded_only_when_the_rule_is_really_active(monkeypatch, helper, want):
+    """Panel menulis "dijaga firewall" dan tidak memperingatkan, padahal pf mati atau aturannya tidak dimuat. 21118: kunci RustDesk lama, anchornya sendiri."""
+    from labcli import firewall
+
+    monkeypatch.setattr(E, "pf_guarded_ports", lambda directory=None: {8080, 5432, 21118})
+    monkeypatch.setattr(firewall, "read_ports_file", lambda path=None: {8080: "tailnet", 5432: "none"})
+    monkeypatch.setattr(firewall, "helper_info", lambda call=None: {"pf_enabled": None, "active": [], **helper})
+    assert E.guarded_ports() == want
 
 
 def test_build_marks_guarded_only_when_reachable_and_listed():

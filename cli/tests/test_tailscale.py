@@ -2,6 +2,7 @@
 
 import types
 
+import pytest
 from labcli import netcheck
 from labcli import tailscale as T
 from labcli import uninstall as U
@@ -135,6 +136,25 @@ def test_service_without_apply_runs_nothing(tmp_path, monkeypatch, capsys):
 def test_service_not_installed_fails_cleanly(tmp_path, capsys):
     assert T._service_cmd(_args("stop", apply=True), tsenv(tmp_path, formula=False)) == 1
     assert "tidak terpasang" in capsys.readouterr().err
+
+
+def test_the_tailscale_app_is_not_doubled_with_the_homebrew_package(tmp_path, monkeypatch, capsys):
+    """Tailscale.app sudah jalan. Memasang paket Homebrew di sampingnya memberi Mac ini dua Tailscale; dulu `lab` menyarankannya sendiri."""
+    app = tmp_path / "Tailscale"
+    app.write_text("")
+    app.chmod(0o755)
+    monkeypatch.setattr(netcheck, "TS_FALLBACK", str(app))
+    monkeypatch.setattr(T, "BREW", str(tmp_path / "brew"))
+    monkeypatch.setattr(T, "DAEMON_PLIST", tmp_path / "tidak-ada.plist")
+    monkeypatch.setattr(T, "execute", lambda *a, **k: pytest.fail("tidak boleh memasang apa pun"))
+    monkeypatch.setattr(T.os, "geteuid", lambda: 501)
+    assert T.tailscale_cmd(_args("install", apply=True)) == 0
+    out = capsys.readouterr().out
+    assert "Tailscale.app" in out and "Rencana" not in out
+    for act in ("start", "stop", "restart", "down"):
+        assert T.tailscale_cmd(_args(act, apply=True)) == 1
+        err = capsys.readouterr().err
+        assert "Tailscale.app" in err and "lab tailscale install" not in err
 
 
 def test_stop_and_down_refuse_from_tailnet_ssh_but_start_restart_do_not(tmp_path, monkeypatch):

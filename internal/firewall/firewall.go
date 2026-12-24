@@ -115,13 +115,15 @@ func SetRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 }
 
 // Confirm menahan perubahan yang sedang menunggu pengembalian otomatis. Sengaja tanpa step-up: ini langkah pelindung
-// yang harus selalu terjangkau, sedangkan perubahan awalnya sudah melewati step-up.
+// yang harus selalu terjangkau, sedangkan perubahan awalnya sudah melewati step-up. Tidak antre di a.Mu: batas waktunya terus berjalan
+// selama pembaruan atau pemulihan. Helper sendiri menolak permintaan yang datang selagi mengerjakan yang lain.
 func Confirm(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "firewall_confirm", "-", a.Mutate([]string{"firewall", "confirm"}, ""))
+	defer a.MutGen.Add(1)
+	a.Record(w, ss, a.ClientIP(r), "firewall_confirm", "-", a.RunLab([]string{"firewall", "confirm"}, ""))
 }
 
 // ResetLimiter mengosongkan hitungan password salah (dipakai tes).

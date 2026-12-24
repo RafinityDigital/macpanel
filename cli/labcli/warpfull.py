@@ -238,6 +238,8 @@ def guard_once(run=None, now=None):
         return "idle"
     st = tun.raw_status()
     held = bool(st) and st["link"] == 2 and st["state"] in (*tun.ACTIVE, "waiting") and now - st["beat"] <= GONE_S
+    if not held and tun.setting_up():  # sebentar lagi menyala lagi; yang menyiapkannya sendiri mengembalikan WARP bila gagal
+        return "waiting"
     if not held:
         gone = d.get("gone")
         if not isinstance(gone, (int, float)):

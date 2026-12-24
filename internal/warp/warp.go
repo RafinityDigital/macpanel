@@ -42,7 +42,7 @@ func Disconnect(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "warp_disconnect", "-", mutate(a, []string{"warp", "disconnect"}))
+	a.Record(w, ss, a.ClientIP(r), "warp_disconnect", "-", turnOff(a, []string{"warp", "disconnect"}))
 }
 
 func SetMode(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -96,7 +96,7 @@ func runSudo(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 
 // Install memasang WARP (unduh resmi, installer, daftar, mode proxy). Tidak menyambung.
 func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	sudoAction(a, w, r, ss, "install", 900*time.Second)
+	sudoAction(a, w, r, ss, "install", 1500*time.Second)
 }
 
 // Uninstall menghapus WARP lewat penghapus resmi Cloudflare. Lab menolaknya selama proxy sistem menyala lewat WARP.
