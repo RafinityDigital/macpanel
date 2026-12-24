@@ -212,12 +212,51 @@ def jobs_via_panel():
         print("  " + t(f"{label}: kini dijalankan lewat panel, supaya bisa membaca disk eksternal", f"{label}: now runs through the panel, so it can read external disks"))
 
 
+PANEL_JOB_WAIT = 60  # kali 2 detik
+
+
+def refresh_panel_jobs():
+    """Muat ulang jadwal yang dijalankan biner panel. macOS mengikat LaunchAgent pada tanda tangan biner saat dimuat: sesudah biner diganti, jalan berikutnya
+    dimatikan sekali ("Launch Constraint Violation"), jadi backup malam sesudah rilis terlewat tanpa kabar. Yang sedang berjalan ditunggu, tidak diputus."""
+    panel, failed = str(launchd.panel_bin()), []
+
+    def state(label):
+        r = lc("print", f"gui/{UID}/{label}")
+        return None if r.returncode else bool(re.search(r"^\tstate = running", r.stdout, re.M))
+
+    for path in sorted(LAUNCH.glob("*.plist")):
+        pl = launchd.read_plist(path)
+        label = pl.get("Label")
+        if not label or (pl.get("ProgramArguments") or [])[:2] != [panel, "job"]:
+            continue
+        running = state(label)
+        for _ in range(PANEL_JOB_WAIT):
+            if not running:
+                break
+            launchd._pause(None, 2)
+            running = state(label)
+        if running is None:  # sengaja dimatikan
+            continue
+        if running:
+            print(
+                "  "
+                + t(f"{label}: sedang berjalan, jadi tidak dimuat ulang. Sesudah selesai: lab setup upgrade", f"{label}: still running, so it was not reloaded. Once it finishes: lab setup upgrade")
+            )
+            continue
+        r = launchd.reload_job(lc, f"gui/{UID}", label, path)
+        if r.returncode:
+            failed.append(f"{label}: " + (r.stderr or r.stdout).strip()[-200:])
+    if failed:
+        raise SetupError("launchctl " + "; ".join(failed))
+
+
 def upgrade():
     """Perubahan rilis yang tidak ikut `go build`. Dipanggil scripts/deploy.sh dan install.sh; mengulang tidak mengubah apa pun."""
     panel_site()
     jobs_via_panel()
     if backup.BK_PLIST.exists():  # tanpa jadwal backup tidak ada yang dikejar
         ensure_agent(backupcatch.LABEL, backupcatch.agent_plist())
+    refresh_panel_jobs()
 
 
 def workers():

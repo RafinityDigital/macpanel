@@ -1,5 +1,6 @@
 """`lab setup upgrade`: batas tunggu nginx situs panel diganti sekali, bisa diulang, dan dibatalkan bila nginx menolak."""
 
+import plistlib
 import subprocess
 import types
 from pathlib import Path
@@ -171,3 +172,69 @@ def test_schedules_without_a_panel_binary_or_edited_by_hand_are_left_alone(agent
     agents.panel.chmod(0o755)
     S.jobs_via_panel()
     assert agents.read("backup")["ProgramArguments"] == ["/opt/keys/punya-saya.sh"] and not agents.files["backup-mount"].exists()
+
+
+@pytest.fixture
+def jobs(tmp_path, monkeypatch):
+    """LaunchAgent palsu. `state` = jawaban `launchctl print` per label: None = tidak dimuat."""
+    la, panel = tmp_path / "LaunchAgents", tmp_path / "mp/server/panel/panel"
+    la.mkdir()
+    b = types.SimpleNamespace(state={}, calls=[], fail=set(), panel=str(panel))
+
+    def add(label, argv, state):
+        (la / f"{label}.plist").write_bytes(plistlib.dumps({"Label": label, "ProgramArguments": argv}))
+        b.state[label] = state
+
+    def lc(verb, target, *rest):
+        label = Path(rest[0]).stem if rest else target.rsplit("/", 1)[-1]
+        b.calls.append((verb, label))
+        now = b.state[label]
+        if isinstance(now, list):
+            now = now.pop(0) if len(now) > 1 else now[0]
+        gone = verb == "print" and (now is None or ("bootout", label) in b.calls)
+        rc = 1 if gone or (verb == "bootstrap" and label in b.fail) else 0
+        return subprocess.CompletedProcess([], rc, f"gui/501/{label} = {{\n\tstate = {now}\n\tjob state = exited\n}}", "Bootstrap failed: 5")
+
+    b.add, b.did = add, lambda label: [v for v, name in b.calls if name == label and v != "print"]
+    monkeypatch.setattr(S, "LAUNCH", la)
+    monkeypatch.setattr(S, "lc", lc)
+    monkeypatch.setattr(S.launchd, "panel_bin", lambda: panel)
+    return b
+
+
+def test_schedules_that_run_the_panel_are_reloaded_after_its_binary_changes(jobs):
+    """macOS mematikan jalan pertama jadwal yang binernya diganti sesudah ia dimuat: backup malam sesudah rilis terlewat tanpa kabar."""
+    jobs.add("com.macminiops.backup", [jobs.panel, "job", "backup"], "not running")
+    jobs.add("com.macminiops.panel", [jobs.panel, "serve"], "running")
+    jobs.add("com.macminiops.logrotate", ["/bin/bash", "/x/logrotate.sh"], "not running")
+    jobs.add("com.macminiops.backup-mount", [jobs.panel, "job", "backup-mount"], None)
+    S.refresh_panel_jobs()
+    assert jobs.did("com.macminiops.backup") == ["bootout", "bootstrap"]
+    assert not jobs.did("com.macminiops.panel") and not jobs.did("com.macminiops.logrotate")
+    assert not jobs.did("com.macminiops.backup-mount"), "yang sengaja dimatikan tidak dinyalakan"
+
+
+def test_a_running_backup_is_waited_for_and_never_cut_off(jobs, capsys):
+    jobs.add("com.macminiops.backup", [jobs.panel, "job", "backup"], ["running", "running", "not running"])
+    jobs.add("com.macminiops.backup-catchup", [jobs.panel, "job", "backup-catchup"], "running")
+    S.refresh_panel_jobs()
+    assert jobs.did("com.macminiops.backup") == ["bootout", "bootstrap"]
+    assert not jobs.did("com.macminiops.backup-catchup") and "com.macminiops.backup-catchup" in capsys.readouterr().out
+
+
+def test_one_schedule_that_fails_to_reload_does_not_stop_the_others(jobs):
+    jobs.add("com.macminiops.auto-update", [jobs.panel, "job", "auto-update"], "not running")
+    jobs.add("com.macminiops.backup", [jobs.panel, "job", "backup"], "not running")
+    jobs.fail.add("com.macminiops.auto-update")
+    with pytest.raises(S.SetupError, match="auto-update"):
+        S.refresh_panel_jobs()
+    assert jobs.did("com.macminiops.backup") == ["bootout", "bootstrap"]
+
+
+def test_a_release_reloads_the_schedules(monkeypatch, tmp_path):
+    done = []
+    for name in ("panel_site", "jobs_via_panel", "refresh_panel_jobs"):
+        monkeypatch.setattr(S, name, lambda name=name: done.append(name))
+    monkeypatch.setattr(S.backup, "BK_PLIST", tmp_path / "tidak-ada")
+    S.upgrade()
+    assert done.index("jobs_via_panel") < done.index("refresh_panel_jobs")
