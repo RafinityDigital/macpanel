@@ -166,6 +166,8 @@ def sys_vol(a):
             die("bukan disk eksternal yang sedang terpasang")
         print(f"Menelusuri {v['name']} (maks {int(TIME_LIMIT)} detik)...", flush=True)
         d = scan(v["mount"], v["name"])
+        if not os.path.isdir(v["mount"]):
+            die(f"disk {v['name']} dicabut saat ditelusuri; hasil lamanya tidak diubah")
         save(d)
         print(json.dumps(d))
         return

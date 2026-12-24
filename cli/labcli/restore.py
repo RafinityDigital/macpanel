@@ -33,10 +33,10 @@ from labcli.runtime import TOOLS, VER_RE
 from labcli.setup import SetupError, t
 
 VERSION = 1
-NAME_RE = re.compile(r"^\d{8}-\d{6}$")
-PKG_RE = re.compile(r"^[a-z0-9][a-z0-9@+._-]{0,80}$")
-PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}$")
-EXT_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
+NAME_RE = re.compile(r"^\d{8}-\d{6}\Z")
+PKG_RE = re.compile(r"^[a-z0-9][a-z0-9@+._-]{0,80}\Z")
+PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")
+EXT_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}\Z")
 DB_FORMULA = re.compile(r"^(mysql|mariadb|postgresql)(@.+)?$")
 PHP_FORMULA = re.compile(r"^php(@.+)?$")
 DUMPS = {"pgsql": "postgres-all.sql.gz", "mysql": "mysql-all.sql.gz", "mariadb": "mariadb-all.sql.gz"}
@@ -58,7 +58,7 @@ def has_secret(path):
         if path.suffix == ".plist":
             d = plistlib.loads(raw)
             return any(ENV_SECRET.search(k) for k in d.get("EnvironmentVariables", {})) or any(URL_LOGIN.search(str(a)) for a in d.get("ProgramArguments", []))
-    except (OSError, ValueError, plistlib.InvalidFileException):
+    except backupdest.PLIST_ERRORS:
         return True
     lines = [ln for ln in raw.decode("utf-8", "replace").splitlines() if ln.strip() and ln.strip()[0] not in "#;"]
     return any(SECRET_LINE.search(ln) or URL_LOGIN.search(ln) for ln in lines)

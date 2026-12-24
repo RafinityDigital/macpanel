@@ -75,7 +75,7 @@ func DBRestore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "db_restore", engine+"/"+name+" <- "+strconv.Quote(in.File), []string{"db", "restore", name, "--engine", engine, "--file", in.File}, ""))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "db_restore", engine+"/"+name+" <- "+strconv.Quote(in.File), []string{"db", "restore", name, "--engine", engine, "--file", in.File}, "", core.CutoverLimit)) // dimatikan di tengah = database separuh termuat
 }
 
 const MaxUpload = 256 << 20

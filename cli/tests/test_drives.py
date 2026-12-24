@@ -8,6 +8,7 @@ import subprocess
 import pytest
 from labcli import dockerloc
 from labcli import drives as D
+from test_backup_schedule import running_backup
 
 DU = D.DISKUTIL
 
@@ -152,9 +153,12 @@ def test_layout_never_includes_internal(fake):
     assert "disk6s1" not in v and "disk5s1" not in v
 
 
-def test_layout_empty_when_diskutil_fails(monkeypatch):
+def test_layout_says_so_when_diskutil_fails(monkeypatch, capsys):
+    """Daftar kosong berarti "tidak ada disk"; gagal membaca harus tampil sebagai galat."""
     monkeypatch.setattr(D, "_run", lambda argv, timeout=30: subprocess.CompletedProcess(argv, 1, b"", b""))
-    assert D.layout() == []
+    with pytest.raises(SystemExit):
+        D.layout()
+    assert "tidak terbaca" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("bad", ["disk3s5", "disk99s1", "disk4s3", "disk4s1"])
@@ -332,8 +336,9 @@ def test_backup_running_reads_lock_pid(tmp_path):
     lock = tmp_path / ".lock"
     assert D.backup_running(lock) is False
     lock.mkdir()
-    (lock / "pid").write_text(str(os.getpid()))
-    assert D.backup_running(lock) is True
+    with running_backup() as pid:
+        (lock / "pid").write_text(str(pid))
+        assert D.backup_running(lock) is True
     (lock / "pid").write_text("999999")
     assert D.backup_running(lock) is False
 

@@ -53,14 +53,14 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(da.dkr, "running", lambda: True)
     monkeypatch.setattr(da.dkr, "need_running", lambda: None)
     monkeypatch.setattr(da.dkr, "compose_cfg", lambda d, f: {})
-    monkeypatch.setattr(da.dkr, "policy_errors", lambda cfg: list(w.policy))
+    monkeypatch.setattr(da.dkr, "policy_errors", lambda cfg, own=None: list(w.policy))
     monkeypatch.setattr(da, "wait_http", lambda port, tries=40: w.http_ok)
     monkeypatch.setattr(da, "free_gb", lambda p: w.free)
     monkeypatch.setattr(da.time, "sleep", lambda s: None)
 
     def site_add(m):
         w.log.append(("site", "add"))
-        (w.sites / f"{m['site']}.conf").write_text("x")
+        (w.sites / f"{m['site']}.conf").write_text(f"proxy_pass http://127.0.0.1:{m['port']};")
 
     def site_remove(m):
         w.log.append(("site", "remove"))
@@ -295,6 +295,19 @@ def test_inspect_summarises_what_will_run(w, monkeypatch):
     r = da.inspect_app(da.manifest("mailpit"))
     assert r["services"] == [{"name": "app", "image": "axllent/mailpit:v1.34.1", "ports": ["127.0.0.1:8803->8025"], "volumes": ["data:/data"]}]
     assert r["verified"] is True and r["policy_errors"] == [] and r["env_names"] == []
+
+
+def test_policy_is_limited_to_the_app_folder(w, monkeypatch):
+    """Tanpa folder ini compose dari katalog boleh memasang seluruh wwwroot, yaitu kode dan .env semua situs."""
+    seen = []
+    monkeypatch.setattr(da.dkr, "policy_errors", lambda cfg, own=None: seen.append(own) or [])
+    da.inspect_app(da.manifest("mailpit"))
+    d = w.www / "mailpit"
+    d.mkdir()
+    (d / "docker-compose.yml").write_text("x")
+    da.compose_up_image(d, log=lambda s: None)
+    da.compose_up(d, log=lambda s: None)
+    assert seen[0] is not None and seen[0] != w.www and seen[1:] == [d.resolve(), d.resolve()]
 
 
 def test_inspect_reports_policy_errors_and_env_names_not_values(w, monkeypatch):

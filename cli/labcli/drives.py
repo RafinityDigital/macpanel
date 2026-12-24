@@ -28,7 +28,7 @@ DISKUTIL = "/usr/sbin/diskutil"
 LSOF = "/usr/sbin/lsof"
 HDIUTIL = "/usr/bin/hdiutil"
 APFS_CONTAINER = "EF57347C-0000-11AA-AA11-00306543ECAC"  # disk sintetis; yang dikeluarkan adalah disk image-nya sendiri
-ID_RE = re.compile(r"^disk[0-9]+(s[0-9]+)?$")
+ID_RE = re.compile(r"^disk[0-9]+(s[0-9]+)?\Z")
 # backup.sh membuat folder kunci ini (berisi pid) selama berjalan
 BACKUP_LOCK = ROOT / "backup/.lock"
 
@@ -136,6 +136,8 @@ def _candidates(whole):
 def layout():
     """Semua disk eksternal fisik yang tercolok beserta volumenya, terpasang atau belum."""
     lst = _plist([DISKUTIL, "list", "-plist", "external", "physical"])
+    if not lst:  # gagal membaca bukan "tidak ada disk"
+        die("daftar disk tidak terbaca: diskutil tidak menjawab. Coba lagi sebentar lagi")
     disks = []
     for whole in lst.get("AllDisksAndPartitions") or []:
         wid = whole.get("DeviceIdentifier") or ""
@@ -240,26 +242,14 @@ def _docker_running():
 
     try:
         return bool(running())
-    except Exception:
-        return False
+    except Exception:  # tidak diketahui (Docker macet): anggap berjalan, karena melepas disk datanya bisa merusak semua volume
+        return True
 
 
 def backup_running(lock=None):
-    """Backup sedang berjalan: folder kunci backup.sh ada dan pid di dalamnya masih hidup."""
-    lock = Path(lock or BACKUP_LOCK)
-    try:
-        pid = int((lock / "pid").read_text().strip())
-    except (OSError, ValueError):
-        return False
-    if pid < 2:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
+    from labcli import backuploc
+
+    return backuploc.backup_running(Path(lock or BACKUP_LOCK) / "pid")
 
 
 def _backup_dirs():

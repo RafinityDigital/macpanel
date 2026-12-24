@@ -5,9 +5,9 @@ import os
 import re
 import shutil
 import sys
-import tarfile
 import time
 
+from labcli import backupdest as bd
 from labcli import backupidx as idx
 from labcli import backuploc as loc
 from labcli import launchd
@@ -28,13 +28,10 @@ BK_CONF = HOME / ".config/macminiops/backup.conf"
 RESTORE_DIR = ROOT / "backup/restore"
 
 
-BK_NAME = re.compile(r"^\d{8}-\d{6}$")
+BK_NAME = re.compile(r"^\d{8}-\d{6}\Z")
 
 
 PARTS = {"developer": "developer.tar.gz", "dotfiles": "dotfiles.tar.gz", "config": "config.tar.gz"}
-
-
-PATH_OK = re.compile(r"^[A-Za-z0-9._@+ /-]{1,300}$")
 
 
 def bk_archive(name, part):
@@ -58,10 +55,10 @@ BK_RESTORE = ROOT / "backup/restore"
 BK_RETIRED = ROOT / "backup/retired"
 
 
-DUMP_RE = re.compile(r"^[a-z0-9_-]+-(mariadb|mysql|pgsql)-\d{8}-\d{6}\.sql\.gz$")
+DUMP_RE = re.compile(r"^[a-z0-9_-]+-(mariadb|mysql|pgsql)-\d{8}-\d{6}\.sql\.gz\Z")
 
 
-EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles|config)-\d{6}$")
+EXTRACT_RE = re.compile(r"^\d{8}-\d{6}-(developer|dotfiles|config)-\d{6}\Z")
 
 
 def bk_read_sched():
@@ -101,13 +98,21 @@ def bk_names():
     if not loc.is_mounted(loc.active()) or not root.is_dir():
         return []
     try:
-        return sorted((p.name for p in root.iterdir() if BK_NAME.match(p.name) and p.is_dir() and not p.is_symlink()), reverse=True)
+        return sorted((p.name for p in root.iterdir() if BK_NAME.match(p.name) and bk_time(p.name) and p.is_dir() and not p.is_symlink()), reverse=True)
     except OSError:  # folder lokasi tak terbaca: sama dengan tidak terpasang, tidak ada yang boleh dipangkas
         return []
 
 
+def bk_time(name):
+    """Detik unix dari nama backup, 0 bila bukan tanggal yang ada (folder buatan orang, bukan backup)."""
+    try:
+        return time.mktime(time.strptime(name, "%Y%m%d-%H%M%S"))
+    except (ValueError, OverflowError):
+        return 0
+
+
 def bk_age_days(name):
-    return (time.time() - time.mktime(time.strptime(name, "%Y%m%d-%H%M%S"))) / 86400
+    return (time.time() - bk_time(name)) / 86400
 
 
 def dir_kb(p):
@@ -115,12 +120,18 @@ def dir_kb(p):
 
 
 def bk_plan(keep, days):
-    """Daftar backup yang akan dihapus (terbaru -> lama). Yang terbaru TIDAK PERNAH dihapus."""
-    plan = []
-    for i, n in enumerate(bk_names()):
-        if i == 0:
+    """Daftar backup yang akan dihapus (terbaru -> lama). Backup UTUH yang terbaru tidak pernah dihapus, dan salinan yang terputus tidak ikut dihitung:
+    kalau dihitung, ia menggeser backup yang utuh."""
+    root, plan, good = loc.root_of(loc.active()), [], 0
+    for n in bk_names():
+        if loc.incomplete(root / n):
+            if good:  # sudah ada backup utuh yang lebih baru; sisa ini tidak berguna lagi
+                plan.append((n, "salinan yang terputus"))
             continue
-        if i >= keep:
+        good += 1
+        if good == 1:
+            continue
+        if good > keep:
             plan.append((n, f"melebihi {keep} backup terakhir"))
         elif days and bk_age_days(n) > days:
             plan.append((n, f"lebih tua dari {days} hari"))
@@ -128,6 +139,7 @@ def bk_plan(keep, days):
 
 
 def bk_remove(name):
+    """Hapus satu backup. Mengembalikan "" atau alasan gagalnya, supaya satu folder yang macet tidak menahan sisanya."""
     if not BK_NAME.match(name or ""):
         die("nama backup tidak valid")
     hit = loc.find(name)
@@ -139,8 +151,9 @@ def bk_remove(name):
     try:
         shutil.rmtree(p)
     except OSError as e:
-        die(f"gagal menghapus backup {name}: {e.strerror or e}")
+        return f"gagal menghapus backup {name}: {e.strerror or e}"
     idx.forget(name)
+    return ""
 
 
 def extras_list(kind):
@@ -154,16 +167,20 @@ def extras_list(kind):
 
 
 def extras_remove(kind, days):
-    gone = 0
-    kb = 0
+    """(jumlah dihapus, KB, daftar yang gagal)."""
+    gone, kb, bad = 0, 0, []
     for p in extras_list(kind):
-        if days and (time.time() - p.stat().st_mtime) / 86400 <= days:
+        try:
+            if days and (time.time() - p.stat().st_mtime) / 86400 <= days:
+                continue
+            k = dir_kb(p)
+            shutil.rmtree(p) if p.is_dir() else p.unlink()
+        except OSError as e:
+            bad.append(f"gagal menghapus {p.name}: {e.strerror or e}")
             continue
-        k = dir_kb(p)
-        shutil.rmtree(p) if p.is_dir() else p.unlink()
         gone += 1
         kb += k
-    return gone, kb
+    return gone, kb, bad
 
 
 def bk_prune(a):
@@ -180,14 +197,21 @@ def bk_prune(a):
     if a.dry_run:
         print(json.dumps(dict(keep=keep, days=days, remove=[dict(name=n, reason=r, kb=dir_kb(loc.root_of(loc.active()) / n)) for n, r in plan], kept=len(bk_names()) - len(plan))))
         return
+    bad = []
     for n, r in plan:
-        bk_remove(n)
-        print(f"dihapus: {n} ({r})")
+        err = bk_remove(n)
+        if err:
+            bad.append(err)
+        else:
+            print(f"dihapus: {n} ({r})")
     if a.auto and extra:
         for kind in ("db", "restore"):
-            g, kb = extras_remove(kind, extra)
+            g, kb, err = extras_remove(kind, extra)
+            bad += err
             if g:
                 print(f"dihapus: {g} item {kind} lebih tua dari {extra} hari ({kb // 1024} MB)")
+    if bad:
+        die("; ".join(bad))
     print(f"OK: {len(plan)} backup dihapus, {len(bk_names())} tersisa")
 
 
@@ -195,18 +219,26 @@ def bk_delete(a):
     names = loc.available_names()  # semua lokasi yang terpasang, bukan hanya yang aktif
     if not names:
         die("tidak ada backup")
+    folder = lambda n: (loc.find(n) or (None, None))[1]
+    newest = next((n for n in names if folder(n) and not loc.incomplete(folder(n))), names[0])  # salinan yang terputus bukan backup yang bisa diandalkan
     for n in a.names:
         if not BK_NAME.match(n):
             die(f"nama backup tidak valid: {n!r}")
-        if n == names[0]:
+        if n == newest:
             die(f"{n} adalah backup terbaru; tidak bisa dihapus agar selalu ada satu backup")
         if n not in names:
             die(f"backup {n} tidak ada atau disk lokasinya sedang tidak terpasang")
-    kb = 0
-    for n in a.names:
-        kb += dir_kb(loc.find(n)[1])
-        bk_remove(n)
-    print(f"OK: {len(a.names)} backup dihapus, {kb // 1024} MB dibebaskan")
+    kb, bad = 0, []
+    for n in dict.fromkeys(a.names):
+        size = dir_kb(folder(n))
+        err = bk_remove(n)
+        if err:
+            bad.append(err)
+        else:
+            kb += size
+    if bad:
+        die("; ".join(bad))
+    print(f"OK: {len(set(a.names))} backup dihapus, {kb // 1024} MB dibebaskan")
 
 
 def bk_extras(a):
@@ -224,7 +256,9 @@ def bk_extras(a):
         its = [p for p in extras_list(a.act2) if not a.days or (time.time() - p.stat().st_mtime) / 86400 > a.days]
         print(json.dumps(dict(count=len(its), kb=sum(dir_kb(p) for p in its))))
         return
-    g, kb = extras_remove(a.act2, a.days)
+    g, kb, bad = extras_remove(a.act2, a.days)
+    if bad:
+        die(f"{g} item dihapus; " + "; ".join(bad))
     print(f"OK: {g} item dihapus, {kb // 1024} MB dibebaskan")
 
 
@@ -245,21 +279,30 @@ def bk_default_plist():
     }
 
 
+def write_whole(path, data, mode):
+    """Tulis utuh atau tidak sama sekali. backup.conf yang terpotong (disk penuh) dibaca sebagai bawaan: "simpan 30" menjadi 7, lalu retensi menghapus 23."""
+    tmp = path.with_name(path.name + ".tmp")
+    try:
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode), "wb") as f:
+            f.write(data)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except OSError as e:
+        tmp.unlink(missing_ok=True)
+        die(f"gagal menulis {path}: {e.strerror or e}. Pengaturan lama tetap berlaku")
+
+
 def bk_config(a):
     import plistlib
 
     if a.cact == "get":
-        t, keep, days, extra = "02:30", 7, 0, 0
+        t = "02:30"
         try:
             pl = plistlib.loads(BK_PLIST.read_bytes())
             c = pl["StartCalendarInterval"]
             t = f"{c['Hour']:02d}:{c['Minute']:02d}"
-        except (OSError, KeyError, ValueError):
+        except (*bd.PLIST_ERRORS, KeyError, TypeError):
             pass
-        if BK_CONF.exists():
-            m = re.search(r"^KEEP=(\d{1,3})$", BK_CONF.read_text(), re.MULTILINE)
-            if m:
-                keep = int(m.group(1))
         keep, days, extra = bk_read_conf()
         en, every = bk_read_sched()
         print(json.dumps(dict(time=t, keep=keep, days=days, extra_days=extra, enabled=en, every_days=every)))
@@ -279,16 +322,15 @@ def bk_config(a):
         die("interval 1-30 hari")
     en = a.enabled == "yes"
     BK_CONF.parent.mkdir(parents=True, exist_ok=True)
-    BK_CONF.write_text(f"KEEP={a.keep}\nDAYS={a.days}\nEXTRA_DAYS={a.extra_days}\nENABLED={int(en)}\nEVERY_DAYS={a.every_days}\n")
-    os.chmod(BK_CONF, 0o600)
-    if BK_PLIST.exists():
-        pl = plistlib.loads(BK_PLIST.read_bytes())
+    write_whole(BK_CONF, f"KEEP={a.keep}\nDAYS={a.days}\nEXTRA_DAYS={a.extra_days}\nENABLED={int(en)}\nEVERY_DAYS={a.every_days}\n".encode(), 0o600)
+    try:
+        pl = dict(plistlib.loads(BK_PLIST.read_bytes()))
         shutil.copy2(BK_PLIST, f"{BK_PLIST}.bak.{time.strftime('%Y%m%d-%H%M%S')}")
-    else:  # pemasangan baru, atau agennya dilepas uninstall tingkat 1
+    except (*bd.PLIST_ERRORS, TypeError):  # pemasangan baru, agennya dilepas uninstall tingkat 1, atau plist-nya rusak
         pl = bk_default_plist()
         BK_PLIST.parent.mkdir(parents=True, exist_ok=True)
     pl["StartCalendarInterval"] = {"Hour": int(tm.group(1)), "Minute": int(tm.group(2))}
-    BK_PLIST.write_bytes(plistlib.dumps(pl))
+    write_whole(BK_PLIST, plistlib.dumps(pl), 0o644)
     uid = os.getuid()
     sh(["/bin/launchctl", "bootout", f"gui/{uid}/{BK_LABEL}"])
     if not en:
@@ -323,7 +365,10 @@ def bk_ls(a):
         die("path tidak valid")
     hit = loc.find(a.name)
     st = f.stat()
-    index = idx.load(f)
+    try:
+        index = idx.load(f)
+    except idx.DAMAGED as e:
+        die("arsip backup rusak atau tidak terbaca: " + str(e)[-200:])
     got = idx.entries(index, pre)
     out = dict(
         prefix=pre,
@@ -355,33 +400,59 @@ def path_ok(p):
     return bool(p) and len(p) <= 300 and not p.startswith("-") and ".." not in p.split("/") and not any(ord(c) < 32 or ord(c) == 127 or c in PATH_BAD for c in p)
 
 
+def _extract(f, p, dest):
+    """Ekstrak `p` beserta isinya. Berkas ditulis sendiri dan tautan dibuat paling akhir (restorebox), jadi tidak ada berkas yang menembus tautan ke luar
+    folder tujuan. Mengembalikan (jumlah entri, {tautan yang tidak ikut: tujuannya})."""
+    from labcli import restorebox as box
+
+    n, links, hard, res = 0, [], {}, dict(files=0, skipped=[])
+    with box.opened(f) as tf:
+        for m, name in box.members(tf):
+            if name == p or name.startswith(p + "/"):  # persis, bukan glob seperti bsdtar yang menganggap [id] dan * sebagai pola
+                n += 1
+                src = box.clean_name(m.linkname) if m.islnk() else ""
+                if src and not (dest / src).is_file():
+                    hard.setdefault(src, []).append(name)  # tautan keras: isinya ada di anggota lain, di luar yang dipilih
+                else:
+                    box._put(tf, m, name, dest, links, res, "")
+    if hard:
+        with box.opened(f) as tf:
+            for m, name in box.members(tf):
+                for to in hard.get(name, [])[:1] if m.isfile() else []:
+                    box._put(tf, m, to, dest, links, res, "")
+                    for other in hard[name][1:]:
+                        shutil.copy2(dest / to, dest / other)
+    want = dict(links)
+    for rel, target in links:  # tautan absolut ke dalam pohon yang sama (public/storage Laravel) dijadikan relatif, supaya menunjuk ke hasil ekstrak
+        i = target.find(f"/{rel.split('/')[0]}/") if target.startswith("/") else -1
+        want[rel] = os.path.relpath(target[i + 1 :], os.path.dirname(rel) or ".") if i >= 0 else target
+    box._links(dest, list(want.items()), res, "\0")
+    return n, {r: dict(links).get(r, "") for r in res["skipped"]}
+
+
 def bk_extract(a):
+    from labcli.setup import SetupError  # setup mengimpor modul ini
+
     f = bk_archive(a.name, a.part)
     p = idx.norm(a.path or "")
     if not p or not path_ok(p):
         die("path tidak valid")
-    if not hasattr(tarfile, "data_filter"):  # Python 3.9 bawaan Command Line Tools
-        die("butuh Python yang lebih baru: brew install python3")
     RESTORE_DIR.mkdir(parents=True, exist_ok=True)
     os.chmod(RESTORE_DIR, 0o700)
     dest = RESTORE_DIR / f"{a.name}-{a.part}-{time.strftime('%H%M%S')}"
     dest.mkdir(mode=0o700)
-    n = 0
     try:
-        # tarfile + filter="data": cocok persis nama/awalan (bukan glob seperti bsdtar, yang menganggap [id] dan * sebagai pola), tolak jalur absolut, '..', dan tautan keluar folder tujuan
-        with tarfile.open(f, "r|gz") as tf:
-            for m in tf:
-                name = idx.norm(m.name)
-                if name == p or name.startswith(p + "/"):
-                    tf.extract(m, dest, filter="data")
-                    n += 1
-    except (tarfile.TarError, OSError) as e:
+        n, skipped = _extract(f, p, dest)
+    except (*idx.DAMAGED, SetupError) as e:
         shutil.rmtree(dest, ignore_errors=True)
         die("ekstrak gagal: " + str(e)[-200:])
     if n == 0:
         shutil.rmtree(dest, ignore_errors=True)
         die("path tidak ada di arsip")
     print(f"OK: {n} entri diekstrak ke {dest} (berkas asli tidak disentuh; salin manual bila perlu)")
+    if skipped:
+        some = "; ".join(f"{k} -> {v}" for k, v in list(skipped.items())[:5])
+        print(f"PERHATIAN: {len(skipped)} tautan tidak ikut karena menunjuk ke luar folder hasil: {some}{'; ...' if len(skipped) > 5 else ''}")
 
 
 def backup(a):

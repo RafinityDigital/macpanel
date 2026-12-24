@@ -62,7 +62,14 @@ def step(log, msg):
 
 
 def switch(drv, target, workdir, log=print, settle=0):
-    """Jalankan cutover. Mengembalikan dict hasil; mengangkat SwitchError bila gagal (sumber sudah dipulihkan)."""
+    """Jalankan cutover. Mengembalikan dict hasil; mengangkat SwitchError bila gagal (sumber sudah dipulihkan).
+
+    Terminal yang ditutup, panel yang berhenti, dan Ctrl+C berulang tidak boleh meninggalkan database beku atau mati (lihat sw.unbroken, sw.quiet)."""
+    with sw.unbroken():
+        return _switch(drv, target, workdir, sw.quiet(log), settle)
+
+
+def _switch(drv, target, workdir, log, settle):
     src = drv.src()
     eng = src.eng
     t0 = time.time()
@@ -103,21 +110,24 @@ def switch(drv, target, workdir, log=print, settle=0):
             "users": len(before["users"]),
         }
     except BaseException as e:  # termasuk Ctrl+C: layanan tidak boleh ditinggal beku
-        log(f"GAGAL: {e}. Memulihkan...")
+        sw.no_interrupts()
+        why = str(e) or "dihentikan"
+        log(f"GAGAL: {why}. Memulihkan...")
         errs = []
-        for name, fn, cond in (
-            ("matikan tujuan", drv.discard_dst, dst is not None),
-            ("nyalakan sumber", drv.restart_src, stopped),
-            ("cairkan beku", drv.unfreeze, frozen),
-        ):
-            if cond:
-                try:
-                    fn()
-                except Exception as e2:  # pemulihan harus lanjut ke langkah berikutnya meski satu langkah gagal
-                    errs.append(f"{name}: {e2}")
+        with sw.time_box(None):  # batas waktu total sudah habis pun, pemulihan tetap harus selesai
+            for name, fn, cond in (
+                ("matikan tujuan", drv.discard_dst, dst is not None),
+                ("nyalakan sumber", drv.restart_src, stopped),
+                ("cairkan beku", drv.unfreeze, frozen),
+            ):
+                if cond:
+                    try:
+                        fn()
+                    except Exception as e2:  # pemulihan harus lanjut ke langkah berikutnya meski satu langkah gagal
+                        errs.append(f"{name}: {e2}")
         if errs:
             log("PERHATIAN pemulihan tidak sempurna: " + "; ".join(errs))
-        raise sw.SwitchError(str(e) + (" | pemulihan: " + "; ".join(errs) if errs else " | sumber dipulihkan")) from e
+        raise sw.SwitchError(why + (" | pemulihan: " + "; ".join(errs) + f". Jalankan: lab db recover {eng} --yes" if errs else " | sumber dipulihkan")) from e
 
 
 def freeze_inst(s):

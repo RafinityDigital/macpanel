@@ -14,10 +14,11 @@ import os
 import plistlib
 import re
 import shutil
+import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbcut, dbver, launchd
+from labcli import dbcut, dbver, launchd, pkglock
 from labcli import dbswitch as sw
 
 BREW = "/opt/homebrew/bin/brew"
@@ -106,6 +107,7 @@ class LiveDriver(dbcut.Driver):
         self.activated = False
         self.moved = None  # cluster kosong bawaan yang kita pindahkan ke samping saat menyiapkan tujuan
         self.baks = {}
+        self.kind = dbver.service_kind(eng)  # cara sumber dijalankan SEBELUM commit() mencatat yang baru
         self.src_formula = dbver.formula(eng, self._src.ver)
         self.dst_formula = dbver.formula(eng, dst_ver)
         self.dst_datadir = dbver.datadir(eng, dst_ver) if eng == "pgsql" else f"{dbver.VAR}/{dbver.FORMULA[eng]}-{dst_ver}"
@@ -153,7 +155,7 @@ class LiveDriver(dbcut.Driver):
             raise sw.SwitchError(f"{self.dst_formula} belum terpasang")
         self._prepare_files()
         if Path(self.dst_datadir).exists():
-            raise sw.SwitchError(f"{self.dst_datadir} sudah ada dan bukan cluster kosong; tidak ditimpa")
+            raise sw.SwitchError(f"{self.dst_datadir} sudah ada dan bukan cluster kosong; tidak ditimpa. Sisa percobaan yang terputus dibereskan oleh: lab db recover {self.eng} --yes")
         d = sw.new_temp(self.eng, self.dst_ver, rootpw=self._src.rootpw)  # kata sandi root sama dengan sumber
         d.datadir = self.dst_datadir
         self.dst = d
@@ -187,6 +189,7 @@ class LiveDriver(dbcut.Driver):
         self._start_dst_service()
         live = sw.Inst(self.eng, self.dst_ver, self.dst_datadir, self._src.port, self._src.rootpw, started=True)
         self._wait(live)
+        sw.destroy_temp(d)  # server sementaranya sudah berhenti; folder kerja dan lognya tidak dipakai lagi
         return live
 
     def restart_src(self):
@@ -301,7 +304,9 @@ class MysqlLive(LiveDriver):
             self.sh([BREW, "services", "stop", self.src_formula])
 
     def _start_src_service(self):
-        if self.plist_path.exists() and dbver.service_kind("mysql") == "launchd":
+        if dbver.service_kind("mysql") != self.kind:  # gagal sesudah commit(): catatannya juga harus kembali
+            dbver.save_service("mysql", self.kind)
+        if self.plist_path.exists() and self.kind == "launchd":
             self._bootout(self.label)
             self._bootstrap(self.plist_path, self.label)
         else:
@@ -329,6 +334,33 @@ def make(eng, dst_ver, **kw):
 LOCK = Path.home() / ".config/macminiops/db-switch.lock"
 
 
+def lock_owner(p):
+    """pid pemegang kunci yang masih berjalan, atau None. Nomor pid dipakai ulang, terutama setelah reboot: proses yang lahir SESUDAH kuncinya
+    ditulis bukan pemiliknya."""
+    try:
+        pid, written = int(p.read_text().strip()), p.stat().st_mtime
+    except (OSError, ValueError):
+        return None
+    if pid <= 0:
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return None
+    except PermissionError:
+        pass
+    if pid == os.getpid():
+        return pid
+    r = subprocess.run(["/bin/ps", "-o", "lstart=", "-p", str(pid)], capture_output=True, text=True, env=dict(os.environ, LC_ALL="C"))
+    if r.returncode or not r.stdout.strip():
+        return None
+    try:
+        born = time.mktime(time.strptime(" ".join(r.stdout.split()), "%a %b %d %H:%M:%S %Y"))
+    except ValueError:
+        return pid  # waktu lahirnya tidak terbaca: anggap masih berjalan
+    return None if born > written + 1 else pid
+
+
 def take_lock(path=None):
     """Satu pindah versi pada satu waktu. Kunci berisi pid; kunci milik proses yang sudah mati diambil alih."""
     p = Path(path) if path else LOCK
@@ -340,14 +372,21 @@ def take_lock(path=None):
             os.close(fd)
             return p
         except FileExistsError:
-            try:
-                pid = int(p.read_text().strip())
-                os.kill(pid, 0)
-            except (ValueError, ProcessLookupError, OSError):
-                p.unlink(missing_ok=True)
-                continue
-            raise sw.SwitchError(f"pindah versi lain sedang berjalan (pid {pid})") from None
+            pid = lock_owner(p)
+            if pid:
+                raise sw.SwitchError(f"pindah versi lain sedang berjalan (pid {pid})") from None
+            p.unlink(missing_ok=True)
     raise sw.SwitchError("tidak bisa mengambil kunci pindah versi")
+
+
+def finish(eng, target):
+    """Versi tujuan SUDAH melayani port live: percobaan sebelumnya terputus sesudah datanya diverifikasi dan layanannya ditukar, tinggal mencatatnya.
+    True bila itu keadaannya. Tidak ada data yang disentuh."""
+    if sw.served(sw.live_inst(eng)) != target:
+        return False
+    make(eng, target).commit()
+    dbver.save(eng, target)
+    return True
 
 
 def cmd_switch(a):
@@ -373,19 +412,24 @@ def cmd_switch(a):
     if a.dry_run or not a.yes:
         print("(dry-run: tidak ada yang diubah)" if a.dry_run else "Tambahkan --yes untuk menjalankan.")
         sys.exit(0 if a.dry_run else 2)
-    try:
-        lock = take_lock()
-    except sw.SwitchError as e:
-        print("TOLAK:", e)
-        sys.exit(1)
-    work = sw._private_dir(ROOT / "backup") / f"db-switch-{time.strftime('%Y%m%d-%H%M%S')}"
-    try:
-        r = dbcut.switch(make(eng, target), target, work, log=lambda m: print(m, flush=True))
-    except sw.SwitchError as e:
-        print("GAGAL:", e)
-        print(f"  dump dan log kerja: {work}")
-        sys.exit(1)
-    finally:
-        lock.unlink(missing_ok=True)
+    with pkglock.hold(f"db switch {eng}"):  # `lab update` atau pembaruan otomatis bisa memulai ulang server yang sedang disalin
+        try:
+            lock = take_lock()
+        except sw.SwitchError as e:
+            print("TOLAK:", e)
+            sys.exit(1)
+        work = sw._private_dir(ROOT / "backup") / f"db-switch-{time.strftime('%Y%m%d-%H%M%S')}"
+        try:
+            if finish(eng, target):
+                print(f"SELESAI: {dbver.label(eng, target)} sudah melayani sejak percobaan sebelumnya; versinya sekarang tercatat.")
+                return
+            with sw.unbroken(), sw.time_box(sw.TOTAL):
+                r = dbcut.switch(make(eng, target), target, work, log=lambda m: print(m, flush=True))
+        except (sw.SwitchError, OSError) as e:
+            print("GAGAL:", e)
+            print(f"  dump dan log kerja: {work}")
+            sys.exit(1)
+        finally:
+            lock.unlink(missing_ok=True)
     print(f"SELESAI: {dbver.label(eng, target)} melayani di port yang sama ({r['databases']} database, {r['tables']} tabel, {r['seconds']} detik).")
     print(f"  data {dbver.label(eng, cur)} masih ada. Dump: {work}")

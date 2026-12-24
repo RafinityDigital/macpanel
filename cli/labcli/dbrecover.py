@@ -13,7 +13,7 @@ import re
 import time
 from pathlib import Path
 
-from labcli import dbcut, dbver
+from labcli import backupdest, dbcut, dbver, pkglock
 from labcli import dbswitch as sw
 
 
@@ -23,6 +23,10 @@ class Probes:
     def lock_pid(self):
         """pid yang memegang kunci pindah versi, atau None bila tidak ada kunci. Kunci basi: pid sudah mati."""
         raise NotImplementedError
+
+    def lock_alive(self, pid):
+        """pid <= 0 (isi kunci rusak) dianggap basi: os.kill(0, 0) justru menandai seluruh grup proses sebagai hidup."""
+        return pid > 0 and pid_alive(pid)
 
     def clear_lock(self):
         raise NotImplementedError
@@ -52,6 +56,10 @@ class Probes:
     def leftovers(self):
         return []
 
+    def set_aside(self):
+        """Singkirkan (bukan hapus) folder data tujuan dari percobaan yang terputus, supaya percobaan berikutnya tidak ditolak. Mengembalikan keterangannya."""
+        return []
+
 
 def pid_alive(pid):
     try:
@@ -68,8 +76,7 @@ def diagnose(p):
     out = []
     pid = p.lock_pid()
     if pid is not None:
-        # pid <= 0 (isi kunci rusak) dianggap basi: os.kill(0, 0) justru menandai seluruh grup proses sebagai hidup
-        if pid > 0 and pid_alive(pid):
+        if p.lock_alive(pid):
             out.append(("lock_live", f"pindah versi masih berjalan (pid {pid})"))
         else:
             out.append(("lock_stale", f"kunci pindah versi basi (pid {pid}): proses berhenti di tengah jalan"))
@@ -98,7 +105,7 @@ def recover(p, log=print, settle=0):
         # Mengembalikan ke versi lama bisa menghilangkan tulis yang terjadi sejak aktivasi, jadi ini keputusan manual.
         raise sw.SwitchError(
             next(t for c, t in found if c == "drift")
-            + ". Layanan sedang menjawab, jadi versi baru kemungkinan sedang melayani dan tulis di sana bisa hilang bila dikembalikan otomatis. Tidak ada yang diubah. Periksa dulu (lab db rehearse tidak mengubah apa pun), lalu pulihkan config dari .bak-* secara manual bila yakin."
+            + ". Layanan sedang menjawab, dan tulis di sana bisa hilang bila dikembalikan otomatis. Tidak ada yang diubah. Tetap memakai versi yang melayani sekarang: jalankan lagi perintah pindah versi ke versi itu (lab db switch <mesin> <versi> --yes), yang tersisa hanya mencatatnya. Kembali ke versi lama: pulihkan konfigurasi dari .bak-* secara manual."
         )
     if "drift" in codes:
         p.restore_drift()
@@ -119,6 +126,9 @@ def recover(p, log=print, settle=0):
         actions.append("pembekuan tulis dicairkan")
         log(actions[-1])
     if "lock_stale" in codes:
+        for what in p.set_aside():  # sebelum kuncinya dihapus: waktu kunci itulah bukti folder mana yang berasal dari percobaan ini
+            actions.append(what)
+            log(what)
         p.clear_lock()
         actions.append("kunci basi dibersihkan")
         log(actions[-1])
@@ -147,6 +157,9 @@ class LiveProbes(Probes):
         except (OSError, ValueError):
             return None if not self.lock.exists() else 0
 
+    def lock_alive(self, pid):
+        return self.dv.lock_owner(self.lock) is not None
+
     def clear_lock(self):
         self.lock.unlink(missing_ok=True)
 
@@ -157,6 +170,9 @@ class LiveProbes(Probes):
             return r.returncode == 0
         except Exception:
             return False
+
+    def served(self):
+        return sw.served(self.live)
 
     def _pg_freeze_in_file(self):
         f = Path(self.live.datadir) / "postgresql.auto.conf"
@@ -193,50 +209,85 @@ class LiveProbes(Probes):
     def _mysql_plist(self):
         return self.home / f"Library/LaunchAgents/{dbver.LAUNCHD_LABEL['mysql']}.plist"
 
+    def _plist(self):
+        return {"mariadb": self._mariadb_plist, "mysql": self._mysql_plist}[self.eng]()
+
+    def _plist_formula(self, path):
+        """Formula yang dijalankan sebuah plist (`mysql@<versi>`), None bila tidak terbaca."""
+        try:
+            args = plistlib.loads(path.read_bytes()).get("ProgramArguments") or [""]
+        except (*backupdest.PLIST_ERRORS, AttributeError):
+            return None
+        m = re.search(rf"/({dbver.FORMULA[self.eng]}@[0-9.]+)/", args[0])
+        return m.group(1) if m else None
+
     def drift(self):
-        want = dbver.formula(self.eng, self.live.ver)
-        if self.eng == "mariadb":
-            try:
-                args = plistlib.loads(self._mariadb_plist().read_bytes()).get("ProgramArguments", [])
-            except (OSError, plistlib.InvalidFileException, ValueError):
-                return None
-            m = re.search(r"/(mariadb@[0-9.]+)/", args[0] if args else "")
-            if m and m.group(1) != want:
-                return f"plist MariaDB menunjuk {m.group(1)} padahal versi aktif {want}"
+        want, got = dbver.formula(self.eng, self.live.ver), self.served()
+        if got and got != self.live.ver:
+            return f"{dbver.label(self.eng, got)} yang sedang melayani port {sw.LIVE_PORT[self.eng]}, padahal versi aktif yang tercatat {self.live.ver}"
+        if self.eng == "pgsql":
+            return None
+        has = self._plist_formula(self._plist())
+        if has and has != want:
+            return f"plist {dbver.LABEL[self.eng]} menunjuk {has} padahal versi aktif {want}"
         if self.eng == "mysql" and self._mysql_plist().exists() and dbver.service_kind("mysql") != "launchd":
             return "plist com.macminiops.mysql ada tetapi MySQL masih berjalan lewat brew (sisa pindah versi yang terhenti)"
         return None
 
     def restore_drift(self):
-        ts = time.strftime("%Y%m%d-%H%M%S")
+        if self.eng == "pgsql":
+            return
+        plist, want = self._plist(), dbver.formula(self.eng, self.live.ver)
+        for b in reversed(sorted(plist.parent.glob(plist.name + ".bak-*"))):
+            if self._plist_formula(b) == want:
+                self.drv._bootout(dbver.LAUNCHD_LABEL[self.eng])
+                plist.write_bytes(b.read_bytes())
+                cnf = self.dv.MariaLive.cnf_path
+                cb = Path(str(cnf) + b.name[len(plist.name) :])
+                if self.eng == "mariadb" and cb.exists():
+                    cnf.write_text(cb.read_text())
+                return
         if self.eng == "mariadb":
-            plist = self._mariadb_plist()
-            baks = sorted(plist.parent.glob(plist.name + ".bak-*"))
-            want = dbver.formula(self.eng, self.live.ver)
-            for b in reversed(baks):
-                try:
-                    args = plistlib.loads(b.read_bytes()).get("ProgramArguments", [])
-                except (OSError, ValueError):
-                    continue
-                if args and f"/{want}/" in args[0]:
-                    cnf = self.dv.MariaLive.cnf_path
-                    cb = Path(str(cnf) + b.name[len(plist.name) :])
-                    self.drv._bootout(dbver.LAUNCHD_LABEL["mariadb"])
-                    plist.write_bytes(b.read_bytes())
-                    if cb.exists():
-                        cnf.write_text(cb.read_text())
-                    return
             raise sw.SwitchError("tidak ada cadangan plist yang cocok dengan versi aktif; pulihkan manual dari .bak-*")
-        if self.eng == "mysql":
-            pl = self._mysql_plist()
-            self.drv._bootout(dbver.LAUNCHD_LABEL["mysql"])
-            pl.rename(pl.with_name(pl.name + f".orphan-{ts}"))
+        self.drv._bootout(dbver.LAUNCHD_LABEL[self.eng])
+        plist.rename(plist.with_name(plist.name + f".orphan-{time.strftime('%Y%m%d-%H%M%S')}"))  # sumbernya dijalankan brew, jadi tidak pernah punya plist
+        if dbver.service_kind("mysql") != "brew":
+            dbver.save_service("mysql", "brew")
+        self.drv.kind = "brew"
+
+    def _unfinished(self):
+        """[(versi, folder)] tujuan yang belum aktif: versinya lebih baru dari yang aktif."""
+        name = dbver.FORMULA[self.eng] + ("@" if self.eng == "pgsql" else "-")
+        out = []
+        for d in sorted(self.var.glob(name + "*")):
+            v = d.name[len(name) :]
+            if dbver.VER_RE.match(v) and sw.vkey(v) > sw.vkey(self.live.ver) and d.is_dir():
+                out.append((v, d))
+        return out
+
+    def set_aside(self):
+        try:
+            since = self.lock.stat().st_mtime
+        except OSError:
+            return []
+        out = []
+        for v, d in self._unfinished():
+            st = d.stat()
+            if getattr(st, "st_birthtime", st.st_ctime) < since - 1:
+                continue  # sudah ada sebelum percobaan itu: bukan buatannya
+            if not sw.stop_orphan(self.eng, v, d):
+                out.append(f"PERHATIAN: server sementara di {d} tidak mau berhenti; foldernya dibiarkan")
+                continue
+            out.append(f"folder data percobaan yang terputus dipindah ke {self.dv.aside(d, time.strftime('%Y%m%d-%H%M%S'))} (tidak dihapus)")
+        return out
 
     def leftovers(self):
         out = []
         keep = {Path(dbver.datadir(self.eng, self.live.ver)).name}
         for pat in ("*.failed-*", "*.fresh-*"):
             out += [f"folder sisa: {p} (tidak dihapus; periksa lalu hapus sendiri bila tidak diperlukan)" for p in sorted(self.var.glob(pat)) if p.name not in keep]
+        if self.served() in (None, self.live.ver):
+            out += [f"folder data versi {v} yang belum aktif: {d} (menghalangi pindah ke versi itu; ganti namanya bila memang sisa percobaan)" for v, d in self._unfinished()]
         return out
 
 
@@ -312,7 +363,8 @@ def cmd_recover(a):
             bad = True
             continue
         try:
-            acts = recover(p, log=lambda m: print("  " + m, flush=True))
+            with pkglock.hold(f"db recover {eng}"):
+                acts = recover(p, log=lambda m: print("  " + m, flush=True))
         except sw.SwitchError as e:
             print(f"  GAGAL: {e}")
             bad = True

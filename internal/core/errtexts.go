@@ -676,4 +676,9 @@ var ErrTexts = []ErrText{
 	{"err.px.fetch_redirect", "server langganan mengalihkan terlalu banyak atau ke alamat yang tidak valid"},
 	{"err.px.fetch_size", "isi langganan terlalu besar"},
 	{"err.px.fetch_status", "server langganan menjawab HTTP {code}"},
+	{"err.redis.wrong_saved_password", "Redis meminta kata sandi tetapi ~/.config/macminiops/redis.env tidak ada atau salah. Periksa: lab redis password status"},
+	{"err.redis.client_missing", "redis-cli tidak ada di Mac ini. Pasang Redis dulu: brew install redis"},
+	{"err.redis.timed_out", "Redis tidak menjawab dalam {n} detik"},
+	{"err.redis.refused", "redis-cli gagal: {detail}"},
+	{"err.redis.key_missing", "kunci tidak ada"},
 }
