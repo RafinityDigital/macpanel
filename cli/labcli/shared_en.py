@@ -1,0 +1,28 @@
+"""Alasan gagal dari modul bersama dalam bahasa Inggris, untuk perintah yang menerima --lang en (`lab setup`, `lab restore`).
+
+dbswitch, dbcore, db, dan domain juga dipakai perintah tanpa --lang, jadi galatnya ditulis dalam bahasa Indonesia (di panel diterjemahkan
+kamus UI, dengan kalimat yang sama). Kunci = teks Indonesia, {x} = bagian yang berubah.
+"""
+
+from labcli.uninstall_en import translator
+
+EN = {
+    "{a} gagal (kode {b}): {c}": "{a} failed (code {b}): {c}",
+    "server tujuan tidak siap dalam 120 detik": "the target server was not ready within 120 seconds",
+    "server tujuan berhenti saat dinyalakan: {a}": "the target server stopped while starting: {a}",
+    "nama database tidak biasa; migrasi otomatis ditolak": "unusual database name; automatic migration refused",
+    "kata sandi root {a} tidak ada di db.env": "the {a} root password is not in db.env",
+    "db.env tidak terbaca": "db.env could not be read",
+    "format versi tidak valid": "invalid version format",
+    "brew install {a} gagal; tidak ada yang diubah": "brew install {a} failed; nothing was changed",
+    "kredensial root database belum ada ({a}); pasang database dulu: lab setup db mariadb|mysql|pgsql": "the database root credentials are missing ({a}); install a database first: lab setup db mariadb|mysql|pgsql",
+    "kata sandi root PostgreSQL tidak ada di db.env": "the PostgreSQL root password is not in db.env",
+    "baris {a} memuat perintah klien MySQL yang tidak diizinkan (shell/berkas)": "line {a} contains a MySQL client command that is not allowed (shell or file)",
+    "baris {a} memuat meta-perintah psql yang tidak diizinkan (mis. shell atau copy berkas)": "line {a} contains a psql meta-command that is not allowed (e.g. shell or file copy)",
+    "mkcert gagal: {a}": "mkcert failed: {a}",
+    "melewati batas waktu total {a} menit sebelum {b}": "the total limit of {a} minutes was reached before {b}",
+    "{a} tidak selesai dalam {b} menit": "{a} did not finish within {b} min",
+    "brew install {a} gagal; tidak ada yang diubah. Pesan brew: {b}": "brew install {a} failed; nothing was changed. Message from brew: {b}",
+    "versi psql ini terlalu lama untuk memuat dump dengan aman. Perbarui PostgreSQL, lalu ulangi": "this psql version is too old to load a dump safely. Update PostgreSQL, then try again",
+}
+translate = translator(EN)

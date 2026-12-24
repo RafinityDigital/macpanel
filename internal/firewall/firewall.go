@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
@@ -138,30 +137,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if !core.ValidPassword(in.Password) {
-		core.WriteError(w, 400, "password tidak valid")
-		return
-	}
-	if !a.RequireStepUp(w, ss) {
-		return
-	}
-	now := a.Now()
-	if core.SudoPass.Locked(ss.User, now) {
-		a.Store.Audit(ss.User, "firewall_install", "diblokir sementara: terlalu banyak password salah", a.ClientIP(r), now)
-		core.WriteError(w, 429, "terlalu banyak password salah; coba lagi dalam 10 menit")
-		return
-	}
-	res := a.RunLabTimeout([]string{"firewall", "install", "--password-stdin"}, in.Password+"\n", 90*time.Second)
-	res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
-	in.Password = ""
-	if res.Code == core.ExitBadPassword {
-		core.SudoPass.Fail(ss.User, now)
-		a.Store.Audit(ss.User, "firewall_install", "password salah", a.ClientIP(r), now)
-		core.WriteError(w, 403, "password salah")
-		return
-	}
-	core.SudoPass.Reset(ss.User)
-	a.Record(w, ss, a.ClientIP(r), "firewall_install", "-", res)
+	a.RunSudo(w, r, ss, "firewall_install", []string{"firewall", "install", "--password-stdin"}, in.Password, 90*time.Second)
 }
 
 // Uninstall menghapus helper dan semua aturan lewat helper itu sendiri (tanpa password).

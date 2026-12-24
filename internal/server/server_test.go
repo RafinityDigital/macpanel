@@ -852,6 +852,7 @@ func TestTaskListRestartRemoveLogs(t *testing.T) {
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"salah"}`); c != 400 {
 		t.Fatalf("konfirmasi: %d", c)
 	}
+	o.Stepup()
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"queue"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[worker][remove][queue]") {
 		t.Fatalf("remove: %s", o.Calls())
 	}

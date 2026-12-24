@@ -116,6 +116,20 @@ func TestLockoutHoldsUnderParallelSudoGuesses(t *testing.T) {
 	}
 }
 
+// Pemasangan pengelola firewall memakai pembatas yang sama, jadi harus lewat jalur yang sama (a.RunSudo), bukan salinannya sendiri.
+func TestFirewallInstallSharesTheParallelSudoLimit(t *testing.T) {
+	resetSudoLimiter()
+	defer resetSudoLimiter()
+	o := testenv.NewOpsEnv(t, "sleep 0.3; exit 3")
+	o.Stepup()
+	codes := burst(20, func() *httptest.ResponseRecorder {
+		return o.Do("POST", "/api/firewall/install", `{"password":"salah"}`, o.Cookie, o.Csrf, nil)
+	})
+	if n := strings.Count(o.Calls(), "[firewall][install]"); n > core.SudoPass.Max {
+		t.Fatalf("%d tebakan password sudo diteruskan dalam satu ledakan (batas %d): %v", n, core.SudoPass.Max, codes)
+	}
+}
+
 // Galat yang terjadi sebelum sudo memeriksa password tidak membuktikan passwordnya benar, jadi tidak boleh mengosongkan hitungan salah.
 func TestSudoFailuresSurviveAnUnrelatedError(t *testing.T) {
 	resetSudoLimiter()

@@ -863,6 +863,7 @@ BREW_BIN = "/opt/homebrew/bin/brew"
 CASK = "cloudflare-warp"
 INSTALLER = "/usr/sbin/installer"
 PKGUTIL = "/usr/sbin/pkgutil"
+SIGNER = re.compile(r"^\s*1\. Developer ID Installer: .*\(68WVV388M8\)$", re.M)  # Team ID Cloudflare; nama berkasnya saja sudah memuat "Cloudflare"
 UPDATER = APP + "/Contents/Resources/warp-updater"  # jalur resmi Cloudflare: sama dengan uninstall.sh -f
 
 
@@ -880,7 +881,7 @@ def _put_package(runner, run):
     if not pkg.endswith(".pkg") or not os.path.isfile(pkg) or os.path.getsize(pkg) < 1_000_000:
         raise WarpError("paket hasil unduhan tidak ditemukan atau tidak masuk akal")
     sig = run([PKGUTIL, "--check-signature", pkg], timeout=60)
-    if sig.returncode or "Cloudflare" not in sig.stdout:
+    if sig.returncode or not SIGNER.search(sig.stdout):
         raise WarpError("tanda tangan paket bukan dari Cloudflare; pemasangan dibatalkan")
     runner.sudo("pasang paket Cloudflare WARP", [INSTALLER, "-pkg", pkg, "-target", "/"])
     return ["unduh", "tanda tangan", "pasang"]

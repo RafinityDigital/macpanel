@@ -245,6 +245,7 @@ var ErrTexts = []ErrText{
 	{"err.labfw.step_failed", "langkah gagal ({step}), kode {code}"},
 	{"err.labfw.pfctl_invalid", "aturan tidak valid menurut pfctl: {msg}"},
 	{"err.labfw.uid", "uid tidak valid"},
+	{"err.labfw.root_folder", "folder program root bukan milik root atau bisa ditulis akun lain: {path} (jadikan milik root:wheel dengan izin 755, lalu ulangi)"},
 	{"err.labfw.helper_binary", "biner helper tidak ada: {path} (jalankan: make build)"},
 	{"err.labfw.helper_version", "versi helper berbeda dari lab; jalankan ulang: lab firewall install"},
 	{"err.labfw.helper_refused_request", "helper menolak permintaan"},

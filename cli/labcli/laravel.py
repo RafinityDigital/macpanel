@@ -108,7 +108,7 @@ def _tasks():
         for p in sorted(AGENTS.glob(f"com.lab.{kind}.*.plist")):
             try:
                 d = plistlib.loads(p.read_bytes())
-            except (OSError, ValueError):
+            except Exception:  # plistlib melempar ExpatError untuk XML terpotong, dan itu bukan ValueError
                 continue
             name = p.name[len(f"com.lab.{kind}.") : -len(".plist")]
             out.append((kind, name, str(d.get("WorkingDirectory", "")), " ".join(str(x) for x in d.get("ProgramArguments", []))))

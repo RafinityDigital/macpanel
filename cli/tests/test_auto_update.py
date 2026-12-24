@@ -3,6 +3,7 @@
 import json
 import os
 import plistlib
+import subprocess
 import time
 from datetime import datetime
 from types import SimpleNamespace
@@ -572,7 +573,16 @@ def test_busy_reads_backup_lock_panel_jobs_and_brew(tmp_path, monkeypatch):
     assert au.busy() == "panel"
     (tmp_path / "backup/.lock").mkdir(parents=True)
     (tmp_path / "backup/.lock/pid").write_text(str(os.getpid()))
-    assert au.busy() == "backup"
+    assert au.busy() == "panel", "pid milik program lain (kunci basi) bukan backup yang sedang berjalan"
+    script = tmp_path / "backup.sh"
+    script.write_text("sleep 30; :\n")
+    p = subprocess.Popen(["/bin/bash", str(script)])
+    try:
+        (tmp_path / "backup/.lock/pid").write_text(str(p.pid))
+        assert au.busy() == "backup"
+    finally:
+        p.kill()
+        p.wait()
 
 
 def test_backup_window_follows_the_backup_schedule(monkeypatch):

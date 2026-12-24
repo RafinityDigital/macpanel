@@ -167,13 +167,11 @@ func hookRecv(a *core.App, w http.ResponseWriter, r *http.Request) {
 	}
 	// Yang dibatasi hanya kiriman yang tidak sah. Tanda tangan yang benar selalu diterima: siapa pun bisa membuat GitHub mengirim webhook palsu ke alamat ini
 	// dari IP yang sama dengan kiriman asli, dan secret 256 bit tidak bisa ditebak.
-	lockKey := "hook:" + ip
 	notFound := func(why string) {
-		if a.Locked(lockKey, ip) {
+		if !a.RejectHook(ip) {
 			hookReply(w, 429, map[string]any{"error": "terlalu banyak percobaan"})
 			return
 		}
-		a.Fail(lockKey, ip)
 		a.Store.Audit("webhook", "hook_reject", store.Clean(site, 40)+" "+why, ip, a.Now())
 		hookReply(w, 404, map[string]any{"error": "tidak ditemukan"})
 	}

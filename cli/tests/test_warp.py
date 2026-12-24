@@ -554,6 +554,15 @@ class FakeRunner:
         pass
 
 
+SIGNED = """Package "Cloudflare_WARP_1.pkg":
+   Status: signed by a developer certificate issued by Apple for distribution
+   Notarization: trusted by the Apple notary service
+   Certificate Chain:
+    1. Developer ID Installer: {}
+       Expires: 2027-02-01 22:12:15 +0000
+"""
+
+
 @pytest.fixture()
 def inst(tmp_path, monkeypatch):
     """Dunia tiruan: WARP belum terpasang; installer membuatnya ada."""
@@ -574,7 +583,7 @@ def inst(tmp_path, monkeypatch):
         if exe == W.BREW_BIN and a[:1] == ["--cache"]:
             return ok(str(pkg) if world["pkg_ok"] else "/tidak/ada.pkg")
         if exe == W.PKGUTIL:
-            return ok('Package "x"\n   Status: signed by a developer certificate issued by Apple (Cloudflare, Inc.)\n' if world["sig_ok"] else "Status: no signature", 0 if world["sig_ok"] else 1)
+            return ok(SIGNED.format("Cloudflare Inc. (68WVV388M8)") if world["sig_ok"] else "Status: no signature", 0 if world["sig_ok"] else 1)
         if exe.endswith("warp-cli"):
             if a[:1] == ["status"]:
                 return ok("Status update: Disconnected\n") if world["daemon"] else ok("Unable to connect to the CloudflareWARP daemon", 1)
@@ -673,6 +682,18 @@ def test_install_signature_is_checked_before_any_sudo(inst):
     with pytest.raises(W.WarpError, match="Cloudflare"):
         W.warp_install(runner, run=run, sleep=lambda s: None)
     assert runner.sudo_calls == [], "tanda tangan tidak sah: installer tidak boleh dijalankan"
+
+
+def test_a_package_signed_by_someone_else_is_refused(inst):
+    """pkgutil mencetak nama berkasnya, yang selalu memuat "Cloudflare": yang membuktikan penerbitnya hanya Team ID di sertifikatnya."""
+    world, run, runner, _ = inst
+
+    def other(argv, timeout=20):
+        return subprocess.CompletedProcess(argv, 0, SIGNED.format("Cloudflare Tools (ABCDE12345)"), "") if argv[0] == W.PKGUTIL else run(argv, timeout)
+
+    with pytest.raises(W.WarpError, match="tanda tangan"):
+        W.warp_install(runner, run=other, sleep=lambda s: None)
+    assert runner.sudo_calls == []
 
 
 def test_install_rejects_missing_or_tiny_package_and_failed_download(inst):

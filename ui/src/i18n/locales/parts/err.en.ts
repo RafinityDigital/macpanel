@@ -238,6 +238,7 @@ const err: Record<string, string> = {
   "err.labfw.step_failed": "a step failed ({step}), code {code}",
   "err.labfw.pfctl_invalid": "pfctl says the rules are invalid: {msg}",
   "err.labfw.uid": "invalid uid",
+  "err.labfw.root_folder": "the folder for root programs is not owned by root, or other accounts can write to it: {path} (make it owned by root:wheel with mode 755, then try again)",
   "err.labfw.helper_binary": "the helper binary is missing: {path} (run: make build)",
   "err.labfw.helper_version": "the helper version differs from lab; run again: lab firewall install",
   "err.labfw.helper_refused_request": "the helper refused the request",

@@ -195,7 +195,7 @@ func AppInstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	var in struct{}
-	if !core.DecodeJSON(w, r, &in) {
+	if !core.DecodeJSON(w, r, &in) || !a.RequireStepUp(w, ss) {
 		return
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "app_install", id, []string{"app", "install", id}, ""))

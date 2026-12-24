@@ -331,6 +331,9 @@ func TaskRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		core.WriteError(w, 400, "ketik ulang nama untuk konfirmasi")
 		return
 	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
 	a.Record(w, ss, a.ClientIP(r), k+"_remove", n, a.Mutate([]string{k, "remove", n}, ""))
 }
 

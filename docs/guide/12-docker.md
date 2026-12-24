@@ -15,16 +15,17 @@ Tab **Container** menampilkan status, image, port, serta pemakaian CPU dan RAM. 
 ## Proyek Compose
 Taruh `compose.yaml` (atau `docker-compose.yml`) di folder situs, misalnya `wwwroot/<nama>`. Tab **Proyek Compose** menampilkannya; **Jalankan** menjalankan `docker compose up -d`, **Hentikan** menjalankan `down`.
 
-Agar tetap aman, berkas diperiksa sebelum dijalankan dan **ditolak** bila memuat:
-- `privileged`, `network_mode: host`, `pid: host`, `ipc: host`, `cap_add`, atau `devices`;
-- `security_opt` dengan `unconfined`;
-- mount di luar wwwroot atau yang memuat `docker.sock`;
-- port yang tidak diikat ke `127.0.0.1`. Tulis `"127.0.0.1:8080:80"`, bukan `"8080:80"`.
+Agar tetap aman, berkas diperiksa sebelum dijalankan. Hanya opsi yang dikenal panel yang diterima; yang **ditolak** antara lain:
+- `privileged` (juga di `post_start` dan `pre_stop`), `cap_add`, `devices`, `sysctls`, `provider`, dan `use_api_socket`;
+- `network_mode`, `pid`, atau `ipc` yang memakai host atau container lain (`service:<nama>` di berkas yang sama boleh);
+- `security_opt` selain `no-new-privileges`;
+- mount, `env_file`, `secrets`, `configs`, dan folder build di luar wwwroot, atau yang memuat `docker.sock`;
+- port yang tidak diikat ke `127.0.0.1`. Tulis `"127.0.0.1:8080:80"`, bukan `"8080:80"` atau `"80"`.
 
 Untuk membuka aplikasi container lewat HTTPS, buat situs **Proxy** ke port tersebut di menu Website.
 
 ## Image
-Tab **Image**: tarik image (nama huruf kecil, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
+Tab **Image**: tarik image (nama huruf kecil, tag boleh huruf besar, mis. `nginx:1.27`), hapus image, dan bersihkan image yang tidak terpakai.
 
 ## Lokasi data Docker
 
@@ -85,7 +86,7 @@ Anda bisa menambah repo Git berisi aplikasi lain (kartu **Sumber katalog tambaha
 - Alamat wajib `https`, tanpa nama pengguna atau password, bukan IP mentah.
 - Hanya jenis **image** (tanpa kode untuk dibangun dan tanpa tambalan). Aplikasi bawaan tidak bisa ditimpa.
 - Folder dan situs dipaksa sama dengan id, port 1024 sampai 65535, nama variabel dibatasi, ukuran berkas dibatasi. Entri yang melanggar ditolak dan ditampilkan alasannya.
-- Aplikasinya ditandai **belum diverifikasi**. Sebelum memasang, dialog menampilkan image, port, volume, dan nama variabel `.env`, dan Anda harus mencentang persetujuan. Kebijakan keamanan panel tetap diperiksa saat memasang (port hanya `127.0.0.1`, tanpa privileged, tanpa `docker.sock`).
+- Aplikasinya ditandai **belum diverifikasi**. Sebelum memasang, dialog menampilkan image, port, volume, dan nama variabel `.env`, dan Anda harus mencentang persetujuan. Kebijakan keamanan panel tetap diperiksa saat memasang (port hanya `127.0.0.1`, tanpa privileged, tanpa `docker.sock`), dan aplikasi katalog hanya boleh memakai folder, volume, dan jaringannya sendiri.
 - Menghapus sumber tidak menyentuh aplikasi yang sudah terpasang darinya.
 
 Percayai hanya repo yang Anda kenal atau sudah Anda baca isinya. Image yang dipanggil manifest tetap berasal dari registry publik.

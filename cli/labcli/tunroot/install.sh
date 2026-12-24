@@ -74,7 +74,9 @@ chmod 644 "$STAGE/core.sha256" "$STAGE/version" "$STAGE/events.log" "$STAGE/box/
 chown "$OWNER" "$STAGE/box/request"
 chmod 600 "$STAGE/box/request"
 
+WAS=0
 if [ -e "$DIR" ]; then
+  case "$(cat "$DIR/box/status.json" 2>/dev/null)" in *'"state":"on"'* | *'"state":"held"'* | *'"state":"waiting"'*) WAS=1 ;; esac
   /bin/bash "$DIR/stop.sh" || stop "pemasangan lama tidak bisa dihentikan"
   chflags -R nouchg "$DIR"
   rm -rf "$DIR"
@@ -84,5 +86,10 @@ trap - EXIT
 /bin/bash "$DIR/tun.sh" check || { rm -rf "$DIR"; rm -f "$PLIST"; stop "pemeriksaan gagal; semuanya dihapus lagi, tidak ada yang berubah"; }
 mv -f "$DIR/daemon.plist" "$PLIST"
 launchctl bootstrap system "$PLIST" || stop "launchd menolak; hapus dengan: sudo /bin/bash $DIR/remove.sh"
-echo "OK: terpasang dan masih MATI. Kembali ke panel, tab Proxy, untuk memulai percobaan."
+if [ $WAS = 1 ]; then
+  echo "OK: terpasang. PERHATIAN: Semua aplikasi tadinya MENYALA dan sekarang MATI, jadi aplikasi keluar tanpa proxy."
+  echo "Nyalakan lagi dari panel, tab Proxy, atau: lab tun trial && lab tun keep"
+else
+  echo "OK: terpasang dan masih MATI. Kembali ke panel, tab Proxy, untuk memulai percobaan."
+fi
 echo "Hentikan darurat kapan saja: sudo /bin/bash $DIR/stop.sh"

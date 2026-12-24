@@ -25,6 +25,7 @@ from labcli.core import APPS_DIR, ENV, MISE, OPS, ROOT, SITES, sh, tld
 from labcli.dbcore import PROJ
 from labcli.nginx import nginx_test
 from labcli.restoreplan import SetupError, t
+from labcli.setup import reason
 
 STEPS = ("files", "env", "db", "packages", "build", "domain", "check")
 STEP_LIMIT = 20 * 60  # detik per perintah paket/build
@@ -326,7 +327,7 @@ class Restore:
                 raise Fail(t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running"), f"lab setup db {d['engine']}")
             r = restoredb.restore_one(self.folder / box.DUMPS[d["engine"]], d["engine"], d["name"], self.cred(d["engine"], d["name"], s))
         except (SetupError, OSError, SystemExit) as e:
-            msg = str(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
+            msg = reason(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
             self.note("db", d["id"], status="fail", error=msg, fix=getattr(e, "fix", ""))
             self.say(d["name"], t("GAGAL: ", "FAILED: ") + msg)
             raise Fail(msg, getattr(e, "fix", "")) from e
@@ -491,7 +492,7 @@ class Restore:
         except (SetupError, domain.DomainError, OSError) as e:
             for p in [f, *made]:
                 p.unlink(missing_ok=True)
-            return str(e)
+            return reason(e)
         self.own_conf(s, f)
         if s["enabled"]:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
@@ -590,7 +591,7 @@ class Restore:
             try:
                 status, notes = getattr(self, "do_" + step)(s)
             except (Exception, SystemExit) as e:  # noqa: BLE001 - apa pun yang gagal di satu situs tidak boleh menghentikan situs lain
-                msg = str(e) or type(e).__name__
+                msg = reason(e) or type(e).__name__
                 if isinstance(e, SystemExit):
                     msg = t("perintah ditolak; pesannya ada di riwayat Pekerjaan", "the command was refused; its message is in the Jobs history")
                 r["steps"][step] = "fail"
@@ -634,8 +635,8 @@ class Restore:
             p, changed = self.safe_plist(k, self.raw["tasks"][k["id"]])
             worker.save_disabled(k["kind"], k["name"], p)
         except (SetupError, OSError) as e:
-            self.note("task", k["id"], status="fail", error=str(e), fix=getattr(e, "fix", ""))
-            self.say(k["name"], t("GAGAL: ", "FAILED: ") + str(e))
+            self.note("task", k["id"], status="fail", error=reason(e), fix=getattr(e, "fix", ""))
+            self.say(k["name"], t("GAGAL: ", "FAILED: ") + reason(e))
             return "fail"
         out = [t("tersimpan mati", "saved, turned off")]
         if changed:

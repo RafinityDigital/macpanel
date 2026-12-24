@@ -49,6 +49,15 @@ def t(id_, en):
     return en if LANG == "en" else id_
 
 
+def reason(e):
+    """Alasan galat dalam bahasa keluaran. Modul bersama (dbswitch, dbcore, domain) menulisnya dalam bahasa Indonesia."""
+    if LANG != "en":
+        return str(e)
+    from labcli.shared_en import translate
+
+    return translate(str(e)) or str(e)
+
+
 def tool(name, default):
     """Perintah sistem dengan jalur tetap; di tes, tiruan di <prefix>/bin didahulukan supaya sistem asli tidak tersentuh."""
     p = PREFIX / "bin" / name
@@ -574,6 +583,6 @@ def setup_cmd(a):
     except (SetupError, sw.SwitchError, OSError) as e:
         import sys
 
-        print("lab:", e, file=sys.stderr)
+        print("lab:", reason(e), file=sys.stderr)
         return 1
     return 0

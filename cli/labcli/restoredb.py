@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from labcli import db, dbver
 from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, my_run, pg_run, write_env_file
 from labcli.dbswitch import SYS_MY
-from labcli.setup import SetupError, t
+from labcli.setup import SetupError, reason, t
 
 MY_MARK = re.compile(rb"^-- Current Database: `((?:[^`]|``)+)`\s*$")
 PG_MARK = re.compile(rb'^\\connect (?:"([^"]+)"|([A-Za-z0-9_$.-]+))\s*$')
@@ -83,7 +83,7 @@ def precheck(path, eng, name):
     try:
         return sum(bool(TABLE.match(raw)) for raw in lines_of(path, eng, name))
     except db.Reject as e:
-        raise SetupError(t(f"dump ditolak: {e}", f"dump refused: {e}")) from e
+        raise SetupError(t(f"dump ditolak: {e}", f"dump refused: {reason(e)}")) from e
 
 
 def usable(cred):
@@ -180,7 +180,7 @@ def restore_one(path, eng, name, cred):
             raise SetupError(err)
         rc, err = db.load_lines(eng, name, dict(DB_USERNAME=user, DB_PASSWORD=pw), lines_of(path, eng, name))
         if rc:
-            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + err.replace(pw, "***").strip()[:240])
+            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + reason(err.replace(pw, "***").strip())[:240])
         got = count_tables(eng, name)
         if got < want:
             raise SetupError(t(f"hanya {got} dari {want} tabel yang masuk", f"only {got} of {want} tables were loaded"))

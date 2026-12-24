@@ -30,11 +30,19 @@ export const setStepUpHandler = (h: StepUp) => {
   stepUp = h;
 };
 
+// Panel menyegarkan datanya sendiri tiap beberapa detik. Server menghitung batas 30 menit dari sentuhan terakhir ini, bukan dari permintaan terakhir;
+// tanpa itu sesi di tab yang ditinggal terbuka tidak pernah berakhir sebelum 12 jam.
+let touched = Date.now();
+if (typeof window !== "undefined") {
+  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, () => { touched = Date.now(); }, { capture: true, passive: true });
+}
+const idleSeconds = () => String(Math.max(0, Math.floor((Date.now() - touched) / 1000)));
+
 /** Satu permintaan. Jaringan putus menjadi pesan dalam bahasa UI (bukan "Failed to fetch"), dan halaman galat HTML dari nginx (502 saat panel dimulai ulang) tidak ditampilkan mentah. */
 async function call(path: string, init: RequestInit): Promise<{ res: Response; data: any }> {
   let res: Response, text: string;
   try {
-    res = await fetch(path, { credentials: "same-origin", ...init });
+    res = await fetch(path, { credentials: "same-origin", ...init, headers: { ...init.headers, "X-Idle": idleSeconds() } });
     text = await res.text();
   } catch {
     throw new NetError(t("net.offline"));

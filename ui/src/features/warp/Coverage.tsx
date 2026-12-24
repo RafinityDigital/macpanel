@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
-import { post } from "../../api";
+import { useEffect, useRef, useState } from "react";
+import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Chip, Field } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import { Fold } from "../ui/Fold";
 import type { WarpStatus } from "./model";
-import { isOff, moving } from "./moving";
+import { isOff, isSetUp, moving } from "./moving";
 import { udpWith, type Cover, type ProxyView } from "./proxyModel";
 import { turnOnAll } from "./turnOnAll";
 import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
@@ -20,7 +20,7 @@ interface Props {
   sel: Cover;
   onSel: (c: Cover) => void;
   busy: string;
-  act: (key: string, run: () => Promise<unknown>, ok?: string) => Promise<boolean>;
+  act: (key: string, run: () => Promise<unknown>, ok?: string | (() => string)) => Promise<boolean>;
 }
 
 /** WARP di luar mode Proxy memegang rute sendiri, jadi koneksi LAIN tidak bisa membawa semua aplikasi. Ditolak juga di lab dan di sisi root. */
@@ -93,7 +93,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
     return (
       <div className="stack">
         <Alert tone="warn">{t("proxy.all.unknown")}</Alert>
-        <Setup again={t(tun.outdated ? "proxy.all.againUpdated" : "proxy.all.againStuck")} busy={busy} act={act} />
+        <Setup again={t(tun.outdated ? "proxy.all.againUpdated" : "proxy.all.againStuck")} live={name} busy={busy} act={act} />
       </div>
     );
   if (tunEngaged(tun))
@@ -101,6 +101,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
       <div className="stack">
         {tun.state === "on" && tun.udp !== undefined && <p className="small">{t(tun.udp ? "proxy.all.udpOn" : "proxy.all.udpOff", { name })}</p>}
         {!tun.strict && <p className="small">{t("proxy.all.notStrict")}</p>}
+        {tun.state === "on" && tun.outdated && <Setup again={t("proxy.all.againUpdated")} live={name} busy={busy} act={act} />}
       </div>
     );
   // WARP dari luar panel memang memegang rute; perbedaannya bukan sisa yang perlu dibereskan.
@@ -108,7 +109,7 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
   const pending = v.cover === "system" && <p className="small">{t("proxy.cover.toAllWhy")}</p>;
   return (
     <div className="stack">
-      {tun.state === "failed" && <Alert tone="bad">{t("proxy.all.failed", { reason })}</Alert>}
+      {tun.state === "failed" && <Alert tone="bad">{t(tun.kept ? "proxy.all.lost" : "proxy.all.failed", { reason })}</Alert>}
       {tun.state === "off" && tun.reason === "timeout" && <Alert tone="warn">{t("proxy.all.timeout")}</Alert>}
       {changed && <Alert tone="warn">{t("proxy.all.changed")}</Alert>}
       {(lastWord(tun) || changed) && tun.loaded !== false && (
@@ -136,13 +137,13 @@ function AllApps({ w, tun, v, name, busy, act }: Props & { tun: TunStatus }) {
 type Act = Pick<Props, "busy" | "act">;
 
 /** Password dibuang dari state segera setelah dikirim; tidak disimpan di sisi browser. */
-function SudoForm({ id, path, label, working, ok, danger, busy, act }: Act & { id: string; path: "/api/tun/setup" | "/api/tun/remove"; label: string; working: string; ok: string; danger?: boolean }) {
+function SudoForm({ id, run, label, working, ok, danger, busy, act }: Act & { id: string; run: (password: string) => Promise<unknown>; label: string; working: string; ok: string | (() => string); danger?: boolean }) {
   const t = useT();
   const [pw, setPw] = useState("");
   const send = () => {
     const password = pw;
     setPw("");
-    void act(id, () => post(path, { password }), ok);
+    void act(id, () => run(password), ok);
   };
   return (
     <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) send(); }}>
@@ -156,14 +157,24 @@ function SudoForm({ id, path, label, working, ok, danger, busy, act }: Act & { i
   );
 }
 
-function Setup({ again, busy, act }: Act & { again: string }) {
+/** `live` = nama koneksi yang sedang (atau mungkin masih) membawa semua aplikasi. Yang tadinya menyala dinyalakan lagi oleh server; hasilnya dibaca
+ *  dari keadaannya, karena sambungan browser di Mac yang sama putus saat rutenya berpindah. */
+function Setup({ again, live, busy, act }: Act & { again: string; live?: string }) {
   const t = useT();
+  const on = useRef(false);
+  const run = async (password: string) => {
+    await moving(() => post("/api/tun/setup", { password }), isSetUp);
+    const s = await get<TunStatus>("/api/tun");
+    if (s.state === "failed" && s.kept) throw new Error(t("proxy.all.lost", { reason: t(`err.tun.${s.reason}`) }));
+    on.current = tunEngaged(s);
+  };
   return (
     <div className="stack">
       <h3 className="h3">{t(again ? "proxy.all.setupTitleAgain" : "proxy.all.setupTitle")}</h3>
       {again && <p className="small">{again}</p>}
       <p className="small">{t("proxy.all.setupWhy")}</p>
-      <SudoForm id="setup" path="/api/tun/setup" label={t("proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={t("proxy.all.setupDone")} busy={busy} act={act} />
+      {live && <Alert tone="warn">{t("proxy.all.setupLive", { name: live })}</Alert>}
+      <SudoForm id="setup" run={run} label={t("proxy.all.setupGo")} working={t("proxy.all.settingUp")} ok={() => t(on.current ? "proxy.all.setupBack" : "proxy.all.setupDone")} busy={busy} act={act} />
       <Fold title={t("proxy.all.setupTerm")}>
         <ol className="px-setup">
           {SETUP.map((cmd, i) => <li key={cmd}><CommandRow label={t(`proxy.all.step${i + 1}`)} cmd={cmd} /></li>)}
@@ -198,7 +209,7 @@ export function AllAppsMore({ tun, busy, act }: Act & { tun: TunStatus | null })
       {tun?.folder && <CommandRow label={t("proxy.all.more.emergency")} cmd={`sudo /bin/bash ${tun.folder}/stop.sh`} />}
       {installed && tunEngaged(tun) && <p className="small">{t("proxy.all.removeFirst")}</p>}
       {installed && !tunEngaged(tun) && (form ? (
-        <SudoForm id="remove" path="/api/tun/remove" label={t("proxy.all.more.remove")} working={t("proxy.all.removing")} ok={t("proxy.all.removed")} danger busy={busy} act={act} />
+        <SudoForm id="remove" run={(password) => post("/api/tun/remove", { password })} label={t("proxy.all.more.remove")} working={t("proxy.all.removing")} ok={t("proxy.all.removed")} danger busy={busy} act={act} />
       ) : (
         <div className="row"><button type="button" className="btn" disabled={!!busy} onClick={() => setForm(true)}>{t("proxy.all.more.remove")}</button></div>
       ))}

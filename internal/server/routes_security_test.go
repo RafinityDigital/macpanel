@@ -143,17 +143,17 @@ var noStepUp = map[string]string{
 	"/api/me/2fa/enable": "didahului setup yang meminta kata sandi", "/api/me/2fa/disable": "meminta kata sandi dan kode sekaligus",
 	"/api/me/tokens/revoke": "mengurangi akses", "/api/me/devices/revoke": "mengurangi akses", "/api/me/lang": "tampilan", "/api/me/profile": "tampilan",
 	"/api/settings": "nama dan tema", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
-	"/api/alerts/history/clear": "riwayat peringatan (jejak audit tetap mencatat)",
-	"/api/sites":                "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
+
+	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
 	"/api/db": "menambah", "/api/db/{engine}/{name}/dump": "menambah berkas backup",
 	"/api/sys/disk/recount": "membaca", "/api/sys/vol/scan": "membaca", "/api/domain/check": "membaca", "/api/doh/test": "membaca", "/api/warp/ip": "membaca",
 	"/api/firewall/confirm": "langkah pelindung setelah aturan yang sudah diverifikasi", "/api/warp/connect": "sakelar koneksi", "/api/warp/disconnect": "sakelar koneksi",
 	"/api/clean/scan": "membaca", "/api/clean/preview": "membaca", "/api/clean/apps/scan": "membaca", "/api/clean/purge/scan": "membaca", "/api/clean/large/scan": "membaca",
 	"/api/exposure/allow": "tanda", "/api/exposure/revoke": "tanda", "/api/hw/thresholds": "ambang peringatan", "/api/notify/test": "pesan uji",
-	"/api/apps/{id}/install": "katalog tertutup", "/api/php/default": "versi terpasang", "/api/php/{version}/install": "katalog tertutup",
+	"/api/php/default": "versi terpasang", "/api/php/{version}/install": "katalog tertutup",
 	"/api/runtime/{tool}/{version}/install": "katalog tertutup", "/api/runtime/{tool}/{version}/use": "versi terpasang",
-	"/api/tasks/{kind}/{name}/restart": "tugas yang sudah disetujui", "/api/tasks/{kind}/{name}/remove": "ketik ulang nama",
-	"/api/packages/remove/preview": "membaca", "/api/packages/autoremove/preview": "membaca",
+	"/api/tasks/{kind}/{name}/restart": "tugas yang sudah disetujui",
+	"/api/packages/remove/preview":     "membaca", "/api/packages/autoremove/preview": "membaca",
 }
 
 func TestEveryMutatingRouteAsksForThePasswordAgainOrSaysWhyNot(t *testing.T) {
@@ -246,6 +246,8 @@ var stepUpSamples = map[string]string{
 	"/api/clean/whitelist":                          `/api/clean/whitelist {"id":"nginx","protect":false}`,
 	"/api/notify":                                   `/api/notify {"min":"bad"}`,
 	"/api/runtime/{tool}/{version}/remove":          `/api/runtime/node/24/remove {"confirm":"node@24"}`,
+	"/api/tasks/{kind}/{name}/remove":               `/api/tasks/worker/kerja/remove {"confirm":"kerja"}`,
+	"/api/apps/{id}/install":                        `/api/apps/mailpit/install {}`,
 	"/api/tasks/{kind}":                             `/api/tasks/worker {"name":"kerja","dir":"{WWW}/proj","cmd":"php artisan queue:work"}`,
 	"/api/updates/apply":                            `/api/updates/apply {"target":"nginx","confirm":"nginx"}`,
 	"/api/updates/auto":                             `/api/updates/auto {"enabled":true,"mode":"install","every":"daily","day":"sun","time":"03:00"}`,

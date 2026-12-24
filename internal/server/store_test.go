@@ -389,6 +389,7 @@ func TestRenameUser(t *testing.T) {
 
 func TestNineRouterIsOptionalAppWithSafeGuards(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "echo ok")
+	o.Stepup()
 	c, b := o.Post("/api/apps/9router/install", `{}`)
 	if c != 202 {
 		t.Fatalf("install 9router: %d %s", c, b)

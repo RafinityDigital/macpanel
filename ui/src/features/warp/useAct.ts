@@ -9,14 +9,15 @@ export function useAct(reload: () => Promise<unknown>) {
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
-  /** true bila berhasil. okText kosong = tanpa pesan (hasilnya sudah terlihat di kartu). */
-  const act = async (key: string, run: () => Promise<unknown>, okText = ""): Promise<boolean> => {
+  /** true bila berhasil. okText kosong = tanpa pesan (hasilnya sudah terlihat di kartu); fungsi = kalimatnya bergantung pada hasilnya. */
+  const act = async (key: string, run: () => Promise<unknown>, okText: string | (() => string) = ""): Promise<boolean> => {
     setBusy(key);
     setNote(null);
     try {
       await run();
       await reload();
-      if (okText) setNote({ tone: "ok", text: okText });
+      const text = typeof okText === "function" ? okText() : okText;
+      if (text) setNote({ tone: "ok", text });
       return true;
     } catch (e) {
       setNote({ tone: "bad", text: errText(e) });

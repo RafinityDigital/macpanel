@@ -77,10 +77,10 @@ func (a *App) AuditLocked(name, action, detail, ip string) {
 	}
 }
 
-// Locked dan Fail: penghitung penerima webhook, per IP pengirim. Terpisah dari hitungan login: pengirimnya datang dari internet, dan lewat tunnel yang tidak
-// menyebut alamat asli semuanya tampak dari 127.0.0.1, sehingga webhook palsu akan mengunci form masuk di Mac ini.
-func (a *App) Locked(name, _ string) bool {
-	return a.Store.CountAttempts("w:"+name, a.Now().Add(-LockWindow)) >= MaxPerUser
+// RejectHook mencatat satu webhook yang tidak sah dari ip; false = sudah melewati batas, jadi jawab 429 dan jangan tulis apa pun ke audit. Terpisah dari
+// hitungan login: lewat tunnel yang tidak menyebut alamat asli, semua pengirim dari internet tampak dari 127.0.0.1.
+func (a *App) RejectHook(ip string) bool {
+	now := a.Now()
+	_, ok := a.Store.TakeAttempts([]store.Limit{{Key: "hook:" + ip, Max: MaxPerUser}}, now.Add(-LockWindow), now)
+	return ok
 }
-
-func (a *App) Fail(name, _ string) { a.Store.AddAttempt("w:"+name, a.Now()) }

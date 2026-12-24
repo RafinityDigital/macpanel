@@ -13,6 +13,7 @@ tidak saling menimpa saat `pfctl -f`.
 
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -45,6 +46,21 @@ PROTECTED_NONE = {53: "DNS situs lokal", 80: "nginx (situs dan panel)", 443: "ng
 
 class FirewallError(Exception):
     pass
+
+
+ROOT_UID = 0
+
+
+def need_root_folder(path):
+    """Program root hanya aman di folder yang seluruhnya milik root. Di Mac yang /usr/local-nya pernah di-chown ke akun biasa (saran umum untuk npm dan
+    Homebrew Intel), program apa pun di akun itu bisa mengganti berkasnya, dan penggantinya dijalankan sebagai root saat boot berikutnya."""
+    p = os.path.dirname(path)
+    while p != "/":
+        if os.path.lexists(p):
+            st = os.lstat(p)
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != ROOT_UID or st.st_mode & 0o022:
+                raise FirewallError(f"folder program root bukan milik root atau bisa ditulis akun lain: {p} (jadikan milik root:wheel dengan izin 755, lalu ulangi)")
+        p = os.path.dirname(p)
 
 
 def valid_port(p):
@@ -95,6 +111,8 @@ CONF=@CONF@
 PFCTL=@PFCTL@
 IFCONFIG=@IFCONFIG@
 MAXLOOPS=@MAXLOOPS@
+PATH=/usr/bin:/bin:/usr/sbin:/sbin # sudo meneruskan PATH pemanggil, yang memuat folder yang bisa ditulis akun biasa
+export PATH
 
 render() {
   echo "pass in quick on lo0 all"
@@ -334,6 +352,8 @@ class Runner:
 def install_plan(ports, run, base_conf_text=None, migrate_rustdesk=False):
     """Urutan aman: pasang loader+daftar port, tulis anchor, validasi konfigurasi baru SEBELUM mengganti yang lama (dengan cadangan),
     muat, lalu daftarkan daemon boot. Gagal di tengah tidak meninggalkan konfigurasi pf rusak."""
+    if not run.dry:
+        need_root_folder(LOADER)
     ts = time.strftime("%Y%m%d-%H%M%S")
     ok, msg = pf_syntax_ok(render_anchor(ports, "utun0"))
     if not ok:

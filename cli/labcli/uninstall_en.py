@@ -160,24 +160,30 @@ EN = {
 }
 
 
-def _compile():
+def _compile(table):
     out = []
-    for src, dst in EN.items():
+    for src, dst in table.items():
         parts = re.split(r"\{(\w+)\}", src)
         rx = "".join(re.escape(p) if i % 2 == 0 else f"(?P<{p}>.+?)" for i, p in enumerate(parts))
         out.append((sum(len(p) for p in parts[::2]), re.compile(rx, re.S), dst))
     return sorted(out, key=lambda x: -x[0])  # pola paling spesifik dulu
 
 
-_PATTERNS = _compile()
+def translator(table):
+    """Penerjemah untuk satu tabel {teks Indonesia: teks Inggris}."""
+    patterns = _compile(table)
+
+    def translate(text):
+        """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
+        if text in table and "{" not in text:
+            return table[text]
+        for _n, rx, dst in patterns:
+            m = rx.fullmatch(text)
+            if m:
+                return re.sub(r"\{(\w+)\}", lambda k, m=m: "; ".join(translate(p) or p for p in m[k[1]].split("; ")), dst)
+        return None
+
+    return translate
 
 
-def translate(text):
-    """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
-    if text in EN and "{" not in text:
-        return EN[text]
-    for _n, rx, dst in _PATTERNS:
-        m = rx.fullmatch(text)
-        if m:
-            return re.sub(r"\{(\w+)\}", lambda k, m=m: "; ".join(translate(p) or p for p in m[k[1]].split("; ")), dst)
-    return None
+translate = translator(EN)

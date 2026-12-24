@@ -232,11 +232,8 @@ BREW_BUSY = re.compile(r"/Homebrew/brew\.rb (install|upgrade|reinstall|uninstall
 
 def busy():
     """Nama pekerjaan lain yang sedang berjalan ("" bila tidak ada): backup, job panel, atau brew yang mengubah paket."""
-    try:
-        if alive(int((ROOT / "backup/.lock/pid").read_text().strip())):
-            return "backup"
-    except (OSError, ValueError):
-        pass
+    if backup.loc.backup_running(ROOT / "backup/.lock/pid"):  # pid DAN perintahnya: kunci tertinggal bila Mac mati di tengah backup, dan nomor pid dipakai ulang
+        return "backup"
     if PANEL_DB.exists():
         try:
             con = sqlite3.connect(f"file:{PANEL_DB}?mode=ro", uri=True, timeout=3)
