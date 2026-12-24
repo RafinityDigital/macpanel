@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,9 +12,7 @@ import (
 // otomatisnya tidak sempat jalan: database tertinggal beku atau mati, Docker tertinggal mati.
 func TestCutoverJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	if err := os.WriteFile(o.App.LabBin, []byte("#!/bin/sh\nsleep 1\necho SELESAI\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	o.SetLab("sleep 1\necho SELESAI\n")
 	o.App.LongTimeout = 200 * time.Millisecond
 	o.Stepup()
 	for _, c := range [][2]string{

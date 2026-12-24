@@ -17,7 +17,7 @@ func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T
 "sys volumes") [ -f "$(dirname "$0")/macet" ] && exit 1; printf '{"volumes":[{"name":"M","mount":"/System/Volumes/Data","total":10,"used":1},{"name":"U","mount":"/Volumes/U","kind":"external","total":10,"used":1}]}';;
 "service list") printf '[]';;
 *) echo ok;; esac`)
-	stuck := filepath.Join(filepath.Dir(o.App.LabBin), "macet")
+	stuck := filepath.Join(o.Home, "macet")
 	lastSeen := func() int64 {
 		s := o.App.Store.VolSeriesAll(0, 60)
 		if len(s) != 1 {

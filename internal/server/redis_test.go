@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"os"
 	"strings"
 	"testing"
 
@@ -13,12 +12,7 @@ import (
 func TestRedisErrorsKeepTheirCause(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
-	lab := func(body string) {
-		t.Helper()
-		if err := os.WriteFile(o.App.LabBin, []byte("#!/bin/sh\n"+body+"\n"), 0o755); err != nil {
-			t.Fatal(err)
-		}
-	}
+	lab := o.SetLab
 	ask := map[string]func() (int, string){
 		"info": func() (int, string) { return o.GetJSON("/api/redis/info?db=0") },
 		"scan": func() (int, string) { return o.GetJSON("/api/redis/scan?db=0&pattern=*") },

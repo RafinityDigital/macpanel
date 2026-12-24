@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
@@ -23,10 +24,13 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/argon2"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/crypto"
@@ -418,9 +422,10 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 *) echo "ok $1 $2";; esac`
 	}
 	script := "#!/bin/sh\nprintf 'CALL:' >> " + log + "\nfor a in \"$@\"; do printf '[%s]' \"$a\" >> " + log + "; done\nread -r line; printf ' STDIN=[%s]\\n' \"$line\" >> " + log + "\n" + fakeBody + "\n"
-	bin := filepath.Join(home, "lab")
-	os.WriteFile(bin, []byte(script), 0o755)
-	e.App.LabBin, e.App.Home, e.App.SitesDir = bin, home, filepath.Join(home, "sites")
+	_, here, _, _ := runtime.Caller(0)
+	o := &opsEnv{env: e, log: log, Home: home}
+	o.SetLab(script)
+	e.App.LabBin, e.App.Home, e.App.SitesDir = filepath.Join(filepath.Dir(here), "testdata/lab"), home, filepath.Join(home, "sites")
 	e.App.ApacheDir = filepath.Join(home, "apache", "sites")
 	e.App.Root, e.App.Wwwroot = home, filepath.Join(home, "Developer")
 	e.App.NginxDir, e.App.CertDir = filepath.Join(home, "nginx"), filepath.Join(home, "certs") // tes tidak boleh menulis ke config mesin
@@ -430,8 +435,16 @@ func NewOpsEnv(t *testing.T, fakeBody string) *opsEnv {
 	os.WriteFile(filepath.Join(home, "sites/demo.conf"), []byte("server {\n    root "+home+"/Developer/proj/public;\n    fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-8.4.sock;\n}"), 0o644)
 	os.WriteFile(filepath.Join(home, "sites/api.conf"), []byte("server { location / { proxy_pass http://127.0.0.1:3000; } }"), 0o644)
 	os.WriteFile(filepath.Join(home, "sites/home.conf"), []byte("server {\n    root /x;\n}"), 0o644)
-	c, cs, _ := e.Login(e.Code(0))
-	return &opsEnv{env: e, log: log, Cookie: c, Csrf: cs, Home: home}
+	o.Cookie, o.Csrf, _ = e.Login(e.Code(0))
+	return o
+}
+
+// SetLab mengganti isi `lab` tiruan tes ini (skrip sh). Jangan menulis ke App.LabBin: itu peluncur bersama (testdata/lab).
+func (o *opsEnv) SetLab(script string) {
+	o.t.Helper()
+	if err := os.WriteFile(filepath.Join(o.Home, "lab.sh"), []byte(script), 0o600); err != nil {
+		o.t.Fatal(err)
+	}
 }
 
 func (o *opsEnv) Post(path, body string) (int, string) {
@@ -466,6 +479,12 @@ type env struct {
 	Dbp    string
 }
 
+// adminHash: sandi admin tes dengan argon2id murah. Parameternya tersimpan di hash, jadi login tes tetap lewat VerifyPassword yang asli.
+var adminHash = func() string {
+	salt, enc := []byte("garam-untuk-tes!"), base64.RawStdEncoding.EncodeToString
+	return "$argon2id$v=19$m=64,t=1,p=1$" + enc(salt) + "$" + enc(argon2.IDKey([]byte("kata-sandi-panjang-123"), salt, 1, 64, 1, 32))
+}()
+
 func NewEnv(t *testing.T) *env {
 	t.Helper()
 	dbp := filepath.Join(t.TempDir(), "p.db")
@@ -484,7 +503,7 @@ func NewEnv(t *testing.T) *env {
 	for _, c := range e.Codes {
 		hs = append(hs, crypto.Sha256hex(c))
 	}
-	if err := st.CreateUser("admin", crypto.HashPassword("kata-sandi-panjang-123"), enc, hs); err != nil {
+	if err := st.CreateUser("admin", adminHash, enc, hs); err != nil {
 		t.Fatal(err)
 	}
 	return e

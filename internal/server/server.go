@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/accounts"
@@ -58,13 +59,16 @@ func hRoutes(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, map[string]any{"routes": out, "note": "Aksi yang butuh verifikasi ulang (hapus, config, pasang, deploy, ...) butuh token 'full'; penghapusan wajib menyertakan confirm=<nama>. Rute yang tidak ada di daftar ini tidak tersedia lewat token."})
 }
 
+// dummyHash dihitung sekali per proses: argon2id sengaja mahal, dan tes membuat ratusan App.
+var dummyHash = sync.OnceValue(func() string { return crypto.HashPassword("dummy-untuk-menyamakan-waktu") })
+
 func NewApp(st *store.Store, key []byte, cfg core.Config) *core.App {
 	home, _ := os.UserHomeDir()
 	root := os.Getenv("MACPANEL_HOME")
 	if root == "" {
 		root = filepath.Join(home, "MacPanel")
 	}
-	return &core.App{Store: st, Key: key, Cfg: cfg, Dummy: crypto.HashPassword("dummy-untuk-menyamakan-waktu"), Now: time.Now,
+	return &core.App{Store: st, Key: key, Cfg: cfg, Dummy: dummyHash(), Now: time.Now,
 		LabBin: filepath.Join(root, "server/scripts/lab"), Home: home, Root: root, Wwwroot: filepath.Join(root, "wwwroot"), SitesDir: filepath.Join(root, "server/nginx/sites"), ApacheDir: filepath.Join(root, "server/apache/sites"), TLD: core.ReadTLD(root), ProbeAddr: core.EnvOr("MACPANEL_PROBE_ADDR", "127.0.0.1:443"), Timeout: 120 * time.Second, LongTimeout: 30 * time.Minute,
 		NginxDir: filepath.Join(root, "server/nginx"), CertDir: "/opt/homebrew/etc/nginx/certs", LogDir: "/opt/homebrew/var/log/nginx/sites", ErrLog: "/opt/homebrew/var/log/nginx/error.log"}
 }

@@ -11,18 +11,13 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
-func slowLab(t *testing.T, path string) {
-	t.Helper()
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nsleep 1\necho SELESAI\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-}
+const slowLab = "sleep 1\necho SELESAI\n"
 
 // Dump tumbuh bersama datanya, dan hapus database selalu membuat dump dulu. Dengan batas aksi cepat (2 menit) database besar tidak pernah bisa
 // di-dump atau dihapus dari panel: prosesnya di-SIGKILL di tengah jalan dan hasilnya "timeout".
 func TestDumpAndDropOutliveTheQuickActionLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	slowLab(t, o.App.LabBin)
+	o.SetLab(slowLab)
 	o.Stepup()
 	o.App.Timeout = 200 * time.Millisecond
 	for _, c := range [][2]string{
@@ -39,7 +34,7 @@ func TestDumpAndDropOutliveTheQuickActionLimit(t *testing.T) {
 // di-SIGKILL: backup dari panel tidak pernah selesai, dan database tertinggal separuh termuat.
 func TestBackupAndRestoreJobsOutliveTheOrdinaryLimit(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	slowLab(t, o.App.LabBin)
+	o.SetLab(slowLab)
 	o.Stepup()
 	o.App.LongTimeout = 200 * time.Millisecond
 	dump := "toko-mariadb-20260101-020000.sql.gz"

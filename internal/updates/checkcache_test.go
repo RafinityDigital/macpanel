@@ -20,10 +20,7 @@ func TestCheckStartedBeforeAnUpdateIsNotCached(t *testing.T) {
 	if err := os.WriteFile(list, []byte(row), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	lab := "#!/bin/sh\nout=$(cat " + list + ")\ntouch " + started + "\nwhile [ ! -e " + gate + " ]; do sleep 0.02; done\nprintf '%s' \"$out\"\n"
-	if err := os.WriteFile(o.App.LabBin, []byte(lab), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	o.SetLab("out=$(cat " + list + ")\ntouch " + started + "\nwhile [ ! -e " + gate + " ]; do sleep 0.02; done\nprintf '%s' \"$out\"\n")
 	slow := make(chan string)
 	go func() { _, b := o.GetJSON("/api/updates"); slow <- b }()
 	for i := 0; i < 200; i++ {
@@ -53,9 +50,7 @@ func TestAPartlyFailedCheckIsRetriedSoon(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.WriteFile(o.App.LabBin, []byte("#!/bin/sh\ncat "+list+"\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	o.SetLab("cat " + list + "\n")
 	put(`{"items":[],"pins":[],"errors":["homebrew"]}`)
 	if _, b := o.GetJSON("/api/updates"); !strings.Contains(b, `"homebrew"`) {
 		t.Fatalf("persiapan: %s", b)
