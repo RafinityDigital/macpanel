@@ -8,6 +8,7 @@ Aturan yang dijaga di sini:
   - Kunci dan isi rahasia hanya di memori: tidak dicetak, tidak masuk argumen, tidak masuk catatan hasil.
 """
 
+import contextlib
 import json
 import os
 import re
@@ -24,6 +25,7 @@ from labcli.core import APPS_DIR, ENV, MISE, OPS, ROOT, SITES, sh, tld
 from labcli.dbcore import PROJ
 from labcli.nginx import nginx_test
 from labcli.restoreplan import SetupError, t
+from labcli.setup import reason
 
 STEPS = ("files", "env", "db", "packages", "build", "domain", "check")
 STEP_LIMIT = 20 * 60  # detik per perintah paket/build
@@ -162,7 +164,8 @@ class Restore:
         return r
 
     def say(self, who, text):
-        print(f"[{who}] {text}", flush=True)
+        with contextlib.suppress(OSError):  # panel dimuat ulang di tengah jalan: pipanya tertutup, pekerjaannya diteruskan dan hasilnya ada di catatan
+            print(f"[{who}] {text}", flush=True)
 
     # ---- berkas
 
@@ -324,7 +327,7 @@ class Restore:
                 raise Fail(t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running"), f"lab setup db {d['engine']}")
             r = restoredb.restore_one(self.folder / box.DUMPS[d["engine"]], d["engine"], d["name"], self.cred(d["engine"], d["name"], s))
         except (SetupError, OSError, SystemExit) as e:
-            msg = str(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
+            msg = reason(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
             self.note("db", d["id"], status="fail", error=msg, fix=getattr(e, "fix", ""))
             self.say(d["name"], t("GAGAL: ", "FAILED: ") + msg)
             raise Fail(msg, getattr(e, "fix", "")) from e
@@ -489,7 +492,7 @@ class Restore:
         except (SetupError, domain.DomainError, OSError) as e:
             for p in [f, *made]:
                 p.unlink(missing_ok=True)
-            return str(e)
+            return reason(e)
         self.own_conf(s, f)
         if s["enabled"]:
             sh([str(plan.setup.PREFIX / "bin/nginx"), "-s", "reload"])
@@ -588,7 +591,7 @@ class Restore:
             try:
                 status, notes = getattr(self, "do_" + step)(s)
             except (Exception, SystemExit) as e:  # noqa: BLE001 - apa pun yang gagal di satu situs tidak boleh menghentikan situs lain
-                msg = str(e) or type(e).__name__
+                msg = reason(e) or type(e).__name__
                 if isinstance(e, SystemExit):
                     msg = t("perintah ditolak; pesannya ada di riwayat Pekerjaan", "the command was refused; its message is in the Jobs history")
                 r["steps"][step] = "fail"
@@ -632,8 +635,8 @@ class Restore:
             p, changed = self.safe_plist(k, self.raw["tasks"][k["id"]])
             worker.save_disabled(k["kind"], k["name"], p)
         except (SetupError, OSError) as e:
-            self.note("task", k["id"], status="fail", error=str(e), fix=getattr(e, "fix", ""))
-            self.say(k["name"], t("GAGAL: ", "FAILED: ") + str(e))
+            self.note("task", k["id"], status="fail", error=reason(e), fix=getattr(e, "fix", ""))
+            self.say(k["name"], t("GAGAL: ", "FAILED: ") + reason(e))
             return "fail"
         out = [t("tersimpan mati", "saved, turned off")]
         if changed:
@@ -796,8 +799,9 @@ def apply_backup(a):
         want, free = plan.space_needed(info, {s["folder"] for s in sites if s["folder"] and not plan.ours(st, s["folder"])}, {d["id"] for d in dbs}), plan.free_space()
         if want > free:
             raise SetupError(t(f"ruang disk kurang: butuh sekitar {want >> 20} MB, tersisa {free >> 20} MB", f"not enough disk space: about {want >> 20} MB needed, {free >> 20} MB free"))
-        for old in APPS_DIR.glob(f".pulih-{info['id']}-*"):  # sisa jalan sebelumnya yang terputus; namanya memuat id backup ini dan kunci sedang dipegang
-            shutil.rmtree(old, ignore_errors=True)
+        for old in APPS_DIR.glob(".pulih-*"):  # sisa pemulihan mana pun yang terputus: hanya satu yang bisa berjalan, dan kuncinya sedang dipegang
+            if re.fullmatch(r"\.pulih-[0-9a-f]{16}-\d+", old.name):
+                shutil.rmtree(old, ignore_errors=True)
         st["run"] = dict(at=int(time.time()), sites=[s["id"] for s in sites], dbs=[d["id"] for d in dbs], tasks=[k["id"] for k in tasks], ended=0)
         for kind, rows in (("site", sites), ("db", dbs), ("task", tasks)):
             for r in rows:

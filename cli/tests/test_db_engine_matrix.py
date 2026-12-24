@@ -40,6 +40,7 @@ class FakeServer:
         self.tables = {}
         self.root = dict(ROOTPW)
         self.down = set()
+        self.trust = False  # log_bin_trust_function_creators: binlog menyala secara bawaan hanya di MySQL
         self.calls = []
         self.cred = self.tmp = Path()
 
@@ -88,6 +89,13 @@ class FakeServer:
         dbs, users = self.dbs[eng], self.users[eng]
         if s == "SELECT 1":
             return "1\n"
+        if s == "SELECT @@log_bin AND NOT @@log_bin_trust_function_creators":
+            assert my
+            return "1\n" if eng == "mysql" and not self.trust else "0\n"
+        if m := re.fullmatch(r"SET GLOBAL log_bin_trust_function_creators=([01])", s):
+            assert eng == "mysql", "setelan ini hanya perlu disentuh bila binlog menyala"
+            self.trust = m.group(1) == "1"
+            return ""
         if m := re.search(r"schemata WHERE schema_name='(\w+)'" if my else r"pg_database WHERE datname='(\w+)'", s):
             return "1\n" if m.group(1) in dbs else "0\n"
         if "SUM(data_length" in s or "pg_database_size" in s:
@@ -111,7 +119,7 @@ class FakeServer:
                 dbs.add(m.group(1))
             elif m := re.match(r"CREATE USER '(\w+)'@'[\w.]+' IDENTIFIED BY '([^']+)'", stmt) or re.match(r"CREATE ROLE \"(\w+)\" LOGIN PASSWORD '([^']+)'", stmt):
                 users[m.group(1)] = m.group(2)
-            elif m := re.match(r"ALTER USER '(\w+)'@'[\w.]+' IDENTIFIED BY '([^']+)'", stmt) or re.match(r"ALTER ROLE \"?(\w+)\"? PASSWORD '([^']+)'", stmt):
+            elif m := re.match(r"ALTER USER (?:IF EXISTS )?'(\w+)'@'[\w.]+' IDENTIFIED BY '([^']+)'", stmt) or re.match(r"ALTER ROLE \"?(\w+)\"? PASSWORD '([^']+)'", stmt):
                 if m.group(1) in ("root", "dev"):
                     self.root[eng] = m.group(2)
                 else:
@@ -131,6 +139,11 @@ class FakeServer:
         return ""
 
     def popen(self, cmd, env=None, **kw):
+        if Path(cmd[0]).name in ("mariadb-dump", "mysqldump", "pg_dump"):  # dump dialirkan; pesan galatnya ke berkas
+            r = self.run(cmd, env=env)
+            if r.returncode:
+                kw["stderr"].write(r.stderr)
+            return types.SimpleNamespace(stdout=io.BytesIO(r.stdout), wait=lambda: r.returncode, kill=lambda: None)
         eng, user, pw = self._engine(list(cmd), env or {})
         target = cmd[cmd.index("-d") + 1] if eng == "pgsql" else cmd[-1]
         srv = self
@@ -146,6 +159,7 @@ class FakeServer:
                     self.stderr = io.BytesIO(err.encode())
                     return 1
                 assert user == target, "restore harus memakai user proyek, bukan root"
+                assert srv.trust == (eng == "mysql"), "tanpa setelan ini MySQL menolak trigger dan fungsi milik user proyek"
                 body = self.stdin.getvalue()
                 assert b"DEFINER" not in body
                 srv.tables[(eng, target)] = srv.tables.get((eng, target), 0) + body.count(b"CREATE TABLE")
@@ -255,6 +269,7 @@ def test_every_engine_full_lifecycle(srv, capsys, eng, privs, chosen):
 
     out = ok(capsys, "db", "restore", "toko", *E)
     assert "(2 tabel)" in out, "restore memakai user proyek ke database kosong"
+    assert srv.trust is False, "setelan server harus kembali seperti semula"
     assert "tidak kosong (2 tabel)" in rejected(capsys, "db", "restore", "toko", *E), "restore tidak boleh menimpa data"
 
     ok(capsys, "db", "user", "add", "toko", "penulis", *E, "--privs", "rw")

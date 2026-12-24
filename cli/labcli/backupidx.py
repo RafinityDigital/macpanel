@@ -10,8 +10,11 @@ import json
 import os
 import tarfile
 import time
+import zlib
 
 from labcli.core import HOME
+
+DAMAGED = (tarfile.TarError, OSError, EOFError, zlib.error)  # semua bentuk galat dari arsip yang rusak atau terpotong
 
 INDEX_DIR = HOME / ".config/macminiops/backup-index"
 MAX_AGE_DAYS = 14
@@ -77,14 +80,18 @@ def load(f):
         try:
             with gzip.open(p, "rt", encoding="utf-8") as fh:
                 return json.load(fh)
-        except (OSError, ValueError, EOFError):
+        except (ValueError, *DAMAGED):
             p.unlink(missing_ok=True)  # rusak: bangun ulang
     idx = build(f)
     tmp = INDEX_DIR / f".{name}.{os.getpid()}.tmp"
-    with gzip.open(tmp, "wt", encoding="utf-8") as fh:
-        json.dump(idx, fh, separators=(",", ":"))
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    try:
+        with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+            json.dump(idx, fh, separators=(",", ":"))
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, p)
+    except OSError:  # disk penuh: isi backup tetap bisa dilihat, hanya tanpa cache
+        tmp.unlink(missing_ok=True)
+        return idx
     # indeks lama untuk backup+bagian yang sama (arsip berubah) tidak berguna lagi
     stem = name.rsplit("-", 2)[0] + "-"
     for old in INDEX_DIR.glob(stem + "*.json.gz"):

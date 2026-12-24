@@ -1,0 +1,8 @@
+# gitleaks memindai seluruh riwayat git di job `hygiene` (ci.yml): aturan bawaannya, ditambah pengecualian di bawah.
+# Yang dikecualikan adalah NILAI rekaan di berkas tes, bukan berkasnya: rahasia sungguhan yang salah masuk ke berkas tes tetap tertangkap.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "sandi dan id rekaan di tes Go"
+regexes = ['''^0123456789ab$''', '''^sandi-[a-z0-9-]+$''', '''^PwAcak[A-Za-z0-9]*$''']

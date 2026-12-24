@@ -8,7 +8,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Hanya berkas yang dikenal yang disajikan: tidak ada listing folder, tidak ada traversal, tidak ada dotfile.

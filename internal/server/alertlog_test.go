@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/system"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestAlertsCanBeReadAndTheirHistoryCleared(t *testing.T) {
@@ -22,6 +22,7 @@ func TestAlertsCanBeReadAndTheirHistoryCleared(t *testing.T) {
 	}
 	o.App.Store.TrackAlerts(o.Now.Unix(), []store.AlertNow{{ID: "svc-redis", Level: "bad", Body: `{"title":"Redis"}`}, {ID: "x", Level: "warn", Body: `{"title":"X"}`}})
 	o.App.Store.TrackAlerts(o.Now.Unix(), []store.AlertNow{{ID: "svc-redis", Level: "bad", Body: `{"title":"Redis"}`}})
+	o.Stepup()
 	if c, b := o.Post("/api/alerts/history/clear", `{}`); c != 200 {
 		t.Fatalf("kosongkan: %d %s", c, b)
 	}

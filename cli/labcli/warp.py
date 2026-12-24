@@ -10,6 +10,7 @@ server Tailscale lebih dulu dan mengembalikan modenya sendiri (warpfull).
 Tanpa sudo: `warp-cli` dan `networksetup` berjalan sebagai user ini (anggota grup admin). Tanpa shell dari string.
 """
 
+import contextlib
 import json
 import os
 import plistlib
@@ -31,10 +32,16 @@ PROXY_PORT = 40000
 TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
 
 SAFE_MODES = ("proxy", "doh", "dot")
-UNSAFE_REASON = "mode itu membuat terowongan penuh dan memutus Tailscale (akses jarak jauh) di Mac mini ini; pakai 'proxy'"
+UNSAFE_REASON = "mode itu membuat terowongan penuh dan memutus Tailscale (akses jarak jauh) di Mac ini; pakai 'proxy'"
 
-# Alamat yang tidak boleh lewat proxy sistem: lokal, LAN, tailnet, dan domain .lab. Tanpa ini Chrome/Safari tidak bisa membuka panel.lab.
-BYPASS = ("*.local", "169.254/16", *(f"*.{t}" for t in active_tlds()), "localhost", "127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "*.ts.net")
+MACOS_BYPASS = ("*.local", "169.254/16")  # bawaan macOS
+
+
+def bypass_list():
+    """Alamat yang tidak boleh lewat proxy sistem: lokal, LAN, tailnet, dan domain .lab. Tanpa ini Chrome/Safari tidak bisa membuka panel.lab.
+    Dibaca saat dipakai: akhiran domain lokal bisa berganti di tengah satu perintah (`lab domain set`)."""
+    return (*MACOS_BYPASS, *(f"*.{t}" for t in active_tlds()), "localhost", "127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "*.ts.net")
+
 
 STATE_DIR = HOME / ".config" / "macminiops"
 STATE = STATE_DIR / "warp-sysproxy.json"
@@ -201,7 +208,7 @@ def active_source(run=None):
 
 
 def _port_serving(sid, port, probe=False):
-    """Koneksi selain WARP melayani? Untuk akun lewat mihomo port yang terbuka saja belum cukup: server yang dipakai juga harus menjawab."""
+    """Koneksi selain WARP melayani? Port lokal yang terbuka saja belum cukup: server yang dipakai juga harus menjawab. probe=True mengujinya sekarang."""
     from labcli import proxysrc
 
     s = proxysrc.load()["sources"].get(sid) or {}
@@ -209,7 +216,7 @@ def _port_serving(sid, port, probe=False):
         from labcli import mihomo
 
         return mihomo.serving(sid, s, probe)
-    return proxy_alive(PROXY_HOST, port)
+    return proxy_alive(PROXY_HOST, port) and (not probe or proxysrc.upstream_up(s))
 
 
 def egress_info(run=None):
@@ -239,7 +246,7 @@ def parse_services(text):
 
 def merge_bypass(existing):
     seen, out = set(), []
-    for x in list(existing) + list(BYPASS):
+    for x in [*existing, *bypass_list()]:
         if x and x not in seen:
             seen.add(x)
             out.append(x)
@@ -462,6 +469,14 @@ def enabled_services(run=None):
     return parse_services(_ns(["-listallnetworkservices"], run).stdout)
 
 
+def network_services(run=None):
+    """(yang aktif, semua yang terdaftar). Gagal membaca = galat, bukan "tidak ada layanan": proxy yang masih menyala akan dikira sudah mati."""
+    r = _ns(["-listallnetworkservices"], run)
+    if r.returncode:
+        raise WarpError("daftar layanan jaringan macOS tidak terbaca; tidak ada yang diubah, coba lagi")
+    return parse_services(r.stdout), [ln.strip().removeprefix("*") for ln in r.stdout.splitlines()[1:] if ln.strip()]
+
+
 def service_socks(svc, run=None):
     return parse_socks(_ns(["-getsocksfirewallproxy", svc], run).stdout)
 
@@ -510,9 +525,8 @@ def set_strict(on, state_path=None):
 
 
 def sysproxy_info(run=None):
-    svcs = enabled_services(run)
     rows = []
-    for s in svcs:
+    for s in network_services(run)[0]:
         sk = service_socks(s, run)
         rows.append({"service": s, "enabled": is_ours(sk), "server": sk["server"], "port": sk["port"], "foreign": sk["enabled"] and not is_ours(sk)})
     st = load_state()
@@ -526,7 +540,7 @@ def sysproxy_info(run=None):
         "held": {"at": held["at"]} if isinstance(held, dict) and num(held.get("at")) and any(r["enabled"] for r in rows) else None,
         "services": rows,
         "guard": PLIST.exists(),
-        "bypass": list(BYPASS),
+        "bypass": list(bypass_list()),
         "auto_off": {"at": auto["at"]} if isinstance(auto, dict) and isinstance(auto.get("at"), (int, float)) else None,
     }
 
@@ -535,6 +549,16 @@ def _set_bypass(svc, items, run):
     if items:
         return _ns(["-setproxybypassdomains", svc, *items], run)
     return _ns(["-setproxybypassdomains", svc, "Empty"], run)
+
+
+def _original(svc, cur, run):
+    """Pengaturan sebelum proxy panel dinyalakan. Proxy panel sendiri bukan pengaturan semula (catatannya hilang, atau layanannya diganti nama
+    selagi menyala): dicatat apa adanya, mematikannya justru menyalakannya lagi."""
+    bypass = service_bypass(svc, run)
+    if not is_ours(cur):
+        return {"prev_enabled": cur["enabled"], "prev_server": cur["server"], "prev_port": cur["port"], "prev_bypass": bypass}
+    added = set(bypass_list()) - set(MACOS_BYPASS)
+    return {"prev_enabled": False, "prev_server": "", "prev_port": 0, "prev_bypass": [x for x in bypass if x not in added]}
 
 
 def _restore_socks(svc, server, port, enabled, run):
@@ -558,17 +582,20 @@ def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
             raise WarpError(f"proxy sistem hanya untuk mode 'proxy' (sekarang '{info['mode']}')")
         if not info["proxy_alive"]:
             raise WarpError(f"proxy WARP belum menjawab di {PROXY_HOST}:{info['proxy_port']}")
-    elif not _port_serving(sid, port):
+    elif not _port_serving(sid, port, probe=not from_guard):
         raise WarpError(f"sumber proxy '{sid}' belum menjawab di {PROXY_HOST}:{port}")
+    live = network_services(run)[0]
+    if not live:
+        raise WarpError("tidak ada layanan jaringan yang aktif di macOS, jadi proxy sistem tidak bisa dinyalakan")
     state = load_state(state_path)
     done, moved = [], []
     try:
-        for svc in enabled_services(run):
+        for svc in live:
             cur = service_socks(svc, run)
             if is_ours(cur) and cur["port"] == port and svc in state["services"]:
                 continue
             if svc not in state["services"]:
-                state["services"][svc] = {"prev_enabled": cur["enabled"], "prev_server": cur["server"], "prev_port": cur["port"], "prev_bypass": service_bypass(svc, run)}
+                state["services"][svc] = _original(svc, cur, run)
                 save_state(state, state_path)
             if is_ours(cur):
                 moved.append((svc, cur["port"]))
@@ -580,48 +607,57 @@ def sysproxy_on(run=None, state_path=None, wait=True, from_guard=False):
             if not is_ours(service_socks(svc, run)):
                 raise WarpError(f"proxy untuk {svc} tidak tercatat setelah diatur")
             done.append(svc)
+        state = load_state(state_path)
+        stale = [state.pop(k, None) for k in ("guard", "held")]
+        if any(x is not None for x in stale):  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu atau ditahan
+            save_state(state, state_path)
+        if not from_guard:
+            install_guard()  # gagal = ikut diurungkan: tanpa penjaga, koneksi yang mati nanti memutus internet tanpa batas waktu
     except WarpError:
         # Yang tadinya sudah lewat koneksi lama dikembalikan ke koneksi lama itu, bukan dimatikan: gagal pindah tidak boleh membuat aplikasi keluar tanpa proxy.
         for svc, old_port in moved:
             _ns(["-setsocksfirewallproxy", svc, PROXY_HOST, str(old_port)], run)
             _ns(["-setsocksfirewallproxystate", svc, "on"], run)
         back = {svc for svc, _ in moved}
-        sysproxy_off(run, state_path, only=[svc for svc in done if svc not in back], keep_guard=True)
+        with contextlib.suppress(WarpError):  # alasan yang dilaporkan tetap kegagalan yang pertama
+            sysproxy_off(run, state_path, only=[svc for svc in done if svc not in back], keep_guard=True)
         raise
-    state = load_state(state_path)
-    stale = [state.pop(k, None) for k in ("guard", "held")]
-    if any(x is not None for x in stale):  # dinyalakan (oleh Anda atau penjaga): tidak ada lagi yang menunggu atau ditahan
-        save_state(state, state_path)
-    if not from_guard:
-        install_guard()
     return done
 
 
 def sysproxy_off(run=None, state_path=None, only=None, keep_guard=False):
-    """Kembalikan proxy sistem persis seperti sebelum dinyalakan (termasuk daftar bypass lama). Idempoten.
+    """Kembalikan proxy sistem persis seperti sebelum dinyalakan (termasuk daftar bypass lama). Idempoten. Yang ternyata masih menyala dilaporkan
+    sebagai galat dan catatannya disimpan untuk percobaan berikutnya. Layanan yang dinonaktifkan ikut dikembalikan: proxynya tersimpan di sana.
     keep_guard=True (hanya dari penjaga sendiri): jangan batalkan rencana nyala ulang otomatis dan jangan copot penjaga."""
     run = run or _run
+    live, known = network_services(run)
     state = load_state(state_path)
-    restored = []
-    for svc in enabled_services(run):
-        prev = state["services"].get(svc)
-        cur = service_socks(svc, run)
-        if prev is None:
-            if is_ours(cur):  # catatan hilang, tetapi proxy itu milik kita: kosongkan dan matikan, jangan menebak nilai lama
-                _restore_socks(svc, "", 0, False, run)
-                restored.append(svc)
-            continue
+    restored, stuck = [], []
+    for svc in known:
         if only is not None and svc not in only:
             continue
+        prev = state["services"].get(svc)
+        cur = service_socks(svc, run)
+        if prev is None and not is_ours(cur):
+            continue
+        if prev is None or is_ours({"enabled": prev["prev_enabled"], "server": prev["prev_server"], "port": prev["prev_port"]}):
+            prev = _original(svc, {**cur, "enabled": True, "server": PROXY_HOST, "port": PROXY_PORT}, run)
         _restore_socks(svc, prev["prev_server"], prev["prev_port"], prev["prev_enabled"] and bool(prev["prev_server"]), run)
         _set_bypass(svc, prev["prev_bypass"], run)
+        if svc in live and is_ours(service_socks(svc, run)):
+            stuck.append(svc)
+            continue
         state["services"].pop(svc, None)
         restored.append(svc)
+    if only is None:  # layanan yang sudah dihapus dari macOS: tidak ada lagi yang dikembalikan, dan penjaga tidak perlu menunggunya
+        state["services"] = {k: v for k, v in state["services"].items() if k in known}
     if not keep_guard:
         state.pop("guard", None)  # dimatikan sengaja (Anda, putus WARP, copot): batalkan nyala ulang otomatis
         state.pop("last_off", None)
         state.pop("held", None)
     save_state(state, state_path)
+    if stuck:
+        raise WarpError(f"proxy sistem masih menyala untuk {', '.join(stuck)}; coba lagi, atau matikan di Pengaturan Sistem > Jaringan")
     if not state["services"] and not keep_guard:
         remove_guard()
     return restored
@@ -674,6 +710,8 @@ def guard_once(run=None, state_path=None, now=None):
     hidup: begitu sumber melayani stabil GUARD_RESTORE_STABLE dtk, proxy sistem dinyalakan lagi (maksimal GUARD_AUTO_MAX dtk). Dimatikan sengaja
     (panel, lab, putus WARP yang sedang dipakai) membatalkan nyala ulang itu. Mode ketat: proxy sistem tidak pernah dimatikan di sini, hanya dicatat
     bahwa lalu lintas ditahan. Hasil: ok | waiting | disabled | held | restored | idle | gave-up."""
+    from labcli import proxysrc
+
     run = run or _run
     now = time.time() if now is None else now
 
@@ -683,17 +721,44 @@ def guard_once(run=None, state_path=None, now=None):
             return False
         return warp_info(run)["proxy_alive"] if sid == "warp" else _port_serving(sid, port, probe=True)
 
+    def chosen(st):
+        """Pilihan pengguna yang membatalkan hasil pemeriksaan ini bila berubah: koneksinya, layanan yang diatur, dan rencana nyala ulang."""
+        return proxysrc.active_id(), st["services"], (st.get("guard") or {}).get("auto_off")
+
     state = load_state(state_path)
+    seen = chosen(state)
     g = state.setdefault("guard", {})
 
+    def check():
+        """(melayani, masih berlaku). Memeriksa koneksi yang mati bisa belasan detik; bila selagi itu proxy sistem dimatikan, rencananya dibatalkan,
+        atau koneksinya diganti, hasilnya tidak boleh dipakai: putaran berikutnya mulai dari keadaan yang baru."""
+        ok = serving()
+        return ok, chosen(load_state(state_path)) == seen
+
     def keep():
-        if g:
-            state["guard"] = g
-        else:
-            state.pop("guard", None)
-        save_state(state, state_path)
+        """Hanya catatan milik penjaga yang ditulis; sisanya dibaca ulang, supaya mode ketat yang baru diganti tidak tertimpa salinan lama."""
+        nonlocal seen
+        st = load_state(state_path)
+        if chosen(st) != seen:
+            return
+        for k in ("guard", "held", "last_off"):
+            if state.get(k):
+                st[k] = state[k]
+            else:
+                st.pop(k, None)
+        save_state(st, state_path)
+        seen = chosen(st)
+
+    def own_change():
+        """sysproxy_on dan sysproxy_off yang dipanggil penjaga sendiri juga mengubah catatan layanan; itu bukan pembatalan oleh pengguna."""
+        nonlocal seen
+        now_there = chosen(load_state(state_path))
+        if now_there[2] == seen[2]:
+            seen = (seen[0], *now_there[1:])
 
     if not sysproxy_info(run)["enabled"]:
+        if state.pop("held", None) is not None:  # dimatikan lewat Pengaturan Sistem: tidak ada lagi yang ditahan
+            keep()
         auto = g.get("auto_off")
         if not isinstance(auto, dict):
             if not state["services"]:
@@ -711,7 +776,10 @@ def guard_once(run=None, state_path=None, now=None):
             _glog("menyerah menyalakan lagi proxy sistem: koneksi %s tidak pulih dalam %d jam" % (source_name(), GUARD_AUTO_MAX // 3600))
             remove_guard()
             return "gave-up"
-        if not serving():
+        ok, valid = check()
+        if not valid:
+            return "idle"
+        if not ok:
             if g.pop("ok_since", None) is not None:
                 keep()
             return "waiting"
@@ -724,10 +792,9 @@ def guard_once(run=None, state_path=None, now=None):
             done = sysproxy_on(run, state_path, from_guard=True)
         except WarpError as e:
             _glog("gagal menyalakan lagi proxy sistem: " + str(e))
+            own_change()
             g.pop("ok_since", None)
-            state = load_state(state_path)
-            state["guard"] = g
-            save_state(state, state_path)
+            keep()
             return "waiting"
         _glog("koneksi %s sudah melayani stabil: proxy sistem dinyalakan lagi otomatis (%s)" % (source_name(), ", ".join(done)))
         return "restored"
@@ -744,7 +811,11 @@ def guard_once(run=None, state_path=None, now=None):
         )
     elif g.pop("auto_off", None) is not None:
         keep()
-    if serving():
+    ok, valid = check()
+    if not valid:
+        return "idle"
+    strict = is_strict(state_path)
+    if ok:
         held = state.pop("held", None)
         if held is not None:
             g.pop("fail_since", None)
@@ -758,22 +829,31 @@ def guard_once(run=None, state_path=None, now=None):
     if not isinstance(since, (int, float)):
         g["fail_since"] = now
         keep()
-        _glog("koneksi %s tidak menjawab; menunggu %d dtk sebelum %s" % (source_name(), GUARD_GRACE, "dicatat ditahan (mode ketat)" if state.get("strict") is True else "proxy sistem dimatikan"))
+        _glog("koneksi %s tidak menjawab; menunggu %d dtk sebelum %s" % (source_name(), GUARD_GRACE, "dicatat ditahan (mode ketat)" if strict else "proxy sistem dimatikan"))
         return "waiting"
     if now - since < GUARD_GRACE:
         return "waiting"
-    if state.get("strict") is True:
+    if strict:
         if not isinstance(state.get("held"), dict):
             state["held"] = {"at": since}
             keep()
             _glog("koneksi %s tidak melayani selama %d dtk: mode ketat menahan lalu lintas, proxy sistem tetap menyala" % (source_name(), int(now - since)))
         return "held"
-    _glog("koneksi %s tidak melayani selama %d dtk: proxy sistem dimatikan sementara, menyala lagi otomatis saat koneksi itu pulih" % (source_name(), int(now - since)))
+    before = state.get("last_off")
     g.pop("fail_since", None)
     g["auto_off"] = {"at": now}
     state["last_off"] = {"off_at": now}  # di luar "guard": bertahan setelah menyala lagi, supaya panel bisa bilang kapan dan berapa lama
     keep()
-    sysproxy_off(run, state_path, keep_guard=True)
+    try:
+        sysproxy_off(run, state_path, keep_guard=True)
+    except WarpError as e:  # belum mati: jangan mencatat seolah-olah sudah, dan coba lagi pada putaran berikutnya
+        _glog("gagal mematikan proxy sistem: " + str(e))
+        own_change()
+        del g["auto_off"]
+        g["fail_since"], state["last_off"] = since, before
+        keep()
+        return "waiting"
+    _glog("koneksi %s tidak melayani selama %d dtk: proxy sistem dimatikan sementara, menyala lagi otomatis saat koneksi itu pulih" % (source_name(), int(now - since)))
     return "disabled"
 
 
@@ -783,6 +863,7 @@ BREW_BIN = "/opt/homebrew/bin/brew"
 CASK = "cloudflare-warp"
 INSTALLER = "/usr/sbin/installer"
 PKGUTIL = "/usr/sbin/pkgutil"
+SIGNER = re.compile(r"^\s*1\. Developer ID Installer: .*\(68WVV388M8\)$", re.M)  # Team ID Cloudflare; nama berkasnya saja sudah memuat "Cloudflare"
 UPDATER = APP + "/Contents/Resources/warp-updater"  # jalur resmi Cloudflare: sama dengan uninstall.sh -f
 
 
@@ -790,32 +871,42 @@ def is_installed():
     return os.path.isdir(APP) or cli_path() is not None
 
 
+def _put_package(runner, run):
+    """Unduh, periksa, lalu pasang paketnya. Mengembalikan langkah yang selesai."""
+    runner.say("Mengunduh paket resmi (Homebrew memeriksa checksum):")
+    r = run([BREW_BIN, "fetch", "--cask", CASK], timeout=900)
+    if r.returncode:
+        raise WarpError("unduhan gagal: " + (r.stderr or r.stdout).strip()[-200:])
+    pkg = run([BREW_BIN, "--cache", "--cask", CASK], timeout=30).stdout.strip()
+    if not pkg.endswith(".pkg") or not os.path.isfile(pkg) or os.path.getsize(pkg) < 1_000_000:
+        raise WarpError("paket hasil unduhan tidak ditemukan atau tidak masuk akal")
+    sig = run([PKGUTIL, "--check-signature", pkg], timeout=60)
+    if sig.returncode or not SIGNER.search(sig.stdout):
+        raise WarpError("tanda tangan paket bukan dari Cloudflare; pemasangan dibatalkan")
+    runner.sudo("pasang paket Cloudflare WARP", [INSTALLER, "-pkg", pkg, "-target", "/"])
+    return ["unduh", "tanda tangan", "pasang"]
+
+
 def warp_install(runner, run=None, sleep=time.sleep, tries=30):
     """Pasang WARP. Urutan: unduh paket (Homebrew memeriksa checksum, tanpa sudo) -> periksa tanda tangan -> satu langkah `installer`
     (sudo, password lewat stdin) -> daftar -> mode proxy. TIDAK menyambung: instalasi baru bawaannya terowongan penuh yang memutus Tailscale,
     jadi mode proxy dipasang lebih dulu dan menyambung adalah langkah terpisah."""
     run = run or _run
-    if is_installed():
-        raise WarpError("WARP sudah terpasang; hapus dulu bila ingin memasang ulang")
-    steps = []
+    there = is_installed()
+
+    def finished():
+        if there and warp_info(run)["registered"]:
+            raise WarpError("WARP sudah terpasang; hapus dulu bila ingin memasang ulang")
+
+    finished()
     if runner.dry:
+        if there:
+            runner.say("Rencana: WARP sudah terpasang tetapi belum terdaftar; daftar, lalu atur mode proxy.")
+            return ["dry-run"]
         runner.say("Rencana: unduh paket resmi lewat Homebrew (checksum), periksa tanda tangan, pasang dengan installer, daftar, atur mode proxy.")
         runner.sudo("pasang paket Cloudflare WARP", [INSTALLER, "-pkg", "<paket hasil unduhan>", "-target", "/"])
         return ["dry-run"]
-    runner.say("Mengunduh paket resmi (Homebrew memeriksa checksum):")
-    r = run([BREW_BIN, "fetch", "--cask", CASK], timeout=900)
-    if r.returncode:
-        raise WarpError("unduhan gagal: " + (r.stderr or r.stdout).strip()[-200:])
-    steps.append("unduh")
-    pkg = run([BREW_BIN, "--cache", "--cask", CASK], timeout=30).stdout.strip()
-    if not pkg.endswith(".pkg") or not os.path.isfile(pkg) or os.path.getsize(pkg) < 1_000_000:
-        raise WarpError("paket hasil unduhan tidak ditemukan atau tidak masuk akal")
-    sig = run([PKGUTIL, "--check-signature", pkg], timeout=60)
-    if sig.returncode or "Cloudflare" not in sig.stdout:
-        raise WarpError("tanda tangan paket bukan dari Cloudflare; pemasangan dibatalkan")
-    steps.append("tanda tangan")
-    runner.sudo("pasang paket Cloudflare WARP", [INSTALLER, "-pkg", pkg, "-target", "/"])
-    steps.append("pasang")
+    steps = [] if there else _put_package(runner, run)  # pemasangan sebelumnya berhenti sebelum terdaftar: lanjutkan dari sana
     for _ in range(tries):
         p = cli_path()
         if p and parse_state(run([p, "status"], timeout=10).stdout)[0] != "unavailable":
@@ -823,6 +914,7 @@ def warp_install(runner, run=None, sleep=time.sleep, tries=30):
         sleep(2)
     else:
         raise WarpError("WARP terpasang tetapi daemon belum menjawab; coba lagi beberapa saat atau mulai ulang Mac")
+    finished()  # baru terbaca sesudah daemonnya menjawab; modenya milik pengguna
     p = cli_path()
     if not warp_info(run)["registered"]:
         r = run([p, "--accept-tos", "registration", "new"], timeout=60)
@@ -960,7 +1052,7 @@ def _install_cmd(a):
             print("DRY-RUN: tidak ada yang dijalankan atau diubah.")
         elif a.act == "install":
             print("OK: WARP terpasang dan terdaftar, mode proxy. Belum tersambung. Langkah berikutnya: sambungkan dari panel atau `lab warp connect`;")
-            print("    bila macOS meminta persetujuan (Pengaturan Sistem > Umum > Item Login & Ekstensi), setujui di layar Mac mini. Langkah:", ", ".join(steps))
+            print("    bila macOS meminta persetujuan (Pengaturan Sistem > Umum > Item Login & Ekstensi), setujui di layar Mac ini. Langkah:", ", ".join(steps))
         else:
             print("OK: WARP dicopot. Langkah:", ", ".join(steps))
         return 0

@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const (
@@ -101,13 +101,17 @@ func (s *Snapshot) Sanitize() {
 	}
 }
 
-// Key: "proses:port" ("?" untuk yang prosesnya tidak terlihat). Huruf kecil agar cocok dengan daftar izin.
+var notKeyRE = regexp.MustCompile(`[^a-z0-9._-]+`)
+
+// Key: "proses:port" ("?" untuk yang prosesnya tidak terlihat). Selalu lolos ValidEntry: nama bisa berspasi atau berhuruf lain
+// ("Plex Media Server"), dan peringatan yang tidak bisa ditandai wajar tidak pernah hilang.
 func Key(l Listener) string {
 	p := strings.ToLower(l.Proc)
-	if l.Hidden || p == "" {
-		p = "?"
+	if l.Hidden || p == "" || p == "?" {
+		return "?:" + strconv.Itoa(l.Port)
 	}
-	return p + ":" + strconv.Itoa(l.Port)
+	p = notKeyRE.ReplaceAllString(p, "_")
+	return p[:min(len(p), 40)] + ":" + strconv.Itoa(l.Port)
 }
 
 // Exposed: mendengar di luar loopback/tailnet, bukan milik sistem Apple, dan sambungan dari LAN terbukti berhasil.

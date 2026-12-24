@@ -4,9 +4,10 @@ import gzip
 import os
 import subprocess
 import time
+from types import SimpleNamespace
 
 import pytest
-from labcli import db, dbcore, dbver
+from labcli import db, dbcore, dbusers, dbver
 from labcli import dbswitch as sw
 from labcli import restoredb as D
 from labcli.setup import SetupError
@@ -141,9 +142,11 @@ def engine(request, tmp_path, monkeypatch):
         cred = tmp_path / "cred"
         (cred / "projects").mkdir(parents=True)
         (cred / "db.env").write_text(f"{sw.ROOT_KEY[eng]}={b.rootpw}\n")
-        for m in (dbcore, db, D):
+        for m in (dbcore, db, D, dbusers):
             monkeypatch.setattr(m, "PROJ", cred / "projects")
         monkeypatch.setattr(dbcore, "CRED", cred)
+        monkeypatch.setattr(dbusers, "USERS_F", cred / "dbusers.json")
+        monkeypatch.setattr(db, "BK", tmp_path / "backup")
         if eng == "pgsql":
             monkeypatch.setenv("PGPORT", str(b.port))
         else:
@@ -210,3 +213,106 @@ def test_a_failed_load_removes_only_what_it_created(tmp_path, engine):
     with pytest.raises(SetupError):
         D.restore_one(put(tmp_path, raw.replace(at, b"BUKAN SQL;\n" + at)), eng, "toko", None)
     assert sw.user_dbs(b) == ["sudah_ada"] and sw.project_users(b) == [] and list(dbcore.PROJ.iterdir()) == []
+
+
+# Isi yang sah tetapi mirip perintah klien: pola regex, jalur Windows, backtick, tab, kata `source`/`system`/`GRANT` di awal baris, byte biner.
+RICH = {
+    "pgsql": r"""CREATE ROLE toko LOGIN PASSWORD 'x'; CREATE DATABASE toko OWNER toko;
+\connect toko
+SET ROLE toko;
+CREATE TABLE barang(id serial primary key, kode text CONSTRAINT angka CHECK (kode ~ '^\d{4}$'), ket text, gbr bytea);
+INSERT INTO barang(kode, ket, gbr) VALUES ('0001', E'pakai `ls`\n\tlalu \\! touch x\n\\.\nC:\\temp', '\x00ff5c0a0d27'), ('0002', NULL, NULL);
+CREATE FUNCTION rapi(x text) RETURNS text LANGUAGE sql AS $_$ SELECT regexp_replace($1, '\s+', ' ', 'g') $_$;
+CREATE FUNCTION beri() RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM 1;
+GRANT SELECT ON barang TO PUBLIC;
+ALTER TABLE barang OWNER TO CURRENT_USER;
+/*
+COPY barang FROM stdin;
+\! touch x
+*/
+END $f$;
+COMMENT ON TABLE barang IS 'C:\data\t';
+RESET ROLE;
+""",
+    "my": r"""CREATE DATABASE toko; USE toko;
+CREATE TABLE barang(id INT PRIMARY KEY, kode VARCHAR(20), ket TEXT, gbr BLOB);
+CREATE TABLE catatan(source_id INT, system_name TEXT);
+INSERT INTO barang VALUES (1, '0001', 'pakai `ls`\n\tlalu \\! touch x\n\\.\nC:\\temp', 0x00ff5c0a0d27), (2, NULL, NULL, NULL);
+DELIMITER ;;
+CREATE TRIGGER sebelum BEFORE INSERT ON barang FOR EACH ROW
+BEGIN
+  INSERT INTO catatan(
+    source_id,
+    system_name) VALUES (NEW.id, 'DEFINER=`a`@`b`');
+END ;;
+CREATE FUNCTION desimal(x TEXT) RETURNS INT DETERMINISTIC
+RETURN x REGEXP '^[0-9]+\.[0-9]+$' ;;
+DELIMITER ;
+""",
+}
+LOOK = {
+    "pgsql": "SELECT md5(string_agg(b::text, '|' ORDER BY id)) FROM barang b; SELECT rapi(E'a \\t b'); SELECT md5(prosrc) FROM pg_proc WHERE proname IN ('beri', 'rapi') ORDER BY 1; "
+    "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='angka'; SELECT obj_description('barang'::regclass);",
+    "my": "SELECT id, MD5(kode), MD5(ket), HEX(gbr) FROM barang; SELECT MD5(action_statement) FROM information_schema.triggers WHERE trigger_schema='toko'; "
+    "SELECT MD5(routine_definition) FROM information_schema.routines WHERE routine_schema='toko';",
+}
+
+
+def run_sql(eng, i, sql, db="postgres"):
+    cmd = (
+        [i.bin + "psql", "-X", "-h127.0.0.1", f"-p{i.port}", "-Udev", "-d", db, "-At", "-v", "ON_ERROR_STOP=1"]
+        if eng == "pgsql"
+        else [i.bin + eng, "--no-defaults", f"--socket={i.sock}", "-uroot", "-N", *([] if db == "postgres" else [db])]
+    )
+    r = subprocess.run(cmd, input=sql, env={**os.environ, "PGPASSWORD": i.rootpw, "MYSQL_PWD": i.rootpw}, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+def seed_rich(eng, a, monkeypatch):
+    kind = "pgsql" if eng == "pgsql" else "my"
+    run_sql(eng, a, RICH[kind])
+    if eng == "pgsql":  # user tambahan persis seperti buatan `lab db user add`
+        run_sql(eng, a, "CREATE ROLE pembaca LOGIN; CREATE ROLE penulis LOGIN;")
+        monkeypatch.setattr(dbusers, "pg_run", lambda sql, args=(), db="postgres", binary="psql": sw.pg_cli(a, sql, db=db))
+        for u, p in (("pembaca", "ro"), ("penulis", "rw")):
+            assert dbusers.pg_apply("toko", u, p).returncode == 0
+    return run_sql(eng, a, LOOK[kind], "toko")
+
+
+@REAL_DB
+@pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
+def test_ordinary_content_survives_a_restore_of_the_whole_backup(tmp_path, engine, monkeypatch):
+    """Backup malam lalu `lab restore` di Mac baru: user tambahannya belum ada, dan isinya memuat hal yang mirip perintah klien."""
+    eng, a, b = engine
+    before = seed_rich(eng, a, monkeypatch)
+    if eng == "pgsql":
+        cmd, env = [a.bin + "pg_dumpall", "--no-role-passwords", "-h127.0.0.1", f"-p{a.port}", "-Udev"], sw.pg_env(a)
+    else:
+        exe, extra = ("mariadb-dump", []) if eng == "mariadb" else ("mysqldump", ["--no-tablespaces"])
+        cmd, env = [a.bin + exe, "-h127.0.0.1", f"-P{a.port}", "-uroot", "--all-databases", "--single-transaction", "--routines", "--events", *extra], sw.my_env(a)
+    f = put(tmp_path, subprocess.run(cmd, env=env, capture_output=True, check=True).stdout)
+    D.restore_one(f, eng, "toko", {"user": "toko", "password": "rahasia-uji-1"})
+    assert run_sql(eng, b, LOOK["pgsql" if eng == "pgsql" else "my"], "toko") == before
+    if eng != "pgsql":
+        assert run_sql(eng, b, "SELECT @@log_bin_trust_function_creators") == "0\n", "setelan server harus kembali seperti semula"
+
+
+@REAL_DB
+@pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
+def test_ordinary_content_survives_dump_drop_and_restore(engine, monkeypatch):
+    """Alur di halaman Databases: dump, hapus, buat lagi, pulihkan. Menghapus database juga menghapus user tambahannya."""
+    eng, _, b = engine
+    ns = lambda: SimpleNamespace(name="toko", engine=eng, file="", env="")
+    monkeypatch.setattr("builtins.input", lambda *_: "toko")
+    before = seed_rich(eng, b, monkeypatch)
+    monkeypatch.setattr(dbusers, "pg_run", dbcore.pg_run)
+    if eng == "pgsql":
+        dbusers.USERS_F.write_text('{"pgsql/pembaca": {"db": "toko", "privs": "ro"}, "pgsql/penulis": {"db": "toko", "privs": "rw"}}')
+    db.cmd_drop(ns())
+    assert sw.user_dbs(b) == [] and sw.project_users(b) == []
+    db.cmd_create(ns())
+    db.cmd_restore(ns())
+    assert run_sql(eng, b, LOOK["pgsql" if eng == "pgsql" else "my"], "toko") == before

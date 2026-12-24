@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func fp(v float64) *float64 { return &v }

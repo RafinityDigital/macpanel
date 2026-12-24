@@ -2,11 +2,15 @@
 Dunia tiruan: tidak menyentuh jaringan, networksetup, launchctl, atau dnsmasq nyata."""
 
 import base64
+import json
+import socket
 import struct
 import subprocess
+import threading
+import time
 
 import pytest
-from labcli import launchd
+from labcli import launchd, tun
 from labcli import securedns as D
 
 LAB_IP = "100.64.0.9"
@@ -20,11 +24,13 @@ class World:
         self.up = set()
         self.lab_ok = True
         self.fail_set = None
+        self.off = ["Dimatikan"]  # layanan yang dinonaktifkan di Pengaturan Jaringan
         self.brew_rc = 0
         self.calls = []
         self.launch = []
         self.sudo_calls = []
         self.agents = set()
+        self.router = "192.0.2.1"  # DNS yang dibagikan jaringan
 
     def run(self, argv, timeout=30):
         self.calls.append(argv)
@@ -32,7 +38,10 @@ class World:
         ok = lambda out="": subprocess.CompletedProcess(argv, 0, out, "")  # noqa: E731
         if exe.endswith("networksetup"):
             if a[0] == "-listallnetworkservices":
-                return ok("An asterisk (*) denotes that a network service is disabled.\n" + "\n".join(self.dns) + "\n*Dimatikan\n")
+                rows = [*self.dns, *(s for s in self.off if s not in self.dns)]
+                return ok("An asterisk (*) denotes that a network service is disabled.\n" + "\n".join("*" * (s in self.off) + s for s in rows) + "\n")
+            if a[1] not in self.dns:  # seperti macOS untuk layanan yang sudah tidak ada
+                return subprocess.CompletedProcess(argv, 4, f"{a[1]} is not a recognized network service.\n** Error: The parameters were not valid.\n", "")
             if a[0] == "-getdnsservers":
                 v = self.dns[a[1]]
                 return ok("\n".join(v) + "\n" if v else f"There aren't any DNS Servers set on {a[1]}.\n")
@@ -41,6 +50,10 @@ class World:
                     return subprocess.CompletedProcess(argv, 1, "", "ditolak")
                 self.dns[a[1]] = [] if a[2:] == ["Empty"] else list(a[2:])
                 return ok()
+        if exe.endswith("ifconfig"):
+            return ok("lo0 gif0 en0 en1 utun3\n")
+        if exe.endswith("ipconfig"):
+            return ok(self.router + "\n") if a[:2] == ["getoption", "en1"] else subprocess.CompletedProcess(argv, 1, "", "")
         if exe.endswith("scutil"):
             return ok(getattr(self, "scutil", "resolver #1\n  nameserver[0] : 127.0.0.1\n"))
         if exe.endswith("brew") and a[:2] == ["install", "dnscrypt-proxy"]:
@@ -248,6 +261,74 @@ def test_on_failure_midway_restores_services_already_changed(env):
     assert not D.SNIPPET.exists() and not D.load_state()["enabled"]
 
 
+def test_on_undoes_everything_when_sudo_or_dnsmasq_refuses(env, err_code):
+    """Runner yang asli melempar FirewallError (mis. dnsmasq tidak terdaftar sebagai layanan sistem). Regresi 2026-12-24: terusan dnsmasq dan
+    dnscrypt-proxy tertinggal, dan penggunanya melihat traceback."""
+    from labcli.firewall import FirewallError
+
+    class Refused(Runner):
+        def sudo(self, desc, argv, tolerate=False, capture=False):
+            super().sudo(desc, argv, tolerate, capture)
+            if not tolerate:
+                raise FirewallError(f"langkah gagal ({desc}), kode 113")
+            return subprocess.CompletedProcess(argv, 113, "", "")
+
+    with pytest.raises(D.DohError) as e:
+        on(env, runner=Refused(env))
+    assert err_code(str(e.value))[0] == "err.warp.dnsmasq_refused"
+    assert not D.SNIPPET.exists() and D.LABEL not in env.agents and not D.load_state()["enabled"]
+    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"]
+
+
+@pytest.mark.parametrize("label", ["LABEL", "GUARD_LABEL"])
+def test_on_undoes_everything_when_an_agent_cannot_be_installed(env, monkeypatch, label):
+    """Penjaga dipasang paling akhir, sesudah DNS sistem diarahkan. Bila itu gagal dan tidak diurungkan, rantai yang mati nanti (mis. sesudah reboot)
+    mematikan DNS untuk seterusnya, karena tidak ada yang memakai DNS biasa sementara."""
+    bad, real = getattr(D, label), D.launchd.reload_job
+
+    def reload_job(ctl, domain, name, plist, **kw):
+        return subprocess.CompletedProcess([], 5, "", "Bootstrap failed: 5") if name == bad else real(ctl, domain, name, plist, **kw)
+
+    monkeypatch.setattr(D.launchd, "reload_job", reload_job)
+    with pytest.raises(D.DohError, match="gagal dipasang"):
+        on(env)
+    assert env.dns == {"Wi-Fi": ["1.1.1.1", "1.0.0.1"], "Ethernet": [], "Thunderbolt Bridge": []}
+    assert not D.load_state()["enabled"] and not D.SNIPPET.exists()
+    assert not env.agents and not list(D.AGENTS.glob("*.plist")), "plist yang tertinggal menyala lagi saat login"
+
+
+@pytest.mark.parametrize("why", ["unreadable", "none"])
+def test_on_without_any_network_service_is_an_error_not_a_success(env, err_code, why):
+    if why == "none":
+        env.dns.clear()
+
+    def run(argv, timeout=30):
+        return subprocess.CompletedProcess(argv, 124, "", "timeout") if why == "unreadable" and "-listallnetworkservices" in argv else env.run(argv, timeout)
+
+    with pytest.raises(D.DohError) as e:
+        D.doh_on(Runner(env), "cloudflare", run=run, sleep=lambda s: None, probe=env.probe)
+    assert err_code(str(e.value))[0], e.value
+    assert not D.load_state()["enabled"] and not D.SNIPPET.exists() and D.LABEL not in env.agents
+
+
+def test_ipv6_dns_servers_are_restored_too(env):
+    env.dns["Wi-Fi"] = ["2606:4700:4700::1111", "1.1.1.1", "fd00::53"]
+    on(env)
+    assert env.dns["Wi-Fi"] == ["127.0.0.1"]
+    D.doh_off(run=env.run)
+    assert env.dns["Wi-Fi"] == ["2606:4700:4700::1111", "1.1.1.1", "fd00::53"]
+
+
+@pytest.mark.parametrize("name", ["Thunderbolt Ethernet Slot 1, Port 2", "以太网", "Réseau du bureau", "Budi’s iPhone", "Kantor & Rumah + LTE"])
+def test_every_active_service_is_covered_whatever_its_name(env, name):
+    """Nama layanan bebas dan ikut bahasa macOS. Yang dilewati diam-diam tetap memakai DNS biasa padahal panel menyebutnya terenkripsi."""
+    env.dns[name] = ["192.0.2.53"]
+    on(env)
+    assert env.dns[name] == ["127.0.0.1"] and name in {s["name"] for s in D.status(run=env.run, probe=env.probe)["services"]}
+    D.doh_off(run=env.run)
+    assert env.dns[name] == ["192.0.2.53"]
+
+
 def test_on_twice_is_refused_without_side_effects(env):
     on(env)
     n = len(env.calls)
@@ -311,9 +392,31 @@ def test_off_when_never_enabled_is_harmless(env):
 
 def test_off_survives_an_adapter_that_disappeared(env):
     on(env)
-    env.fail_set = "Ethernet"
+    del env.dns["Ethernet"]
     restored = D.doh_off(run=env.run)
     assert "Ethernet" not in restored and "Wi-Fi" in restored
+    st = D.load_state()
+    assert st["services"] == {} and not st["enabled"] and D.LABEL not in env.agents
+
+
+def test_off_that_cannot_restore_a_service_says_so_and_keeps_its_dns_answered(env, err_code):
+    """DNS layanan itu masih 127.0.0.1: menghentikan rantainya sekarang berarti memutus internet di layanan itu, sambil melapor OK."""
+    on(env)
+    env.fail_set = "Ethernet"
+    with pytest.raises(D.DohError) as e:
+        D.doh_off(run=env.run, runner=Runner(env), sleep=lambda s: None)
+    assert err_code(str(e.value))[0] == "err.warp.dns_not_restored" and "Ethernet" in str(e.value)
+    st = D.load_state()
+    assert st["enabled"] and st["services"] == {"Ethernet": []} and env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"]
+    assert {D.LABEL, D.GUARD_LABEL} <= env.agents and D.SNIPPET.exists()
+    env.fail_set = None
+    assert D.doh_off(run=env.run) == ["Ethernet"] and env.dns["Ethernet"] == [] and not D.load_state()["enabled"]
+
+
+def test_off_restores_a_service_that_was_disabled_meanwhile(env):
+    on(env)
+    env.off.append("Ethernet")
+    assert "Ethernet" in D.doh_off(run=env.run) and env.dns["Ethernet"] == [] and D.load_state()["services"] == {}
 
 
 def test_guard_is_idle_when_disabled_and_clears_itself(env):
@@ -326,11 +429,11 @@ def test_guard_ok_while_the_chain_answers(env):
     assert D.load_state()["enabled"]
 
 
-def guard(env, at, up=(), plain=True):
-    """Satu putaran penjaga pada detik `at`; `up` = rantai menjawab."""
+def guard(env, at, up=(), plain=True, router=False):
+    """Satu putaran penjaga pada detik `at`; `up` = rantai menjawab, `plain` = DNS biasa penyedia menjawab, `router` = DNS milik jaringan menjawab."""
 
     def probe(host, port, name, timeout=0):
-        ok = bool(up) if host == D.LISTEN_HOST else plain
+        ok = bool(up) if host == D.LISTEN_HOST else router if host == env.router else plain
         return ["1.2.3.4"] if ok else None
 
     return D.guard_once(run=env.run, probe=probe, sleep=lambda s: None, now=lambda: at)
@@ -371,8 +474,132 @@ def test_turning_off_while_held_keeps_the_original_dns(env):
     guard(env, 0), guard(env, 1), guard(env, 1 + D.GRACE + 1)
     D.doh_off(run=env.run)
     st = D.load_state()
-    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and not st["enabled"] and "held" not in st
+    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and not st["enabled"] and not {"held", "since", "through"} & set(st)
     assert guard(env, 500, up=True) == "idle" and env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"]
+
+
+def test_turning_off_during_a_guard_check_is_not_undone(env):
+    """Rantai menjawab lagi tepat saat pengguna mematikannya: penjaga tidak boleh mengarahkan DNS macOS ke rantai yang baru saja dihentikan."""
+    on(env)
+    guard(env, 0), guard(env, 1), guard(env, 1 + D.GRACE + 1)
+    assert D.load_state()["held"]
+
+    def probe(host, port, name, timeout=0):
+        if D.load_state()["enabled"]:
+            D.doh_off(run=env.run)
+        return ["1.2.3.4"]
+
+    assert D.guard_once(run=env.run, probe=probe, sleep=lambda s: None, now=lambda: 500) == "idle"
+    assert env.dns["Wi-Fi"] == ["1.1.1.1", "1.0.0.1"] and not D.load_state()["enabled"]
+
+
+def test_guard_notices_a_dead_chain_whose_old_answers_are_still_cached(env):
+    """dnscrypt-proxy menyimpan jawaban paling sedikit 40 menit. Dulu penjaga selalu menanyakan example.com, jadi DoH yang diblokir jaringan
+    terlihat sehat selama itu, sedangkan semua nama lain dicari tanpa enkripsi (terukur dengan dnscrypt-proxy dan dnsmasq asli, 2026-12-24)."""
+    on(env)
+    cache, blocked = set(), False
+
+    def probe(host, port, name, timeout=0):
+        if host == D.LISTEN_HOST and blocked and name not in cache:
+            return None
+        cache.add(name)
+        return ["1.2.3.4"]
+
+    turn = lambda at: D.guard_once(run=env.run, probe=probe, sleep=lambda s: None, now=lambda: at)
+    assert turn(0) == "ok" and D.status(run=env.run, probe=probe)["upstream_ok"]
+    blocked = True
+    s = D.status(run=env.run, probe=probe)
+    assert not s["upstream_ok"] and not s["system_ok"]
+    assert [turn(100), turn(100 + D.GRACE)] == ["waiting", "held"]
+
+
+@pytest.mark.parametrize("rcode,want", [(0, ["1.2.3.4"]), (3, []), (2, None), (5, None)])
+def test_a_name_that_does_not_exist_is_still_an_answer(rcode, want):
+    """Nama acak dijawab NXDOMAIN; itu membuktikan pertanyaannya sampai. SERVFAIL dan REFUSED tidak."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+
+        def serve():
+            q, who = s.recvfrom(512)
+            s.sendto(reply(int.from_bytes(q[:2], "big"), [] if rcode else ["1.2.3.4"], rcode=rcode), who)
+
+        threading.Thread(target=serve, daemon=True).start()
+        assert D.query_a("127.0.0.1", s.getsockname()[1], "example.com") == want
+
+
+def tunnel(state, strict=True):
+    (tun.DIR / "box").mkdir(parents=True, exist_ok=True)
+    st = {
+        "v": 1,
+        "state": state,
+        "reason": "",
+        "port": 40300,
+        "strict": strict,
+        "answers": True,
+        "left": 0,
+        "since": 1,
+        "beat": int(time.time()),
+        "changed": "",
+        "nonce": "0" * 16,
+        "kept": False,
+        "link": 1,
+    }
+    (tun.DIR / "box/status.json").write_text(json.dumps(st))
+    assert tun.raw_status()["state"] == state
+
+
+def test_the_fallback_stays_inside_the_connection_while_all_apps_is_on(env):
+    """DNS router ada di jaringan rumah, di luar TUN. Kembali ke sana selagi Semua aplikasi menyala, juga dalam mode ketat, menunjukkan semua nama situs ke operator."""
+    env.dns["Wi-Fi"] = []  # otomatis dari router, keadaan bawaan
+    on(env)
+    tunnel("on")
+    guard(env, 100), guard(env, 100 + D.GRACE)
+    assert D.load_state()["held"] and set(map(tuple, env.dns.values())) == {("1.1.1.1",)}
+    tunnel("off")  # dimatikan selagi tertahan: kembali ke DNS semula
+    assert guard(env, 200) == "held" and env.dns["Wi-Fi"] == []
+    tunnel("held")
+    assert guard(env, 215) == "held" and env.dns["Wi-Fi"] == ["1.1.1.1"]
+    assert guard(env, 230, up=True) == "restored" and env.dns["Wi-Fi"] == [D.LISTEN_HOST]
+    D.doh_off(run=env.run)
+    assert env.dns["Wi-Fi"] == [] and "through" not in D.load_state()
+
+
+def test_guard_falls_back_on_a_network_that_only_allows_its_own_dns(env):
+    """Kantor dan hotel sering memblokir semua DNS luar. Dulu itu dikira internet putus, jadi DNS mati selama Mac di sana."""
+    on(env)
+    assert guard(env, 100, plain=False, router=True) == "waiting"
+    assert guard(env, 100 + D.GRACE, plain=False, router=True) == "held" and env.dns["Ethernet"] == []
+
+
+def test_the_routers_own_dns_is_not_asked_while_all_apps_is_on(env):
+    on(env)
+    tunnel("held")  # koneksinya mati dan mode ketat menahan; router tetap menjawab, tetapi itu bukan jalan keluar
+    for at in (0, 60, 600):
+        assert guard(env, at, plain=False, router=True) == "offline"
+    assert env.dns["Wi-Fi"] == [D.LISTEN_HOST]
+
+
+def test_a_network_service_that_appears_later_is_encrypted_too(env):
+    """Adaptor USB atau hotspot yang baru dipasang memakai DNS router, sedangkan panel berkata DNS terenkripsi menyala."""
+    on(env)
+    env.dns["USB 10/100/1000 LAN"] = ["198.51.100.7"]
+    assert guard(env, 0, up=True) == "ok" and env.dns["USB 10/100/1000 LAN"] == [D.LISTEN_HOST]
+    env.dns["Wi-Fi"] = ["198.51.100.9"]  # diubah pengguna sendiri sesudahnya: dibiarkan
+    guard(env, 15, up=True)
+    assert env.dns["Wi-Fi"] == ["198.51.100.9"]
+    env.dns["Wi-Fi Rumah"] = [D.LISTEN_HOST]  # diganti namanya selagi menyala
+    guard(env, 30, up=True)
+    D.doh_off(run=env.run)
+    assert env.dns["USB 10/100/1000 LAN"] == ["198.51.100.7"] and env.dns["Wi-Fi Rumah"] == [], "tidak boleh tertinggal menunjuk ke rantai yang sudah berhenti"
+
+
+def test_a_new_service_that_refuses_is_tried_again(env):
+    on(env)
+    env.dns["Baru"], env.fail_set = [], "Baru"
+    assert guard(env, 0, up=True) == "ok" and "Baru" not in D.load_state()["services"]
+    env.fail_set = None
+    guard(env, 15, up=True)
+    assert env.dns["Baru"] == [D.LISTEN_HOST]
 
 
 def test_guard_tolerates_a_blip(env):
@@ -386,11 +613,44 @@ def test_guard_tolerates_a_blip(env):
 
 
 def test_test_flags_interception_and_masks_addresses(env):
-    seen = {("1.1.1.1", 53): ["182.0.193.31"], (D.LISTEN_HOST, D.UPSTREAM_PORT): ["104.22.225.71"], (D.LISTEN_HOST, D.SYSTEM_PORT): ["104.22.225.71"]}
+    seen = {("1.1.1.1", 53): ["198.51.100.133"], (D.LISTEN_HOST, D.UPSTREAM_PORT): ["104.22.225.71"], (D.LISTEN_HOST, D.SYSTEM_PORT): ["104.22.225.71"]}
     r = D.test("cloudflare", probe=lambda h, p, n, t=0: seen.get((h, p)))
     assert r["intercepted"] and r["system_uses_doh"]
-    assert (r["plain"], r["doh"]) == ("182.0.*.*", "104.22.*.*")
+    assert (r["plain"], r["doh"]) == ("198.51.*.*", "104.22.*.*")
     assert "193" not in str(r) and "225" not in str(r)
+
+
+def test_two_addresses_of_the_same_provider_are_not_an_interception(env):
+    """Google keluar lewat alamat yang berbeda tiap kali, dan Cloudflare memakai alamat berbeda untuk DNS biasa dan DoH (terukur 2026-12-24)."""
+    probe = lambda h, p, n, t=0: ["104.22.1.1"] if h == "1.1.1.1" else ["172.70.9.9"]
+    r = D.test("cloudflare", probe=probe, nsid=lambda ip: True)
+    assert not r["intercepted"] and r["plain"] and r["doh"] and not r["carried"]
+    assert D.test("cloudflare", probe=probe, nsid=lambda ip: False)["intercepted"]
+
+
+def test_plain_dns_answered_by_our_own_tunnel_is_not_an_interception(env):
+    tunnel("on")
+    r = D.test("quad9", probe=lambda h, p, n, t=0: ["104.22.1.1"] if h == "9.9.9.9" else ["74.63.1.1"], nsid=lambda ip: False)
+    assert r["carried"] and not r["intercepted"] and r["plain"] == ""
+
+
+@pytest.mark.parametrize("tag,want", [(b"sin14", True), (b"", False), (None, False)])
+def test_a_provider_is_recognised_by_the_name_its_server_gives(tag, want):
+    """NSID (RFC 5001). Ketiga penyedia mengirimnya; operator yang mencegat tidak (keduanya terukur 2026-12-24)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.bind(("127.0.0.1", 0))
+
+        def serve():
+            q, who = s.recvfrom(512)
+            assert q[10:12] == b"\x00\x01" and q.endswith(struct.pack(">HHIHHH", 41, 1232, 0, 4, 3, 0))
+            r = bytearray(reply(int.from_bytes(q[:2], "big"), ["1.2.3.4"]))
+            if tag is not None:
+                r[10:12] = b"\x00\x01"
+                r += b"\x00" + struct.pack(">HHIH", 41, 1232, 0, 8 + 4 + len(tag)) + struct.pack(">HHI", 10, 4, 7) + struct.pack(">HH", 3, len(tag)) + tag
+            s.sendto(bytes(r), who)
+
+        threading.Thread(target=serve, daemon=True).start()
+        assert D.has_nsid("127.0.0.1", s.getsockname()[1]) is want
 
 
 def test_test_not_intercepted_when_both_paths_agree():
@@ -399,7 +659,7 @@ def test_test_not_intercepted_when_both_paths_agree():
 
 
 def test_test_cannot_claim_interception_without_a_doh_answer():
-    r = D.test("cloudflare", probe=lambda h, p, n, t=0: ["182.0.1.1"] if p == 53 and h == "1.1.1.1" else None)
+    r = D.test("cloudflare", probe=lambda h, p, n, t=0: ["198.51.100.9"] if p == 53 and h == "1.1.1.1" else None)
     assert not r["intercepted"] and r["doh"] == ""
 
 
@@ -416,14 +676,14 @@ def test_status_shape_and_ours_flag(env):
     assert s["providers"] == list(D.PROVIDERS)
 
 
-@pytest.mark.parametrize("name", ["", "-x", "a;b", "a\nb", "$(id)", "x" * 61, "Wi-Fi\x00"])
+@pytest.mark.parametrize("name", ["", "-x", "a\nb", "Wi-Fi\n", "*Wi-Fi", "x" * 129, "Wi-Fi\x00"])  # tidak ada shell, jadi ';' dan '$' hanya huruf biasa
 def test_set_dns_rejects_hostile_service_names(name):
     with pytest.raises(D.DohError, match="tidak valid"):
         D.set_dns(name, ["127.0.0.1"], run=lambda *a, **k: pytest.fail("tidak boleh dijalankan"))
 
 
 def test_get_dns_ignores_garbage_lines():
-    run = lambda argv, timeout=15: subprocess.CompletedProcess(argv, 0, "1.1.1.1\nbukan-ip\n999\n8.8.8.8\n", "")  # noqa: E731
+    run = lambda argv, timeout=15: subprocess.CompletedProcess(argv, 0, "1.1.1.1\nbukan-ip\n999\n8.8.8.8\n1.2.3.400\n", "")  # noqa: E731
     assert D.get_dns("Wi-Fi", run) == ["1.1.1.1", "8.8.8.8"]
 
 

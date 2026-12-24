@@ -10,7 +10,7 @@ import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
 import { OK_MS, useExpire } from "../ui/useExpire";
 import { fullness, usedPct, type Volume } from "./model";
 import UsageRows from "./UsageRows";
-import { fullPath, type VolScan } from "./volscan";
+import { fullPath, ROOT_FILES, type VolScan } from "./volscan";
 
 export const EXT_LARGE_PAGE = 8;
 const baseName = (p: string) => p.split("/").filter(Boolean).pop() ?? p;
@@ -41,7 +41,7 @@ export default function ExtScanCard({
   const lv = useListView(scan?.large ?? [], (r) => r.path, EXT_LARGE_PAGE);
   const now = Math.floor(Date.now() / 1000);
   // Folder kosong (mis. tempat sampah Windows) tidak membantu membaca pemakaian, jadi tidak ditampilkan.
-  const dirs = (scan?.dirs ?? []).filter((r) => r.bytes > 0);
+  const dirs = (scan?.dirs ?? []).filter((r) => r.bytes > 0).map((r) => (r.name === ROOT_FILES ? { ...r, name: t("vol.scan.rootFiles") } : r));
   const pct = usedPct(vol);
   const tone = fullness(pct);
   const anyMasked = (scan?.large ?? []).some((r) => isMasked(r.path));

@@ -8,6 +8,7 @@ import SwapCard from "../clean/SwapCard";
 import { appUsedMb, groupName, memLevel, suggestionText, validSwap, type MemSuggestion, type MemView } from "../clean/model";
 import UsageRows from "../volumes/UsageRows";
 import { OK_MS, useExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 
 // Ikon: MemoryStick = memori, ChartBar = pemakai terbesar, Power = hentikan layanan.
 
@@ -32,13 +33,10 @@ export default function MemTab() {
               <p className="px-line" role="status">{t(`system.mem.lv.${level ?? "unknown"}`)}</p>
               <p>{t(`system.mem.next.${level ?? "unknown"}`)}</p>
               <p className="small muted">{t("system.mem.usedOf", { used: mb(appUsedMb(d.mem)), total: mb(d.mem.total_mb) })}</p>
-              <details className="px-more">
-                <summary>{t("proxy.more")}</summary>
-                <div className="stack">
-                  <p className="small">{t("system.mem.note", { cache: mb(d.mem.inactive_mb) })}</p>
-                  <p className="small">{t("system.mem.usedHow")}{d.mem.pressure_free_pct != null && ` ${t("system.mem.freePct", { pct: d.mem.pressure_free_pct })}`}</p>
-                </div>
-              </details>
+              <Fold title={t("proxy.more")}>
+                <p className="small">{t("system.mem.note", { cache: mb(d.mem.inactive_mb) })}</p>
+                <p className="small">{t("system.mem.usedHow")}{d.mem.pressure_free_pct != null && ` ${t("system.mem.freePct", { pct: d.mem.pressure_free_pct })}`}</p>
+              </Fold>
             </div>
           )}
         </State>

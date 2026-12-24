@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func MyPassword(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -15,13 +15,15 @@ func MyPassword(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	ip := a.ClientIP(r)
-	if a.Locked(ss.User, ip) {
+	at, ok := a.BeginAttempt(core.SessionLimits(ss.User))
+	if !ok {
 		core.TooMany(w)
 		return
 	}
+	defer at.Done()
 	u := a.Store.GetUser(ss.User)
 	if u == nil || len(in.Current) > 256 || !crypto.VerifyPassword(u.PassHash, in.Current) {
-		a.Fail(ss.User, ip)
+		at.Fail()
 		a.Store.Audit(ss.User, "password_change_fail", "", ip, a.Now())
 		core.WriteError(w, 400, "kata sandi saat ini salah")
 		return
@@ -51,20 +53,28 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 		core.WriteError(w, 401, "login gagal")
 		return
 	}
-	if a.Locked(name, ip) {
-		a.Store.Audit(name, "login_locked", core.UADetail(r.UserAgent()), ip, a.Now())
+	u := a.Store.GetUser(name)
+	limits := core.LoginLimits(name, ip)
+	if c, err := r.Cookie(store.TrustCookie); err == nil && u != nil {
+		if id := a.Store.TrustedID(c.Value, u.ID, a.Now()); id != 0 {
+			limits = core.DeviceLimits(id)
+		}
+	}
+	at, ok := a.BeginAttempt(limits)
+	if !ok {
+		a.AuditLocked(name, "login_locked", core.UADetail(r.UserAgent()), ip)
 		core.TooMany(w)
 		return
 	}
-	u := a.Store.GetUser(name)
-	ok := false
+	defer at.Done()
+	ok = false
 	if u != nil && !u.Disabled {
 		ok = crypto.VerifyPassword(u.PassHash, in.Password)
 	} else {
 		crypto.VerifyPassword(a.Dummy, in.Password) // samakan waktu respons
 	}
 	if !ok {
-		a.Fail(name, ip)
+		at.Fail()
 		a.Store.Audit(name, "login_fail", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.WriteError(w, 401, "login gagal")
 		return
@@ -72,7 +82,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 	if !u.TOTPOn {
 		tok, full := startSession(a, r, u.ID, "full", ip)
 		a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
-		a.Store.ClearAttempts("u:" + name)
+		at.ClearLogin(name, ip)
 		loginDone(a, r, name, "login_ok_no2fa", ip)
 		core.WriteJSON(w, 200, map[string]any{"ok": true, "no2fa": true, "csrf": full.CSRF})
 		return
@@ -82,7 +92,7 @@ func Login(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session
 			tok, full := startSession(a, r, u.ID, "full", ip)
 			a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
 			setTrust(a, w, nt, int(store.TrustTTL.Seconds()))
-			a.Store.ClearAttempts("u:" + name)
+			at.ClearLogin(name, ip)
 			loginDone(a, r, name, "login_trusted", ip)
 			core.WriteJSON(w, 200, map[string]any{"ok": true, "trusted": true, "csrf": full.CSRF})
 			return
@@ -121,20 +131,22 @@ func TOTP(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session
 		return
 	}
 	ip := a.ClientIP(r)
-	if a.Locked(ss.User, ip) {
-		a.Store.Audit(ss.User, "totp_locked", core.UADetail(r.UserAgent()), ip, a.Now())
+	at, ok := a.BeginAttempt(core.TOTPLimits(ss.User))
+	if !ok {
+		a.AuditLocked(ss.User, "totp_locked", core.UADetail(r.UserAgent()), ip)
 		core.TooMany(w)
 		return
 	}
+	defer at.Done()
 	if !verifyCode(a, ss, in.Code, ip) {
-		a.Fail(ss.User, ip)
+		at.Fail()
 		a.Store.Audit(ss.User, "totp_fail", core.UADetail(r.UserAgent()), ip, a.Now())
 		core.WriteError(w, 401, "kode salah")
 		return
 	}
 	a.Store.DelSession(ss.ID)
 	tok, full := startSession(a, r, ss.UserID, "full", ip) // sesi baru: id berganti setelah naik tahap
-	a.Store.ClearAttempts("u:" + ss.User)
+	at.ClearLogin(ss.User, ip)
 	a.SetCookie(w, tok, int(store.AbsTTL.Seconds()))
 	loginDone(a, r, ss.User, "login_ok", ip)
 	if in.Trust {
@@ -157,13 +169,15 @@ func StepUp(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	ip := a.ClientIP(r)
-	if a.Locked(ss.User, ip) {
+	at, ok := a.BeginAttempt(core.SessionLimits(ss.User))
+	if !ok {
 		core.TooMany(w)
 		return
 	}
+	defer at.Done()
 	u := a.Store.GetUser(ss.User)
 	if u == nil || u.Disabled || len(in.Password) > 256 || !crypto.VerifyPassword(u.PassHash, in.Password) {
-		a.Fail(ss.User, ip)
+		at.Fail()
 		a.Store.Audit(ss.User, "stepup_fail", "", ip, a.Now())
 		core.WriteError(w, 400, "kata sandi salah") // 400 (bukan 401) agar UI tidak mengeluarkan sesi
 		return

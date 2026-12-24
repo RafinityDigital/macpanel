@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Dokumentasi: berkas Markdown di <root>/docs. Hanya dibaca; nama berkas dibatasi pola, ukuran dibatasi.

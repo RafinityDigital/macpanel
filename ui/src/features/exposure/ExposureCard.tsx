@@ -7,6 +7,7 @@ import { Alert, Card, Chip, ConfirmDialog, EmptyState, State, usePoll } from "..
 import BlockDialog from "../firewall/BlockDialog";
 import type { FwStatus } from "../firewall/model";
 import { useNoteExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { blockOff, blockable, displayName, exRows, isDefaultEntry, localServices, statusInfo, summary, type ExItem, type ExRow, type ExView } from "./model";
 
 // Ikon: ShieldAlert bila ada layanan yang perlu perhatian, ShieldCheck bila tidak (bentuknya berbeda, jadi tidak hanya bergantung pada warna). ShieldBan = blokir.
@@ -119,41 +120,37 @@ export default function ExposureCard({ fw, fwReload, sshKeyOnly }: Props) {
             )}
             {v.can_edit && off && rows.some((r) => blockable(r, fw)) && <p id="ex-off" className="small muted">{t(off === "pf" ? "system.ex.pfOff" : "system.ex.needHelper")}</p>}
             {local.length > 0 && (
-              <details className="px-more">
-                <summary>{t("system.ex.localN", { n: local.length })}</summary>
+              <Fold title={t("system.ex.localN", { n: local.length })}>
                 <p className="small mono ex-local">{local.join(", ")}</p>
-              </details>
+              </Fold>
             )}
-            <details className="px-more">
-              <summary>{t("proxy.more")}</summary>
-              <div className="stack">
-                {v.now && <p className="small">{t("system.ex.checked", { at: fmtTime(v.now.at), ip: v.now.lan_ip ?? t("system.ex.noip"), min: Math.round(v.interval / 60), samples: v.confirm_samples })}</p>}
-                <p className="small">{t("system.ex.limit")}</p>
-                <h3 className="h3">{t("system.ex.allowTitle")}</h3>
-                <p className="small muted">{t("system.ex.allowHint")}</p>
-                {v.allowed.length === 0 ? (
-                  <EmptyState kind="start" compact title={t("empty.exallow.t")} desc={t("empty.exallow.d")} />
-                ) : (
-                  <ul className="list">
-                    {v.allowed.map((e) => (
-                      <li key={e} className="list-row">
-                        <span className="mono">
-                          {e}
-                          {isDefaultEntry(e, v.defaults) && <span className="muted small"> {t("system.ex.default")}</span>}
-                        </span>
-                        {v.can_edit && (
-                          <button type="button" className="btn btn-sm" disabled={busy === e} onClick={() => void revoke(e)}>
-                            {busy === e ? t("system.ex.revoking") : t("system.ex.revoke")}
-                            <span className="sr"> {e}</span>
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!v.can_edit && <p className="small muted">{t("system.ex.adminOnly")}</p>}
-              </div>
-            </details>
+            <Fold title={t("proxy.more")}>
+              {v.now && <p className="small">{t("system.ex.checked", { at: fmtTime(v.now.at), ip: v.now.lan_ip ?? t("system.ex.noip"), min: Math.round(v.interval / 60), samples: v.confirm_samples })}</p>}
+              <p className="small">{t("system.ex.limit")}</p>
+              <h3 className="h3">{t("system.ex.allowTitle")}</h3>
+              <p className="small muted">{t("system.ex.allowHint")}</p>
+              {v.allowed.length === 0 ? (
+                <EmptyState kind="start" compact title={t("empty.exallow.t")} desc={t("empty.exallow.d")} />
+              ) : (
+                <ul className="list">
+                  {v.allowed.map((e) => (
+                    <li key={e} className="list-row">
+                      <span className="mono">
+                        {e}
+                        {isDefaultEntry(e, v.defaults) && <span className="muted small"> {t("system.ex.default")}</span>}
+                      </span>
+                      {v.can_edit && (
+                        <button type="button" className="btn btn-sm" disabled={busy === e} onClick={() => void revoke(e)}>
+                          {busy === e ? t("system.ex.revoking") : t("system.ex.revoke")}
+                          <span className="sr"> {e}</span>
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!v.can_edit && <p className="small muted">{t("system.ex.adminOnly")}</p>}
+            </Fold>
           </div>
         )}
       </State>

@@ -14,7 +14,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 var param = regexp.MustCompile(`\{([a-zA-Z_][a-zA-Z0-9_]*)\}`)

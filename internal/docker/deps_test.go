@@ -46,3 +46,17 @@ func TestBuildDependentsEmptyAndCapped(t *testing.T) {
 		t.Fatalf("daftar dibatasi %d tetapi jumlah berjalan tetap benar: items=%d running=%d", maxDependents, len(d.Items), d.Running)
 	}
 }
+
+// Situs yang bergantung pada `docker run` atau proyek di luar wwwroot ikut mati juga; dulu tidak disebut, karena hanya compose di wwwroot yang dilihat.
+func TestBuildDependentsFindsSitesFromOpenPorts(t *testing.T) {
+	cs := []overviewContainer{
+		{Name: "lepas", State: "running", Ports: "127.0.0.1:9000->80/tcp, 443/tcp"},
+		{Name: "luar-web-1", State: "running", Project: "luar", Ports: "127.0.0.1:8000-8002->80-82/tcp"},
+		{Name: "mati", State: "exited", Ports: "127.0.0.1:9100->80/tcp"},
+	}
+	d := buildDependents(cs, map[string]string{"9100": "mati"}, map[string][]string{"9000": {"a.lab"}, "8002": {"b.lab"}, "9100": {"c.lab"}, "443": {"d.lab"}, "7000": {"e.lab"}})
+	want := []Dependent{{Name: "lepas", Kind: "container", Running: 1, Sites: []string{"a.lab"}}, {Name: "luar", Kind: "project", Running: 1, Sites: []string{"b.lab"}}}
+	if !reflect.DeepEqual(d.Items, want) {
+		t.Fatalf("got %+v", d.Items)
+	}
+}

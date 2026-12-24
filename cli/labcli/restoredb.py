@@ -7,41 +7,39 @@ Nama yang sudah ada selalu ditolak. Pengguna sistem dan GRANT dari dump tidak pe
 import gzip
 import re
 import secrets
+import zlib
+from types import SimpleNamespace
 
 from labcli import db, dbver
-from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, exists, is_my, my_run, pg_run, write_env_file
+from labcli.dbcore import DBNAME_RE, PROJ, RESERVED, db_user, exists, is_my, my_run, pg_run, write_env_file
 from labcli.dbswitch import SYS_MY
-from labcli.setup import SetupError, t
+from labcli.setup import SetupError, reason, t
 
 MY_MARK = re.compile(rb"^-- Current Database: `((?:[^`]|``)+)`\s*$")
 PG_MARK = re.compile(rb'^\\connect (?:"([^"]+)"|([A-Za-z0-9_$.-]+))\s*$')
-PG_COPY = re.compile(rb"^COPY .* FROM stdin;\s*$")
 PG_NEXT = re.compile(rb'^-- Database ".*" dump\s*$')
 DROP_MY = re.compile(rb"^(USE `|CREATE DATABASE |SET @@|/\*!\d+ SET GLOBAL )", re.I)  # SET @@/GLOBAL butuh hak root dan mengubah seluruh mesin
 TABLE = re.compile(rb"^CREATE (?:UNLOGGED )?TABLE ")
-PASS_OK = re.compile(r"^[A-Za-z0-9._+=:,@%^~!*#/-]{8,128}$")
+PASS_OK = re.compile(r"^[A-Za-z0-9._+=:,@%^~!*#/-]{8,128}\Z")
 SYS_PG = {"postgres", "template0", "template1"}
 
 
 def split(path, eng):
-    """(database atau None, baris) untuk seluruh dump. Isi tabel PostgreSQL (COPY) tidak pernah dibaca sebagai penanda."""
-    cur, copy = None, False
+    """(database atau None, baris) untuk seluruh dump. Penanda hanya dibaca di awal pernyataan: isi tabel dan badan fungsi tidak pernah dianggap penanda."""
+    cur, pg = None, db.PgReader()
     with gzip.open(path, "rb") as g:
-        while raw := g.readline(1 << 26):
+        for no, raw in enumerate(db.chunks(g), 1):
             if is_my(eng):
                 m = MY_MARK.match(raw) if raw.startswith(b"-- Current") else None
                 if m:
                     cur = m.group(1).replace(b"``", b"`").decode("utf-8", "replace")
-            elif copy:
-                copy = raw.rstrip(b"\r\n") != b"\\."
-            else:
-                m = PG_MARK.match(raw) if raw.startswith(b"\\connect") else None
-                if m:
-                    cur = (m.group(1) or m.group(2)).decode("utf-8", "replace")
-                    continue
-                if PG_NEXT.match(raw):
-                    cur = None
-                copy = bool(PG_COPY.match(raw))
+            elif pg.top and (m := PG_MARK.match(raw)):
+                cur = (m.group(1) or m.group(2)).decode("utf-8", "replace")
+                continue
+            elif pg.top and PG_NEXT.match(raw):
+                cur = None
+            elif not (pg.top and db.PG_KEY.match(raw)):
+                pg.feed(raw, no)
             yield cur, raw
 
 
@@ -55,7 +53,7 @@ def databases(path, eng):
             d = out.setdefault(name, dict(size=0, tables=0))
             d["size"] += len(raw)
             d["tables"] += bool(TABLE.match(raw))
-    except (OSError, EOFError) as e:
+    except (OSError, EOFError, zlib.error) as e:
         raise SetupError(t(f"backup rusak: {path.name} tidak bisa dibaca", f"damaged backup: {path.name} cannot be read")) from e
     return out
 
@@ -85,7 +83,7 @@ def precheck(path, eng, name):
     try:
         return sum(bool(TABLE.match(raw)) for raw in lines_of(path, eng, name))
     except db.Reject as e:
-        raise SetupError(t(f"dump ditolak: {e}", f"dump refused: {e}")) from e
+        raise SetupError(t(f"dump ditolak: {e}", f"dump refused: {reason(e)}")) from e
 
 
 def usable(cred):
@@ -137,30 +135,60 @@ def disable_events(eng, n):
     return [name for _, name in events]
 
 
+def _mark(eng, name):
+    """Catatan "sedang dipulihkan" berisi nama pengguna yang dibuatkan (bukan kata sandinya). Ditulis sebelum database dibuat dan dihapus setelah selesai
+    atau dibersihkan. Yang tertinggal berarti prosesnya mati di tengah jalan, jadi database itu hanya separuh termuat."""
+    return PROJ / f".{name}.{eng}.pulih"
+
+
+def unfinished(eng, name):
+    """Pengguna database dari pemulihan yang terputus; "" bila database itu bukan sisa kita. Ada kredensial resmi untuk database itu, atau penggunanya
+    sudah dipakai proyek lain: milik orang, tidak boleh disentuh."""
+    try:
+        user = _mark(eng, name).read_text().strip()
+    except (OSError, ValueError):
+        return ""
+    tail = f".{eng}.env"
+    if not DBNAME_RE.match(user) or (PROJ / f"{name}{tail}").exists() or any(db_user(f.name[: -len(tail)], eng) == user for f in PROJ.glob(f"*{tail}")):
+        return ""
+    return user
+
+
 def restore_one(path, eng, name, cred):
     """Buat database + penggunanya lalu muat isinya. Gagal = hanya yang dibuat di sini yang dihapus."""
     label = dbver.label(eng)
     if not DBNAME_RE.match(name) or name in RESERVED:
         raise SetupError(t(f"nama database {name!r} tidak didukung untuk pemulihan otomatis", f"database name {name!r} is not supported for automatic restore"))
-    if exists(eng, name):
+    left, here = unfinished(eng, name), exists(eng, name)
+    if here and not left:
         raise SetupError(t(f"database {name} sudah ada di {label}; tidak ditimpa", f"database {name} already exists in {label}; it is not overwritten"))
     want = precheck(path, eng, name)
+    if left:
+        if here:
+            print("  " + t(f"{name}: sisa pemulihan yang terputus; di-dump dulu, lalu diulang", f"{name}: left over from an interrupted restore; dumped first, then restored again"), flush=True)
+            db.cmd_dump(SimpleNamespace(name=name, engine=eng))
+        err = db.cleanup(eng, name, left)
+        if err:
+            raise SetupError(err)
     user, pw, changed = pick_user(eng, name, cred)
+    PROJ.mkdir(parents=True, exist_ok=True)
+    PROJ.chmod(0o700)
+    _mark(eng, name).write_text(user)
     try:
         err = db.make_db(eng, name, user, pw)
         if err:
             raise SetupError(err)
         rc, err = db.load_lines(eng, name, dict(DB_USERNAME=user, DB_PASSWORD=pw), lines_of(path, eng, name))
         if rc:
-            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + err.replace(pw, "***").strip()[:240])
+            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + reason(err.replace(pw, "***").strip())[:240])
         got = count_tables(eng, name)
         if got < want:
             raise SetupError(t(f"hanya {got} dari {want} tabel yang masuk", f"only {got} of {want} tables were loaded"))
         events = disable_events(eng, name)
-        PROJ.mkdir(parents=True, exist_ok=True)
-        PROJ.chmod(0o700)
         write_env_file(PROJ / f"{name}.{eng}.env", db.env_values(eng, name, user, pw))
     except BaseException:
-        db.cleanup(eng, name, user)
+        if not db.cleanup(eng, name, user):  # servernya mati: catatannya tetap ada, supaya jalan berikutnya mengenali sisanya
+            _mark(eng, name).unlink(missing_ok=True)
         raise
+    _mark(eng, name).unlink(missing_ok=True)
     return dict(user=user, password=pw, changed=changed, tables=got, events=events)

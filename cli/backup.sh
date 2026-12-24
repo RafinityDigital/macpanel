@@ -16,11 +16,17 @@ LASTJSON="$HOME/.config/macminiops/backup-last.json"
 if [ -n "$BACKUP_DIR" ]; then
   ROOTDIR="$BACKUP_DIR/macmini-backup"
   VOLX="/Volumes/$(echo "${BACKUP_DIR#/Volumes/}" | cut -d/ -f1)"
-  if ! grep -qF " on $VOLX (" <<<"$(mount)" || [ ! -d "$BACKUP_DIR" ]; then
+  # Nama disk bukan identitas: banyak disk bernama "Untitled" atau "NO NAME". Folder macmini-backup dibuat saat lokasinya dipilih, jadi disk bernama sama
+  # yang tidak memilikinya bukan disk itu, dan tidak boleh menerima salinan situs dan database.
+  WHY=""
+  if ! grep -qF " on $VOLX (" <<<"$(mount)" || [ ! -d "$BACKUP_DIR" ]; then WHY=lepas
+  elif [ ! -d "$ROOTDIR" ]; then WHY=lain; fi
+  if [ -n "$WHY" ]; then
     # dipicu saat ada disk lain dicolok: diam saja. Jadwal/manual: catat dan beri tahu.
     [ -n "${BACKUP_ON_MOUNT:-}" ] && exit 0
     printf '{"ok":false,"loc":"%s","at":%s,"error":"lokasi tidak ditemukan"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
-    echo "PERINGATAN: lokasi backup $BACKUP_DIR tidak ditemukan (disk dicabut?). Backup dilewati; berjalan otomatis saat disk dicolok."
+    if [ "$WHY" = lepas ]; then echo "PERINGATAN: lokasi backup $BACKUP_DIR tidak ditemukan (disk dicabut?). Backup dilewati; berjalan otomatis saat disk dicolok."
+    else echo "PERINGATAN: lokasi backup $BACKUP_DIR bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup."; fi
     [ -n "${BACKUP_FORCE:-}" ] && exit 3
     exit 0
   fi
@@ -45,17 +51,26 @@ if [ -z "${BACKUP_FORCE:-}" ]; then
   # mode "disk dicolok" (BACKUP_ON_MOUNT): hanya bila backup memang sudah waktunya, jadi mencolok disk tidak memicu backup tiap kali
   if [ "${EV:-1}" -gt 1 ] 2>/dev/null || [ -n "${BACKUP_ON_MOUNT:-}" ]; then
     EV=${EV:-1}
-    LAST=$(ls -1d "$ROOTDIR"/20* 2>/dev/null | tail -1) || true   # belum ada backup = backup pertama, bukan kegagalan
-    if [ -n "$LAST" ] && [ $(( $(date +%s) - $(stat -f %m "$LAST") )) -lt $(( EV * 86400 - 7200 )) ]; then echo "backup terakhir kurang dari $EV hari; dilewati"; exit 0; fi
+    # Umur dari nama foldernya (waktu mulai). Waktu ubah folder berganti saat dibuka di Finder (.DS_Store), dan backup yang lama selesainya tampak lebih baru
+    LAST=$(ls -1d "$ROOTDIR"/20??????-?????? 2>/dev/null | tail -1) || true   # belum ada backup = backup pertama, bukan kegagalan
+    AT=$(date -j -f %Y%m%d-%H%M%S "${LAST##*/}" +%s 2>/dev/null || echo 0)
+    if [ $(( $(date +%s) - AT )) -lt $(( EV * 86400 - 7200 )) ]; then echo "backup terakhir kurang dari $EV hari; dilewati"; exit 0; fi
   fi
 fi
 
 # Kunci: jadwal 02:30 dan pemicu disk-dicolok tidak boleh berjalan bersamaan
 LOCK="$MP/backup/.lock"
 mkdir -p "$MP/backup"
+# Pemegang kunci dinilai dari pid DAN perintahnya: nomor pid dipakai ulang proses lain (terutama setelah reboot), dan kunci tanpa pid (disk penuh atau
+# listrik padam tepat sesudah mkdir) dulu dibaca sebagai pid 0, yang selalu "hidup", sehingga backup berhenti selamanya tanpa pesan.
+lock_live() {
+  [ -s "$LOCK/pid" ] || sleep 1   # pemiliknya mungkin baru saja mkdir dan belum sempat menulis pid
+  local p; p=$(cat "$LOCK/pid" 2>/dev/null) || return 1
+  case "$p" in ''|*[!0-9]*) return 1;; esac
+  grep -q 'backup\.sh' <<<"$(ps -ww -o command= -p "$p" 2>/dev/null)"
+}
 if ! mkdir "$LOCK" 2>/dev/null; then
-  OLDPID=$(cat "$LOCK/pid" 2>/dev/null || echo 0)
-  if kill -0 "$OLDPID" 2>/dev/null; then
+  if lock_live; then
     echo "backup lain sedang berjalan; dilewati"
     [ -n "${BACKUP_FORCE:-}" ] && exit 5   # diminta orang atau `lab uninstall`: tidak ada backup baru, jadi bukan sukses
     exit 0
@@ -86,26 +101,48 @@ lab_bin() { "$LAB" db active "$1" bin; }
 have_db() { [ -n "$1" ] || return 1; [ -x "$(lab_bin "$2")$3" ] || [ -d "$("$LAB" db active "$2" datadir)" ]; }
 # Mesin database yang belum pernah dipasang (tidak ada kata sandinya di db.env) dilewati dengan pesan. Yang terdaftar WAJIB berhasil di-dump.
 if [ -f "$HOME/.config/macminiops/db.env" ]; then set -a; . "$HOME/.config/macminiops/db.env"; set +a; fi
+dump_failed() { echo "GAGAL: $1 tidak bisa di-dump, jadi backup ini dibatalkan. Nyalakan $1 dari halaman Aplikasi, lalu ulangi"; exit 1; }
 echo "[1/7] PostgreSQL dump"
 if have_db "${POSTGRES_PASSWORD:-}" pgsql pg_dumpall; then
-PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz"
+PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz" || dump_failed PostgreSQL
 else echo "  PostgreSQL belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[2/7] MySQL dan MariaDB dump"
 if have_db "${MYSQL_ROOT_PASSWORD:-}" mysql mysqldump; then
-MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz"
+MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz" || dump_failed MySQL
 else echo "  MySQL belum dipasang; tidak ada yang di-dump"; fi
 if have_db "${MARIADB_ROOT_PASSWORD:-}" mariadb mariadb-dump; then
-  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz"
+  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz" || dump_failed MariaDB
 else echo "  MariaDB belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[3/7] ~/MacPanel/wwwroot (tanpa node_modules/.venv/build cache, tanpa .env)"
+UNREAD=0
+# Arsipkan ke $1 semua jalur (dipisah NUL) di berkas daftar $2, relatif terhadap HOME. Jalurnya diberikan satu per satu (-n): bila bsdtar menelusuri folder
+# sendiri, ia BERHENTI di berkas pertama yang gagal dibuka, sehingga satu berkas terkunci membuang semua situs sesudahnya dari arsip. Yang tidak terbaca
+# disebut dengan jalurnya ($3 = galat dari find: folder yang terkunci); berkas yang hilang selagi dibaca (sesi, cache) dan metadata macOS tidak.
+pack() {
+  local err miss; err=$(mktemp "${TMPDIR:-/tmp}/bk-tar.XXXXXX")
+  tar -czf "$1" -C "$HOME" -n --null -T "$2" 2>"$err" || [ $? -eq 1 ] || return 1
+  if grep -qE 'Write error|No space left' "$err"; then echo "GAGAL: disk penuh saat menyusun backup"; return 1; fi
+  miss=$(cat "$3" "$err" | grep -vE 'Error exit delayed|extended attributes|Removing leading|No such file or directory' | sed -E "s/^(find|tar): //; s/^Can't open [\`'](.*)':/\1:/" | sort -u || true)
+  rm -f "$err"
+  if [ -n "$miss" ]; then
+    local n; n=$(wc -l <<<"$miss" | tr -d ' '); UNREAD=$((UNREAD + n))
+    echo "peringatan: $n berkas atau folder tidak terbaca dan TIDAK ikut backup ini:"; head -5 <<<"$miss" | sed 's/^/  /'
+  fi
+}
 # bagian ini bernama 'developer' demi kompatibilitas arsip lama; isinya MacPanel (situs, server, docs) tanpa folder backup
 MPREL="${MP#$HOME/}"
-tar -czf "$OUT/developer.tar.gz" -C "$HOME" \
-  --exclude='node_modules' --exclude='.venv' --exclude='__pycache__' --exclude='dist' --exclude='.next' \
-  --exclude='.env' --exclude='.env.*' --exclude="$MPREL/backup" \
-  "$MPREL" Developer 2>/dev/null || [ $? -eq 1 ]
+SRC=("$MPREL"); [ -d "$HOME/Developer" ] && SRC+=(Developer)
+ITEMS=$(mktemp "${TMPDIR:-/tmp}/bk-items.XXXXXX"); FINDERR=$(mktemp "${TMPDIR:-/tmp}/bk-find.XXXXXX")
+# dist dan .next hanya hasil build bila di sebelahnya ada package.json dengan skrip build. Selain itu ia ISI situsnya: situs statis, public/dist milik
+# template admin, pustaka yang disalin. .env berisi rahasia dan hanya ikut arsip terenkripsi (langkah 7); .env.example bukan rahasia dan hanya bisa
+# diselamatkan di sini.
+# shellcheck disable=SC2016
+( cd "$HOME" && find "${SRC[@]}" \( -name node_modules -o -name .venv -o -name __pycache__ -o -name .env -o -name '.env.*' ! -name .env.example -o -path "$MPREL/backup" \) -prune \
+  -o -type d \( -name dist -o -name .next \) -exec sh -c 'grep -qE "\"build\"[[:space:]]*:" "$(dirname "$1")/package.json" 2>/dev/null' _ {} \; -prune \
+  -o ! -type s -print0 2>"$FINDERR" || true ) > "$ITEMS"
+pack "$OUT/developer.tar.gz" "$ITEMS" "$FINDERR" || exit 1
 
 echo "[4/7] Dotfiles"
 cd "$HOME"
@@ -147,45 +184,66 @@ fi
 
 echo "[7/7] Rahasia terenkripsi (.env situs, data 9Router, db.env) dengan kunci publik age"
 if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
-  LIST=$(mktemp "${TMPDIR:-/tmp}/bk-secrets.XXXXXX")
   # db.env, redis.env, kredensial proyek, koneksi proxy
   SECRET_FILES=$("$LAB" restore files secret) || { echo "peringatan: daftar kredensial tidak lengkap; hanya db.env yang ikut"; SECRET_FILES=".config/macminiops/db.env"; }
   ( cd "$HOME"
-    find "$MPREL/wwwroot" -maxdepth 3 \( -name node_modules -o -name vendor -o -name .git \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print
-    printf '%s\n' "$SECRET_FILES" | while read -r f; do [ -f "$f" ] && echo "$f"; done
-    [ -d .9router ] && find .9router -type f ! -path '.9router/logs/*' ! -path '.9router/runtime/*' ! -path '.9router/backups/*' -print
-  ) > "$LIST" 2>/dev/null || true
-  if [ -s "$LIST" ]; then
-    tar -czf - -C "$HOME" -T "$LIST" 2>/dev/null | age -r "$AGE_RECIPIENT" > "$OUT/secrets.tar.gz.age" && chmod 600 "$OUT/secrets.tar.gz.age" \
-      && echo "  secrets.tar.gz.age OK ($(wc -l < "$LIST" | tr -d ' ') berkas; hanya pemegang kunci privat age yang bisa membuka)" \
-      || { rm -f "$OUT/secrets.tar.gz.age"; echo "peringatan: enkripsi rahasia gagal"; }
+    find "$MPREL/wwwroot" \( -name node_modules -o -name vendor -o -name .git -o -name .venv \) -prune -o -type f \( -name '.env' -o -name '.env.*' \) ! -name '*.example' ! -name '*.bak*' -print0
+    printf '%s\n' "$SECRET_FILES" | while read -r f; do [ -f "$f" ] && printf '%s\0' "$f"; done
+    [ -d .9router ] && find .9router -type f ! -path '.9router/logs/*' ! -path '.9router/runtime/*' ! -path '.9router/backups/*' -print0
+  ) > "$ITEMS" 2>/dev/null || true
+  : > "$FINDERR"
+  if [ -s "$ITEMS" ]; then
+    # lewat pipa bernama: isinya tidak pernah menyentuh disk tanpa enkripsi
+    PIPE="$OUT/.secrets"; mkfifo -m 600 "$PIPE"
+    age -r "$AGE_RECIPIENT" < "$PIPE" > "$OUT/secrets.tar.gz.age" & AGEPID=$!
+    PACKED=0; pack "$PIPE" "$ITEMS" "$FINDERR" || PACKED=$?
+    if wait "$AGEPID" && [ "$PACKED" -eq 0 ]; then
+      chmod 600 "$OUT/secrets.tar.gz.age"
+      echo "  secrets.tar.gz.age OK ($(tr -dc '\0' < "$ITEMS" | wc -c | tr -d ' ') berkas; hanya pemegang kunci privat age yang bisa membuka)"
+    else
+      rm -f "$OUT/secrets.tar.gz.age"; echo "peringatan: enkripsi rahasia gagal"
+    fi
+    rm -f "$PIPE"
   fi
-  rm -f "$LIST"
 else
   echo "  DILEWATI: kunci publik age belum diatur (lab backup dest set --age-recipient age1...). Rahasia tidak ikut backup."
 fi
 
+rm -f "$ITEMS" "$FINDERR"
+
 # Checksum + validasi arsip
-( cd "$OUT" && shasum -a 256 * > SHA256SUMS && for f in *.gz; do gzip -t "$f"; done )
+( cd "$OUT" && rm -f SHA256SUMS && shasum -a 256 * > SHA256SUMS && for f in *.gz; do gzip -t "$f"; done )
 if [ -z "$BACKUP_DIR" ]; then
   mkdir -p "$ROOTDIR"; chmod 700 "$ROOTDIR"
   mv "$OUT" "$ROOTDIR/$TS"; OUT="$ROOTDIR/$TS"
 fi
 echo "OK: $OUT"; du -sh "$OUT"
 
-# Lokasi eksternal: salin ke disk, verifikasi checksum. Gagal = peringatan keras (folder kerja dipertahankan 3 hari untuk dicoba lagi).
-if [ -n "$BACKUP_DIR" ]; then
-  failloc() { printf '{"ok":false,"loc":"%s","at":%s,"error":"%s"}\n' "$BACKUP_DIR" "$(date +%s)" "$1" > "$LASTJSON"; chmod 600 "$LASTJSON"; echo "PERINGATAN LOKASI BACKUP: $1 (salinan kerja: $OUT)"; rm -rf "$ROOTDIR/$TS" "$LOCK"; exit 4; }
-  mkdir -p "$ROOTDIR/$TS" 2>/dev/null || failloc "tidak bisa menulis ke $BACKUP_DIR"
+# Salin $OUT ke $1/$TS lewat nama sementara. Disk yang dicabut atau listrik yang padam di tengah salinan tidak boleh meninggalkan folder yang tampak
+# sebagai backup: ia menunda jadwal, menggeser backup baik lewat retensi, dan dilindungi sebagai "yang terbaru". Gagal: alasannya di COPYERR.
+COPYERR=""
+copy_out() {
+  local part="$1/.partial-$TS"
+  mkdir -p "$part" 2>/dev/null || { COPYERR="tidak bisa menulis ke ${1%/macmini-backup}"; return 1; }
+  find "$1" -maxdepth 1 -type d -name '.partial-*' ! -name ".partial-$TS" -exec rm -rf {} + 2>/dev/null || true   # sisa salinan yang terputus
   # rsync bawaan macOS (openrsync) tidak mengenal --chmod dan menyalin izin sumber apa adanya (umask diabaikan), jadi izin dipersempit sesudah salin.
   # Berlaku di APFS/HFS+; exFAT/FAT/NTFS tidak punya izin berkas (chmod gagal diam-diam, panel sudah memperingatkan).
-  rsync -rt "$OUT/" "$ROOTDIR/$TS/" 2>/dev/null || failloc "rsync gagal"
-  chmod -R go-rwx "$ROOTDIR/$TS" 2>/dev/null || true
-  ( cd "$ROOTDIR/$TS" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1 ) || failloc "verifikasi checksum di lokasi gagal"
+  if ! rsync -rt "$OUT/" "$part/" 2>/dev/null; then COPYERR="rsync gagal"; rm -rf "$part"; return 1; fi
+  chmod -R go-rwx "$part" 2>/dev/null || true
+  if ! ( cd "$part" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1 ); then COPYERR="verifikasi checksum di lokasi gagal"; rm -rf "$part"; return 1; fi
+  mv "$part" "$1/$TS" 2>/dev/null || { COPYERR="tidak bisa menulis ke ${1%/macmini-backup}"; rm -rf "$part"; return 1; }
+}
+
+# Lokasi eksternal: salin ke disk, verifikasi checksum. Gagal = peringatan keras (folder kerja dipertahankan 3 hari untuk dicoba lagi).
+if [ -n "$BACKUP_DIR" ]; then
+  if ! copy_out "$ROOTDIR"; then
+    printf '{"ok":false,"loc":"%s","at":%s,"error":"%s"}\n' "$BACKUP_DIR" "$(date +%s)" "$COPYERR" > "$LASTJSON"; chmod 600 "$LASTJSON"
+    echo "PERINGATAN LOKASI BACKUP: $COPYERR (salinan kerja: $OUT)"; rm -rf "$LOCK"; exit 4
+  fi
   rm -rf "$OUT"
   echo "OK lokasi: $ROOTDIR/$TS (checksum terverifikasi)"
 fi
-printf '{"ok":true,"loc":"%s","name":"%s","at":%s}\n' "${BACKUP_DIR:-internal}" "$TS" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
+printf '{"ok":true,"loc":"%s","name":"%s","at":%s,"unread":%s}\n' "${BACKUP_DIR:-internal}" "$TS" "$(date +%s)" "$UNREAD" > "$LASTJSON"; chmod 600 "$LASTJSON"
 
 # Retensi di lokasi aktif
 "$MP/server/scripts/lab" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
@@ -196,10 +254,9 @@ LAST="$HOME/.config/macminiops/offsite-last.json"
 if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # salinan offsite lama hanya bila lokasi aktif = internal (satu lokasi: dimatikan saat lokasi dipilih)
   VOL="/Volumes/$(echo "${OFFSITE_DIR#/Volumes/}" | cut -d/ -f1)"
   fail_off() { printf '{"ok":false,"dir":"%s","at":%s,"error":"%s"}\n' "$OFFSITE_DIR" "$(date +%s)" "$1" > "$LAST"; echo "PERINGATAN OFFSITE: $1"; }
-  if ! mount | grep -qF " on $VOL ("; then fail_off "disk $VOL tidak terpasang"
-  elif ! mkdir -p "$OFFSITE_DIR/macmini-backup/$TS" 2>/dev/null; then fail_off "tidak bisa menulis ke $OFFSITE_DIR"
-  elif ! rsync -rt "$OUT/" "$OFFSITE_DIR/macmini-backup/$TS/" 2>/dev/null; then fail_off "rsync gagal"
-  elif ! ( cd "$OFFSITE_DIR/macmini-backup/$TS" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1 ); then fail_off "verifikasi checksum salinan offsite gagal"
+  if ! grep -qF " on $VOL (" <<<"$(mount)"; then fail_off "disk $VOL tidak terpasang"
+  elif [ ! -d "$OFFSITE_DIR/macmini-backup" ]; then fail_off "folder macmini-backup tidak ada di $OFFSITE_DIR, jadi ini mungkin disk lain yang bernama sama. Bila disk ini benar: lab backup dest set --dir"
+  elif ! copy_out "$OFFSITE_DIR/macmini-backup"; then fail_off "$COPYERR"
   else
     printf '{"ok":true,"name":"%s","dir":"%s","at":%s}\n' "$TS" "$OFFSITE_DIR" "$(date +%s)" > "$LAST"; chmod 600 "$LAST"
     echo "OK offsite: $OFFSITE_DIR/macmini-backup/$TS (checksum terverifikasi)"

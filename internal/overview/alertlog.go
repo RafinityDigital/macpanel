@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // alertView: peringatan aktif menurut pengguna yang meminta.
@@ -56,7 +56,7 @@ func AlertsHistory(a *core.App, w http.ResponseWriter, r *http.Request, _ *store
 
 // AlertsHistoryClear: POST /api/alerts/history/clear. Menghapus yang sudah selesai saja.
 func AlertsHistoryClear(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	if !core.AdminOnly(w, ss) {
+	if !core.AdminOnly(w, ss) || !a.RequireStepUp(w, ss) {
 		return
 	}
 	n := a.Store.ClearAlertHistory()

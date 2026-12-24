@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Versi PHP untuk CLI (terminal) dan ringkasan versi web per situs. Aturan pemilihan ada di shim yang dibangkitkan `lab php shims`.

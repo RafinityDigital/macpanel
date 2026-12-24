@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const (
@@ -263,7 +263,7 @@ func Findings(in Inputs) []Finding {
 			}
 		}
 		if n >= SlowWindow-1 && sum/float64(n) > SlowMS {
-			out = append(out, Finding{"net-slow", "warn", "Internet lambat", fmt.Sprintf("rata-rata %.0f ms (sambung TCP)", sum/float64(n)), "net.slow", map[string]any{"ms": fmt.Sprintf("%.0f", sum/float64(n))}})
+			out = append(out, Finding{"net-slow", "warn", "Internet lambat", fmt.Sprintf("rata-rata %.0f ms bolak-balik", sum/float64(n)), "net.slow", map[string]any{"ms": fmt.Sprintf("%.0f", sum/float64(n))}})
 		}
 	}
 	if lastN(r, DNSDownSamples, func(p store.NetqPoint) bool { return p.DNSLocal == 0 }) {

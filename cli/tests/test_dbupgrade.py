@@ -2,7 +2,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from labcli import dbcut, dbcutdrv, dbver
+from labcli import dbcut, dbcutdrv, dbrecover, dbver, pkglock
 from labcli import dbswitch as sw
 
 
@@ -117,6 +117,33 @@ def test_install_pgsql_runs_postinstall_and_removes_only_a_fresh_cluster(tmp_pat
 
     sw.install_formula("pgsql", "18", log=lambda m: None, runner=mk2)
     assert (data / "base" / "16384").exists()
+
+
+def _cmd(name):
+    a = SimpleNamespace(engine="pgsql", version="18", rehearse_only=False, dry_run=False, yes=True)
+    return {"install": sw.cmd_install, "upgrade": sw.cmd_upgrade, "switch": dbcutdrv.cmd_switch, "recover": dbrecover.cmd_recover}[name](a)
+
+
+@pytest.mark.parametrize("name", ["install", "upgrade", "switch", "recover"])
+def test_a_package_update_in_progress_blocks_every_version_change(flow, monkeypatch, tmp_path, capsys, name):
+    """`lab update` atau pembaruan otomatis memulai ulang server database. Di tengah penyalinan itu berarti salinan yang tidak utuh."""
+    monkeypatch.setattr("labcli.core.ROOT", tmp_path)
+    monkeypatch.setattr(sw, "data_bytes", lambda d: 0)
+    monkeypatch.setattr(dbcutdrv, "finish", lambda *a: False)
+    monkeypatch.setattr(dbrecover, "LiveProbes", lambda eng: None)
+    monkeypatch.setattr(dbrecover, "diagnose", lambda p: [] if "recover" in flow else [("down", "mati")])
+    monkeypatch.setattr(dbrecover, "recover", lambda p, log=print: flow.append("recover") or ["ok"])
+    with pkglock.try_hold("update db") as got, pytest.raises(SystemExit) as e:
+        assert got
+        _cmd(name)
+    assert e.value.code == 1 and flow == [] and "update db" in capsys.readouterr().err
+    try:
+        _cmd(name)
+    except SystemExit as x:
+        assert not x.code
+    assert flow, "sesudah pembaruan selesai harus bisa berjalan"
+    with pkglock.try_hold("sesudah") as got:
+        assert got, "kuncinya harus dilepas"
 
 
 # ---- cmd_upgrade

@@ -75,7 +75,7 @@ describe("penjelajah isi backup", () => {
     const where = document.querySelector(".bk-where")!.textContent!;
     expect(where).toMatch(/Internal disk|Disk internal/);
     expect(where).toContain("~/MacPanel/backup/staging/20261208-104507/developer.tar.gz");
-    expect(where).toContain("144,564");
+    expect(where).toContain("144.564");
     expect(where).toMatch(/1[.,]37 GB/);
     expect(crumbs()).toEqual(["ROOT"]);
     expect(names()).toEqual(["MacPanel"]);
@@ -146,7 +146,7 @@ describe("penjelajah isi backup", () => {
     const res = document.querySelector(".bk-result")!.textContent!;
     expect(res).toMatch(/12 items extracted|12 entri diekstrak/);
     expect(res).toContain("/opt/keys/restore/20261208-104507-developer-111655");
-    expect(res).toMatch(/Mac mini/);
+    expect(res).toMatch(/Mac that runs the panel|Mac yang menjalankan panel/);
     expect(all().some((b) => b.disabled)).toBe(false);
   });
 

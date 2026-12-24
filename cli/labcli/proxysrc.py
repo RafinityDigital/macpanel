@@ -196,7 +196,9 @@ def gost_config(port, scheme, host, uport, user=None, password=None):
 
     if proxyacct.public_name(host):
         node["resolver"] = "own"
-        out["resolvers"] = [{"name": "own", "nameservers": [{"addr": x} for x in proxyacct.OWN_DNS]}]
+        # Jaringan yang memblokir DoH tidak boleh mematikan koneksinya: gost tidak bisa kembali ke DNS macOS, jadi DNS biasa yang terakhir.
+        # Tanpa batas waktu, DoH yang diam menahan tiap sambungan lebih dari 15 detik (terukur 2026-12-24).
+        out["resolvers"] = [{"name": "own", "nameservers": [*({"addr": x, "timeout": "2s"} for x in proxyacct.OWN_DNS), *({"addr": x} for x in proxyacct.PLAIN_DNS)]}]
     return out
 
 
@@ -222,15 +224,16 @@ def _uid():
 
 
 def own_dns(sid, s, run=None):
-    """Koneksi dari versi lama belum mencari nama servernya sendiri: tulis ulang dan jalankan lagi sebelum DNS macOS dipindah ke dalamnya."""
+    """Koneksi dari versi lama belum (atau belum lengkap) mencari nama servernya sendiri: tulis ulang dan jalankan lagi sebelum DNS macOS dipindah
+    ke dalamnya."""
     from labcli import proxyacct
 
     if s.get("kind") != "custom" or not proxyacct.public_name(s["host"]):
         return False
     try:
-        if "resolvers" in json.loads((DIR / f"gost-{sid}.json").read_text()):
+        if json.loads((DIR / f"gost-{sid}.json").read_text())["resolvers"] == gost_config(s["port"], s["scheme"], s["host"], s["up_port"])["resolvers"]:
             return False
-    except (OSError, ValueError):
+    except (OSError, ValueError, KeyError, TypeError):
         pass
     start_source(sid, run=run)
     for _ in range(20):
@@ -461,6 +464,9 @@ def edit_custom(sid, opts, secret=None, no_login=False, run=None, spawn=None, sl
                 start_source(sid, run)
             raise kept("koneksi baru tidak mau berjalan") from None
     proxystat.forget(sid)
+    if active_id() == sid:  # proxy yang baru belum tentu membawa UDP
+        with contextlib.suppress(WarpError):
+            _tun().sync(udp=True)
     return True
 
 
@@ -507,9 +513,12 @@ def start_source(sid, run=None):
 def stop_source(sid, run=None):
     if sid == "warp":
         raise SourceError("WARP diputus lewat `lab warp disconnect`")
-    s = load()["sources"].get(sid)
+    reg = load()
+    s = reg["sources"].get(sid)
     if not s:
         raise SourceError(f"sumber '{sid}' tidak ada")
+    if _under_sysproxy(sid, reg) or _tun().uses(s["port"]):
+        raise SourceError(IN_USE)
     if s["kind"] == "proxy":
         _mihomo().stop(sid)
         return "dihentikan"
@@ -518,12 +527,19 @@ def stop_source(sid, run=None):
 
 
 CARRIES = "proxy sistem masih menyala lewat koneksi ini; matikan proxy sistem dulu, baru hapus koneksinya"
+NO_WAY = "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai"
+IN_USE = "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan"
 
 
 def sysproxy_rows():
     from labcli import warp
 
     return warp.sysproxy_info()["services"]
+
+
+def _under_sysproxy(sid, reg):
+    """Proxy sistem menyala lewat koneksi ini. Menghentikan atau menghapusnya membuat aplikasi tiba-tiba keluar tanpa proxy."""
+    return any(r["enabled"] and (reg.get("active") == sid or r["port"] == reg["sources"][sid]["port"]) for r in sysproxy_rows())
 
 
 def clear_active():
@@ -544,11 +560,10 @@ def remove_source(sid, run=None):
             drop_pending(sid)
             return "dihapus"
         raise SourceError(f"sumber '{sid}' tidak ada")
-    chosen = reg.get("active") == sid
-    if any(r["enabled"] and (chosen or r["port"] == reg["sources"][sid]["port"]) for r in sysproxy_rows()):
+    if _under_sysproxy(sid, reg):
         raise SourceError(CARRIES)
     _tun().need_free(reg["sources"][sid]["port"])
-    if chosen:
+    if reg.get("active") == sid:
         clear_active()
         reg = load()
     if reg["sources"][sid]["kind"] == "proxy":
@@ -594,17 +609,34 @@ def active_id(reg=None):
     return sid if sid == "warp" or (sid in reg["sources"] and not unsupported(reg["sources"][sid])) else None
 
 
-def switch_to(sid):
-    """Pilih koneksi; proxy sistem yang sedang menyala ikut diarahkan. Bila itu gagal, pilihan dan proxy sistem tetap pada koneksi lama."""
+def _prove(sid, s, full):
+    """Diuji sekarang, sebelum lalu lintas dipindah: catatan uji koneksi yang tidak dipakai bisa sudah basi, dan penerus di Mac ini tetap mendengarkan
+    walau tujuannya mati."""
     from labcli import warp
 
-    before = load()["active"]
+    if warp._port_serving(sid, s["port"], probe=True) and (not full or reaches(s["port"])):
+        return
+    if s["kind"] != "proxy":
+        raise SourceError(NO_WAY)
+    why = _mihomo().explain(sid, s)
+    if why:
+        raise SourceError(f"koneksi belum tersambung: {why}")
+
+
+def switch_to(sid):
+    """Pilih koneksi; yang sedang menyala (proxy sistem atau Semua aplikasi) ikut diarahkan. Bila gagal, pilihan dan lalu lintas tetap pada koneksi lama."""
+    from labcli import warp
+
+    reg = load()
+    before, s = reg["active"], reg["sources"].get(sid)
+    on, full = warp.sysproxy_info()["enabled"], _tun().carrying()
+    if s and sid != before and (on or full) and ready(sid, reg, s["port"]):  # yang belum siap dijelaskan use_source
+        _prove(sid, s, full)
     use_source(sid)
-    on = warp.sysproxy_info()["enabled"]
     try:
         if on:
             warp.sysproxy_on()
-        on = _tun().sync() or on
+        on = _tun().follow() or on
     except WarpError:
         reg = load()
         reg["active"] = before
@@ -612,8 +644,33 @@ def switch_to(sid):
         if on:  # yang sudah sempat pindah dikembalikan juga
             with contextlib.suppress(WarpError):
                 warp.sysproxy_on()
+        with contextlib.suppress(WarpError):
+            _tun().sync()
         raise
     return on
+
+
+def upstream_up(s, timeout=4.0):
+    """Server tujuan proxy kustom masih menerima sambungan. gost di Mac ini tetap mendengarkan walau tujuannya mati. Nama yang tidak ditemukan bukan bukti:
+    gost mencarinya dengan DNS-nya sendiri."""
+    if s.get("kind") != "custom" or not s.get("host"):
+        return True
+    try:
+        with socket.create_connection((s["host"].strip("[]"), s["up_port"]), timeout):
+            return True
+    except socket.gaierror:
+        return True
+    except OSError:
+        return False
+
+
+def reaches(port, run=None):
+    """Satu permintaan kecil sampai ke internet lewat port ini: syarat yang sama dengan layanan root (tun.sh, reach)."""
+    for url in _mihomo().TEST_URLS:
+        r = (run or _run)(["/usr/bin/curl", "-q", "-s", "-o", "/dev/null", "-m", "8", "-w", "%{http_code}", "--socks5-hostname", f"{HOST}:{int(port)}", url], timeout=12)
+        if r.returncode == 0 and r.stdout.strip() == "204":
+            return True
+    return False
 
 
 def egress_ip(port, run=None, tor=False):

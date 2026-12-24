@@ -56,7 +56,7 @@ export default function Deploy({ name }: { name: string }) {
       setErr(errText(x));
     }
   };
-  if (q.error.includes("tidak punya root")) {
+  if (q.error === t("lab.deploy.no_root")) {
     return (
       <Card title={t("ops.dp.unavailable")}>
         <p className="small muted">{t("ops.dp.unavailableBody")}</p>

@@ -142,7 +142,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
   it("peringatan lokasi tidak ditemukan bila disk aktif dicabut; peringatan offsite lama tidak muncul untuk lokasi eksternal", async () => {
     await load({ active: EXT, offsite: false, backups: [row("20260105-020000", 1, EXT, false)] }, locs(EXT, false));
     expect(alertsText()).toMatch(/SSD - Ext was not found|SSD - Ext tidak ditemukan/);
-    expect(alertsText()).not.toMatch(/same disk as the Mac mini|disk yang sama dengan Mac mini/);
+    expect(alertsText()).not.toMatch(/same disk as the data itself|disk yang sama dengan datanya/);
   });
 
   it("lokasi eksternal terpasang: tanpa peringatan apa pun", async () => {
@@ -152,7 +152,7 @@ describe("halaman Backup dengan lokasi tunggal", () => {
 
   it("lokasi internal tanpa offsite: peringatan lama tetap, menunjuk ke kartu lokasi", async () => {
     await load({ active: "internal", offsite: false, backups: [row("20260105-020000", 1, "internal")] }, locs("internal"));
-    expect(alertsText()).toMatch(/same disk as the Mac mini|disk yang sama dengan Mac mini/);
+    expect(alertsText()).toMatch(/same disk as the data itself|disk yang sama dengan datanya/);
     expect(alertsText()).toMatch(/Backup location|Lokasi backup/);
   });
 });

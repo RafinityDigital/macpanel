@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/overview"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
-	"github.com/roqianjas/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
 func TestSameUpdateIsNotQueuedTwice(t *testing.T) {

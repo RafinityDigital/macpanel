@@ -83,6 +83,22 @@ func TestValidEntry(t *testing.T) {
 	}
 }
 
+// Peringatan harus selalu bisa ditandai wajar: kunci dari nama proses apa pun lolos ValidEntry, dan dua port tetap berbeda.
+func TestEveryProcessNameCanBeAllowed(t *testing.T) {
+	for _, name := range []string{"Plex Media Server", `Google\x20Chrome\x20H`, "Réseau", "a:b", strings.Repeat("x y", 20), "nginx"} {
+		k := Key(Listener{Proc: name, Port: 32400})
+		if !ValidEntry(k) || !strings.HasSuffix(k, ":32400") {
+			t.Errorf("%q -> %q tidak bisa diizinkan", name, k)
+		}
+	}
+	if k := Key(Listener{Proc: "nginx", Port: 80}); k != "nginx:80" {
+		t.Error("izin yang sudah tersimpan berubah:", k)
+	}
+	if Key(Listener{Proc: "?", Port: 22}) != "?:22" {
+		t.Error("proses tak terlihat")
+	}
+}
+
 func TestSanitizeDropsBadPortsCapsAndDefaultsScope(t *testing.T) {
 	ip := "192.168.0.103\x00"
 	s := Snapshot{LanIP: &ip, Listeners: []Listener{

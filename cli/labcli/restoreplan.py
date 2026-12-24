@@ -27,8 +27,8 @@ from labcli.site import SITE_NAME_PAT
 
 STATE = CRED / "restore"
 VERSION = 1
-FOLDER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}$")
-TASK_RE = re.compile(r"^com\.lab\.(worker|job)\.([a-z][a-z0-9-]{0,45})$")
+FOLDER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}\Z")
+TASK_RE = re.compile(r"^com\.lab\.(worker|job)\.([a-z][a-z0-9-]{0,45})\Z")
 APACHE_PROXY = "8080"
 MARGIN = 1 << 30
 LOCAL_HOSTS = {"", "127.0.0.1", "localhost", "::1"}
@@ -460,7 +460,7 @@ def db_block(d):
         return t("nama databasenya tidak didukung untuk pemulihan otomatis", "its database name is not supported for automatic restore")
     if not engine_up(d["engine"]):
         return t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running")
-    return t("sudah ada di Mac ini", "already exists on this Mac") if db_here(d) else ""
+    return t("sudah ada di Mac ini", "already exists on this Mac") if db_here(d) and not restoredb.unfinished(d["engine"], d["name"]) else ""
 
 
 def db_here(d):
@@ -541,15 +541,6 @@ def space_needed(info, folders, dbs):
 # ---------------------------------------------------------------- daftar backup
 
 
-def backup_running():
-    """backup.sh sedang berjalan: kuncinya dipegang proses yang masih hidup."""
-    try:
-        os.kill(int((ROOT / "backup/.lock/pid").read_text()), 0)
-        return True
-    except (OSError, ValueError):
-        return False
-
-
 def listing():
     """Backup di semua disk yang sedang terpasang, juga yang belum pernah dipilih sebagai lokasi di Mac ini, dan disk yang tidak terpasang."""
     from labcli import backuploc as loc
@@ -564,10 +555,10 @@ def listing():
         seen.add(x)
     rows += [dict(i, available=False) for i in loc.load_catalog()["items"] if i["loc"] not in seen and not loc.is_mounted(i["loc"])]
     rows += [dict(r, available=True) for x in {i["loc"] for i in loc.load_catalog()["items"]} - seen if loc.is_mounted(x) for r in _scan(loc, x)]
-    out, making = [], backup_running()
+    out, making = [], loc.backup_running(ROOT / "backup/.lock/pid")
     for r in sorted(rows, key=lambda r: (r["available"], r["name"]), reverse=True):
         f = set(r["files"])
-        complete = "SHA256SUMS" in f and ("developer.tar.gz" in f or bool(f & set(box.DUMPS.values())))
+        complete = "SHA256SUMS" in f and ("developer.tar.gz" in f or bool(f & set(box.DUMPS.values()))) and not (r["available"] and loc.incomplete(loc.root_of(r["loc"]) / r["name"]))
         out.append(
             dict(
                 loc=r["loc"],

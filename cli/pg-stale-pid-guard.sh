@@ -6,6 +6,9 @@
 # Variabel untuk tes: PGDATA, PG_LABEL, KICK (perintah pengganti launchctl kickstart).
 PGDATA="${PGDATA:-/opt/homebrew/var/postgresql@17}"
 PG_LABEL="${PG_LABEL:-sh.brew.postgresql@17}"
+# Versi aktif bisa berganti (`lab db switch`) sesudah agen ini dipasang: ikuti catatannya, bukan nilai saat pemasangan.
+VER="$(sed -n 's/.*"pgsql": *"\([0-9]\{1,2\}\)".*/\1/p' "${MACPANEL_DB_VERSIONS:-$HOME/.config/macminiops/db-versions.json}" 2>/dev/null | head -n1)"
+case "$VER:$PGDATA:$PG_LABEL" in [0-9]*:*@[0-9]*:*@[0-9]*) PGDATA="${PGDATA%@*}@$VER"; PG_LABEL="${PG_LABEL%@*}@$VER";; esac
 F="$PGDATA/postmaster.pid"
 [ -f "$F" ] || exit 0
 pid="$(head -n1 "$F" 2>/dev/null | tr -dc '0-9')"

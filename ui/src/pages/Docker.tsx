@@ -338,12 +338,15 @@ function LogDialog({ title, url, onClose }: { title: string; url: GetUrl; onClos
   );
 }
 
+// Sama dengan dockerRefRE di internal/docker: nama huruf kecil, tag boleh huruf besar (mis. minio/minio:RELEASE.2025-01-01T00-00-00Z).
+const IMAGE_REF = "[a-z0-9][a-z0-9._\\/\\-]{0,200}(:[0-9]{1,5}\\/[a-z0-9._\\/\\-]{1,200})?(:[A-Za-z0-9_][A-Za-z0-9_.\\-]{0,127})?(@sha256:[a-f0-9]{64})?";
+
 function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
   const t = useT();
   const [ref, setRef] = useState("");
   const [err, setErr] = useState("");
   const [sending, setSending] = useState(false);
-  const ok = /^[a-z0-9][a-z0-9._/:@-]{0,200}$/.test(ref);
+  const ok = new RegExp(`^${IMAGE_REF}$`).test(ref);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr("");
@@ -362,7 +365,7 @@ function PullDialog({ onClose, onDone }: { onClose: () => void; onDone: () => vo
       <form onSubmit={submit}>
         {err && <Alert>{err}</Alert>}
         <Field label={t("dev.docker.imgName")} hint={t("dev.docker.imgHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="nginx:1.27" required maxLength={200} pattern="[a-z0-9][a-z0-9._/:@\-]{0,200}" title={t("dev.docker.imgPattern")} value={ref} onChange={(e) => setRef(e.target.value.trim())} data-autofocus />}
+          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="nginx:1.27" required maxLength={200} pattern={IMAGE_REF} title={t("dev.docker.imgPattern")} value={ref} onChange={(e) => setRef(e.target.value.trim())} data-autofocus />}
         </Field>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>

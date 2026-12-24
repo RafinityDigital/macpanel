@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Disk lokasi backup yang macet tidak boleh menahan ringkasan sistem: batas tunggu habis -> unknown, bukan "belum ada backup".

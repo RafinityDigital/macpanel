@@ -47,6 +47,7 @@ PATH_OK = re.compile(rf"^/{SEG}(/{SEG}){{0,3}}$")
 CHUNK = 64 * 1024
 PART_MAX_AGE = 2 * 86400
 FILE_MAX_AGE = 30 * 86400
+PRUNE_EVERY = 86400
 
 
 # ---------------- unduhan yang bisa dilanjutkan ----------------
@@ -98,9 +99,9 @@ class Download:
 
     def run(self, max_attempts=60, timeout=30, sleep=time.sleep, backoff=2.0, opener=None):
         opener = opener or urllib.request.build_opener()
-        self.dest.parent.mkdir(parents=True, exist_ok=True)
         for attempt in range(1, max_attempts + 1):
             self.attempts = attempt
+            self.dest.parent.mkdir(parents=True, exist_ok=True)  # tiap percobaan: `lab proxy purge` bisa menghapusnya di tengah unduhan
             have = self.part.stat().st_size if self.part.exists() else 0
             headers = {"User-Agent": "macpanel-regproxy", "Accept-Encoding": "identity"}
             if have:
@@ -201,7 +202,7 @@ class Manager:
         dest = self.dest_for(path)
         with self.lock:
             d = self.active.get(path)
-            if d and not d.error:
+            if d and not d.error and (not d.done or dest.exists()):  # selesai tetapi berkasnya sudah dibersihkan = unduh lagi
                 return d
             d = Download(url, dest, integrity)
             self.active[path] = d
@@ -212,11 +213,11 @@ class Manager:
     def prune(self, now=None):
         now = now or time.time()
         n = 0
-        d = self.cache / "files"
-        if not d.is_dir():
-            return 0
-        for f in d.iterdir():
-            age = now - f.stat().st_mtime
+        for f in (self.cache / "files").glob("*"):
+            try:
+                age = now - f.stat().st_mtime
+            except OSError:  # unduhan yang baru saja selesai berganti nama
+                continue
             if (f.suffix == ".part" and age > PART_MAX_AGE) or (f.suffix != ".part" and age > FILE_MAX_AGE):
                 f.unlink(missing_ok=True)
                 n += 1
@@ -357,7 +358,7 @@ class Handler(BaseHTTPRequestHandler):
             except FileNotFoundError:
                 f = open(d.dest, "rb") if d.dest.exists() else None
             if f is None:
-                if d.error:
+                if d.error or d.done:  # sudah selesai tetapi berkasnya dibersihkan sebelum sempat dikirim: klien mengulang
                     break
                 with d.cond:
                     d.cond.wait(timeout=1)
@@ -418,6 +419,12 @@ class Server(ThreadingHTTPServer):
         self.upstream = upstream
         self.integ = {}
         self.manager = Manager(cache, opener=opener, **run_kw)
+        self.pruned = time.monotonic()
+
+    def service_actions(self):  # dipanggil serve_forever tiap setengah detik
+        if time.monotonic() - self.pruned >= PRUNE_EVERY:
+            self.pruned = time.monotonic()
+            self.manager.prune()
 
 
 def make_server(port=PORT, upstream=ALLOWED_UPSTREAMS[0], cache=CACHE_DIR, **kw):

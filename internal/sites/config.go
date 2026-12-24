@@ -7,9 +7,9 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -76,7 +76,9 @@ func SettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 		core.WriteError(w, 500, "template menghasilkan config yang ditolak kebijakan: "+err.Error())
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "site_settings", name, applyConf(a, ss.User, name, content, "pengaturan"))
+	if res, ok := applyConf(a, w, ss.User, name, st.Content, content, "pengaturan"); ok {
+		a.Record(w, ss, a.ClientIP(r), "site_settings", name, res)
+	}
 }
 
 func ConfigGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -109,7 +111,9 @@ func ConfigSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "site_config", name, applyConf(a, ss.User, name, in.Content, "editor config"))
+	if res, ok := applyConf(a, w, ss.User, name, string(cur), in.Content, "editor config"); ok {
+		a.Record(w, ss, a.ClientIP(r), "site_config", name, res)
+	}
 }
 
 func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -121,6 +125,7 @@ func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
+	cur, _ := os.ReadFile(a.SiteFile(name))
 	c, found := a.Store.VersionContent(name, in.ID)
 	if !found {
 		core.WriteError(w, 404, "versi tidak ada")
@@ -133,7 +138,10 @@ func Restore(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "site_restore", name+"#"+strconv.FormatInt(in.ID, 10), applyConf(a, ss.User, name, c, "pulihkan versi "+strconv.FormatInt(in.ID, 10)))
+	id := strconv.FormatInt(in.ID, 10)
+	if res, ok := applyConf(a, w, ss.User, name, string(cur), c, "pulihkan versi "+id); ok {
+		a.Record(w, ss, a.ClientIP(r), "site_restore", name+"#"+id, res)
+	}
 }
 
 func SSLGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -160,7 +168,7 @@ func SSLGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessio
 	days := int(c.NotAfter.Sub(a.Now()).Hours() / 24)
 	core.WriteJSON(w, 200, map[string]any{"host": host, "exists": true, "issuer": c.Issuer.CommonName, "dns": c.DNSNames,
 		"not_before": c.NotBefore.Unix(), "not_after": c.NotAfter.Unix(), "days_left": days, "expired": days < 0,
-		"note": "Sertifikat lokal (mkcert) untuk domain .lab. Let's Encrypt tidak berlaku untuk .lab."})
+		"note": "Sertifikat lokal (mkcert) untuk domain ." + a.TLD + ". Let's Encrypt tidak berlaku untuk ." + a.TLD + "."})
 }
 
 func SSLRenew(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

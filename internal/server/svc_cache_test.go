@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 const fakeSvc = `case "$1 $2" in

@@ -11,9 +11,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/roqianjas/macpanel/internal/apispec"
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/server"
+	"github.com/RafinityDigital/macpanel/internal/apispec"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/server"
 )
 
 func main() {

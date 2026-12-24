@@ -12,11 +12,11 @@ def cp(out="", rc=0):
 
 def test_sizes_collects_each_engine_and_skips_unreachable_ones(monkeypatch):
     def my(sql=None, args=(), stdin=None, binary="cli", eng="mysql"):
-        return cp("urusin_demo\t2048\nurusin_landlord\t4096\n") if eng == "mysql" else cp("", 1)
+        return cp("untung_demo\t2048\nuntung_landlord\t4096\n") if eng == "mysql" else cp("", 1)
 
     monkeypatch.setattr(D, "my_run", my)
     monkeypatch.setattr(D, "pg_run", lambda *a, **k: cp("dev\t7000000\nproj\t123\n"))
-    assert D.db_sizes() == {"mariadb": {}, "mysql": {"urusin_demo": 2048, "urusin_landlord": 4096}, "pgsql": {"dev": 7000000, "proj": 123}}
+    assert D.db_sizes() == {"mariadb": {}, "mysql": {"untung_demo": 2048, "untung_landlord": 4096}, "pgsql": {"dev": 7000000, "proj": 123}}
 
 
 def test_sizes_ignores_malformed_lines_and_null_sums(monkeypatch):

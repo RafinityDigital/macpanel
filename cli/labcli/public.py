@@ -8,6 +8,8 @@ Aman secara desain:
 - Situs sistem dan proxy ke layanan internal ditolak. Tidak dinyalakan lagi setelah reboot.
 """
 
+import contextlib
+import io
 import json
 import os
 import plistlib
@@ -19,7 +21,8 @@ import time
 from pathlib import Path
 
 from labcli import launchd
-from labcli.core import HOME, LABBIN, OPS, PROTECTED, SITE_NAME_RE, SITES, UID, die, sh
+from labcli.core import HOME, LABBIN, OPS, PROTECTED, SITES, UID, die, sh
+from labcli.nginx import LABEL as SITE_LABEL
 from labcli.nginx import NGINX_CONF, nginx_test
 
 CLOUDFLARED = "/opt/homebrew/bin/cloudflared"
@@ -87,7 +90,7 @@ def loaded(name):
 
 
 def check_name(name):
-    if not SITE_NAME_RE.fullmatch(name or ""):
+    if not re.fullmatch(SITE_LABEL, name or ""):
         die("nama situs tidak valid")
     if name in DENY:
         die(f"situs sistem '{name}' tidak boleh dibuka ke publik")
@@ -95,56 +98,84 @@ def check_name(name):
         die("situs tidak ada atau sedang dijeda")
 
 
-def server_blocks(text):
-    """(awal, akhir) tiap blok `server { ... }` tingkat atas."""
-    out, i = [], 0
-    while True:
-        m = re.compile(r"(?m)^\s*server\s*\{").search(text, i)
-        if not m:
-            return out
-        depth, j = 0, m.end() - 1
-        while j < len(text):
-            depth += (text[j] == "{") - (text[j] == "}")
-            if depth == 0:
-                break
-            j += 1
-        out.append((m.start(), j + 1))
-        i = j + 1
+def scan(text):
+    """(posisi, tanda) tiap `;`, `{`, dan `}` yang berarti bagi nginx: bukan yang ada di komentar, kutipan, `${nama}`, atau di tengah kata."""
+    i, fresh = 0, True  # fresh = awal kata: hanya di situ `#`, kutip, dan `}` punya arti khusus
+    while i < len(text):
+        c = text[i]
+        if fresh and c == "#":
+            i = text.find("\n", i)
+            if i < 0:
+                return
+        elif fresh and c in "\"'":
+            i += 1
+            while i < len(text) and text[i] != c:
+                i += 2 if text[i] == "\\" else 1
+            fresh = False
+        elif c == "\\" or text[i : i + 2] == "${":
+            i += 1
+            fresh = False
+        elif c in ";{" or (c == "}" and fresh):
+            yield i, c
+            fresh = True
+        else:
+            fresh = c.isspace()
+        i += 1
 
 
-DROP = re.compile(r"^\s*(listen|server_name|ssl_[a-z_]+|http2|allow|deny)\b.*$|^\s*include\s+\S*tailnet_only\.conf\s*;.*$")
+NAME = re.compile(r"(?:\s|#[^\n]*\n)*([^\s;{}]*)")
 
 
-def top_level_filter(rest):
-    """Buang direktif TLS/tailnet hanya di tingkat server; allow/deny di dalam location tetap (itu perlindungan situs)."""
-    out, depth = [], 0
-    for ln in rest.splitlines():
-        if not (depth == 0 and DROP.match(ln)):
-            out.append(ln)
-        depth += ln.count("{") - ln.count("}")
-    return out
+def statements(text):
+    """Pernyataan tingkat teratas: (teks lengkap berikut komentar di depannya, nama direktif, isi blok atau None)."""
+    depth = begin = brace = 0
+    for i, c in scan(text):
+        if c == "{":
+            brace = brace if depth else i + 1
+            depth += 1
+            continue
+        depth -= c == "}"
+        if depth < 0:
+            return
+        if depth == 0:
+            raw = text[begin : i + 1]
+            m = NAME.match(raw)
+            yield raw, m.group(1) if m else "", text[brace:i] if c == "}" else None
+            begin = i + 1
+
+
+# Dibuang hanya di tingkat server: TLS dan pembatas tailnet (allow/deny di dalam location tetap, itu perlindungan situs), dan yang ditulis build_conf sendiri.
+DROP = {"listen", "server_name", "http2", "allow", "deny", "server_tokens", "set_real_ip_from", "real_ip_header", "real_ip_recursive"}
+SERVES_FILES = re.compile(r"^\s*(root|alias|fastcgi_pass)\s", re.M)
+
+
+def dropped(raw, name):
+    return name in DROP or name.startswith("ssl_") or (name == "include" and "tailnet_only.conf" in raw)
 
 
 def build_conf(name, port, text):
     """Salin blok HTTPS situs menjadi listener loopback tanpa TLS dan tanpa pembatas tailnet."""
-    blocks = [b for b in server_blocks(text) if re.search(r"listen\s+(\[::\]:)?443\b", text[b[0] : b[1]])]
+    https = lambda body: any(n == "listen" and re.search(r"[\s:]443\b", raw) for raw, n, _ in statements(body))
+    blocks = [body for _, n, body in statements(text) if n == "server" and body is not None and https(body)]
     if len(blocks) != 1:
         die("config situs tidak punya tepat satu blok HTTPS; tidak bisa dibuka ke publik otomatis")
-    body = text[blocks[0][0] : blocks[0][1]]
+    body = blocks[0]
     if re.search(r"proxy_pass\s+https?://127\.0\.0\.1:8080\b", body):
         die("situs Apache belum didukung untuk akses publik")
     for m in re.finditer(r"proxy_pass\s+https?://(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)", body):
         if int(m.group(1)) in INTERNAL_PORTS:
             die(f"proxy ke layanan internal (port {m.group(1)}) tidak boleh dibuka ke publik")
-    head, rest = body.split("{", 1)
-    lines = top_level_filter(rest)
-    inner = "\n".join(lines).replace("$scheme", "https")
-    if not re.search(r"location\s+~\s+/\\\.", inner):  # file tersembunyi (.env, .git) tidak boleh terbaca lewat internet
-        inner = "    location ~ /\\.(?!well-known) { return 404; }\n" + inner
+    inner = "".join(raw for raw, n, _ in statements(body) if not dropped(raw, n)).replace("$scheme", "https")
+    # Selalu paling depan, apa pun aturan milik situsnya: berkas tersembunyi (.env, .git) tidak boleh terbaca lewat internet. Aplikasi di balik proxy
+    # melayani berkasnya sendiri dan bisa memakai alamat seperti /node_modules/.vite/, jadi di sana hanya nama yang lazim berisi rahasia.
+    hidden = "(?!well-known)" if SERVES_FILES.search(body) else "(env|git|svn|hg|ht|ssh|aws|npmrc)"
     return (
         f"# Dibangkitkan oleh `lab public on {name}`. Jangan diedit; hilang otomatis saat tunnel mati.\n"
         f"server {{\n    listen 127.0.0.1:{port};\n    listen [::1]:{port};\n    server_name _;\n    server_tokens off;\n"
-        f"    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) {{ return 405; }}\n{inner}\n"
+        # Tanpa ini semua pengunjung tampak dari 127.0.0.1, jadi `allow 127.0.0.1` di dalam location dan aplikasi yang memercayai localhost terbuka untuk umum.
+        "    set_real_ip_from 127.0.0.1;\n    set_real_ip_from ::1;\n    real_ip_header CF-Connecting-IP;\n"
+        "    if ($request_method !~ ^(GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS)$) { return 405; }\n"
+        f"    location ~ /\\.{hidden} {{ return 404; }}\n{inner.strip(chr(10))}\n}}\n"
     )
 
 
@@ -221,7 +252,8 @@ def on(a):
         die(f"batas waktu {TTL_MIN}-{TTL_MAX} menit")
     st = read_state(name)
     if st and loaded(name):
-        print(f"OK: sudah publik: {st.get('url', '(menunggu alamat)')}")
+        print(f"OK: sudah publik sampai {time.strftime('%H:%M', time.localtime(st.get('expires', 0)))}: {st.get('url') or '(menunggu alamat)'}")
+        print(f"Batas waktunya tidak berubah; untuk menggantinya: lab public off {name}, lalu buka lagi.")
         return
     stop_job(name)
     cleanup(name)
@@ -266,6 +298,25 @@ def off_one(name):
     (PUBLIC_DIR / f"{name}.log").unlink(missing_ok=True)
 
 
+def sync():
+    """Samakan listener publik yang terbuka dengan config situsnya sekarang (dipanggil `lab nginx reload`). Listener adalah salinan: tanpa ini kata sandi
+    dasar atau batas yang baru disimpan tidak berlaku di alamat publik. Situs yang hilang, dijeda, atau tidak lagi boleh dibuka ditutup aksesnya."""
+    for p in sorted(CONF_DIR.glob("public-*.conf")):
+        name, old = p.stem[len("public-") :], p.read_text()
+        m = re.search(r"^\s*listen 127\.0\.0\.1:(\d+);", old, re.M)
+        why = io.StringIO()
+        try:
+            with contextlib.redirect_stderr(why):
+                check_name(name)
+                new = build_conf(name, int(m.group(1)) if m else 0, (SITES / f"{name}.conf").read_text())
+        except SystemExit:
+            off_one(name)
+            print(f"akses publik {name} ditutup: {why.getvalue().removeprefix('lab: ').strip()}")
+            continue
+        if new != old:
+            p.write_text(new)
+
+
 def names_active():
     if not PUBLIC_DIR.exists():
         return []
@@ -282,7 +333,7 @@ def off(a):
             cleanup(n)
         print(f"OK: {len(ns)} tunnel dimatikan")
         return
-    if not a.name or not SITE_NAME_RE.fullmatch(a.name):
+    if not a.name or not re.fullmatch(SITE_LABEL, a.name):
         die("nama situs tidak valid (atau pakai --all)")
     off_one(a.name)
     print(f"OK: {a.name} tidak lagi publik")
@@ -311,13 +362,23 @@ def status_rows():
     return rows
 
 
+def dump(obj):
+    """JSON untuk panel yang lolos penyamar rahasianya (scrubRE di internal/core/runner.go): deretan 40+ huruf/angka/tanda hubung dikira token, dan
+    `password: x"` disamarkan berikut tanda kutipnya sehingga JSON-nya rusak. Karakter ke-30 tiap deretan, dan `:`/`=` sesudah kata seperti itu, ditulis
+    sebagai \\uXXXX: nilainya sama setelah dibaca sebagai JSON."""
+    hide = lambda m: m.group()[:-1] + f"\\u{ord(m.group()[-1]):04x}"
+    s = re.sub(r"(?i)(?:pass(?:word)?|token|secret|key)\s*[=:]", hide, json.dumps(obj))
+    s = re.sub(r"(?i)bearer\s", hide, s)
+    return re.sub(r"[A-Za-z0-9_-]{30}(?=[A-Za-z0-9_-])", hide, s)
+
+
 def status(a):
     rows = status_rows()
     if a.name:
         rows = [r for r in rows if r["site"] == a.name]
     info = {"installed": Path(CLOUDFLARED).exists(), "ttl_default": TTL_DEFAULT, "ttl_min": TTL_MIN, "ttl_max": TTL_MAX, "tunnels": rows}
     if a.json:
-        print(json.dumps(info))
+        print(dump(info))
         return
     if not rows:
         print("tidak ada situs yang terbuka ke publik")

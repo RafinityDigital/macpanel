@@ -600,6 +600,56 @@ def test_extract_blocks_archive_members_that_escape_the_destination(sysx, capsys
     assert list((tmp_path / "restore").iterdir()) == [], "gagal = folder tujuan dibersihkan"
 
 
+def test_extract_of_a_laravel_site_keeps_everything(sysx, capsys, tmp_path, monkeypatch):
+    """`php artisan storage:link` membuat tautan ABSOLUT, jadi hampir setiap situs Laravel memilikinya. Dulu satu tautan itu menggagalkan seluruh ekstrak.
+    Hal yang sama terjadi pada tautan keras ke berkas di luar folder yang dipilih (`git clone` lokal) dan pada fifo."""
+    monkeypatch.setattr(X, "INDEX_DIR", tmp_path / "idx")
+    monkeypatch.setattr(B, "RESTORE_DIR", tmp_path / "restore")
+    d = make_backup(sysx.internal, "20260104-020000", {"x.txt": b"1"})
+    w = "MacPanel/wwwroot"
+    with tarfile.open(d / "developer.tar.gz", "w:gz") as tf:
+
+        def add(name, data=None, kind=None, link="", mode=0o644):
+            ti = tarfile.TarInfo(name)
+            ti.mtime, ti.mode, ti.linkname, ti.size = 1_700_000_000, mode, link, len(data or b"")
+            ti.type = kind or (tarfile.REGTYPE if data is not None else tarfile.DIRTYPE)
+            tf.addfile(ti, __import__("io").BytesIO(data or b""))
+
+        add("MacPanel", mode=0o755)
+        add(f"{w}/lain/obj", b"objek git", mode=0o444)
+        add(f"{w}/toko/artisan", b"#!php", mode=0o755)
+        add(f"{w}/toko/public/storage", kind=tarfile.SYMTYPE, link="/srv/lama/MacPanel/wwwroot/toko/storage/app/public")
+        add(f"{w}/toko/public/luar", kind=tarfile.SYMTYPE, link="/etc")
+        add(f"{w}/toko/public/luar/tembus.txt", b"pwn")
+        add(f"{w}/toko/public/naik", kind=tarfile.SYMTYPE, link="../../../../../..")
+        add(f"{w}/toko/obj", kind=tarfile.LNKTYPE, link=f"{w}/lain/obj")
+        add(f"{w}/toko/pipa", kind=tarfile.FIFOTYPE)
+        add(f"{w}/toko/storage/app/public/foto.jpg", b"foto")
+        add(f"{w}/toko/.env", b"APP_KEY=x")
+    out = extract(f"{w}/toko", capsys, name="20260104-020000")
+    (dest,) = (tmp_path / "restore").iterdir()
+    site = dest / w / "toko"
+    assert (site / ".env").read_bytes() == b"APP_KEY=x" and (site / "public/storage/foto.jpg").read_bytes() == b"foto"
+    assert not os.path.isabs(os.readlink(site / "public/storage")), "tautannya harus menunjuk ke hasil ekstrak, bukan ke situs yang sedang berjalan"
+    assert (site / "obj").read_bytes() == b"objek git" and os.access(site / "artisan", os.X_OK)
+    assert not os.path.lexists(site / "public/naik") and not os.path.lexists(site / "pipa")
+    assert (site / "public/luar/tembus.txt").read_bytes() == b"pwn" and not (site / "public/luar").is_symlink(), "tidak menulis lewat tautan"
+    assert "public/naik" in out and "tidak ikut" in out, "yang dilewati harus disebut"
+    assert not (dest / w / "lain").exists()
+
+
+def test_extract_of_a_damaged_archive_says_so_and_cleans_up(sysx, capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(X, "INDEX_DIR", tmp_path / "idx")
+    monkeypatch.setattr(B, "RESTORE_DIR", tmp_path / "restore")
+    d = make_backup(sysx.internal, "20260104-020000", {"x.txt": b"1"})
+    make_tar(d / "developer.tar.gz", {"MacPanel": None, "MacPanel/a": os.urandom(400_000), "MacPanel/b": b"b"})
+    whole = (d / "developer.tar.gz").read_bytes()
+    (d / "developer.tar.gz").write_bytes(whole[: len(whole) // 2])
+    with pytest.raises(SystemExit):
+        extract("MacPanel", capsys, name="20260104-020000")
+    assert list((tmp_path / "restore").iterdir()) == []
+
+
 def test_extract_rejects_unsafe_paths(arc, capsys):
     for bad in ("", "..", "a/../b", "a\x00b", "a\nb"):
         with pytest.raises(SystemExit):

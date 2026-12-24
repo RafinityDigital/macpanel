@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/deploy"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/deploy"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestWebhookReceiverSecurity(t *testing.T) {
@@ -92,15 +92,21 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	if !strings.Contains(o.Calls(), "CALL:[deploy][run][demo][git_pull,composer_install]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	// replay (delivery sama) dan terlalu cepat
-	if w := o.Hook("demo", push, good, "push", "ok1", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "ganda") {
-		t.Errorf("replay: %d %s", w.Code, w.Body.String())
+	// replay: nomor pengiriman tidak ikut ditandatangani, jadi nomor baru atau tanpa nomor tetap kiriman yang sama
+	for _, id := range []string{"ok1", "nomor-baru", ""} {
+		if w := o.Hook("demo", push, good, "push", id, "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "ganda") {
+			t.Errorf("replay dengan nomor %q: %d %s", id, w.Code, w.Body.String())
+		}
 	}
+	push = `{"ref":"refs/heads/main","after":"2222222222222222222222222222222222222222"}`
+	good = testenv.Sign(sec, push)
 	if w := o.Hook("demo", push, good, "push", "ok2", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), "cepat") {
 		t.Errorf("debounce: %d %s", w.Code, w.Body.String())
 	}
 	o.App.BG.Wait() // push yang tertunda selesai dulu
 	o.Now = o.Now.Add(time.Minute)
+	push = `{"ref":"refs/heads/main","after":"3333333333333333333333333333333333333333"}`
+	good = testenv.Sign(sec, push)
 	if w := o.Hook("demo", push, good, "push", "ok3", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), `"job"`) {
 		t.Errorf("setelah jeda harus jalan: %d %s", w.Code, w.Body.String())
 	}

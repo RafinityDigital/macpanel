@@ -1,6 +1,7 @@
 // Tipe dan logika murni untuk konektivitas (Tailscale, internet, DNS).
 import type { Pt, Status } from "../hardware/model";
 import { decimalSep, t } from "../../i18n";
+import { errMsg } from "../../serverText";
 
 export interface NetSnapshot {
   at: number;
@@ -62,6 +63,6 @@ export function netFreshness(d: NetData | null, nowSec: number): { tone: "ok" | 
   if (!d || !d.now) return { tone: "mute", text: t("system.net.fr.none") };
   const age = Math.max(0, nowSec - d.now.at);
   if (d.stale) return { tone: "warn", text: t("system.net.fr.stale", { ago: t("fmt.ago", { span: t("fmt.min", { n: Math.floor(age / 60) }) }) }) };
-  if (d.now.errors.length) return { tone: "warn", text: d.now.errors[d.now.errors.length - 1] };
+  if (d.now.errors.length) return { tone: "warn", text: errMsg(d.now.errors[d.now.errors.length - 1]) };
   return { tone: "ok", text: t("system.net.fr.ok", { ago: age < 60 ? t("fmt.ago", { span: t("fmt.sec", { n: Math.floor(age) }) }) : t("fmt.ago", { span: t("fmt.min", { n: Math.floor(age / 60) }) }) }) };
 }

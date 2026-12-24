@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // startSession membuat sesi baru beserta metadata (User-Agent, IP) untuk daftar Sesi aktif di halaman Keamanan.

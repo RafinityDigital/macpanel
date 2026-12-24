@@ -250,3 +250,46 @@ def test_safe_path_rejects_a_relative_path_even_if_it_exists_under_the_cwd(env, 
     _, _, _, proj = env
     monkeypatch.chdir(proj)
     assert (proj / "compose.yaml").exists() and D.safe_path("compose.yaml") is None
+
+
+# ---------------------------------------------------------------- compose up gagal di tengah
+
+
+@pytest.mark.parametrize("how", ["rc", "timeout"])
+def test_a_failed_switch_puts_the_original_containers_back(env, monkeypatch, how):
+    """`up` menghentikan container lama sebelum membuat yang baru. Bila gagal di antaranya, situsnya mati; dulu hanya berkas tambahannya yang dibuang,
+    dan bila melewati batas waktu berkas itu pun tertinggal."""
+    f, _, _, proj = env
+    ups = []
+
+    def dk(args, timeout=30):
+        if args[0] == "compose":
+            ups.append([a for a in args if a.endswith(".yaml")])
+            if len(ups) == 1:
+                if how == "timeout":
+                    raise subprocess.TimeoutExpired(args, timeout)
+                return subprocess.CompletedProcess(args, 1, "", "boom")
+        return f(args, timeout)
+
+    monkeypatch.setattr(D, "_dk", dk)
+    with pytest.raises(WarpError, match="dikembalikan"):
+        D.set_project("proj", True)
+    assert len(ups) == 2 and ups[1] == [str(proj / "compose.yaml")], "container asli harus dinyalakan lagi dari berkas aslinya"
+    assert not (D.OVERRIDE_DIR / "proj.yaml").exists()
+
+
+def test_it_says_so_when_the_original_does_not_come_back(env):
+    f, _, _, _ = env
+    f.up_rc = 1
+    with pytest.raises(WarpError, match="BELUM berjalan"):
+        D.set_project("proj", True)
+
+
+def test_a_failed_turn_off_can_be_tried_again(env):
+    f, _, _, _ = env
+    D.set_project("proj", True)
+    f.up_rc = 1
+    with pytest.raises(WarpError):
+        D.set_project("proj", False)
+    f.up_rc = 0
+    assert D.set_project("proj", False) == "dimatikan"

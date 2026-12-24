@@ -3,11 +3,13 @@ package docker
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"sort"
+	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Dependent: sesuatu yang ikut berhenti saat Docker dimatikan. Sites berisi situs nginx yang meneruskan ke port proyek itu.
@@ -41,22 +43,32 @@ func buildDependents(cs []overviewContainer, owners map[string]string, hostsByPo
 		return d
 	}
 	out := dependents{Items: []Dependent{}}
+	byPort := map[string]*Dependent{}
 	for _, c := range cs {
 		if c.State != "running" {
 			continue
 		}
 		out.Running++
-		if c.Project != "" {
-			get("project", c.Project).Running++
-		} else if c.Name != "" {
-			get("container", c.Name).Running++
+		kind, name := "project", c.Project
+		if name == "" {
+			kind, name = "container", c.Name
+		}
+		if name == "" {
+			continue
+		}
+		d := get(kind, name)
+		d.Running++
+		for _, p := range hostPorts(c.Ports) {
+			byPort[p] = d
 		}
 	}
 	for port, hosts := range hostsByPort {
-		if p, ok := owners[port]; ok {
-			if dep, ok := by["project|"+p]; ok {
-				dep.Sites = append(dep.Sites, hosts...)
-			}
+		dep := byPort[port] // port container yang benar-benar terbuka: juga `docker run` dan proyek di luar wwwroot
+		if dep == nil {
+			dep = by["project|"+owners[port]]
+		}
+		if dep != nil {
+			dep.Sites = append(dep.Sites, hosts...)
 		}
 	}
 	sort.Strings(order)
@@ -76,6 +88,22 @@ type overviewContainer struct {
 	Name    string `json:"name"`
 	State   string `json:"state"`
 	Project string `json:"project"`
+	Ports   string `json:"ports"` // bentuk `docker ps`: "127.0.0.1:8000-8002->80-82/tcp, 9000/tcp"
+}
+
+var hostPortRE = regexp.MustCompile(`:(\d{1,5})(?:-(\d{1,5}))?->`)
+
+// hostPorts: port di Mac yang dibuka container itu.
+func hostPorts(s string) []string {
+	out := []string{}
+	for _, m := range hostPortRE.FindAllStringSubmatch(s, -1) {
+		from, _ := strconv.Atoi(m[1])
+		to, _ := strconv.Atoi(m[2])
+		for p := from; p <= max(from, min(to, from+999)); p++ {
+			out = append(out, strconv.Itoa(p))
+		}
+	}
+	return out
 }
 
 // DockerDependents: apa yang ikut berhenti bila Docker dimatikan sekarang (hanya membaca).

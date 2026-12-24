@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/server"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/server"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestServicesListSanitizesState(t *testing.T) {
@@ -402,8 +402,9 @@ func TestWebhookBruteForceLockout(t *testing.T) {
 	if !locked {
 		t.Fatal("percobaan tanda tangan salah berulang harus dikunci (429)")
 	}
-	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z1", "7.7.7.7"); w.Code != 429 {
-		t.Errorf("IP terkunci harus tetap ditolak walau tanda tangan benar: %d", w.Code)
+	// Siapa pun bisa membuat GitHub mengirim webhook palsu ke alamat ini dari IP yang sama dengan kiriman asli.
+	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z1", "7.7.7.7"); w.Code != 202 {
+		t.Errorf("tanda tangan benar harus diterima walau IP-nya terkunci: %d", w.Code)
 	}
 	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z2", "8.8.8.8"); w.Code != 202 {
 		t.Errorf("IP lain tidak boleh terdampak: %d", w.Code)
@@ -851,6 +852,7 @@ func TestTaskListRestartRemoveLogs(t *testing.T) {
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"salah"}`); c != 400 {
 		t.Fatalf("konfirmasi: %d", c)
 	}
+	o.Stepup()
 	if c, _ := o.Post("/api/tasks/worker/queue/remove", `{"confirm":"queue"}`); c != 200 || !strings.Contains(o.Calls(), "CALL:[worker][remove][queue]") {
 		t.Fatalf("remove: %s", o.Calls())
 	}

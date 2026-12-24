@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Pembaruan otomatis. Yang memeriksa dan memasang adalah LaunchAgent milik lab (`lab update auto`), bukan panel; panel mengubah

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 type TaskRow struct {
@@ -67,6 +67,9 @@ func ValidCmd(a *core.App, cmd string) error {
 		return errors.New("perintah hanya boleh huruf, angka, dan _ . / : = @ % + , ~ - (tanpa kutip, $, ;, |, &)")
 	}
 	f := strings.Fields(cmd)
+	if len(f) == 0 { // hanya spasi
+		return errors.New("program harus salah satu: php, node, python3, python, npm, pnpm, composer")
+	}
 	allowed, ok := cmdPrograms[f[0]]
 	if !ok {
 		return errors.New("program harus salah satu: php, node, python3, python, npm, pnpm, composer")
@@ -326,6 +329,9 @@ func TaskRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	}
 	if in.Confirm != n {
 		core.WriteError(w, 400, "ketik ulang nama untuk konfirmasi")
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
 		return
 	}
 	a.Record(w, ss, a.ClientIP(r), k+"_remove", n, a.Mutate([]string{k, "remove", n}, ""))

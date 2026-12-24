@@ -4,9 +4,9 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/overview"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestDiskImagesAndReleasedDisksAreNotVanishedDisks(t *testing.T) {

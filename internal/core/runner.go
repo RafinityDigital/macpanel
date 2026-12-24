@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const MaxOutput = 256 << 10
@@ -81,6 +81,9 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 	return a.runLab(args, stdin, timeout, nil)
 }
 
+// StopGrace: waktu untuk lab membereskan sendiri setelah batas waktunya habis (menghapus folder, database, dan worker yang baru dibuat).
+var StopGrace = 30 * time.Second
+
 // runLab: onTick (opsional) dipanggil tiap 2 detik dengan keluaran sementara (sudah disamarkan) selama perintah berjalan.
 func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -90,8 +93,9 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 	cmd.Dir = a.Home
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
-	cmd.WaitDelay = 2 * time.Second
+	// SIGTERM dulu: lab membatalkan pekerjaan setengah jadinya (cli/labcli/undo.py). Yang belum selesai setelah StopGrace di-SIGKILL.
+	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
+	cmd.WaitDelay = StopGrace
 	var buf limitedBuf
 	cmd.Stdout, cmd.Stderr = &buf, &buf
 	if onTick != nil {
@@ -115,6 +119,9 @@ func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick 
 		}()
 	}
 	err := cmd.Run()
+	if ctx.Err() != nil && cmd.Process != nil {
+		_ = syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) // sisa grup proses, termasuk anak yang mengabaikan SIGTERM
+	}
 	res := Result{Out: Scrub(buf.String())}
 	var ee *exec.ExitError
 	switch {
@@ -222,8 +229,38 @@ func (a *App) Record(w http.ResponseWriter, ss *store.Session, ip, action, detai
 	WriteJSON(w, code, map[string]any{"job": id, "status": status, "output": res.Out})
 }
 
+// QuickWait: berapa lama aksi cepat menunggu aksi panjang (pembaruan, kloning, pemulihan: bisa 30 menit atau lebih). Lewat dari itu pemakai sudah
+// meninggalkan halamannya, dan aksi yang tetap dijalankan belakangan (mis. hapus situs) mengejutkan.
+var QuickWait = 20 * time.Second
+
+var errBusy = errors.New("aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai")
+
+// LockQuick mengambil Mu untuk satu aksi cepat. false = masih dipakai setelah QuickWait; jangan jalankan apa pun.
+func (a *App) LockQuick() bool {
+	for end := time.Now().Add(QuickWait); !a.Mu.TryLock(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			return false
+		}
+	}
+	return true
+}
+
+// LockOr409 = LockQuick untuk handler yang menjawab sendiri.
+func (a *App) LockOr409(w http.ResponseWriter) bool {
+	if a.LockQuick() {
+		return true
+	}
+	WriteError(w, 409, errBusy.Error())
+	return false
+}
+
+// Busy: hasil aksi yang tidak dijalankan karena LockQuick gagal.
+func Busy() Result { return Result{Code: 75, Out: errBusy.Error()} }
+
 func (a *App) Mutate(args []string, stdin string) Result {
-	a.Mu.Lock() // satu aksi mutasi pada satu waktu
+	if !a.LockQuick() { // satu aksi mutasi pada satu waktu
+		return Busy()
+	}
 	defer a.Mu.Unlock()
 	defer a.MutGen.Add(1)
 	return a.RunLab(args, stdin)
@@ -244,7 +281,10 @@ func StatusOf(res Result) string {
 // Hanya aksi di PartialActions yang memakai arti ini; aksi lain tetap "gagal" untuk kode bukan 0.
 const ExitPartial = 3
 
-var PartialActions = map[string]bool{"update_apply": true, "restore_run": true}
+var PartialActions = map[string]bool{
+	"update_apply": true, "restore_run": true, "pkg_autoremove": true, "pkg_remove": true,
+	"clean_run": true, "clean_installers": true, "clean_purge": true, "clean_agents": true, "clean_optimize": true, "clean_apps": true,
+}
 
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
 	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)

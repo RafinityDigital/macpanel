@@ -48,7 +48,7 @@ The `mysql` driver is used for both MariaDB and MySQL.
 ## Per-database actions
 - **Size** of each database appears next to its name (data plus indexes, read from the engine; if it cannot be read the list still shows, without sizes).
 - **Dump**: saves `<name>-<engine>-<time>.sql.gz` in `backup/db`.
-- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Dangerous client commands inside the dump are rejected.
+- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Client commands inside the dump (shell, files, switching servers) are never run. Grants for other users in the dump are skipped: create the extra users again under **Access**.
 - **Access**: view credentials (requires re-verification), change the project user's password (random, or one of your choosing), and manage additional database users (see below).
 - **Delete**: deletes the database and its user; a final dump is made first. You must retype the name.
 

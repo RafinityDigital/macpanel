@@ -4,6 +4,7 @@ import { get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, Chip, Field, State, usePoll } from "../../ui";
 import { useLanding } from "../ui/useLanding";
+import { Fold } from "../ui/Fold";
 import { defaultProvider, dohPhase, servicesLabel, testVerdict, type DohStatus, type DohTest } from "./dohModel";
 import { useAct } from "./useAct";
 
@@ -103,21 +104,18 @@ export default function EncryptedDnsCard() {
               </div>
             )}
 
-            <details className="px-more">
-              <summary>{t("proxy.more")}</summary>
-              <div className="stack">
-                <p className="small">{t("doh.intro")}</p>
-                <p className="small">{t("doh.limits")}</p>
-                <ul className="list">
-                  {d.services.map((s) => (
-                    <li key={s.name} className="list-row">
-                      <span>{s.name} <span className="small muted">{s.dns.length ? s.dns.join(", ") : t("doh.dns.auto")}</span></span>
-                      <span className="small">{t(`doh.svc.${servicesLabel(s)}`)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </details>
+            <Fold title={t("proxy.more")}>
+              <p className="small">{t("doh.intro")}</p>
+              <p className="small">{t("doh.limits")}</p>
+              <ul className="list">
+                {d.services.map((s) => (
+                  <li key={s.name} className="list-row">
+                    <span>{s.name} <span className="small muted">{s.dns.length ? s.dns.join(", ") : t("doh.dns.auto")}</span></span>
+                    <span className="small">{t(`doh.svc.${servicesLabel(s)}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fold>
           </div>
         )}
       </State>

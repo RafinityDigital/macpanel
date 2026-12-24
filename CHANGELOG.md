@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keyboard use of the panel frame: the phone menu takes focus and closes with Esc, header menus close when you tab out of them, and a dialog keeps the keyboard after an action fails. Focus no longer jumps to the top of the page after Refresh, Mark read or a rejected password.
+- Browser tabs and history show the page name. An unknown address says so instead of silently showing the Overview, and a damaged link no longer breaks the whole panel.
+- A failed job shows its message once in the corner tray, and a finished job can no longer go back to Running. Text colours in the light styles have enough contrast on every background, and the header no longer shifts sideways between short and long pages.
+- Collapsible sections now look the same on every page: a header bar with an arrow, and the content inside the same frame, so it is clear what belongs to the section that was opened. Package and connection details open in a frame as well.
 - With All apps on through any connection other than WARP, the Mac's own DNS now goes through that connection too; before, it went out directly and the network operator could redirect it. The DNS card says when WARP is handling DNS. All apps has to be set up once more.
 - Alerts can be marked as read, and a 30-day history shows when each alert appeared and was resolved. Closing a disk image or releasing a disk from the panel no longer raises an alert.
 - After a restart, a VPN connection whose network is not ready yet shows Connecting and is retested every few seconds, instead of showing Cannot connect. Spare servers with an old failed test are tested again when their list is opened.

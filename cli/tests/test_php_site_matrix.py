@@ -11,7 +11,7 @@ import json
 import types
 
 import pytest
-from labcli import apache, clean, cli, deploy, laravel, php, phpenv, site
+from labcli import apache, clean, cli, deploy, laravel, php, phpenv, site, worker
 from labcli import phpdefault as pd
 
 VERS = ["8.2", "8.3", "8.4", "8.5", "8.6"]
@@ -72,6 +72,8 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "PHPS", VERS)  # pilihan --php di parser dibaca saat build_parser
     monkeypatch.setattr(site, "stream", rec.stream)
     monkeypatch.setattr(site, "OPS", ops)
+    monkeypatch.setattr(worker, "AGENTS", tmp_path / "agents")  # `php remove` membaca worker dan cron: bukan milik mesin ini
+    monkeypatch.setattr(worker, "DISABLED", tmp_path / "disabled")
     for k, v in dict(SITES=sites, SHIM_DIR=ops / "shims", DEFAULT_FILE=tmp_path / "cfg/php-default", ZSHRC=tmp_path / ".zshrc", HOME=tmp_path, ROOT=root, PHPS=VERS).items():
         monkeypatch.setattr(pd, k, v)
     monkeypatch.setattr(pd, "php_home", lambda v: opt / formula(v))
@@ -154,7 +156,7 @@ def test_switching_site_php_version_every_pair(env, capsys, src, dst):
     check_readers(env, capsys, dst)
 
     if dst:  # versi yang dipakai situs tidak boleh dihapus
-        assert "masih dipakai situs: app.conf" in lab_die(env, capsys, "php", "remove", dst)
+        assert "masih dipakai: app\n" in lab_die(env, capsys, "php", "remove", dst)
     if src and src != dst:  # versi lama sudah bebas
         env.rec.calls.clear()
         lab_ok(env, capsys, "php", "remove", src)

@@ -21,19 +21,31 @@ DOCKER = "/opt/homebrew/bin/docker"
 DOCKER_ENV = dict(os.environ, PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", DOCKER_HOST=f"unix://{SOCK}", HOME=str(HOME), DOCKER_CLI_HINTS="false", NO_COLOR="1")
 
 
-DOCKER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}$")
+DOCKER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\Z")
 
 
-ID_RE = re.compile(r"^[a-f0-9]{6,64}$")
+ID_RE = re.compile(r"^[a-f0-9]{6,64}\Z")
 
 
-REF_RE = re.compile(r"^[a-z0-9][a-z0-9._/:@-]{0,200}$")
+# [host[:port]/]nama[:tag][@digest]; hanya tag yang boleh berhuruf besar (minio/minio:RELEASE.2025-...). Sama dengan dockerRefRE di internal/docker.
+REF_RE = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,200}(:[0-9]{1,5}/[a-z0-9._/-]{1,200})?(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[a-f0-9]{64})?\Z")
 
 
-PROJ_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,60}$")
+PROJ_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,60}\Z")
+
+
+PING_SECS = 10
+
+
+ACTION_SECS = 110  # `docker stop` menunggu stop_grace_period container; panel menunggu 120 detik
 
 
 COMPOSE_FILES = ("compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml")
+
+
+def _run(args, timeout):
+    # Log container dan label adalah byte apa saja, bukan selalu UTF-8.
+    return subprocess.run([DOCKER, *args], env=DOCKER_ENV, encoding="utf-8", errors="replace", capture_output=True, timeout=timeout)
 
 
 def dk(*args, timeout=120, check=False, stream=False):
@@ -41,23 +53,38 @@ def dk(*args, timeout=120, check=False, stream=False):
         die("Docker belum terpasang (halaman Aplikasi: Docker)")
     if stream:
         return subprocess.run([DOCKER, *args], env=DOCKER_ENV).returncode
-    r = subprocess.run([DOCKER, *args], env=DOCKER_ENV, text=True, capture_output=True, timeout=timeout)
+    try:
+        r = _run(args, timeout)
+    except subprocess.TimeoutExpired:
+        die(f"docker {args[0]} belum selesai dalam {timeout} detik; periksa lagi sebentar lagi, atau nyalakan ulang Docker bila tetap macet")
     if check and r.returncode:
         die((r.stderr or r.stdout).strip()[-300:] or "perintah docker gagal")
     return r
 
 
+def ping():
+    """up, down, atau stuck (soketnya ada tetapi tidak menjawab). Yang akan mengubah sesuatu harus membedakan stuck dari down: VM-nya masih hidup."""
+    if not SOCK.exists() or not Path(DOCKER).exists():
+        return "down"
+    try:
+        return "up" if _run(["version", "--format", "{{.Server.Version}}"], PING_SECS).returncode == 0 else "down"
+    except subprocess.TimeoutExpired:
+        return "stuck"
+
+
 def running():
-    if not SOCK.exists():
-        return False
-    return dk("version", "--format", "{{.Server.Version}}", timeout=10).returncode == 0
+    return ping() == "up"
+
+
+STUCK = "Docker tidak menjawab. Hentikan lalu nyalakan lagi dari halaman Aplikasi (lab service restart docker)"
 
 
 def need_running():
     if not Path(DOCKER).exists():
         die("Docker belum terpasang (halaman Aplikasi: Docker)")
-    if not running():
-        die("Docker belum berjalan (jalankan dari halaman Aplikasi atau menu Docker)")
+    st = ping()
+    if st != "up":
+        die(STUCK if st == "stuck" else "Docker belum berjalan (jalankan dari halaman Aplikasi atau menu Docker)")
 
 
 def jlines(out):
@@ -75,7 +102,10 @@ def jlines(out):
 def status():
     inst = Path(DOCKER).exists()
     st = dict(installed=inst, running=False, version="", containers=0, running_containers=0, images=0)
-    if inst and running():
+    now = ping() if inst else "down"
+    if now == "stuck":
+        die(STUCK)
+    if now == "up":
         st["running"] = True
         st["version"] = dk("version", "--format", "{{.Server.Version}}").stdout.strip()
         cs = jlines(dk("ps", "-a", "--format", "{{json .}}").stdout)
@@ -138,63 +168,117 @@ def proj_dir(name):
     return d, f
 
 
-def policy_errors(cfg):
-    """Periksa hasil `docker compose config` (sudah dinormalisasi) terhadap kebijakan keamanan."""
-    errs = []
+# Daftar izin, bukan daftar larangan: tiap versi Compose menambah kunci, dan sebagian membuka jalan keluar dari container. `provider` menjalankan
+# program di Mac ini, `use_api_socket` memberi container soket Docker, `device_cgroup_rules` membuka disk VM. Kunci yang belum dikenal ditolak.
+SERVICE_KEYS = frozenset(
+    "annotations attach blkio_config build cap_drop cgroup command configs container_name cpu_count cpu_percent cpu_period cpu_quota cpu_rt_period cpu_rt_runtime cpu_shares cpus cpuset "
+    "depends_on deploy develop dns dns_opt dns_search domainname entrypoint env_file environment expose external_links extra_hosts group_add healthcheck hostname image init "
+    "ipc label_file labels links logging mac_address mem_limit mem_reservation mem_swappiness memswap_limit network_mode networks oom_kill_disable oom_score_adj pid "
+    "pids_limit platform ports post_start pre_stop profiles pull_policy read_only restart scale secrets security_opt shm_size stdin_open stop_grace_period stop_signal "
+    "storage_opt tmpfs tty ulimits user volumes volumes_from working_dir".split()
+)
+BUILD_KEYS = frozenset(
+    "additional_contexts args cache_from cache_to context dockerfile dockerfile_inline extra_hosts labels network no_cache no_cache_filter platforms provenance pull sbom secrets "
+    "shm_size tags target ulimits".split()
+)
+TOP_KEYS = frozenset("configs name networks secrets services version volumes".split())
+# Selain nilai ini hanya boleh berbagi dengan layanan lain di berkas yang sama ("service:<nama>"), bukan dengan host atau container lain.
+NAMESPACES = {"network_mode": ("none", "bridge", "default"), "pid": (), "ipc": ("none", "private", "shareable"), "cgroup": ("private",)}
+
+
+def _inside(p, root):
+    try:
+        rp = Path(str(p)).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return False
+    return rp == root or root in rp.parents
+
+
+def policy_errors(cfg, own=None):
+    """Periksa hasil `compose_cfg` (sudah dinormalisasi) terhadap kebijakan keamanan. Berkas host hanya boleh dari wwwroot. own = folder aplikasi dari
+    katalog: isi berkasnya dari pihak lain, jadi hanya folder itu sendiri, dan volume atau jaringan proyek lain tidak boleh dipakai."""
+    errs, files = [], []  # files: (layanan, kunci, jalur di Mac ini)
+    for k, v in cfg.items():
+        if v and k not in TOP_KEYS and not k.startswith("x-"):
+            errs.append(f"compose: {k} tidak diizinkan")
     for name, s in (cfg.get("services") or {}).items():
-        if s.get("privileged"):
+        for k, v in s.items():
+            if v and k not in SERVICE_KEYS and not k.startswith("x-"):
+                errs.append(f"{name}: {k} tidak diizinkan")
+        for k, ok in NAMESPACES.items():
+            v = str(s.get(k) or "")
+            if v and v not in ok and not v.startswith("service:"):
+                errs.append(f"{name}: {k}={v} tidak diizinkan")
+        for v in s.get("volumes_from") or []:
+            if str(v).startswith("container:"):
+                errs.append(f"{name}: volumes_from={v} tidak diizinkan")
+        for v in s.get("security_opt") or []:
+            if not re.fullmatch(r"no-new-privileges([:=]true)?", str(v)):  # berkas profil seccomp buatan sendiri sama dengan unconfined
+                errs.append(f"{name}: security_opt {v} tidak diizinkan")
+        if any(h.get("privileged") for k in ("post_start", "pre_stop") for h in s.get(k) or []):
             errs.append(f"{name}: privileged tidak diizinkan")
-        for k in ("network_mode", "pid", "ipc", "userns_mode", "cgroup"):
-            if str(s.get(k, "")).startswith("host"):
-                errs.append(f"{name}: {k}=host tidak diizinkan")
-        if s.get("cap_add"):
-            errs.append(f"{name}: cap_add tidak diizinkan")
-        if s.get("devices"):
+        if (((s.get("deploy") or {}).get("resources") or {}).get("reservations") or {}).get("devices"):
             errs.append(f"{name}: devices tidak diizinkan")
-        for so in s.get("security_opt") or []:
-            if "unconfined" in str(so):
-                errs.append(f"{name}: security_opt unconfined tidak diizinkan")
         for p in s.get("ports") or []:
-            hip = p.get("host_ip") if isinstance(p, dict) else None
-            if isinstance(p, dict) and p.get("published") and hip != "127.0.0.1":
-                errs.append(f'{name}: port {p.get("published")} harus diikat ke 127.0.0.1 (tulis "127.0.0.1:{p.get("published")}:{p.get("target")}")')
+            if p.get("host_ip") != "127.0.0.1":  # tanpa `published` Docker memilih port acak di semua antarmuka
+                pub = p.get("published") or p.get("target")
+                errs.append(f'{name}: port {pub} harus diikat ke 127.0.0.1 (tulis "127.0.0.1:{pub}:{p.get("target")}")')
         for v in s.get("volumes") or []:
-            if not isinstance(v, dict) or v.get("type") != "bind":
+            if v.get("type") in ("volume", "tmpfs", "image"):
                 continue
             src = str(v.get("source", ""))
-            try:
-                rp = Path(src).resolve()
-            except OSError:
-                rp = Path(src)
-            if "docker.sock" in src or not (rp == WWW or WWW in rp.parents):
+            files.append((name, "mount", src))
+            if v.get("type") != "bind" or "docker.sock" in src:
                 errs.append(f"{name}: mount {src} di luar wwwroot atau berisi docker.sock")
+        files += [(name, k, f.get("path") if isinstance(f, dict) else f) for k in ("env_file", "label_file") for f in s.get(k) or []]
+        b = s.get("build") or {}
+        if isinstance(b, str):
+            b = {"context": b}
+        for k, v in b.items():
+            if v and k not in BUILD_KEYS:
+                errs.append(f"{name}: build.{k} tidak diizinkan")
+        if b:
+            files += [(name, "build context", b.get("context")), (name, "dockerfile", Path(str(b.get("context"))) / str(b.get("dockerfile") or "Dockerfile"))]
+            if b.get("network") not in (None, "", "none", "default"):
+                errs.append(f"{name}: build.network={b['network']} tidak diizinkan")
+            for v in [*(b.get("cache_from") or []), *(b.get("cache_to") or [])]:
+                if re.search(r'(^|,)[\s"]*(src|dest)\s*=', str(v), re.I):  # type=local membaca atau menulis folder mana pun di Mac ini
+                    errs.append(f"{name}: build.cache tidak diizinkan")
+            files += [(name, f"additional_contexts {k}", v) for k, v in (b.get("additional_contexts") or {}).items() if str(v).startswith(("/", ".", "~", "oci-layout:"))]
+    for kind in ("secrets", "configs"):
+        files += [(k, kind, v["file"]) for k, v in (cfg.get(kind) or {}).items() if (v or {}).get("file")]
+    for name, k, f in files:
+        if own is None and not _inside(f, WWW):
+            errs.append(f"{name}: {k} {f} di luar wwwroot")
+        if own is not None and not _inside(f, own):
+            errs.append(f"{name}: {k} {f} di luar folder aplikasi")
     for vn, v in (cfg.get("volumes") or {}).items():
         o = (v or {}).get("driver_opts") or {}
         dev = str(o.get("device", ""))
         if dev or "bind" in str(o.get("o", "")) or (v or {}).get("driver") not in (None, "", "local"):
-            try:
-                rp = Path(dev).resolve()
-            except OSError:
-                rp = Path(dev)
-            if not dev or not (rp == WWW or WWW in rp.parents):
+            if not dev or not _inside(dev, WWW if own is None else own):
                 errs.append(f"volume {vn}: driver_opts/driver tidak diizinkan (hanya volume lokal biasa atau device di wwwroot)")
-    for name, s in (cfg.get("services") or {}).items():
-        b = s.get("build")
-        if b:
-            ctx = b.get("context") if isinstance(b, dict) else b
-            rp = Path(str(ctx)).resolve()
-            if not (rp == WWW or WWW in rp.parents):
-                errs.append(f"{name}: build context {ctx} di luar wwwroot")
-            for k, v in (b.get("additional_contexts") or {}).items() if isinstance(b, dict) else []:
-                if str(v).startswith(("/", ".", "~")) and not (Path(str(v)).resolve() == WWW or WWW in Path(str(v)).resolve().parents):
-                    errs.append(f"{name}: additional_contexts {k} di luar wwwroot")
-        if s.get("sysctls"):
-            errs.append(f"{name}: sysctls tidak diizinkan")
+    for nn, v in (cfg.get("networks") or {}).items():
+        if (v or {}).get("driver") not in (None, "", "bridge") or (v or {}).get("name") == "host":
+            errs.append(f"network {nn}: hanya jaringan bridge yang diizinkan")
+    if own is not None:
+        for kind in ("volumes", "networks"):
+            for k, v in (cfg.get(kind) or {}).items():
+                if (v or {}).get("external") or not str((v or {}).get("name", "")).startswith(f"{cfg.get('name')}_"):
+                    errs.append(f"{k}: {kind} milik proyek lain tidak diizinkan")
     return errs
 
 
+def host_programs(cfg):
+    """Layanan yang menjalankan program di Mac ini. `compose down` ikut menjalankannya, jadi berkas seperti ini tidak boleh sampai ke Docker sama sekali."""
+    return [f"{n}: provider tidak diizinkan" for n, v in (cfg.get("services") or {}).items() if v.get("provider")]
+
+
 def compose_cfg(d, f):
-    r = dk("compose", "-f", str(f), "--project-directory", str(d), "-p", d.name, "config", "--format", "json", timeout=60)
+    # --no-env-resolution: tanpa ini isi env_file sudah dilebur ke `environment` dan jalurnya hilang, jadi tidak bisa diperiksa.
+    r = dk("compose", "-f", str(f), "--project-directory", str(d), "-p", d.name, "config", "--no-env-resolution", "--format", "json", timeout=60)
+    if r.returncode and "unknown flag" in (r.stderr or ""):
+        die("docker-compose terlalu lama untuk pemeriksaan keamanan. Perbarui dulu: brew upgrade docker-compose")
     if r.returncode:
         die("compose.yaml tidak valid: " + (r.stderr or r.stdout).strip()[-300:])
     try:
@@ -216,6 +300,9 @@ def cmd_compose(a):
             die("ditolak oleh kebijakan keamanan: " + "; ".join(errs))
         sys.exit(dk(*base, "up", "-d", "--remove-orphans", stream=True))
     if a.act == "down":
+        errs = host_programs(compose_cfg(d, f))
+        if errs:
+            die("ditolak oleh kebijakan keamanan: " + "; ".join(errs))
         sys.exit(dk(*base, "down", stream=True))
     if a.act == "ps":
         print(
@@ -256,7 +343,7 @@ def cmd_container(a):
         r = dk("rm", "-f", t, check=True)
         print("OK: container dihapus")
         return
-    dk(a.act, t, check=True, timeout=60)
+    dk(a.act, t, check=True, timeout=ACTION_SECS)
     print(f"OK: container {a.act}")
 
 

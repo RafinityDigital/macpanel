@@ -2,6 +2,7 @@ import { useState } from "react";
 import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Modal } from "../../ui";
+import { Fold } from "../ui/Fold";
 import type { WarpStatus } from "./model";
 import { isStrict, moving } from "./moving";
 import { tunEngaged, type TunStatus } from "./tunModel";
@@ -25,12 +26,9 @@ export default function StrictMode({ w, tun, reload }: { w: WarpStatus; tun: Tun
       <p className="small" id="px-strict-d">{t("proxy.strict.short")}</p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <p className="small muted">{t("proxy.strict.limits")}</p>
-      <details className="px-more">
-        <summary>{t("proxy.more")}</summary>
-        <div className="stack">
-          {["reboot", "change", "bypass", "net"].map((k) => <p key={k} className="small">{t(`proxy.strict.more.${k}`)}</p>)}
-        </div>
-      </details>
+      <Fold title={t("proxy.more")}>
+        {["reboot", "change", "bypass", "net"].map((k) => <p key={k} className="small">{t(`proxy.strict.more.${k}`)}</p>)}
+      </Fold>
       {ask && (
         <Modal title={t("proxy.strict.askTitle")} onClose={() => setAsk(false)}>
           <div className="stack">

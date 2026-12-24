@@ -1,3 +1,4 @@
+import { decimalSep } from "../../i18n";
 import { appDesc } from "../../serverText";
 export type AppState = "not_installed" | "stopped" | "running" | "removed";
 
@@ -78,7 +79,7 @@ export const appSearchText = (a: AppInfo): string => `${a.name} ${a.id} ${appDes
 /** Estimasi memori dari manifest: "~150 MB", "~1.2 GB", atau "" bila tidak diketahui. Hanya perkiraan, bukan ukuran nyata. */
 export function ramLabel(mb: number): string {
   if (!Number.isFinite(mb) || mb <= 0) return "";
-  return mb >= 1024 ? `~${(mb / 1024).toFixed(1)} GB` : `~${Math.round(mb)} MB`;
+  return mb >= 1024 ? `~${(mb / 1024).toFixed(1).replace(".", decimalSep())} GB` : `~${Math.round(mb)} MB`;
 }
 
 /** Jumlah estimasi memori aplikasi yang sedang berjalan. */

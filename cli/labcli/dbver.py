@@ -16,7 +16,7 @@ VAR = "/opt/homebrew/var"
 DEFAULTS = {"mariadb": "11.8", "mysql": "8.4", "pgsql": "17"}
 FORMULA = {"mariadb": "mariadb", "mysql": "mysql", "pgsql": "postgresql"}
 LABEL = {"mariadb": "MariaDB", "mysql": "MySQL", "pgsql": "PostgreSQL"}
-VER_RE = re.compile(r"^[0-9]{1,2}(\.[0-9]{1,2})?$")  # PG: 17, 18. MySQL/MariaDB: 8.4, 11.8, 10.11
+VER_RE = re.compile(r"^[0-9]{1,2}(\.[0-9]{1,2})?\Z")  # PG: 17, 18. MySQL/MariaDB: 8.4, 11.8, 10.11
 
 
 def conf_path():
@@ -104,5 +104,9 @@ def label(eng, ver=None):
 
 
 def datadir(eng, ver=None):
-    """Folder data bawaan Homebrew. PostgreSQL per versi; MySQL dan MariaDB berbagi folder tetap."""
-    return f"{VAR}/{FORMULA[eng]}@{ver or active(eng)}" if eng == "pgsql" else f"{VAR}/{'mysql' if eng == 'mysql' else 'mariadb'}"
+    """Folder data versi itu. PostgreSQL selalu per versi. MySQL dan MariaDB: folder tetap bawaan Homebrew, atau folder berakhiran versi setelah `lab db switch`."""
+    v = ver or active(eng)
+    if eng == "pgsql":
+        return f"{VAR}/{FORMULA[eng]}@{v}"
+    own = f"{VAR}/{FORMULA[eng]}-{v}"
+    return own if os.path.isdir(own) else f"{VAR}/{eng}"

@@ -47,11 +47,14 @@ def scan(home=None, now=None):
         try:
             entries = [(root, e) for e in sorted(root.iterdir())]
             subs = [e for _, e in entries if e.is_dir() and not e.is_symlink() and not e.name.startswith(".") and e.suffix.lower() not in EXTS]
-            for s in subs:
-                entries += [(s, e) for e in sorted(s.iterdir())]
         except OSError:
             unreadable.append(rn)
             continue
+        for s in subs:
+            try:
+                entries += [(s, e) for e in sorted(s.iterdir())]
+            except OSError:
+                unreadable.append(f"{rn}/{s.name}")
         for parent, e in entries:
             if e.name.startswith(".") or e.is_symlink() or e.suffix.lower() not in EXTS:
                 continue

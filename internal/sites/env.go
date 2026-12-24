@@ -8,10 +8,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const MaxEnv = 64 << 10
@@ -21,10 +20,10 @@ func envPath(a *core.App, name string) (string, error) {
 	if err != nil {
 		return "", errors.New("situs tidak ada")
 	}
-	if st.Model == nil || (st.Model.Mode != "php" && st.Model.Mode != "statis") {
+	if st.Info.Mode != "php" && st.Info.Mode != "statis" && st.Info.Mode != "apache" {
 		return "", errors.New("situs ini tidak punya folder proyek yang dikenali")
 	}
-	root, err := a.UnderDev(st.Model.Target)
+	root, err := a.UnderDev(st.Info.Target)
 	if err != nil {
 		return "", err
 	}
@@ -90,7 +89,9 @@ func EnvSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return
+	}
 	defer a.Mu.Unlock()
 	if fi, err := os.Lstat(p); err == nil {
 		if !fi.Mode().IsRegular() {
@@ -121,6 +122,5 @@ func EnvSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	a.Store.Audit(ss.User, "env_write", name+" ("+fmt.Sprint(len(in.Content))+" byte)", a.ClientIP(r), a.Now())
-	_ = time.Now
 	core.WriteJSON(w, 200, map[string]any{"saved": true})
 }

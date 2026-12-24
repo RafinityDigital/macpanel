@@ -17,7 +17,9 @@ import sys
 import time
 from pathlib import Path
 
+from labcli import apache
 from labcli.core import HOME, OPS, ROOT, sh
+from labcli.undo import hold_signals, stoppable
 
 CERTS = Path(os.environ.get("MACPANEL_CERTS", "/opt/homebrew/etc/nginx/certs"))
 DNSMASQ_CONF = Path(os.environ.get("MACPANEL_DNSMASQ_CONF", "/opt/homebrew/etc/dnsmasq.conf"))
@@ -122,48 +124,55 @@ def host_re(tld):
     return re.compile(rf"(?<![A-Za-z0-9_-])((?:{HOST_LABEL}\.)+){t}(?=(?:{FILE_EXT}\b)|(?![A-Za-z0-9_-]|\.[A-Za-z0-9]))")
 
 
+# server_name nginx (kelompok 1-3), atau satu baris ServerName/ServerAlias Apache (4-6)
+NAMES_RE = re.compile(r"(server_name\s+)([^;]+)(;)|^([ \t]*)Server(Name|Alias)[ \t]+(\S[^\n]*?)[ \t]*(?:\n|\Z)", re.MULTILINE)
+
+
 def rewrite(text, old, new, keep_old=True):
-    """Ganti nama host `.old` menjadi `.new` di seluruh teks konfigurasi. Pada direktif server_name, nama lama ikut dipertahankan
-    di belakang nama baru (keep_old) agar kedua nama dilayani selama masa transisi."""
+    """Ganti nama host `.old` menjadi `.new` di seluruh teks konfigurasi. Di daftar nama situs (server_name nginx, ServerName/ServerAlias Apache) nama
+    lama ikut dipertahankan di belakang nama baru (keep_old) agar kedua nama dilayani selama masa transisi."""
     rx = host_re(old)
-    sn = re.compile(r"(server_name\s+)([^;]+)(;)")
+    main = ""  # ServerName vhost yang sedang dibaca
 
     def swap(m):
         return m.group(1) + new
 
-    def server_name(m):
-        toks = m.group(2).split()
-        out = []
-        for tok in toks:
-            nt = rx.sub(swap, tok)
-            if nt not in out:
-                out.append(nt)
-        if keep_old:
-            for tok in toks:
-                if rx.fullmatch(tok) and tok not in out:
-                    out.append(tok)
-        return m.group(1) + " ".join(out) + m.group(3)
+    def names(toks):
+        kept = [t for t in toks if rx.fullmatch(t)] if keep_old else []
+        return list(dict.fromkeys([rx.sub(swap, t) for t in toks] + kept))
+
+    def directive(m):
+        nonlocal main
+        if m.group(1):
+            return m.group(1) + " ".join(names(m.group(2).split())) + m.group(3)
+        pad, out = m.group(4), names(m.group(6).split())
+        if m.group(5) == "Name":
+            main, line, out = out[0], f"{pad}ServerName {out[0]}\n", out[1:]
+        else:
+            line, out = "", [t for t in out if t != main]
+        return line + (f"{pad}ServerAlias {' '.join(out)}\n" if out else "")
 
     pieces = []
     last = 0
-    for m in sn.finditer(text):
+    for m in NAMES_RE.finditer(text):
         pieces.append(rx.sub(swap, text[last : m.start()]))
-        pieces.append(server_name(m))
+        pieces.append(directive(m))
         last = m.end()
     pieces.append(rx.sub(swap, text[last:]))
     return "".join(pieces)
 
 
 def drop_old(text, old):
-    """Buang nama berakhiran `.old` dari direktif server_name (selesai masa transisi). Rujukan lain sudah berupa nama baru."""
+    """Buang nama berakhiran `.old` dari daftar nama situs (selesai masa transisi). Rujukan lain sudah berupa nama baru."""
     rx = host_re(old)
-    sn = re.compile(r"(server_name\s+)([^;]+)(;)")
 
-    def server_name(m):
-        toks = [t for t in m.group(2).split() if not rx.fullmatch(t)]
-        return m.group(1) + " ".join(toks) + m.group(3)
+    def directive(m):
+        toks = [t for t in (m.group(2) or m.group(6)).split() if not rx.fullmatch(t)]
+        if m.group(1):
+            return m.group(1) + " ".join(toks) + m.group(3)
+        return f"{m.group(4)}Server{m.group(5)} {' '.join(toks)}\n" if toks else ""
 
-    return sn.sub(server_name, text)
+    return NAMES_RE.sub(directive, text)
 
 
 def server_names(text):
@@ -204,7 +213,7 @@ def cert_sans(pem):
 
 
 def wildcard_names(pem, old, new):
-    """Wildcard di sertifikat lama (mis. *.urusin.lab) dipetakan ke akhiran baru (*.urusin.test)."""
+    """Wildcard di sertifikat lama (mis. *.untung.lab) dipetakan ke akhiran baru (*.untung.test)."""
     rx = host_re(old)
     out = []
     for n in cert_sans(pem):
@@ -227,7 +236,13 @@ def model_of(text):
 
 
 def site_files():
-    return sorted(p for p in (OPS / "nginx/sites").glob("*.conf") if p.is_file() and not p.is_symlink())
+    """Semua situs, termasuk yang dijeda (*.conf.disabled): tanpa ini namanya dan sertifikatnya tertinggal di akhiran lama dan tidak bisa diaktifkan lagi."""
+    d = OPS / "nginx/sites"
+    return sorted(p for p in [*d.glob("*.conf"), *d.glob("*.conf.disabled")] if p.is_file() and not p.is_symlink())
+
+
+def site_name(p):
+    return p.name.split(".conf")[0]
 
 
 def extra_files():
@@ -329,9 +344,9 @@ def resolver_state(tld):
     return dict(exists=True, managed_by_tailscale="tailscale" in txt.lower())
 
 
-def panel_origins():
+def panel_origins(plist=None):
     try:
-        t = PANEL_PLIST.read_text()
+        t = (plist or PANEL_PLIST).read_text()
     except OSError:
         return []
     m = re.search(r"<string>--origin</string>\s*<string>([^<]+)</string>", t)
@@ -348,13 +363,13 @@ def inventory(new=None):
         cp = cert_paths(text)
         sites.append(
             dict(
-                name=f.stem,
+                name=site_name(f),
                 kind="managed" if model_of(text) is not None else "custom",
                 hosts=names,
                 wildcard=any(n.startswith("*.") for n in names),
                 cert=bool(cp and cp[0].exists()),
                 cert_ours=cp is not None,
-                system=f.stem in ("panel", "db", "stats", "home"),
+                system=site_name(f) in ("panel", "db", "stats", "home"),
             )
         )
     others = [str(p.relative_to(OPS)) for p in extra_files() if any(host_re(t).search(p.read_text(errors="replace")) for t in tlds)]
@@ -428,13 +443,11 @@ def snapshot(old, new, files, kind="set"):
     return d, manifest
 
 
-def restore_files(bdir, manifest, skip_missing=False):
-    """Kembalikan berkas dari cadangan. skip_missing: situs atau aplikasi yang sudah Anda hapus sejak cadangan dibuat tidak dihidupkan lagi.
+def restore_files(bdir, manifest):
+    """Kembalikan semua berkas dari cadangan yang dibuat di awal langkah ini.
     Berkas tld yang dulu tidak ada (akhiran bawaan) dihapus: tanpa itu akhiran baru tetap berlaku di atas konfigurasi lama."""
     errs = []
     for ent in manifest["files"]:
-        if skip_missing and ent["label"] in ("site", "extra", "compose") and not os.path.lexists(ent["src"]):
-            continue
         try:
             shutil.copy2(bdir / ent["copy"], ent["src"])
         except OSError as e:
@@ -473,6 +486,18 @@ def detached_panel_restart(delay=3):
         start_new_session=True,
     )
     return True
+
+
+def apache_reload():
+    """Vhost memuat nama host: tanpa muat ulang, Apache menjawab nama barunya dengan vhost bawaan (403)."""
+    if any(p.parent == OPS / "apache/sites" for p in extra_files()):
+        apache.graceful()
+
+
+def moved_origins(old, new):
+    """Alamat panel untuk masa transisi: nama baru dan lama berdampingan; alamat tambahan milik Anda (mis. nama Tailscale) tidak berubah."""
+    out = [x for o in panel_origins() for x in (host_re(old).sub(lambda m: m.group(1) + new, o), o)]
+    return list(dict.fromkeys(out)) or [f"https://panel.{new}", f"https://panel.{old}"]
 
 
 def set_panel_origins(origins):
@@ -571,6 +596,7 @@ def apply_set(new, runner, confirm_warn=False):
             except Exception:  # noqa: BLE001
                 pass
         nginx_reload()
+        apache_reload()
 
     try:
         # 1. sertifikat: nama baru + lama, ditulis ke jalur bernama baru (yang lama dibiarkan sampai finish)
@@ -583,7 +609,7 @@ def apply_set(new, runner, confirm_warn=False):
             cp_new = cert_paths(nt)
             cp_old = cert_paths(text)
             if p in sites_now and local_names(text, [old]) and "ssl_certificate" in text and (cp_old is None or cp_new == cp_old):
-                warn_certs.append(p.stem)  # sertifikat di luar folder kita atau bukan bernama host: tidak bisa dibuat ulang otomatis
+                warn_certs.append(site_name(p))  # sertifikat di luar folder kita atau bukan bernama host: tidak bisa dibuat ulang otomatis
             if p in sites_now and cp_new and cp_old and cp_new != cp_old:
                 names = local_names(nt, [new, old])
                 for w in wildcard_names(cp_old[0], old, new):
@@ -626,6 +652,7 @@ def apply_set(new, runner, confirm_warn=False):
             raise DomainError("nginx -t menolak konfigurasi baru:\n" + out)
         if not nginx_reload():
             raise DomainError("nginx reload gagal")
+        apache_reload()
         runner.say(f"  - nginx: {len(written)} berkas ditulis ulang, reload berhasil")
         # 5. aplikasi Docker (berkas compose): nama baru saja; aplikasi perlu dimulai ulang oleh Anda
         for p in compose_files():
@@ -636,9 +663,10 @@ def apply_set(new, runner, confirm_warn=False):
         # 6. status dan panel (terakhir)
         atomic_write(old_file(), old + "\n", 0o644)
         atomic_write(tld_file(), new + "\n", 0o644)
-        set_panel_origins([f"https://panel.{new}", f"https://panel.{old}"])
+        set_panel_origins(moved_origins(old, new))
         refresh_proxy_bypass()
-    except Exception:
+    except BaseException:  # termasuk Ctrl+C dan SIGTERM
+        hold_signals()
         undo()
         raise
     restarted = detached_panel_restart()
@@ -684,7 +712,8 @@ def apply_finish(runner):
         if not ok:
             raise DomainError("nginx -t menolak konfigurasi akhir:\n" + out)
         nginx_reload()
-        set_panel_origins([f"https://panel.{new}"])  # bisa menolak: sebelum dnsmasq dan /etc/resolver, yang butuh sudo untuk dikembalikan
+        apache_reload()
+        set_panel_origins([o for o in panel_origins() if not host_re(old).search(o)] or [f"https://panel.{new}"])  # bisa menolak: sebelum dnsmasq dan /etc/resolver, yang butuh sudo untuk dikembalikan
         conf = DNSMASQ_CONF.read_text()
         nc = "\n".join(ln for ln in conf.split("\n") if not re.match(rf"^\s*address=/{re.escape(old)}/", ln))
         if nc != conf:
@@ -695,7 +724,8 @@ def apply_finish(runner):
         if r["exists"] and not r["managed_by_tailscale"]:
             runner.sudo("hapus resolver lama", ["/bin/rm", "-f", str(RESOLVER_DIR / old)], tolerate=True)
         old_file().unlink(missing_ok=True)
-    except Exception:
+    except BaseException:
+        hold_signals()
         for err in restore_files(bdir, manifest):
             runner.say("  ! tidak bisa dipulihkan: " + err)
         if dnsmasq_changed:
@@ -704,6 +734,7 @@ def apply_finish(runner):
             except Exception:  # noqa: BLE001
                 runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
         nginx_reload()
+        apache_reload()
         raise
     warn = []
     for (pem, key), names in reissue:
@@ -720,8 +751,38 @@ def apply_finish(runner):
     return dict(old=old, new=new, backup=str(bdir), warn_certs=warn, panel_restart=detached_panel_restart())
 
 
+def rollback_plan(bdir, manifest):
+    """Isi setiap berkas sesudah migrasi dibatalkan: (berkas -> isi, nama yang suntingannya dipertahankan, sertifikat yang dibuat ulang, sertifikat basi).
+
+    Yang tidak disentuh sejak `set` kembali persis seperti cadangannya. Yang disunting atau dibuat selama transisi mempertahankan isinya; hanya nama
+    hostnya yang kembali ke akhiran lama. Yang sudah Anda hapus tidak dihidupkan lagi."""
+    old, new = manifest["old"], manifest["new"]
+    copies = {ent["src"].removesuffix(".disabled"): bdir / ent["copy"] for ent in manifest["files"]}
+    texts, kept, certs, stale = {}, [], [], [Path(q) for q in manifest.get("created_certs", [])]
+    for kind, files in (("site", site_files()), ("extra", extra_files()), ("compose", compose_files())):
+        for p in files:
+            now = p.read_text(errors="replace")
+            copy = copies.get(str(p).removesuffix(".disabled"))
+            before = copy.read_text(errors="replace") if copy and copy.is_file() else None
+            if before is not None and now in (before, rewrite(before, old, new, keep_old=kind != "compose")):
+                texts[p] = before
+                continue
+            back = rewrite(now, new, old, keep_old=False)
+            if back == now:
+                continue
+            texts[p] = back
+            kept.append(p.parent.name if kind == "compose" else site_name(p))
+            was, cp = cert_paths(now), cert_paths(back)
+            if kind == "site" and cp:
+                wild = [n for n in cert_sans(cp[0]) if n.startswith("*.")] + (wildcard_names(was[0], new, old) if was else [])
+                certs.append((cp, list(dict.fromkeys(local_names(back, [old]) + wild))))
+                stale += [q for q in was or () if q not in cp]
+    return texts, kept, certs, stale
+
+
 def apply_rollback(runner, name=None):
-    """Batalkan migrasi yang belum diselesaikan: pulihkan semua berkas dari cadangan, hapus sertifikat/resolver baru, mulai ulang dnsmasq."""
+    """Batalkan migrasi yang belum diselesaikan. Suntingan yang dibuat selama transisi dipertahankan (lihat rollback_plan); gagal di tengah = keadaan
+    transisi kembali seperti sebelum perintah ini, jadi bisa diulang."""
     if not transition_old():
         raise DomainError("tidak ada migrasi yang bisa dibatalkan: akhiran lama sudah dimatikan (finish). Untuk kembali, jalankan lab domain set <akhiran lama>")
     bdir = (ROOT / "backup" / name) if name else latest_backup()
@@ -731,21 +792,59 @@ def apply_rollback(runner, name=None):
     if manifest.get("kind") != "set":
         raise DomainError("cadangan ini bukan cadangan awal migrasi")
     runner.say(f"  - memulihkan dari {bdir.name}")
-    errs = restore_files(bdir, manifest, skip_missing=True)
-    if errs:
-        raise DomainError("sebagian berkas tidak bisa dipulihkan; perbaiki lalu ulangi rollback: " + "; ".join(errs[:3]))
-    for q in manifest.get("created_certs", []):
-        Path(q).unlink(missing_ok=True)
-    ok, out = nginx_test()
-    if not ok:
-        raise DomainError("nginx -t gagal setelah memulihkan:\n" + out)
-    nginx_reload()
-    restart_dnsmasq(runner)
-    old_file().unlink(missing_ok=True)  # setelah nginx dan dnsmasq: penanda inilah yang membuat rollback bisa diulang bila gagal di atas
+    old, new = manifest["old"], manifest["new"]
+    first = {ent["label"]: bdir / ent["copy"] for ent in manifest["files"] if ent["label"] in ("tld", "dnsmasq", "plist")}
+    texts, kept, certs, stale = rollback_plan(bdir, manifest)
+    files = [("tld", tld_file()), ("tld-old", old_file()), ("dnsmasq", DNSMASQ_CONF), ("plist", PANEL_PLIST)]
+    files += [("berkas", p) for p in texts] + [("cert", q) for cp, _ in certs for q in cp]
+    undo_dir, undo_manifest = snapshot(old, new, files, kind="rollback")
+    fresh = [q for cp, _ in certs for q in cp if not q.exists()]
+    dns_touched = False
+    try:
+        for cp, names in certs:
+            issue_cert(*cp, names)
+        for p, text in texts.items():
+            atomic_write(p, text)
+        ok, out = nginx_test()
+        if not ok:
+            raise DomainError("nginx -t gagal setelah memulihkan:\n" + out)
+        if "tld" in first:
+            shutil.copy2(first["tld"], tld_file())
+        else:
+            tld_file().unlink(missing_ok=True)  # dulu akhiran bawaan tanpa berkas
+        if "plist" in first:
+            set_panel_origins(panel_origins(first["plist"]))
+        before = first["dnsmasq"].read_text()
+        address = re.compile(rf"^[ \t]*address=/{re.escape(new)}/[^\n]*\n?", re.MULTILINE)
+        if not address.search(before):
+            now = address.sub("", DNSMASQ_CONF.read_text())
+            atomic_write(DNSMASQ_CONF.resolve(), before if now.rstrip("\n") == before.rstrip("\n") else now)
+        if not nginx_reload():
+            raise DomainError("nginx reload gagal")
+        apache_reload()
+        dns_touched = True
+        restart_dnsmasq(runner)
+        old_file().unlink(missing_ok=True)
+    except BaseException:
+        hold_signals()
+        for err in restore_files(undo_dir, undo_manifest):
+            runner.say("  ! tidak bisa dipulihkan: " + err)
+        for q in fresh:
+            q.unlink(missing_ok=True)
+        nginx_reload()
+        apache_reload()
+        if dns_touched:
+            try:
+                restart_dnsmasq(runner)
+            except Exception:  # noqa: BLE001
+                runner.say("  ! dnsmasq tidak bisa dimulai ulang otomatis; jalankan: sudo launchctl kickstart -k " + DNSMASQ_LABEL)
+        raise
+    for q in stale:
+        q.unlink(missing_ok=True)
     if manifest.get("created_resolver"):
-        runner.sudo("hapus resolver baru", ["/bin/rm", "-f", str(RESOLVER_DIR / manifest["new"])], tolerate=True)
+        runner.sudo("hapus resolver baru", ["/bin/rm", "-f", str(RESOLVER_DIR / new)], tolerate=True)
     refresh_proxy_bypass()
-    return dict(restored=len(manifest["files"]), tld=current_tld(), panel_restart=detached_panel_restart())
+    return dict(restored=len(texts), kept=kept, tld=current_tld(), panel_restart=detached_panel_restart())
 
 
 # ----------------------------------------------------------------------------- CLI
@@ -777,19 +876,20 @@ def run(a):
                 return EXIT_BAD_PASSWORD
         runner = Runner(dry=getattr(a, "dry_run", False), password=pw)
         try:
-            if not runner.dry and pw is None and subprocess.run(["sudo", "-v"]).returncode:
-                raise DomainError("sudo gagal; jalankan dari terminal Anda sendiri (password diminta SEKALI di sini)")
-            if a.act == "set":
-                if runner.dry:
-                    old, new, v = plan_set(a.tld)
-                    print(f"RENCANA: .{old} -> .{new} ({v['code']}); {len(site_files())} situs, sertifikat dibuat ulang, dnsmasq dan /etc/resolver diubah (sudo)")
-                    return 0
-                r = apply_set(a.tld, runner, confirm_warn=getattr(a, "accept_risk", False))
-            elif a.act == "finish":
-                r = apply_finish(runner)
-            else:
-                r = apply_rollback(runner, getattr(a, "backup", None))
-            print("OK: " + json.dumps(r, ensure_ascii=False))
+            with stoppable():
+                if not runner.dry and pw is None and subprocess.run(["sudo", "-v"]).returncode:
+                    raise DomainError("sudo gagal; jalankan dari terminal Anda sendiri (password diminta SEKALI di sini)")
+                if a.act == "set":
+                    if runner.dry:
+                        old, new, v = plan_set(a.tld)
+                        print(f"RENCANA: .{old} -> .{new} ({v['code']}); {len(site_files())} situs, sertifikat dibuat ulang, dnsmasq dan /etc/resolver diubah (sudo)")
+                        return 0
+                    r = apply_set(a.tld, runner, confirm_warn=getattr(a, "accept_risk", False))
+                elif a.act == "finish":
+                    r = apply_finish(runner)
+                else:
+                    r = apply_rollback(runner, getattr(a, "backup", None))
+                print("OK: " + json.dumps(r, ensure_ascii=False))
         finally:
             runner.cleanup()
         return 0

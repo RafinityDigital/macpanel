@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func f64(v float64) *float64 { return &v }

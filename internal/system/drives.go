@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // driveIDRE: hanya pengenal diskutil (disk5, disk5s1). Kepemilikan (harus volume disk eksternal fisik, bukan disk internal)
@@ -120,8 +120,12 @@ func ReleasedVolumes(a *core.App) map[string]int64 {
 }
 
 func mountedNow(a *core.App) []string {
+	vols := core.Local[volHolder](a, "volumes").c.peek()
+	if vols == nil { // belum pernah dibaca sejak panel dimulai
+		vols = volumesInfo(a)
+	}
 	out := []string{}
-	for _, v := range core.Local[volHolder](a, "volumes").c.peek() {
+	for _, v := range vols {
 		out = append(out, v.Mount)
 	}
 	return out

@@ -5,6 +5,7 @@ import { fmtMem, prefersReducedMotion } from "../../lib";
 import { t as tr, useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, EmptyState } from "../../ui";
 import { OK_MS, useExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { restartEffectKey, SWAP_HOLD_MB, swapLeftover, type MemSwap, type SwapHolder } from "./model";
 
 // Kartu swap di tab Memori. Tujuan: menjawab "siapa yang memegang swap, dan apa yang bisa saya lakukan".
@@ -100,10 +101,9 @@ export default function SwapCard({ swap, onChanged }: { swap: MemSwap; onChanged
           {swapLeftover(swap) && <Alert tone="warn">{t("system.swap.leftover")}</Alert>}
           {note && <Alert tone="ok">{note}</Alert>}
           {low ? (
-            <details className="px-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-              <summary>{t("system.swap.more")}</summary>
+            <Fold title={t("system.swap.more")} open={open} onToggle={setOpen}>
               {holders}
-            </details>
+            </Fold>
           ) : (
             holders
           )}

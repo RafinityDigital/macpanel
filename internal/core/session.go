@@ -3,9 +3,11 @@ package core
 import (
 	"crypto/subtle"
 	"net/http"
+	"strconv"
 	"strings"
+	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // tokenAllowed: rute yang tidak pernah boleh dipanggil dengan token.
@@ -29,17 +31,17 @@ func TokenAllowed(method, path string) bool {
 
 // bearer membaca "Authorization: Bearer <token>". Kembalian nil + kode bila tidak sah.
 func (a *App) bearer(r *http.Request) (*store.Session, int) {
-	ip := a.ClientIP(r)
-	if a.Store.CountAttempts("ip:"+ip, a.Now().Add(-LockWindow)) >= MaxPerIP*3 {
+	ip, now := a.ClientIP(r), a.Now()
+	ss := a.Store.TokenSession(strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")), ip, now)
+	if ss != nil {
+		return ss, 0 // token sah tidak ikut terkunci oleh skrip lain di komputer yang sama; token acak 256 bit tidak bisa ditebak
+	}
+	// Terpisah dari hitungan login, supaya token kedaluwarsa tidak mengunci form masuk. Di atas batas tidak ada lagi yang ditulis ke audit.
+	if _, ok := a.Store.TakeAttempts([]store.Limit{{Key: "tok:" + ip, Max: MaxPerIP * 3}}, now.Add(-LockWindow), now); !ok {
 		return nil, 429
 	}
-	ss := a.Store.TokenSession(strings.TrimSpace(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")), ip, a.Now())
-	if ss == nil {
-		a.Store.AddAttempt("ip:"+ip, a.Now())
-		a.Store.Audit("token", "token_fail", "", ip, a.Now())
-		return nil, 401
-	}
-	return ss, 0
+	a.Store.Audit("token", "token_fail", "", ip, now)
+	return nil, 401
 }
 
 func HumanOnly(w http.ResponseWriter, ss *store.Session) bool {
@@ -55,7 +57,17 @@ func (a *App) Session(r *http.Request) *store.Session {
 	if err != nil {
 		return nil
 	}
-	return a.Store.GetSession(c.Value, a.Now())
+	return a.Store.GetSession(c.Value, a.Now(), idleOf(r))
+}
+
+// idleOf membaca X-Idle: detik sejak masukan terakhir di halaman, dikirim UI pada tiap permintaan. UI menyegarkan datanya sendiri tiap beberapa detik;
+// tanpa keterangan ini tab yang ditinggal terbuka tampak dipakai terus dan batas 30 menit tidak pernah berlaku.
+func idleOf(r *http.Request) time.Duration {
+	n, err := strconv.Atoi(r.Header.Get("X-Idle"))
+	if err != nil || n < 0 {
+		return 0
+	}
+	return time.Duration(min(n, 86400)) * time.Second
 }
 
 func (a *App) Wrap(rt Route) http.HandlerFunc {
@@ -115,16 +127,6 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 		}
 		rt.H(a, w, r, ss)
 	}
-}
-
-func (a *App) Locked(name, ip string) bool {
-	since := a.Now().Add(-LockWindow)
-	return a.Store.CountAttempts("u:"+name, since) >= MaxPerUser || a.Store.CountAttempts("ip:"+ip, since) >= MaxPerIP
-}
-
-func (a *App) Fail(name, ip string) {
-	a.Store.AddAttempt("u:"+name, a.Now())
-	a.Store.AddAttempt("ip:"+ip, a.Now())
 }
 
 // RequireStepUp dipakai aksi destruktif (fase berikutnya).

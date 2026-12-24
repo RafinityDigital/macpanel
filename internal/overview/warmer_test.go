@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Selama warmer menghitung, request /api/alerts mendapat hasil sebelumnya tanpa menunggu kunci.

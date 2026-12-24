@@ -72,14 +72,16 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(da.dkr, "need_running", lambda: None if w.docker_up else (_ for _ in ()).throw(SystemExit(1)))
     monkeypatch.setattr(da.dkr, "compose_file", lambda d: (d / "docker-compose.yml") if (d / "docker-compose.yml").exists() else None)
     monkeypatch.setattr(da.dkr, "compose_cfg", lambda d, f: {})
-    monkeypatch.setattr(da.dkr, "policy_errors", lambda cfg: ["port 8787 harus diikat ke 127.0.0.1"] if 'ports:\n      - "8787' in (w.www / "scopeweaver/docker-compose.yml").read_text() else [])
+    monkeypatch.setattr(
+        da.dkr, "policy_errors", lambda cfg, own=None: ["port 8787 harus diikat ke 127.0.0.1"] if 'ports:\n      - "8787' in (w.www / "scopeweaver/docker-compose.yml").read_text() else []
+    )
     monkeypatch.setattr(da, "wait_http", lambda port, tries=40: w.http_ok)
     monkeypatch.setattr(da, "free_gb", lambda p: w.free)
     monkeypatch.setattr(da.time, "sleep", lambda s: None)
 
     def site_add(m):
         w.log.append(("site", "add"))
-        (w.sites / f"{m['site']}.conf").write_text("x")
+        (w.sites / f"{m['site']}.conf").write_text(f"proxy_pass http://127.0.0.1:{m['port']};")
 
     def site_remove(m):
         w.log.append(("site", "remove"))
@@ -152,6 +154,7 @@ def test_env_is_new_0600_random_and_never_overwritten(w):
     pw = [ln for ln in txt.splitlines() if ln.startswith("POSTGRES_PASSWORD=")][0].split("=", 1)[1]
     assert len(pw) == 48 and "{random}" not in txt
     assert "OPENAI_API_KEY=\n" in txt and "host.docker.internal:20128/v1" in txt
+    assert "SCOPEWEAVER_LLM_MODEL=\n" in txt, "nama model berasal dari akun masing-masing, tidak boleh ikut dari akun pembuat panel"
     f.write_text("POSTGRES_PASSWORD=milik-pengguna\n")
     assert da.write_env(f.parent, da.manifest("scopeweaver")) is False
     assert f.read_text() == "POSTGRES_PASSWORD=milik-pengguna\n"
@@ -298,7 +301,7 @@ def test_site_remove_also_removes_a_paused_site(tmp_path, monkeypatch, fname):
     import labcli.core as core
 
     (tmp_path / "nginx/sites").mkdir(parents=True)
-    (tmp_path / "nginx/sites" / fname).write_text("x")
+    (tmp_path / "nginx/sites" / fname).write_text("proxy_pass http://127.0.0.1:8787;")
     monkeypatch.setattr(core, "OPS", tmp_path)
     monkeypatch.setattr(da, "OPS", tmp_path)
     calls = []

@@ -15,16 +15,17 @@ The **Containers** tab shows status, image, ports, and CPU and RAM usage. You ca
 ## Compose projects
 Put `compose.yaml` (or `docker-compose.yml`) in a site folder, for example `wwwroot/<name>`. The **Compose projects** tab lists it; **Start** runs `docker compose up -d`, **Stop** runs `down`.
 
-To stay safe, the file is checked before it is run and **rejected** if it contains:
-- `privileged`, `network_mode: host`, `pid: host`, `ipc: host`, `cap_add`, or `devices`;
-- `security_opt` with `unconfined`;
-- mounts outside wwwroot or ones that include `docker.sock`;
-- ports that are not bound to `127.0.0.1`. Write `"127.0.0.1:8080:80"`, not `"8080:80"`.
+To stay safe, the file is checked before it is run. Only options the panel knows are accepted; among those **rejected** are:
+- `privileged` (also in `post_start` and `pre_stop`), `cap_add`, `devices`, `sysctls`, `provider`, and `use_api_socket`;
+- `network_mode`, `pid`, or `ipc` that use the host or another container (`service:<name>` in the same file is fine);
+- `security_opt` other than `no-new-privileges`;
+- mounts, `env_file`, `secrets`, `configs`, and build folders outside wwwroot, or ones that include `docker.sock`;
+- ports that are not bound to `127.0.0.1`. Write `"127.0.0.1:8080:80"`, not `"8080:80"` or `"80"`.
 
 To open a container app over HTTPS, create a **Proxy** site to that port in the Websites menu.
 
 ## Images
-The **Images** tab: pull images (lowercase name, e.g. `nginx:1.27`), delete images, and clean up unused images.
+The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clean up unused images.
 
 ## Docker data location
 
@@ -85,7 +86,7 @@ You can add a Git repo containing other apps (the **Extra catalog sources** card
 - The address must be `https`, with no username or password, and not a raw IP.
 - Only the **image** type (no code to build and no patches). Built-in apps cannot be overridden.
 - The folder and site are forced to equal the id, ports 1024 to 65535, variable names are restricted, and file sizes are limited. Entries that violate these are rejected and the reason is shown.
-- The app is marked **Unverified**. Before installing, the dialog shows the image, ports, volumes, and `.env` variable names, and you must tick an agreement. The panel's security policy is still checked at install time (ports only on `127.0.0.1`, no privileged, no `docker.sock`).
+- The app is marked **Unverified**. Before installing, the dialog shows the image, ports, volumes, and `.env` variable names, and you must tick an agreement. The panel's security policy is still checked at install time (ports only on `127.0.0.1`, no privileged, no `docker.sock`), and catalog apps may only use their own folder, volumes, and networks.
 - Removing a source does not touch apps already installed from it.
 
 Trust only repos you know or have read. Images referenced by a manifest still come from public registries.

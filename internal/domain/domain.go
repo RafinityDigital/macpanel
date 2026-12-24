@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Status: akhiran sekarang, situs yang akan ikut berubah, DNS, sertifikat, dan rujukan yang perlu perhatian (hanya membaca).
@@ -53,7 +53,9 @@ func Set(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session)
 	if in.AcceptRisk {
 		args = append(args, "--accept-risk")
 	}
-	a.Mu.Lock() // satu aksi mutasi pada satu waktu
+	if !a.LockOr409(w) { // satu aksi mutasi pada satu waktu
+		return
+	}
 	defer a.Mu.Unlock()
 	a.RunSudo(w, r, ss, "domain_set", args, in.Password, 300*time.Second)
 	in.Password = ""
@@ -74,7 +76,9 @@ func simple(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return
+	}
 	defer a.Mu.Unlock()
 	a.RunSudo(w, r, ss, audit, []string{"domain", act, "--password-stdin"}, in.Password, 300*time.Second)
 	in.Password = ""

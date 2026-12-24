@@ -98,7 +98,6 @@ export function hasDevicePref(): boolean {
 export function setPublicSettings(d: { name?: string; theme?: string }) {
   if (typeof d.name === "string" && d.name) {
     panelName = d.name;
-    document.title = d.name;
   }
   if (valid(d.theme)) serverDefault = d.theme;
   applyTheme(currentPref());

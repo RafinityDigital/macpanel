@@ -11,12 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/auth"
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/server"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/auth"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/server"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 const (
@@ -224,7 +224,7 @@ func TestSessionsOtherUserAndTokenCannotTouch(t *testing.T) {
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(rowid, 10)+`}`, ck, cs, "100.64.0.20", ""); w.Code != 404 {
 		t.Fatalf("sesi akun lain tidak boleh disentuh: %d", w.Code)
 	}
-	if st.GetSession("x", (*s.now)) != nil {
+	if st.GetSession("x", (*s.now), 0) != nil {
 		t.Fatal("tak terduga")
 	}
 	var n int

@@ -186,7 +186,7 @@ def agent_conf():
     try:
         args = plistlib.loads(AGENT_PLIST.read_bytes())["ProgramArguments"]
         return args[args.index("-C") + 1]
-    except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
+    except Exception:  # plistlib melempar ExpatError untuk XML terpotong, dan itu bukan ValueError
         return None
 
 

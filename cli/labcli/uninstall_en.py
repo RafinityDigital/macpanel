@@ -85,6 +85,9 @@ EN = {
     "paket Homebrew: {p}": "Homebrew packages: {p}",
     "{c}: mesin virtual Docker beserta container dan volumenya": "{c}: the Docker virtual machine with its containers and volumes",
     "berkas konfigurasi paket di {e}": "package configuration files in {e}",
+    "isi {p} yang bukan buatan panel: {names}": "files in {p} that the panel did not create: {names}",
+    "isi {p}: ~/MacPanel hanya tautan ke sana, dan yang dihapus tautannya": "the contents of {p}: ~/MacPanel is only a link to it, and the link is what gets deleted",
+    "data database yang bukan dipasang MacPanel; tidak ikut backup, jadi tidak dihapus: {d}": "database data MacPanel did not install; it is not in the backup, so it is not deleted: {d}",
     "{n} berkas cadangan plist di {la} (tidak dijalankan)": "{n} backup plist files in {la} (not run)",
     "LaunchDaemon root yang TIDAK dilepas perintah ini, lepas dengan caranya sendiri: {d}": "Root LaunchDaemons this command does NOT remove; remove them their own way: {d}",
     # tidak disentuh
@@ -101,7 +104,7 @@ EN = {
     "SEMUA: paket, data, dan ~/MacPanel dihapus setelah backup terverifikasi": "EVERYTHING: packages, data, and ~/MacPanel are deleted after a verified backup",
     "Perhatian: aplikasi Docker yang diarahkan ke proxy panel kehilangan internet. Matikan proxy-nya dulu (tab Proxy, atau `lab warp app off <aplikasi>`).": "Note: Docker apps that use a panel proxy lose internet access. Turn their proxy off first (Proxy tab, or `lab warp app off <app>`).",
     "Opsional, TIDAK ikut dihapus: {opt}. Tambahkan --with-docker-tools bila memang ingin menghapusnya.": "Optional, NOT deleted: {opt}. Add --with-docker-tools if you want to delete them.",
-    "Tidak disentuh: panel, situs, database, backup, Hermes, RustDesk, dan /etc/resolver/*.": "Not touched: the panel, sites, databases, backups, Hermes, RustDesk, and /etc/resolver/*.",
+    "Tidak disentuh: panel, situs, database, backup, dan /etc/resolver/*.": "Not touched: the panel, sites, databases, backups, and /etc/resolver/*.",
     "Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi.": "The Tailscale node state (/var/lib/tailscale) stays; remove this device in the Tailscale admin console if you no longer use it.",
     "Tetap ada setelah tingkat ini:": "Still there after this level:",
     "Tidak disentuh:": "Not touched:",
@@ -124,12 +127,14 @@ EN = {
     # galat
     "mode semua aplikasi (TUN) masih terpasang, dan melepas mihomo sekarang bisa memutus internet Mac ini. Jalankan dulu: {cmd}. Setelah {dir} hilang, ulangi perintah ini": "all-apps mode (TUN) is still installed, and removing mihomo now could cut this Mac off the internet. Run this first: {cmd}. Once {dir} is gone, run this command again",
     "menolak menghapus {p}": "refusing to delete {p}",
+    "menolak menghapus {p}: folder rumah atau Homebrew ada di dalamnya": "refusing to delete {p}: your home folder or Homebrew is inside it",
     "path di luar daftar yang boleh dihapus: {p}": "path is not on the list that may be deleted: {p}",
     "tingkat harus 1, 2, 3, atau 4": "the level must be 1, 2, 3, or 4",
     "tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)": "level 3 requires --backup-dir (a location outside ~/MacPanel)",
     "--backup-dir tidak boleh berada di dalam folder yang ikut dihapus (~/MacPanel, ~/.config/macminiops, data database)": "--backup-dir must not be inside a folder that gets deleted (~/MacPanel, ~/.config/macminiops, database data)",
     "ruang kosong di {d} kurang: perlu ±{a} GB, ada {b} GB": "not enough free space in {d}: about {a} GB needed, {b} GB available",
     "backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus": "no new backup (database dump) was found after `lab backup`; nothing was deleted",
+    "data ini tidak ada salinannya di backup, jadi tidak ada yang dihapus: {d}": "this data has no copy in the backup, so nothing was deleted: {d}",
     "nginx menolak konfigurasinya (pesan di atas), jadi situs tidak akan jalan lagi setelah nginx dimulai ulang. Situs panel dikembalikan; perbaiki berkas yang disebut, lalu ulangi": "nginx rejects its configuration (message above), so sites would not come back after nginx restarts. The panel site was put back; fix the file it names, then try again",
     "manifest backup tidak terbaca: {e}": "the backup manifest could not be read: {e}",
     "backup kosong": "the backup is empty",
@@ -148,31 +153,37 @@ EN = {
     "lab backup gagal": "lab backup failed",
     "op tidak dikenal: {op}": "unknown op: {op}",
     "jangan jalankan sebagai root; sudo dipanggil per langkah": "do not run this as root; sudo is called per step",
-    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac mini itself, or add --allow-remote-cut if you accept that.",
+    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.": "this SSH session runs through Tailscale: removing it cuts this session off midway and you can no longer log in remotely. Run this at the Mac itself, or add --allow-remote-cut if you accept that.",
     "Tailscale tidak terpasang lewat Homebrew; tidak ada yang dilepas (versi aplikasi: hapus lewat Finder)": "Tailscale is not installed through Homebrew; nothing to remove (app version: delete it in Finder)",
     "{mp} tidak ada; tidak ada yang bisa dilepas": "{mp} does not exist; there is nothing to remove",
     "{mp} tidak tampak seperti instalasi MacPanel (tanpa folder server/); dibatalkan": "{mp} does not look like a MacPanel installation (no server/ folder); canceled",
 }
 
 
-def _compile():
+def _compile(table):
     out = []
-    for src, dst in EN.items():
+    for src, dst in table.items():
         parts = re.split(r"\{(\w+)\}", src)
         rx = "".join(re.escape(p) if i % 2 == 0 else f"(?P<{p}>.+?)" for i, p in enumerate(parts))
         out.append((sum(len(p) for p in parts[::2]), re.compile(rx, re.S), dst))
     return sorted(out, key=lambda x: -x[0])  # pola paling spesifik dulu
 
 
-_PATTERNS = _compile()
+def translator(table):
+    """Penerjemah untuk satu tabel {teks Indonesia: teks Inggris}."""
+    patterns = _compile(table)
+
+    def translate(text):
+        """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
+        if text in table and "{" not in text:
+            return table[text]
+        for _n, rx, dst in patterns:
+            m = rx.fullmatch(text)
+            if m:
+                return re.sub(r"\{(\w+)\}", lambda k, m=m: "; ".join(translate(p) or p for p in m[k[1]].split("; ")), dst)
+        return None
+
+    return translate
 
 
-def translate(text):
-    """Teks Inggris, atau None bila teksnya tidak dikenal. Bagian yang berubah ikut diterjemahkan bila ia sendiri teks yang dikenal."""
-    if text in EN and "{" not in text:
-        return EN[text]
-    for _n, rx, dst in _PATTERNS:
-        m = rx.fullmatch(text)
-        if m:
-            return re.sub(r"\{(\w+)\}", lambda k, m=m: "; ".join(translate(p) or p for p in m[k[1]].split("; ")), dst)
-    return None
+translate = translator(EN)

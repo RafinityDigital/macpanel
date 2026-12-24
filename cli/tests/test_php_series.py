@@ -158,7 +158,7 @@ def test_newver_php_backs_up_upgrades_then_rotates(ap, monkeypatch):
     seen = []
     monkeypatch.setattr(update.phpmod, "rotate", lambda a: seen.append(a.dry_run))
     update.apply(ns("newver:php:8.7"))
-    assert any("backup.sh" in " ".join(c) for c in ap) and ["/opt/homebrew/bin/brew", "upgrade", "php"] in ap and seen == [False]
+    assert any("backup.sh" in " ".join(c) for c in ap) and ["/opt/homebrew/bin/brew", "upgrade", "--formula", "php"] in ap and seen == [False]
 
 
 def test_pin_and_unpin_only_installed_valid_names(ap):

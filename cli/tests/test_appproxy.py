@@ -207,3 +207,55 @@ def test_unsupported_app_is_refused(env, monkeypatch):
     monkeypatch.setattr(A.da, "manifests", lambda: {"lain": {"id": "lain", "name": "Lain", "dir": "lain"}})
     with pytest.raises(WarpError, match="tidak mendukung"):
         A.app_set("lain", True)
+
+
+# ---------------------------------------------------------------- container aplikasi menolak direstart
+
+
+def no_restart(f, monkeypatch):
+    """Nilai di database sudah berubah, tetapi aplikasinya masih berjalan dengan nilai lama: ia hanya membacanya saat start."""
+
+    def dk(args, input=None, timeout=30):
+        if args[0] == "restart":
+            return subprocess.CompletedProcess(args, 1, "", "Cannot restart container")
+        return f(args, input, timeout)
+
+    monkeypatch.setattr(A, "_dk", dk)
+
+
+@pytest.mark.parametrize("before", ["", "http://proxy.kantor:8080"])
+def test_a_failed_restart_when_turning_on_is_not_remembered_as_on(env, monkeypatch, before):
+    """Dulu percobaan berikutnya menjawab "sudah menyala" tanpa merestart, padahal aplikasinya masih menghubungi target langsung dengan IP asli."""
+    f, _, _ = env
+    f.value = before
+    with monkeypatch.context() as m:
+        no_restart(f, m)
+        with pytest.raises(WarpError, match="restart"):
+            A.app_set("scopeweaver", True)
+    assert f.value == before and A.load_state() == {}
+    assert A.app_set("scopeweaver", True) == "menyala" and f.restarts
+    A.app_set("scopeweaver", False)
+    assert f.value == before
+
+
+def test_a_failed_restart_when_turning_off_can_be_tried_again(env, monkeypatch):
+    f, _, _ = env
+    f.value = "http://proxy.kantor:8080"
+    A.app_set("scopeweaver", True)
+    with monkeypatch.context() as m:
+        no_restart(f, m)
+        with pytest.raises(WarpError, match="restart"):
+            A.app_set("scopeweaver", False)
+    assert A.app_status(M, probe=False)["uses_warp"], "aplikasinya memang masih memakai proxy"
+    n = len(f.restarts)
+    assert A.app_set("scopeweaver", False) == "dimatikan" and len(f.restarts) == n + 1
+    assert f.value == "http://proxy.kantor:8080"
+
+
+def test_a_proxy_that_cannot_be_put_back_is_never_replaced(env):
+    """Kata sandi proxy pengguna berisi karakter di luar pola: dulu ditimpa, lalu saat dimatikan nilainya menjadi kosong tanpa pemberitahuan."""
+    f, _, _ = env
+    f.value = "http://andi:p$w#1@proxy.kantor:8080"
+    with pytest.raises(WarpError, match="tidak bisa dikembalikan"):
+        A.app_set("scopeweaver", True)
+    assert f.value == "http://andi:p$w#1@proxy.kantor:8080" and f.restarts == []

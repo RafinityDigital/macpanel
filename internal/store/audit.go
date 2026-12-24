@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 func auditHash(prev string, at int64, usr, action, detail, ip string) string {

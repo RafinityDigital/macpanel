@@ -10,16 +10,19 @@ Hasil sinkron terakhir dicatat backup.sh di offsite-last.json.
 
 import json
 import os
+import plistlib
 import re
 import time
+from xml.parsers.expat import ExpatError
 
 from labcli.core import HOME, die
 
 DEST_CONF = HOME / ".config/macminiops/backup-dest.conf"
 LAST = HOME / ".config/macminiops/offsite-last.json"
-AGE_RE = re.compile(r"^age1(pq1)?[0-9a-z]{58,3000}$")  # X25519 (62 karakter) atau hibrida pasca-kuantum age 1.4 (sangat panjang)
-DIR_RE = re.compile(r"^/Volumes/[A-Za-z0-9._@+ -]{1,80}(/[A-Za-z0-9._@+ -]{1,80}){0,3}$")
+AGE_RE = re.compile(r"^age1(pq1)?[0-9a-z]{58,3000}\Z")  # X25519 (62 karakter) atau hibrida pasca-kuantum age 1.4 (sangat panjang)
+DIR_RE = re.compile(r"^/Volumes/[A-Za-z0-9._@+ -]{1,80}(/[A-Za-z0-9._@+ -]{1,80}){0,3}\Z")
 MAX_STALE_DAYS = 14
+PLIST_ERRORS = (OSError, ValueError, plistlib.InvalidFileException, ExpatError)  # plist XML yang terpotong melempar ExpatError, yang BUKAN ValueError
 
 
 def read_dest():
@@ -110,8 +113,9 @@ def cmd_dest(a):
             die(f"{d} tidak ditemukan atau berupa symlink; colok disk dan buat folder dulu")
         if not os.path.ismount(volume_of(d)):
             die(f"{volume_of(d)} bukan volume yang sedang terpasang")
-        probe = os.path.join(d, f".macpanel-write-test-{os.getpid()}")
-        try:
+        try:  # folder ini sekaligus penanda bahwa disk inilah yang dipilih: backup.sh tidak menulis ke disk lain yang bernama sama
+            os.makedirs(os.path.join(d, "macmini-backup"), mode=0o700, exist_ok=True)
+            probe = os.path.join(d, "macmini-backup", f".macpanel-write-test-{os.getpid()}")
             open(probe, "w").close()
             os.remove(probe)
         except OSError:

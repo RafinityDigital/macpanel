@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 from labcli import cronspec, launchd
-from labcli.core import HOME, ROOT, UID, die, formula
+from labcli.core import HOME, ROOT, UID, die, formula, tail_file
+from labcli.launchd import read_plist
 
 AGENTS = HOME / "Library/LaunchAgents"
 
@@ -23,7 +24,7 @@ LOGS = HOME / "Library/Logs/lab"
 DISABLED = HOME / ".config/macminiops/disabled-tasks"
 
 
-TASK_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+TASK_NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}\Z")
 
 
 BASE_PATH = [str(HOME / ".local/share/mise/shims"), "/opt/homebrew/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
@@ -39,6 +40,12 @@ SCRIPTS = ROOT / "server/tasks"
 TYPES = ("cmd", "php", "node", "python", "shell", "url")
 MAX_SCRIPT = 20000
 URL_RE = re.compile(r"https?://[A-Za-z0-9._~:/?&=%+,@#-]{1,300}")
+
+
+def under_dev(d):
+    """True bila folder (jalur asli) ada di wwwroot. Akarnya juga dijadikan jalur asli: ~/MacPanel bisa berupa symlink ke disk lain."""
+    root = DEV_ROOT.resolve()
+    return d == root or root in d.parents
 
 
 def label(kind, n):
@@ -59,8 +66,10 @@ def build(kind, n, a, idx=None):
     d = Path(a.dir or DEV_ROOT).expanduser().resolve()
     if not d.is_dir():
         die(f"folder tidak ada: {d}")
-    if DEV_ROOT not in d.parents and d != DEV_ROOT:
+    if not under_dev(d):
         die("folder harus di bawah ~/MacPanel/wwwroot")
+    if a.php and not os.access(f"{php_bin(a.php)}/php", os.X_OK):
+        die(f"PHP {a.php} belum terpasang")  # tanpa ini PATH jatuh ke php bawaan dan tugasnya berjalan dengan versi lain
     typ = getattr(a, "type", "cmd") or "cmd"
     path = ([php_bin(a.php)] if a.php else []) + BASE_PATH
     script_file = None
@@ -106,6 +115,8 @@ def build(kind, n, a, idx=None):
         "Nice": 5,
         "LabType": typ,
     }
+    if idx:
+        p["LabGroup"] = n  # anggota --procs; dibaca targets() supaya nama yang kebetulan mirip tidak ikut terkena
     if script_file is not None:
         p["LabScript"] = str(script_file)
         p["_script_text"] = text
@@ -147,10 +158,7 @@ def build(kind, n, a, idx=None):
 def _script_shared(sf, own):
     """Worker/cron LAIN yang menjalankan berkas skrip yang sama (proses lain dari --procs, atau worker dan cron bernama sama)."""
     for f in [*AGENTS.glob("com.lab.*.plist"), *DISABLED.glob("com.lab.*.plist")]:
-        try:
-            p = plistlib.loads(f.read_bytes())
-        except (OSError, ValueError, plistlib.InvalidFileException):
-            continue
+        p = read_plist(f)
         if p.get("LabScript") == str(sf) and p.get("Label") != own:
             return True
     return False
@@ -226,9 +234,11 @@ def enable(kind, nm):
     f = disabled_path(kind, nm)
     if nm in names(kind) or not f.exists():
         die(f"{kind} '{nm}' " + ("sudah aktif" if nm in names(kind) else "tidak ada di daftar nonaktif"))
-    p = plistlib.loads(f.read_bytes())
+    p = read_plist(f)
+    if not p.get("ProgramArguments"):
+        die(f"plist '{nm}' tidak terbaca; hapus lalu buat ulang (lab {kind} remove {nm})")
     d = Path(p.get("WorkingDirectory", "")).resolve()
-    if not d.is_dir() or (DEV_ROOT not in d.parents and d != DEV_ROOT):
+    if not d.is_dir() or not under_dev(d):
         die(f"folder kerjanya belum ada: {p.get('WorkingDirectory')}. Pulihkan situsnya dulu")
     exe = p["ProgramArguments"][0]
     if not os.access(exe, os.X_OK):
@@ -241,7 +251,7 @@ def enable(kind, nm):
 def info(kind, nm):
     r = lc("print", f"gui/{UID}/{label(kind, nm)}")
     out = r.stdout
-    g = lambda k: (re.search(rf"\b{k} = ([^\n(]\S*|\(never exited\))", out) or [None, "-"])[1].replace("(never exited)", "-")
+    g = lambda k: (re.search(rf"\b{k} = ([^\n(]\S*|\(never exited\))", out) or [None, "-"])[1].replace("(never exited)", "-").rstrip(":")  # "78: EX_CONFIG"
     return ("jalan" if r.returncode == 0 and g("state") == "running" else ("terjadwal" if r.returncode == 0 else "tidak dimuat")), g("pid"), g("last exit code"), g("runs")
 
 
@@ -267,39 +277,60 @@ def cmd_add(kind, a):
 
 
 def remove_one(kind, n):
-    lc("bootout", f"gui/{UID}/{label(kind, n)}")
-    try:
-        _drop_script(plistlib.loads(plist_path(kind, n).read_bytes()))
-    except (OSError, ValueError):
-        pass
+    """Lepas dari launchd, lalu hapus plist dan skripnya. "" bila tuntas; pesan launchctl bila job-nya masih dimuat: berkasnya dibiarkan
+    supaya tetap tampil dan bisa dicoba lagi. Proses yang lambat berhenti diberi waktu (launchd mengirim SIGKILL setelah 20 detik)."""
+    tgt = f"gui/{UID}/{label(kind, n)}"
+    r = lc("bootout", tgt)
+    if r.returncode and not launchd.wait_gone(lc, tgt, tries=100):
+        return (r.stderr or r.stdout).strip()[:200] or "tanpa pesan"
+    _drop_script(read_plist(plist_path(kind, n)))
     plist_path(kind, n).unlink(missing_ok=True)
+    return ""
+
+
+def group(kind, n, have):
+    """Anggota `--procs` bernama n. Dikenali dari tanda LabGroup; yang dibuat sebelum tanda itu ada: n-1 beserta tetangganya yang menjalankan
+    perintah dan folder yang sama persis. Nama yang mirip saja tidak cukup."""
+    rows = {x: read_plist(plist_path(kind, x)) for x in have if re.fullmatch(re.escape(n) + r"-\d+", x)}
+    first = rows.get(f"{n}-1", {})
+
+    marked = [x for x, p in rows.items() if p.get("LabGroup") == n]
+    twins = [x for x, p in rows.items() if "LabGroup" not in p and p and all(p.get(k) == first.get(k) for k in ("ProgramArguments", "WorkingDirectory"))]
+    return marked or (twins if len(twins) > 1 else [])
 
 
 def targets(kind, n):
-    """Nama yang persis, atau (bila tidak ada) kelompok --procs. "api" dan "api-2" bisa dua worker berbeda: menghapus yang satu tidak boleh menghapus yang lain."""
+    """Nama yang persis, atau (bila tidak ada) kelompok --procs. "api" dan "api-2" bisa dua worker berbeda: aksi pada yang satu, juga yang
+    terulang setelah ia dihapus, tidak boleh mengenai yang lain."""
     have = names(kind)
-    t = [n] if n in have else [x for x in have if re.fullmatch(re.escape(n) + r"-\d+", x)]
+    t = [n] if n in have else group(kind, n, have)
     if not t:
         die(f"{kind} '{n}' tidak ada")
     return t
 
 
+LIST = "{:24} {:14}{:8}{:6}"  # spasi sesudah nama: nama 24-40 huruf tidak boleh menempel ke statusnya (panel membaca per kolom)
+
+
 def row(n, p, state, pid, ex):
+    if not p.get("ProgramArguments"):
+        print(LIST.format(n, state, pid, ex) + "-\tplist tidak terbaca")
+        return
     sch = p.get("LabSchedule") or (f"tiap {p['StartInterval']}s" if "StartInterval" in p else ("KeepAlive" if p.get("KeepAlive") else "-"))
     shown = p.get("LabScript") and f"[shell] {Path(p['LabScript']).name}" or " ".join(shlex.quote(x) for x in p["ProgramArguments"][:4])
     if p.get("LabType") == "url":
         shown = "[url] " + p["ProgramArguments"][-1]
-    print(f"{n:24}{state:14}{pid:8}{ex:6}{sch}\t{shown}")
+    print(LIST.format(n, state, pid, ex) + f"{sch}\t{shown}")
 
 
 def run(kind, a):
     if a.act == "list":
-        print(f"{'NAMA':24}{'STATUS':14}{'PID':8}{'EXIT':6}JADWAL/CMD")
+        print(LIST.format("NAMA", "STATUS", "PID", "EXIT") + "JADWAL/CMD")
         for n in names(kind):
             s, pid, ex, _ = info(kind, n)
-            row(n, plistlib.loads(plist_path(kind, n).read_bytes()), s, pid, ex)
+            row(n, read_plist(plist_path(kind, n)), s, pid, ex)
         for n in disabled_names(kind):
-            row(n, plistlib.loads(disabled_path(kind, n).read_bytes()), "nonaktif", "-", "-")
+            row(n, read_plist(disabled_path(kind, n)), "nonaktif", "-", "-")
     elif a.act == "enable":
         enable(kind, a.name)
     elif a.act == "add":
@@ -312,7 +343,7 @@ def run(kind, a):
             f = LOGS / f"{n}.log"
             print(f"== {f}")
             if f.exists():
-                print("\n".join(f.read_text(errors="replace").splitlines()[-a.n :]))
+                print(tail_file(f, min(a.n, 500)))
     elif a.act == "restart":
         bad = []
         for n in targets(kind, a.name):
@@ -327,6 +358,12 @@ def run(kind, a):
             disabled_path(kind, a.name).unlink()
             print("dihapus:", a.name, "(belum pernah dinyalakan)")
             return
+        bad = []
         for n in targets(kind, a.name):
-            remove_one(kind, n)
-            print("dihapus:", n, "(log dipertahankan)")
+            why = remove_one(kind, n)
+            if why:
+                bad.append(f"{n} masih berjalan, belum dihapus: {why}")
+            else:
+                print("dihapus:", n, "(log dipertahankan)")
+        if bad:
+            die("; ".join(bad))

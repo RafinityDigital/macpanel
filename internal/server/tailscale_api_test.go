@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Tab Tailscale menampilkan perangkat; daftar yang gagal dibaca harus bisa dibedakan dari "tidak ada perangkat".

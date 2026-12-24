@@ -138,7 +138,7 @@ def test_failed_start_rolls_back(world):
         dl.move(ns(str(world["ext"])))
     link = world["disks"] / "colima"
     assert link.is_dir() and not link.is_symlink(), "harus kembali ke folder internal yang asli"
-    assert world["calls"] == ["stop", "start", "start"]
+    assert world["calls"] == ["stop", "start", "stop", "start"], "dihentikan dulu: launchd masih mencoba dengan salinan baru saat tautannya dikembalikan"
     st = json.loads((world["tmp"] / "state.json").read_text())
     assert st["failed"] is True and st["backup"] == str(world["ext"] / dl.EXT_SUBDIR)
 

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Pemulihan dari backup. Kunci privat age hanya lewat badan permintaan lalu stdin `lab`: tidak pernah menjadi argumen, isi job, atau audit.
@@ -103,7 +103,7 @@ func RestoreCheck(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 	if key != "" {
 		args = append(args, "--key-stdin")
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "restore_check", in.Name, args, key))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "restore_check", in.Name, args, key, restoreLimit)) // checksum seluruh backup dari disk USB yang lambat
 }
 
 func pickList(w http.ResponseWriter, items []string, re *regexp.Regexp) (string, bool) {

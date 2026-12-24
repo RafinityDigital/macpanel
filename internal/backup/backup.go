@@ -5,9 +5,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func BackupPrunePreview(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -150,6 +151,10 @@ func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	core.WriteJSON(w, 200, l)
 }
 
+// copyLimit: lamanya mengikuti besar data dan kecepatan disk tujuan (USB lambat). Dengan batas aksi panjang biasa (30 menit) backup besar selalu
+// di-SIGKILL di tengah jalan, jadi tidak pernah berhasil dari panel.
+const copyLimit = 3 * time.Hour
+
 func BackupRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
@@ -158,7 +163,7 @@ func BackupRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "backup_run", "lokal", []string{"backup", "run"}, ""))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "backup_run", "lokal", []string{"backup", "run"}, "", copyLimit))
 }
 
 var bkNameRE = regexp.MustCompile(`^[0-9]{8}-[0-9]{6}$`)
@@ -361,7 +366,7 @@ func BackupMove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	args := append([]string{"backup", "loc", "move", "--names"}, in.Names...)
-	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "backup_move", strings.Join(in.Names, " "), args, ""))
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "backup_move", strings.Join(in.Names, " "), args, "", copyLimit))
 }
 
 // BackupLocationForget: lupakan lokasi yang disknya tidak dipakai lagi (hapus dari katalog; isi disk tidak disentuh). Hanya disk eksternal yang tidak terpasang dan bukan lokasi aktif;

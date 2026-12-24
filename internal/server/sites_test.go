@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestSiteExtrasGenerateAndRoundTrip(t *testing.T) {
@@ -266,12 +266,41 @@ func TestPolicyRejects(t *testing.T) {
 		"blok pada direktif biasa": func(s string) string { return strings.Replace(s, "root ", "return 200 { } root ", 1) },
 		"modifier location aneh":   func(s string) string { return strings.Replace(s, "location /", "location @x /", 1) },
 		"rewrite flag asing":       func(s string) string { return strings.Replace(s, "root ", "rewrite a b evil; root ", 1) },
-		"4 server":                 func(s string) string { return s + s },
-		"tanpa server":             func(s string) string { return "# kosong\n" },
+		// Terbukti di nginx sungguhan: keenam bentuk ini menyajikan berkas di luar root.
+		"try_files keluar root": func(s string) string {
+			return strings.Replace(s, "try_files $uri =404;", "try_files /../../rahasia =404;", 1)
+		},
+		"try_files dari pengunjung": func(s string) string { return strings.Replace(s, "try_files $uri =404;", "try_files $arg_f =404;", 1) },
+		"index keluar root":         func(s string) string { return strings.Replace(s, "root ", "index ../../rahasia; root ", 1) },
+		"rewrite keluar root":       func(s string) string { return strings.Replace(s, "root ", "rewrite ^ /../../rahasia break; root ", 1) },
+		"rewrite dari pengunjung":   func(s string) string { return strings.Replace(s, "root ", "rewrite ^ $http_x break; root ", 1) },
+		"error_page keluar root":    func(s string) string { return strings.Replace(s, "root ", "error_page 404 /../../rahasia; root ", 1) },
+		"root dengan ..": func(s string) string {
+			return strings.Replace(s, "root "+o.Public(), "root "+o.Public()+"/../"+filepath.Base(o.Public()), 1)
+		},
+		"PATH_TRANSLATED bebas": func(s string) string {
+			return strings.Replace(s, "try_files $uri =404;", "fastcgi_param PATH_TRANSLATED /tmp/x.php;", 1)
+		},
+		"4 server":     func(s string) string { return s + s },
+		"tanpa server": func(s string) string { return "# kosong\n" },
 	}
 	for name, f := range cases {
 		if err := sites.CheckConf(o.App, "toko", f(o.Base())); err == nil {
 			t.Errorf("harus ditolak: %s", name)
+		}
+	}
+}
+
+func TestPolicyKeepsCommonRoutingForms(t *testing.T) {
+	o := testenv.NewSiteEnv(t)
+	for _, x := range []string{
+		"try_files $uri $uri/ /index.php?$query_string;", "try_files $uri $uri/ /index.php$is_args$args;", "try_files $uri $uri.html $uri/index.html =404;",
+		"error_page 404 /index.php;", "error_page 500 502 = @cadangan;", "error_page 404 =200 https://contoh.example/$request_uri;",
+		"rewrite ^/lama/(.*)$ /baru/$1 last;", "rewrite ^ https://$host$request_uri permanent;", "rewrite ^/(.*)$ /index.php?q=$1&$args last;",
+		"index index.php index.html;", "fastcgi_param PATH_TRANSLATED $document_root$fastcgi_path_info;",
+	} {
+		if err := sites.CheckConf(o.App, "toko", strings.Replace(o.Base(), "try_files $uri =404;", x, 1)); err != nil {
+			t.Errorf("bentuk umum ditolak: %s\n    %v", x, err)
 		}
 	}
 }

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
 // Hasil pembaruan otomatis -> audit dan notifikasi. Jalannya sendiri terjadi di LaunchAgent lab di luar panel, jadi panel membaca
@@ -100,14 +100,9 @@ func NotifyOnce(a *core.App, now time.Time, run *updates.AutoRun) bool {
 		return true
 	}
 	x := ns(a)
-	x.mu.Lock()
-	defer x.mu.Unlock()
 	if !x.rateOK(now) {
 		return false
 	}
 	title, body, level := AutoSummary(run)
-	err := send(x.client, x.allowLocal, c, title, body, level)
-	x.record(now, err, c.Topic)
-	x.sent = append(x.sent, now)
-	return err == nil
+	return x.deliver(c, now, title, body, level) == nil
 }

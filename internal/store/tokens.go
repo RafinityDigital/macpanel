@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 const (

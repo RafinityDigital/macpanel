@@ -52,6 +52,7 @@ def test_accepts_x25519_and_post_quantum_public_keys(env):
 def test_config_file_is_0600_and_dir_validated_exists_and_writable(env):
     bd.cmd_dest(A(dir=str(env / "mm"), age=AGE_OK))
     assert oct(bd.DEST_CONF.stat().st_mode & 0o777) == "0o600"
+    assert (env / "mm/macmini-backup").is_dir(), "penanda untuk backup.sh: disk inilah yang dipilih"
     with pytest.raises(SystemExit):
         bd.cmd_dest(A(dir=str(env / "tidak-ada")))
 

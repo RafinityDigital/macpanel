@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Akses publik sementara per situs (Cloudflare Quick Tunnel lewat `lab public`). Semua logika keamanan inti ada di lab
@@ -93,15 +93,18 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
-	res := a.RunLabTimeout([]string{"public", "on", name, "--ttl", strconv.Itoa(in.TTL)}, "", 70*time.Second)
-	a.Mu.Unlock()
+	res := core.Busy()
+	if a.LockQuick() {
+		res = a.RunLabTimeout([]string{"public", "on", name, "--ttl", strconv.Itoa(in.TTL)}, "", 70*time.Second)
+		a.Mu.Unlock()
+	}
 	a.Record(w, ss, a.ClientIP(r), "public_on", name+" ttl="+strconv.Itoa(in.TTL)+"m", res)
 }
 
 func PublicOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
-	if !ok {
+	name := r.PathValue("name")
+	if !core.SiteRE.MatchString(name) { // bukan SiteParam: akses situs yang dijeda atau sudah dihapus justru harus bisa ditutup
+		core.WriteError(w, 400, "nama situs tidak valid")
 		return
 	}
 	var in struct{}

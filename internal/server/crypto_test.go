@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestPolicyAllowDenyAuth(t *testing.T) {

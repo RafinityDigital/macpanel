@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func h(*core.App, http.ResponseWriter, *http.Request, *store.Session) {}

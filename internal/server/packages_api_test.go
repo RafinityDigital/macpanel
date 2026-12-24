@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
-	"github.com/roqianjas/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
 var badPkgNames = []string{"", "x;id", "../x", "-rf", "--force", "A", "$(id)", strings.Repeat("a", 61), "a b", "tap/x/y", "x\x00", "é"}

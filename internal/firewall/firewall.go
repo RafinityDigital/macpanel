@@ -6,11 +6,10 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Daftar port terlindungi untuk ditampilkan UI (helper tetap penentu akhir). Dijaga tes agar sama dengan internal/fwhelper.
@@ -115,13 +114,15 @@ func SetRule(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 }
 
 // Confirm menahan perubahan yang sedang menunggu pengembalian otomatis. Sengaja tanpa step-up: ini langkah pelindung
-// yang harus selalu terjangkau, sedangkan perubahan awalnya sudah melewati step-up.
+// yang harus selalu terjangkau, sedangkan perubahan awalnya sudah melewati step-up. Tidak antre di a.Mu: batas waktunya terus berjalan
+// selama pembaruan atau pemulihan. Helper sendiri menolak permintaan yang datang selagi mengerjakan yang lain.
 func Confirm(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct{}
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "firewall_confirm", "-", a.Mutate([]string{"firewall", "confirm"}, ""))
+	defer a.MutGen.Add(1)
+	a.Record(w, ss, a.ClientIP(r), "firewall_confirm", "-", a.RunLab([]string{"firewall", "confirm"}, ""))
 }
 
 // ResetLimiter mengosongkan hitungan password salah (dipakai tes).
@@ -136,30 +137,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if !core.ValidPassword(in.Password) {
-		core.WriteError(w, 400, "password tidak valid")
-		return
-	}
-	if !a.RequireStepUp(w, ss) {
-		return
-	}
-	now := a.Now()
-	if core.SudoPass.Locked(ss.User, now) {
-		a.Store.Audit(ss.User, "firewall_install", "diblokir sementara: terlalu banyak password salah", a.ClientIP(r), now)
-		core.WriteError(w, 429, "terlalu banyak password salah; coba lagi dalam 10 menit")
-		return
-	}
-	res := a.RunLabTimeout([]string{"firewall", "install", "--password-stdin"}, in.Password+"\n", 90*time.Second)
-	res.Out = strings.ReplaceAll(res.Out, in.Password, "[disembunyikan]")
-	in.Password = ""
-	if res.Code == core.ExitBadPassword {
-		core.SudoPass.Fail(ss.User, now)
-		a.Store.Audit(ss.User, "firewall_install", "password salah", a.ClientIP(r), now)
-		core.WriteError(w, 403, "password salah")
-		return
-	}
-	core.SudoPass.Reset(ss.User)
-	a.Record(w, ss, a.ClientIP(r), "firewall_install", "-", res)
+	a.RunSudo(w, r, ss, "firewall_install", []string{"firewall", "install", "--password-stdin"}, in.Password, 90*time.Second)
 }
 
 // Uninstall menghapus helper dan semua aturan lewat helper itu sendiri (tanpa password).

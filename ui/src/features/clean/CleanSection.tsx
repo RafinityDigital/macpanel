@@ -6,8 +6,8 @@ import { fmtBytes } from "../../lib";
 import { useT } from "../../i18n";
 import { trackJob } from "../../jobs";
 import { Alert, Card, ConfirmDialog, EmptyState, State, useLoad } from "../../ui";
-import { Fold } from "../ui/Fold";
 import { useExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import UsageRows from "../volumes/UsageRows";
 import { AppsSection } from "./AppsSection";
 import { CleanHistory } from "./CleanHistory";
@@ -159,10 +159,9 @@ export default function CleanSection({ an }: { an: Analysis }) {
               </ul>
             )}
             {empty.length > 0 && filled.length > 0 && (
-              <details className="small muted clean-empty">
-                <summary>{t("system.cl.emptyN", { n: empty.length })}</summary>
-                <p>{empty.map((r) => cleanLabel(r)).join(", ")}.</p>
-              </details>
+              <Fold title={t("system.cl.emptyN", { n: empty.length })}>
+                <p className="small muted">{empty.map((r) => cleanLabel(r)).join(", ")}.</p>
+              </Fold>
             )}
             {g.detected.length > 0 && (
               <Fold title={t("system.cl.det.title")} meta={t("system.cl.foldMeta", { n: detIds.length, size: fmtBytes(sumBytes(g.detected, detIds)) })}>

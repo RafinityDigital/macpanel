@@ -30,6 +30,14 @@ def test_check_port_args():
     F.check_port_args(88, "none")
 
 
+def test_tailnet_mode_lets_the_whole_tailnet_in():
+    """Perangkat Linux di tailnet mencoba alamat IPv6 lebih dulu. Tanpa izin untuk rentang itu paketnya dibuang, dan tiap sambungan menggantung."""
+    t = F.render_anchor({5432: "tailnet", 88: "none"}, "utun3")
+    ok = [ln for ln in t.splitlines() if ln.startswith("pass in quick on utun3")]
+    assert [ln.split(" from ")[1] for ln in ok] == ["100.64.0.0/10 to any port 5432", "fd7a:115c:a1e0::/48 to any port 5432"]
+    assert t.index("fd7a:115c:a1e0::/48") < t.index("block drop in quick proto tcp from any to any port 5432")
+
+
 def test_render_anchor_rules():
     t = F.render_anchor({88: "tailnet"}, "utun3")
     assert t.splitlines()[0] == "pass in quick on lo0 all"
@@ -564,3 +572,48 @@ def test_install_never_runs_the_looping_loader_in_the_foreground():
                 raise AssertionError("loader dijalankan tanpa --once (akan menggantung): " + ln)
         assert any(ln.endswith(F.LOADER + " --once") for ln in out.getvalue().splitlines())
         run.cleanup()
+
+
+# ----------------------------------------------------------------- program root hanya di folder milik root
+
+
+class Recorder(F.Runner):
+    def __init__(self):
+        super().__init__(dry=False, out=io.StringIO())
+        self.seen = []
+
+    def sudo(self, desc, argv, tolerate=False, capture=False):
+        self.seen.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+@pytest.mark.parametrize("mode,uid", [(0o755, 1), (0o775, 0), (0o757, 0)])
+def test_nothing_runs_as_root_from_a_folder_others_can_write(tmp_path, monkeypatch, mode, uid):
+    """/usr/local yang pernah di-chown ke akun biasa: siapa pun di akun itu bisa mengganti helper root dan menjadi root saat boot berikutnya."""
+    d = tmp_path / "libexec"
+    d.mkdir()
+    d.chmod(mode)
+    monkeypatch.setattr(F, "ROOT_UID", os.getuid() + uid)
+    monkeypatch.setattr(F, "LOADER", str(d / "loader"))
+    monkeypatch.setattr(F, "pf_syntax_ok", lambda t: (True, ""))
+    r = Recorder()
+    with pytest.raises(F.FirewallError, match="bukan milik root"):
+        F.install_plan({88: "tailnet"}, r, base_conf_text="dasar\n")
+    assert r.seen == []
+
+
+def test_the_root_loader_ignores_the_callers_path(tmp_path):
+    """`sudo` meneruskan PATH pemanggil; panel memakai PATH yang diawali /opt/homebrew/bin, yang bisa ditulis akun biasa."""
+    trap = tmp_path / "bin"
+    trap.mkdir()
+    for n in ("mv", "grep", "date", "sleep"):
+        (trap / n).write_text(f'#!/bin/sh\ntouch {tmp_path}/tertipu-{n}\nexec /usr/bin/env PATH=/usr/bin:/bin {n} "$@"\n')
+        (trap / n).chmod(0o755)
+    for n in ("pfctl", "ifconfig"):
+        (tmp_path / n).write_text("#!/bin/sh\necho utun0\n")
+        (tmp_path / n).chmod(0o755)
+    (tmp_path / "ports").write_text("88 tailnet\n")
+    f = tmp_path / "loader.sh"
+    f.write_text(F.render_loader(str(tmp_path / "ports"), str(tmp_path / "anchor"), str(tmp_path / "conf"), str(tmp_path / "pfctl"), str(tmp_path / "ifconfig")))
+    subprocess.run(["/bin/sh", str(f), "--once"], env={"PATH": f"{trap}:/usr/bin:/bin:/usr/sbin:/sbin"}, check=True, capture_output=True, timeout=20)
+    assert (tmp_path / "anchor").exists() and list(tmp_path.glob("tertipu-*")) == []

@@ -789,9 +789,22 @@ def _after_change(sid):
         return []
     drop_connections(sid)
     try:
-        return bring_up(sid)
+        lines = bring_up(sid)
     except SourceError as e:
+        lines = [f"PERINGATAN: {e}"]
+    return lines + _udp_again(sid)
+
+
+def _udp_again(sid):
+    """Server lain belum tentu membawa UDP, jadi cakupan Semua aplikasi mengukurnya lagi. Perubahannya sendiri sudah tersimpan."""
+    from labcli import tun
+
+    try:
+        if P.active_id() == sid:
+            tun.sync(udp=True)
+    except P.WarpError as e:
         return [f"PERINGATAN: {e}"]
+    return []
 
 
 def _keep_pick(s, old, new):
@@ -1065,6 +1078,7 @@ def refresh(sid):
         lines.append(f"PERINGATAN: {asks} server meminta sertifikat TLS tidak diperiksa; permintaan itu tidak diikuti")
     if changed and s.get("enabled"):
         sweep(sid)
+        lines += _udp_again(sid)
     return [f"OK: langganan diperbarui: {len(new)} server", *_skip_lines(skipped), *lines]
 
 

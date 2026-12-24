@@ -6,6 +6,7 @@ import { newOrder } from "../../order";
 import { TabIcon, useScrollRow } from "../../tabicons";
 import { useT } from "../../i18n";
 import { EmptyState } from "../../ui";
+import { usePopover } from "../ui/usePopover";
 import { countByTab, defaultTab, filterByTab, JOB_TABS, mergeJobs, type JobTab } from "./jobsModel";
 import { JobDetail, StatusChip, durationOf } from "./JobDetail";
 
@@ -24,8 +25,7 @@ export default function ProcessMenu() {
   const [rows, setRows] = useState<JobRowInfo[] | null>(null);
   const [err, setErr] = useState(false);
   const [detail, setDetail] = useState<number | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
+  const { box, btn } = usePopover(open, () => setOpen(false));
   const first = useRef(true);
   const [order] = useState(newOrder);
   const tabsRow = useScrollRow(tab);
@@ -47,22 +47,7 @@ export default function ProcessMenu() {
     first.current = true;
     void load();
     const h = setInterval(() => void load(), 3000);
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        btn.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      clearInterval(h);
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", esc);
-    };
+    return () => clearInterval(h);
   }, [open, load]);
 
   // Setelah data pertama masuk, buka tab yang paling berguna (Berjalan/Antre bila ada); setelah itu pilihan pengguna dihormati.
@@ -113,7 +98,7 @@ export default function ProcessMenu() {
         {nActive > 0 && <span className="proc-badge" aria-hidden="true">{nActive}</span>}
       </button>
       {open && (
-        <div className="proc-pop" role="dialog" aria-label={t("proc.title")}>
+        <div className="proc-pop" role="dialog" data-pop tabIndex={-1} aria-label={t("proc.title")}>
           <div className="proc-head">
             <p className="proc-title">{t("proc.title")}</p>
             <a className="small" href="#/aktivitas" onClick={() => setOpen(false)}>{t("proc.all")}</a>

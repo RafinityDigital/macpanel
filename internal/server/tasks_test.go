@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/tasks"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/tasks"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestValidCmdTable(t *testing.T) {

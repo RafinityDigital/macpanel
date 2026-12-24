@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"regexp"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Versi database: PostgreSQL "18", MySQL/MariaDB "9.7" atau "10.11". Nilai ini masuk argumen lab, jadi bentuknya dibatasi ketat.

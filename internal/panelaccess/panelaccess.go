@@ -17,9 +17,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const (
@@ -247,7 +247,7 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		return
 	}
 	if len(in.IPs) == 0 {
-		core.WriteError(w, 400, "pilih minimal satu perangkat selain Mac mini ini")
+		core.WriteError(w, 400, "pilih minimal satu perangkat selain Mac ini")
 		return
 	}
 	if len(in.IPs) > maxEntries {

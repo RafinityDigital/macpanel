@@ -3,7 +3,7 @@ package store
 import (
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 func (s *Store) AddVersion(site, user, content, note string, now time.Time) {

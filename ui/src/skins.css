@@ -106,6 +106,7 @@ html[data-skin="bengkel"] :is(.row, .app-tags, .docker-chips, .list-row, .svc-li
 html[data-skin="bengkel"] .tab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
 html[data-skin="bengkel"] .ftab.on { background: var(--accent); color: var(--on-accent); border-radius: 8px 8px 0 0; border-bottom-color: var(--edge); }
 html[data-skin="bengkel"] :is(.tab.on, .ftab.on) { --focus: var(--on-accent); }
+html[data-skin="bengkel"] :is(.qa, .dpick) { margin: 0 -7px -5px -2px; padding: 2px 7px 7px 2px; } /* deretnya menggulir dan memotong isinya: beri ruang untuk bayangan keras 5 px */
 html[data-skin="bengkel"] .seg { border: 2px solid var(--edge); }
 html[data-skin="bengkel"] .seg button.on, html[data-skin="bengkel"] .seg-btn.on { background: var(--accent); color: var(--on-accent); }
 html[data-skin="bengkel"] .tbl thead th { background: var(--raised); color: var(--text); border-bottom: 2px solid var(--edge); font-weight: 800; }
@@ -184,8 +185,8 @@ html[data-skin="studio"] {
 }
 html[data-skin="studio"][data-theme="light"] {
   --bg: #e9e8e4; --surface: #f6f5f2; --raised: #dddcd6; --text: #1d1d1b; --muted: #55544f;
-  --primary: #b3420a; --accent: #e8590c; --on-accent: #1d1d1b; --hover-mix: #ffffff; --tint: #f8e3d4; --on-tint: #8f3507;
-  --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #b3420a; --series2: #3f6e57; --series3: #2f5f9e;
+  --primary: #a83e09; --accent: #e8590c; --on-accent: #1d1d1b; --hover-mix: #ffffff; --tint: #f8e3d4; --on-tint: #8f3507;
+  --hero: #1d1d1b; --on-hero: #f6f5f2; --line: #cfcdc6; --line-soft: #dedcd6; --focus: #a83e09; --series2: #3f6e57; --series3: #2f5f9e;
   --ok: #0c6a45; /* hijau bawaan 4,36:1 di latar abu ini */
   --well: #d8d6cf; --press: inset 0 1px 2px rgba(29, 29, 27, .22), inset 0 0 0 1px rgba(29, 29, 27, .06);
   --shadow: 0 10px 28px rgba(29, 29, 27, .16);

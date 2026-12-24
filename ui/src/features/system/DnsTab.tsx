@@ -4,6 +4,7 @@ import { get } from "../../api";
 import { useT } from "../../i18n";
 import { Card, Chip, State, useLoad } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
+import { Fold } from "../ui/Fold";
 import EncryptedDnsCard from "../warp/EncryptedDns";
 import { badSites, chip, headline, macVia, type DnsReport, type MacSide, type NetSide } from "./dns";
 
@@ -81,15 +82,12 @@ function Report({ d }: { d: DnsReport }) {
         <a className="btn" href="#/pengaturan">{t("system.dns.toSuffix")}</a>
       </div>
 
-      <details className="px-more">
-        <summary>{t("proxy.more")}</summary>
-        <div className="stack">
-          <p className="small">{t("system.dns.how.rule", { tld })}</p>
-          {net.state !== "off" && <p className="small">{t("system.dns.how.limit")}</p>}
-          <Raw label={`/etc/resolver/${tld}`} text={d.resolver} />
-          <Raw label="dnsmasq" text={d.config.join("\n")} />
-        </div>
-      </details>
+      <Fold title={t("proxy.more")}>
+        <p className="small">{t("system.dns.how.rule", { tld })}</p>
+        {net.state !== "off" && <p className="small">{t("system.dns.how.limit")}</p>}
+        <Raw label={`/etc/resolver/${tld}`} text={d.resolver} />
+        <Raw label="dnsmasq" text={d.config.join("\n")} />
+      </Fold>
     </div>
   );
 }

@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from xml.parsers.expat import ExpatError
 
-NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,89}$")
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,89}\Z")
 ROOTS = {"lc": "Library/Caches", "xc": ".cache"}
 APP_DIRS = ("/Applications", "~/Applications", "/System/Applications", "/Applications/Utilities")
 

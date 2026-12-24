@@ -19,7 +19,7 @@ describe("pencarian global", () => {
     expect(labels("crontab")).toContain("Cron job (terjadwal)");
     expect(labels("bersihkan cache")[0]).toBe("Ruang disk");
     expect(labels("swap")[0]).toBe("Memori");
-    expect(labels("uninstall")).toContain("Lepas MacPanel (uninstall)");
+    expect(labels("uninstall")).toContain("Hapus MacPanel (uninstall)");
     expect(labels("favicon")).toContain("Pengaturan");
   });
   it("DNS terenkripsi menuju tab DNS, pekerjaan panel ke Aktivitas, proses ke tab macOS", () => {
@@ -51,12 +51,12 @@ describe("pencarian global", () => {
   });
   it("data dinamis: situs, layanan, database, tugas, dan batas per grup", () => {
     const items = [
-      ...fromSites([{ name: "urusin", host: "urusin.lab", mode: "php", system: false, enabled: true }]),
+      ...fromSites([{ name: "untung", host: "untung.lab", mode: "php", system: false, enabled: true }]),
       ...fromServices([{ id: "redis", label: "Redis", group: "Cache dan antrean", state: "running" }]),
-      ...fromDatabases({ mysql: ["urusin_demo"], pgsql: [] }),
+      ...fromDatabases({ mysql: ["untung_demo"], pgsql: [] }),
       ...fromTasks("job", [{ name: "backup-malam", status: "terjadwal" }]),
     ];
-    const l = rank([...PAGES, ...items], "urusin");
+    const l = rank([...PAGES, ...items], "untung");
     expect(l.map((h) => h.item.group)).toEqual(["Website", "Database"]);
     expect(rank([...PAGES, ...items], "backup").some((h) => h.item.hash === "#/tugas/job")).toBe(true);
     expect(rank(items, "redis")[0].item.hash).toBe("#/aplikasi/redis");

@@ -56,7 +56,7 @@ export default function AlertHistory({ admin }: { admin: boolean }) {
       {ask ? (
         <div className="row alert-ask">
           <span className="small">{t("alerts.hist.sure", { n: ended })}</span>
-          <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setAsk(false)}>{t("common.cancel")}</button>
+          <button type="button" data-autofocus className="btn btn-sm" disabled={busy} onClick={() => setAsk(false)}>{t("common.cancel")}</button>
           <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={() => void clear()}>{t("alerts.hist.clearGo")}</button>
         </div>
       ) : (

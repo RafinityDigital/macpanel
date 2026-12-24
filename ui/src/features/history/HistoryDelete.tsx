@@ -3,6 +3,7 @@ import { Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, ConfirmDialog, Field, Modal } from "../../ui";
+import { Fold } from "../ui/Fold";
 
 /** Status job yang dihitung gagal (sama dengan store.JobFailedStatuses di server). */
 export const FAILED_STATUSES = ["gagal", "timeout", "terputus", "sebagian"] as const;
@@ -95,8 +96,7 @@ export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: s
   const today = new Date(nowSec * 1000);
   const max = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   return (
-    <details className="audit-prune">
-      <summary>{t("ops.del.auditSummary")}</summary>
+    <Fold title={t("ops.del.auditSummary")}>
       <div className="stack">
         <p className="small muted">{t("ops.del.auditHelp")}</p>
         <div className="row">
@@ -121,6 +121,6 @@ export function AuditPrune({ nowSec, onDone }: { nowSec: number; onDone: (msg: s
           onClose={() => setOpen(false)}
         />
       )}
-    </details>
+    </Fold>
   );
 }

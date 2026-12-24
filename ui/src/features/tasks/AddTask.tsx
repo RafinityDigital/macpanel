@@ -148,7 +148,7 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
         </div>
         <div className="grid2">
           <Field label={f.type === "url" ? t("dev.task.dirOpt") : t("dev.task.dir")} hint={t("dev.task.dirHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} className="mono" value={f.dir} onChange={(e) => up("dir", e.target.value)} required={f.type !== "url"} placeholder="~/MacPanel/wwwroot/org/proyek" />}
+            {(id, d) => <input id={id} aria-describedby={d} className="mono" value={f.dir} onChange={(e) => up("dir", e.target.value)} required={f.type !== "url"} placeholder={t("dev.task.dirPh")} />}
           </Field>
           {f.type !== "url" && (
             <Field label={t("dev.task.phpVer")} hint={t("dev.task.phpVerHint")}>
@@ -163,7 +163,7 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
         </div>
         {f.type === "shell" && (
           <Field label={t("dev.task.script")} hint={t("dev.task.scriptHint", { bytes, max: MAX_SCRIPT })}>
-            {(id, d) => <textarea id={id} aria-describedby={d} className="mono script-box" rows={9} spellCheck={false} maxLength={MAX_SCRIPT} placeholder={"cd ~/MacPanel/wwwroot/org/proyek\nphp artisan schedule:run >> storage/logs/cron.log 2>&1"} value={f.script} onChange={(e) => up("script", e.target.value)} required />}
+            {(id, d) => <textarea id={id} aria-describedby={d} className="mono script-box" rows={9} spellCheck={false} maxLength={MAX_SCRIPT} placeholder={t("dev.task.shellPh")} value={f.script} onChange={(e) => up("script", e.target.value)} required />}
           </Field>
         )}
         {(f.type === "php" || f.type === "node" || f.type === "python") && (

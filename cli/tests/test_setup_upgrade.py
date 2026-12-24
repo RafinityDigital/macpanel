@@ -60,12 +60,60 @@ def test_your_own_panel_config_is_left_alone(site):
     assert site.conf.read_text() == before and not site.calls
 
 
-def test_the_panel_snippet_differs_from_the_shared_one_only_in_its_timeout():
-    def rules(name):
-        return [ln.split("#")[0].strip() for ln in (REPO / "nginx/snippets" / name).read_text().splitlines() if ln.split("#")[0].strip()]
+def rules(name):
+    return [ln.split("#")[0].strip() for ln in (REPO / "nginx/snippets" / name).read_text().splitlines() if ln.split("#")[0].strip()]
 
-    a, b = rules("proxy.conf"), rules("panel_proxy.conf")
-    assert set(a) - set(b) == {"proxy_read_timeout 300s;"} and set(b) - set(a) == {"proxy_read_timeout 3600s;"}
+
+def test_the_panel_snippet_differs_from_the_shared_one_only_in_its_limits_and_compression():
+    a, b = set(rules("proxy.conf")), set(rules("panel_proxy.conf"))
+    extra = {x for x in b - a if not x.startswith("gzip")}
+    assert a - b == {"proxy_read_timeout 300s;"} and extra == {"proxy_read_timeout 3600s;", "client_max_body_size 260m;"}
+
+
+def test_api_answers_are_never_compressed():
+    """Rahasia yang dikompresi bersama masukan dari luar bisa ditebak dari ukurannya (BREACH)."""
+    kinds = next(x for x in rules("panel_proxy.conf") if x.startswith("gzip_types"))
+    assert "json" not in kinds and "*" not in kinds
+
+
+@pytest.fixture
+def released(site):
+    """Pemasangan lama: snippet panel persis isi rilis sebelumnya, dan repo panel mengenal rilis itu."""
+    site.snip = site.ops / "nginx/snippets/panel_proxy.conf"
+    site.old = "proxy_read_timeout 3600s;\n"
+    site.snip.write_text(site.old)
+    site.new = (site.ops / "panel/nginx/snippets/panel_proxy.conf").read_text()
+    plain = S.sh
+
+    def sh(cmd, **k):
+        if cmd[0] != "git":
+            return plain(cmd, **k)
+        return subprocess.CompletedProcess(cmd, 0, "baru\nlama\n" if "log" in cmd else {"baru": site.new, "lama": site.old}[cmd[-1].split(":")[0]], "")
+
+    S.sh = sh  # dikembalikan oleh monkeypatch milik `site`
+    return site
+
+
+def test_an_untouched_panel_snippet_follows_the_release(released):
+    S.panel_site()
+    assert released.snip.read_text() == released.new and [["-t"], ["-s", "reload"]] == released.calls[:2]
+    assert [p.read_text() for p in (released.ops / "nginx").glob("panel_proxy.conf.bak-*")] == [released.old]
+    released.calls.clear()
+    S.panel_site()
+    assert not released.calls
+
+
+def test_a_panel_snippet_you_edited_is_kept(released):
+    released.snip.write_text("proxy_read_timeout 7200s;\n")
+    S.panel_site()
+    assert released.snip.read_text() == "proxy_read_timeout 7200s;\n"
+
+
+def test_a_rejected_panel_snippet_is_restored(released):
+    released.rc = 1
+    with pytest.raises(S.SetupError, match="rusak"):
+        S.panel_site()
+    assert released.snip.read_text() == released.old and ["-s", "reload"] not in released.calls
 
 
 @pytest.fixture

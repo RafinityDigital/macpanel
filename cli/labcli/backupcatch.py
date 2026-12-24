@@ -53,7 +53,7 @@ def _time():
     try:
         c = plistlib.loads(backup.BK_PLIST.read_bytes())["StartCalendarInterval"]
         hhmm = f"{c['Hour']:02d}:{c['Minute']:02d}"
-    except (OSError, KeyError, ValueError, TypeError, plistlib.InvalidFileException):
+    except (*backupdest.PLIST_ERRORS, KeyError, TypeError):
         return ""
     return hhmm if sched.TIME_RE.match(hhmm) else ""
 

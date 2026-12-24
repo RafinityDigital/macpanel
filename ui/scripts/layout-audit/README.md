@@ -37,9 +37,7 @@ Login otomatis memakai gaya `kertas`. Untuk memeriksa gaya lain, ganti nilai `pa
 
 ## Temuan yang wajar
 
-- `TERLIPAT th` di Aplikasi, Docker, Worker dan cron, Sistem > Paket, dan judul kartu tabel bertumpuk di HP: sel nama berisi nama dan keterangan dalam beberapa baris.
-- `LUBER span.row`/`button.switch` di Proxy: area sentuh `::before` saklar sengaja lebih besar.
-- `LUBER div.stack` yang memuat `.tbl-wrap`: tabel sengaja melebar ke tepi kartu.
-- Jalur atau teks panjang di HP yang terlipat beberapa baris.
+- Jalur, chip, atau teks panjang di HP yang terlipat beberapa baris.
+- Yang dulu selalu muncul tanpa pernah berupa cacat tidak dilaporkan lagi: sel nama tabel (`tbody th`) berisi nama dan keterangan, area sentuh `::before` saklar, dan `.tbl-wrap` yang sengaja melebar ke tepi kartu.
 
 Variabel lingkungan: `LAYOUT_AUDIT_BASE` (bawaan `http://127.0.0.1:9102/`), `LAYOUT_AUDIT_TEST_DIR` (bawaan `/tmp/p-test`), `LAYOUT_AUDIT_DIR` (folder skrip ini; isi bila repo tidak di `~/MacPanel/server/panel`).

@@ -3,11 +3,11 @@ import { Activity, BookOpen, Boxes, Container, Database, DatabaseBackup, Downloa
 import { clearSharedPolls } from "./sharedPoll";
 import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
-import { Skeleton, Alert, Chip, Field, Modal, sentence, statusTone } from "./ui";
+import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
 import { setDevicePref, useAccent, usePanelName, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
-import { t, useT, type Key } from "./i18n";
+import { t, useLang, useT, type Key } from "./i18n";
 import GlobalSearch from "./features/search/Search";
 import LanguageSelect from "./features/profile/LanguageSelect";
 import ProfileMenu from "./features/profile/ProfileMenu";
@@ -21,7 +21,7 @@ import Users from "./pages/Users";
 import Account from "./pages/Account";
 import Security from "./pages/Security";
 import Docs from "./pages/Docs";
-import { dismissJob, elapsedSec, fmtDur, isActive, jobStatusText, lastLineText, syncActiveJobs, useTrackedJobs } from "./jobs";
+import { dismissJob, elapsedSec, fmtDur, isActive, jobStatusText, jobSummary, lastLineText, syncActiveJobs, useTrackedJobs } from "./jobs";
 import { JobSummary } from "./features/jobs/JobDetail";
 import Overview from "./pages/Overview";
 import Monitoring from "./pages/Monitoring";
@@ -42,6 +42,12 @@ function useTheme() {
   return { pref, next: () => setDevicePref(pref === "system" ? "light" : pref === "light" ? "dark" : "system") };
 }
 
+/** Judul tab browser "Website · MacPanel": riwayat dan deretan tab bisa dibedakan, dan pembaca layar menyebut halaman yang terbuka. */
+function usePageTitle(label: string) {
+  const name = usePanelName();
+  useEffect(() => { document.title = label ? `${label} · ${name}` : name; }, [label, name]);
+}
+
 // ---------- masuk ----------
 
 type LoginNotice = "" | "expired" | "logoutFailed";
@@ -50,6 +56,7 @@ type LoginNotice = "" | "expired" | "logoutFailed";
 function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; onRetry: () => void }) {
   const t = useT();
   const panelName = usePanelName();
+  usePageTitle(t("boot.title"));
   return (
     <main className="login" id="main">
       <div className="login-card card">
@@ -62,7 +69,7 @@ function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; o
         <h1>{t("boot.title")}</h1>
         <Alert tone="warn">{sentence(error)}</Alert>
         <p className="small muted">{t("boot.body")}</p>
-        <button className="btn btn-primary" disabled={busy} onClick={onRetry}>
+        <button className="btn btn-primary" aria-disabled={busy} onClick={onRetry}>
           {busy ? t("boot.trying") : t("state.retry")}
         </button>
       </div>
@@ -83,6 +90,8 @@ function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) 
   const [trust, setTrust] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  usePageTitle(t("login.title"));
+  const card = useErrorFocus<HTMLDivElement>(err);
 
   const submitPwd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,7 +133,7 @@ function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) 
   return (
     <main className="login" id="main">
       <div className="login-lang"><LanguageSelect signedIn={false} compact /></div>
-      <div className="login-card card">
+      <div className="login-card card" ref={card}>
         <div className="brand">
           <span className="brand-ic">
             <BrandMark size={20} />
@@ -164,10 +173,20 @@ function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) 
   );
 }
 
+/** Isian ditolak: kursor kembali ke kolom rahasianya (kata sandi atau kode), siap diketik ulang. */
+function useErrorFocus<T extends HTMLElement>(err: string) {
+  const box = useRef<T>(null);
+  useEffect(() => {
+    if (err) box.current?.querySelector<HTMLInputElement>('input[type="password"], .code-input')?.focus();
+  }, [err]);
+  return box;
+}
+
 function StepUpDialog({ resolve }: { resolve: (ok: boolean) => void }) {
   const t = useT();
   const [pw, setPw] = useState("");
   const [err, setErr] = useState("");
+  const box = useErrorFocus<HTMLFormElement>(err);
   const [busy, setBusy] = useState(false);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -184,7 +203,7 @@ function StepUpDialog({ resolve }: { resolve: (ok: boolean) => void }) {
   };
   return (
     <Modal title={t("stepup.title")} onClose={() => resolve(false)}>
-      <form onSubmit={submit} className="stack">
+      <form ref={box} onSubmit={submit} className="stack">
         <p className="small">{t("stepup.body")}</p>
         <Field label={t("login.pw")}>{(id) => <input id={id} data-autofocus type="password" placeholder={t("login.pw.ph")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" maxLength={256} required />}</Field>
         {err && <Alert>{err}</Alert>}
@@ -219,39 +238,47 @@ function JobTray() {
   useTick(anyActive);
   // Pulihkan pemantauan setelah halaman dimuat ulang atau job dimulai dari tab/perangkat lain.
   useEffect(() => {
+    const sync = () => { if (document.visibilityState === "visible") void syncActiveJobs(); }; // tab di belakang tidak menanyai server tiap 5 detik
     void syncActiveJobs();
-    const h = setInterval(() => void syncActiveJobs(), 5000);
-    return () => clearInterval(h);
+    const h = setInterval(sync, 5000);
+    document.addEventListener("visibilitychange", sync);
+    return () => { clearInterval(h); document.removeEventListener("visibilitychange", sync); };
   }, []);
-  if (!jobs.length) return null;
   // Yang sedang berjalan selalu terlihat, lalu hasil yang baru selesai, lalu antrean. Di HP hanya dua kartu, supaya baki tidak menutupi halaman.
   const rank = (s: string) => (s === "berjalan" ? 0 : isActive(s) ? 2 : 1);
   const shown = [...jobs].sort((a, b) => rank(a.status) - rank(b.status)).slice(0, matchMedia("(max-width: 760px)").matches ? 2 : 4);
+  // Yang diumumkan hanya pergantian status: jam dan baris keluaran berubah tiap detik, jadi baki sendiri bukan aria-live.
+  const news = <p className="sr" role="status">{shown.map((j) => `${j.label}: ${jobStatusText(j.status)}`).join(". ")}</p>;
+  if (!jobs.length) return news;
   return (
-    <div className="tray" aria-live="polite" aria-label={t("tray.aria")}>
-      {shown.map((j) => {
-        const live = isActive(j.status) ? lastLineText(j.output) : "";
-        return (
-          <div key={j.id} className="tray-item">
-            <div className="tray-top">
-              <Chip tone={statusTone(j.status)} busy={j.status === "berjalan"}>
-                {jobStatusText(j.status)}
-              </Chip>
-              <span className="tray-label" title={j.label}>{j.label}</span>
-              {isActive(j.status) && elapsedSec(j) > 0 && <span className="tray-time mono small muted">{fmtDur(elapsedSec(j))}</span>}
-              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => dismissJob(j.id)} aria-label={t("tray.hide", { label: j.label })}>
-                <X size={16} aria-hidden="true" />
-              </button>
+    <>
+      {news}
+      <div className="tray" role="region" aria-label={t("tray.aria")}>
+        {shown.map((j) => {
+          const live = isActive(j.status) ? lastLineText(j.output) : "";
+          const failed = !isActive(j.status) && j.status !== "ok" ? j.output : "";
+          return (
+            <div key={j.id} className="tray-item">
+              <div className="tray-top">
+                <Chip tone={statusTone(j.status)} busy={j.status === "berjalan"}>
+                  {jobStatusText(j.status)}
+                </Chip>
+                <span className="tray-label" title={j.label}>{j.label}</span>
+                {isActive(j.status) && elapsedSec(j) > 0 && <span className="tray-time mono small muted">{fmtDur(elapsedSec(j))}</span>}
+                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => dismissJob(j.id)} aria-label={t("tray.hide", { label: j.label })}>
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+              {j.status === "antre" && <p className="small muted tray-note">{t("tray.queuedNote")}</p>}
+              {live && <p className="mono small muted tray-live" title={live}>{live}</p>}
+              {/* Ringkasan sudah memuat pesan dan sarannya; keluaran mentah hanya bila tidak ada yang bisa diringkas. */}
+              {failed && (jobSummary(failed, 2).length ? <JobSummary output={failed} compact /> : <pre className="tray-out">{failed.slice(-600)}</pre>)}
             </div>
-            {j.status === "antre" && <p className="small muted tray-note">{t("tray.queuedNote")}</p>}
-            {live && <p className="mono small muted tray-live" title={live}>{live}</p>}
-            {!isActive(j.status) && j.status !== "ok" && j.output && <JobSummary output={j.output} compact />}
-            {!isActive(j.status) && j.status !== "ok" && j.output && <pre className="tray-out">{j.output.slice(-600)}</pre>}
-          </div>
-        );
-      })}
-      <a className="tray-all small" href="#/aktivitas">{t("tray.all")}{jobs.length > shown.length ? ` (+${jobs.length - shown.length})` : ""}</a>
-    </div>
+          );
+        })}
+        <a className="tray-all small" href="#/aktivitas">{t("tray.all")}{jobs.length > shown.length ? ` (+${jobs.length - shown.length})` : ""}</a>
+      </div>
+    </>
   );
 }
 
@@ -269,10 +296,19 @@ const GROUPS: { tk: Key; items: NavItem[] }[] = [
 ];
 const ALL = [...GROUPS.flatMap((g) => g.items), { id: "profil" } as { id: string }];
 
+/** Alamat yang tersalin tidak utuh ("%E0%A4%A") tidak boleh menjatuhkan seluruh panel: dipakai apa adanya. */
+const decode = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
+
+/** Halaman yang tidak dikenal = `page` kosong (NotFound), bukan diam-diam Ringkasan. */
 function parseHash(): { page: string; sub: string } {
   followMoved();
   const [page, sub = ""] = location.hash.replace(/^#\/?/, "").split("/");
-  return { page: ALL.some((n) => n.id === page) ? page : "ringkasan", sub: decodeURIComponent(sub) };
+  return { page: page === "" ? "ringkasan" : ALL.some((n) => n.id === page) ? page : "", sub: decode(sub) };
+}
+
+function NotFound() {
+  const t = useT();
+  return <PageHead title={t("nf.title")} desc={t("nf.body", { path: decode(location.hash) })} action={<a className="btn btn-primary" href="#/ringkasan">{t("nf.go")}</a>} />;
 }
 
 function Shell({ role, onLogout }: { user: string; role: string; onLogout: () => void }) {
@@ -284,6 +320,27 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
   const [route, setRoute] = useState(parseHash());
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("panel-collapsed") === "1");
   const [sheet, setSheet] = useState(false);
+  const side = useRef<HTMLElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  // Laci menu di ponsel = dialog: fokus masuk, sisanya `inert`, Esc menutup, fokus kembali ke tombolnya.
+  useEffect(() => {
+    if (!sheet) return;
+    const nav = side.current;
+    const wide = matchMedia("(min-width: 761px)"); // layar diputar atau dilebarkan: lacinya kembali jadi sidebar biasa
+    const onWide = () => { if (wide.matches) setSheet(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setSheet(false); };
+    nav?.querySelector<HTMLElement>(".sheet-close")?.focus();
+    document.body.classList.add("modal-open");
+    document.addEventListener("keydown", esc);
+    wide.addEventListener("change", onWide);
+    return () => {
+      document.body.classList.remove("modal-open");
+      document.removeEventListener("keydown", esc);
+      wide.removeEventListener("change", onWide);
+      const at = document.activeElement;
+      if (at === document.body || nav?.contains(at)) menuBtn.current?.focus();
+    };
+  }, [sheet]);
   useEffect(() => {
     const h = () => {
       setRoute(parseHash());
@@ -319,16 +376,19 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "pengguna": return <Users />;
       case "profil": return <Profile />;
       case "dokumen": return <Docs sub={route.sub} />;
-      default: return <Overview />;
+      case "ringkasan": return <Overview />;
+      default: return <NotFound />;
     }
   })();
+  const here = GROUPS.flatMap((g) => g.items).find((n) => n.id === route.page);
+  usePageTitle(t(here ? here.tk : route.page === "profil" ? "profile.mine" : "nf.title"));
 
   return (
     <div className={`app ${collapsed ? "is-collapsed" : ""} ${sheet ? "sheet-open" : ""}`}>
-      <a href="#main" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
+      <a href="#main" className="skip" inert={sheet} onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>
         {t("common.skip")}
       </a>
-      <nav className="side" aria-label={t("common.nav")}>
+      <nav className="side" ref={side} aria-label={t("common.nav")}>
         <div className="side-top">
           <span className="brand">
             <span className="brand-ic">
@@ -346,7 +406,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             <ul>
               {g.items.filter((n) => n.id !== "pengguna" || role === "admin").map((n) => (
                 <li key={n.id}>
-                  <a href={`#/${n.id}`} className={route.page === n.id ? "on" : ""} aria-current={route.page === n.id ? "page" : undefined}>
+                  <a href={`#/${n.id}`} className={route.page === n.id ? "on" : ""} aria-current={route.page === n.id ? "page" : undefined} onClick={() => setSheet(false)}>
                     <n.icon size={20} aria-hidden="true" />
                     <span className="side-text">{t(n.tk)}</span>
                   </a>
@@ -358,13 +418,13 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
         <div className="side-bottom">
           <button className="side-collapse" onClick={() => setCollapsed((c) => !c)} aria-expanded={!collapsed} aria-label={collapsed ? t("common.expand") : t("common.collapse.aria")}>
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
-            <span className="side-text">{t("common.collapse")}</span>
+            <span className="side-text">{t(collapsed ? "common.expand.short" : "common.collapse")}</span>
           </button>
         </div>
       </nav>
-      <div className="col">
+      <div className="col" inert={sheet}>
         <header className="top">
-          <button className="btn btn-ghost btn-icon menu-btn" onClick={() => setSheet(true)} aria-label={t("common.menu.open")} aria-expanded={sheet}>
+          <button ref={menuBtn} className="btn btn-ghost btn-icon menu-btn" onClick={() => setSheet(true)} aria-label={t("common.menu.open")} aria-expanded={sheet}>
             <Menu size={20} aria-hidden="true" />
           </button>
           <GlobalSearch role={role} />
@@ -394,8 +454,9 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
 function ForcedChange({ onLogout }: { onLogout: () => void }) {
   const t = useT();
   const panelName = usePanelName();
+  usePageTitle(t("settings.acct.pwTitle"));
   return (
-    <main id="main" tabIndex={-1} style={{ maxWidth: 720, margin: "0 auto", padding: "24px 16px" }}>
+    <main id="main" className="forced" tabIndex={-1}>
       <div className="stack">
         <h1>{t("forced.title", { name: panelName })}</h1>
         <Alert tone="warn">{t("forced.body")}</Alert>
@@ -410,6 +471,8 @@ function ForcedChange({ onLogout }: { onLogout: () => void }) {
 }
 
 export default function App() {
+  const lang = useLang();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]); // index.html berisi "id"; bahasa tersimpan atau bahasa browser bisa lain
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [role, setRoleState] = useState("admin");
   const [stepUp, setStepUp] = useState<null | ((ok: boolean) => void)>(null);

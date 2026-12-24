@@ -15,47 +15,102 @@ export PATH="$B/bin:$PATH"
 W="$MP/server"; N="$W/nginx"; C="$B/etc/nginx/certs"
 TLD=$(tr -d '[:space:]' < "$W/tld")
 
+stop() { echo "$1"; exit 1; }
+
+valid_name() { [[ "$1" =~ ^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$ ]] || stop "nama situs tidak valid: huruf kecil, angka, tanda hubung, 1-40 karakter"; }
+
+# Muat ulang nginx bila berjalan; hasilnya untuk dicetak pemanggil ada di $NOTE.
 reload() {
-  if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload && echo "OK, nginx reload"; else echo "catatan: nginx belum jalan (brew services start nginx)"; fi
+  NOTE="catatan: nginx belum jalan (brew services start nginx)"
+  if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || return 1; NOTE="OK, nginx reload"; fi
+}
+
+# Uji seluruh config; alasan penolakan nginx ada di $WHY.
+nginx_ok() {
+  WHY=$(nginx -t -c "$N/nginx.conf" 2>&1) && return 0
+  WHY=$(printf '%s\n' "$WHY" | grep -iE 'emerg|error' | head -3) || true
+  return 1
+}
+
+# Jalur nyata sebuah folder. Ditulis tanpa kutip di direktif `root`, jadi karakter yang berarti khusus bagi nginx ditolak di sini.
+folder() {
+  local d special="[[:space:];{}\"'\\\$#]"
+  d=$(cd "${1/#\~/$HOME}" 2>/dev/null && pwd) || { echo "folder tidak ada: $1"; return 1; }
+  [[ ! "$d" =~ $special ]] || { echo "jalur folder memuat spasi atau karakter khusus, ganti nama foldernya dulu: $d"; return 1; }
+  echo "$d"
 }
 
 case "${1:-}" in
-  --list) ls "$N/sites" | grep -v '\.bak' | sed -e "s/\.conf\.disabled$/.$TLD (dijeda)/" -e "s/\.conf$/.$TLD/"; exit 0;;
+  --list)
+    for f in "$N"/sites/*.conf "$N"/sites/*.conf.disabled; do
+      [ -f "$f" ] || continue
+      f="${f##*/}"; case "$f" in *.disabled) echo "${f%.conf.disabled}.$TLD (dijeda)";; *) echo "${f%.conf}.$TLD";; esac
+    done | sort
+    exit 0;;
   --remove)
-    [ -n "${2:-}" ] || { echo "nama?"; exit 1; }
+    valid_name "${2:-}"
+    FOUND=0
+    for f in "$N/sites/$2.conf" "$N/sites/$2.conf.disabled" "$C/$2.$TLD.pem" "$C/$2.$TLD-key.pem" "$W/apache/sites/$2.conf"; do
+      if [ -e "$f" ]; then FOUND=1; fi
+    done
+    [ "$FOUND" = 1 ] || stop "situs '$2' tidak ada"
     rm -f "$N/sites/$2.conf" "$N/sites/$2.conf.disabled" "$C/$2.$TLD.pem" "$C/$2.$TLD-key.pem"
     "$W/scripts/lab" apache site-remove "$2" >/dev/null 2>&1 || true
-    nginx -t -c "$N/nginx.conf" >/dev/null 2>&1 || { echo "config tidak valid setelah hapus, cek manual"; exit 1; }
-    echo "dihapus: $2.$TLD"; reload; exit 0;;
+    echo "dihapus: $2.$TLD"
+    nginx_ok || stop "nginx BELUM dimuat ulang karena config lain tidak valid: $WHY"
+    reload || stop "nginx BELUM dimuat ulang (reload gagal); ulangi: lab nginx reload"
+    echo "$NOTE"; exit 0;;
 esac
 
 PHPV=""; WP=0; WC=0; AP=0; ARGS=()
-while [ $# -gt 0 ]; do case "$1" in --php) PHPV="${2:-}"; shift 2;; --wordpress) WP=1; shift;; --wildcard) WC=1; shift;; --apache) AP=1; shift;; *) ARGS+=("$1"); shift;; esac; done
-set -- "${ARGS[@]}"
+while [ $# -gt 0 ]; do case "$1" in --php) [ $# -gt 1 ] || stop "--php butuh versi, mis. 8.3"; PHPV="$2"; shift 2;; --wordpress) WP=1; shift;; --wildcard) WC=1; shift;; --apache) AP=1; shift;; *) ARGS+=("$1"); shift;; esac; done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 if [ -n "$PHPV" ]; then
   [[ "$PHPV" =~ ^[0-9]{1,2}\.[0-9]{1,2}$ ]] || { echo "--php berformat mayor.minor, mis. 8.3"; exit 1; }
   [ -S "/opt/homebrew/var/run/php-fpm-dev-$PHPV.sock" ] || { echo "FPM $PHPV belum jalan (brew services start php@$PHPV)"; exit 1; }
 fi
 NAME="${1:-}"; TARGET="${2:-}"
-[[ "$NAME" =~ ^[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?$ ]] || { echo "nama harus huruf kecil/angka/-, 1-40 karakter"; exit 1; }
+valid_name "$NAME"
 [ -n "$TARGET" ] || { echo "pakai: addsite.sh <nama> <port|direktori>"; exit 1; }
 HOST="$NAME.$TLD"; F="$N/sites/$NAME.conf"
 SN="$HOST"; MKNAMES=("$HOST")
 if [ "$WC" = 1 ]; then SN="$HOST *.$HOST"; MKNAMES=("$HOST" "*.$HOST"); fi
 [ -e "$F" ] && { echo "sudah ada: $F (hapus dulu dengan --remove $NAME)"; exit 1; }
 [ -e "$F.disabled" ] && { echo "situs $HOST sedang dijeda ($F.disabled); aktifkan atau hapus dulu"; exit 1; }
+# Nama yang sudah menjadi domain tambahan situs lain: nginx hanya memberi peringatan lalu mengabaikan blok kedua, jadi situs baru tidak pernah terbuka.
+for f in "$N"/sites/*.conf "$N"/sites/*.conf.disabled; do
+  [ -f "$f" ] || continue
+  if sed -n 's/^[[:space:]]*server_name[[:space:]]*\([^;]*\);.*/\1/p' "$f" | tr -s '[:space:]' '\n' | grep -xF "$HOST" >/dev/null; then
+    f=$(basename "$f"); stop "$HOST sudah dipakai sebagai domain tambahan situs ${f%%.conf*}; lepaskan dulu di sana"
+  fi
+done
+
+# Mulai di sini ada yang ditulis. Berhenti di mana pun sebelum nginx memuat config baru (ditolak, reload gagal, mkcert gagal, dihentikan) menghapus lagi
+# semua yang dibuat perintah ini: config rusak yang tertinggal membuat nginx menolak SEMUA perubahan sesudahnya dan tidak mau start setelah reboot.
+DONE=0
+undo() {
+  local code=$?
+  trap - EXIT
+  if [ "$DONE" = 0 ]; then
+    rm -f "$F" "$C/$HOST.pem" "$C/$HOST-key.pem"
+    if [ "$AP" = 1 ]; then "$W/scripts/lab" apache site-remove "$NAME" >/dev/null 2>&1 || true; fi
+  fi
+  exit "$code"
+}
+trap undo EXIT
+trap 'exit 143' TERM HUP PIPE; trap 'exit 130' INT
 
 if [ "$AP" = 1 ]; then
   [[ ! "$TARGET" =~ ^[0-9]+$ ]] || { echo "--apache butuh direktori, bukan port"; exit 1; }
   [ "$WP" = 0 ] || { echo "--apache tidak digabung dengan --wordpress (WordPress memakai nginx)"; exit 1; }
   [ -x /opt/homebrew/opt/httpd/bin/httpd ] || { echo "Apache belum terpasang (lab app install httpd)"; exit 1; }
-  DIR=$(cd "${TARGET/#\~/$HOME}" && pwd)
+  DIR=$(folder "$TARGET") || stop "$DIR"
   "$W/scripts/lab" apache site-add "$NAME" "$HOST" "$DIR" ${PHPV:+--php "$PHPV"} || { echo "vhost Apache gagal"; exit 1; }
-  LOC=$(printf 'client_max_body_size 64m;\n    location / {\n        include %s/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:8080;\n    }' "$N")
+  LOC=$(printf 'client_max_body_size 64m;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / {\n        include %s/snippets/proxy.conf;\n        proxy_pass http://127.0.0.1:8080;\n    }' "$N")
   pgrep -f 'httpd -f' >/dev/null || echo "catatan: Apache belum jalan (nyalakan dari Aplikasi atau: lab service start httpd)"
 elif [ -n "$PHPV" ]; then
   [[ ! "$TARGET" =~ ^[0-9]+$ ]] || { echo "--php butuh direktori, bukan port"; exit 1; }
-  DIR=$(cd "${TARGET/#\~/$HOME}" && pwd)
+  DIR=$(folder "$TARGET") || stop "$DIR"
   if [ "$WP" = 1 ]; then
     LOC=$(printf 'root %s;\n    index index.php index.html;\n    client_max_body_size 64m;\n    location / { try_files $uri $uri/ /index.php?$args; }\n    location ~ /\\.(?!well-known) { return 404; }\n    location ~ \\.php$ {\n        try_files $uri =404;\n        fastcgi_split_path_info ^(.+\\.php)(/.+)$;\n        fastcgi_pass unix:/opt/homebrew/var/run/php-fpm-dev-%s.sock;\n        include /opt/homebrew/etc/nginx/fastcgi_params;\n        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;\n        fastcgi_param PATH_INFO $fastcgi_path_info;\n        fastcgi_param HTTPS on;\n        fastcgi_read_timeout 120s;\n    }' "$DIR" "$PHPV")
   else
@@ -66,17 +121,16 @@ elif [[ "$TARGET" =~ ^[0-9]+$ ]]; then
   if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_proxy.conf" ]; then PROXY=panel_proxy.conf; fi   # batas tunggu lebih panjang
   LOC=$(printf 'location / {\n        include %s/snippets/%s;\n        proxy_pass http://127.0.0.1:%s;\n    }' "$N" "$PROXY" "$TARGET")
 else
-  DIR=$(cd "${TARGET/#\~/$HOME}" && pwd)
-  LOC=$(printf 'root %s;\n    index index.html;\n    location / { try_files $uri $uri/ =404; }' "$DIR")
+  DIR=$(folder "$TARGET") || stop "$DIR"
+  LOC=$(printf 'root %s;\n    index index.html;\n    location ~ /\\.(?!well-known) { return 404; }\n    location / { try_files $uri $uri/ =404; }' "$DIR")
 fi
 
 # Panel dipasang ulang: daftar perangkat yang boleh membukanya masih ada, jadi dipakai lagi. Tanpa ini semua perangkat tailnet bisa membukanya.
 ALLOW=tailnet_only.conf
 if [ "$NAME" = panel ] && [ -f "$N/snippets/panel_devices.conf" ]; then ALLOW=panel_devices.conf; fi
 
-rollback() { rm -f "$F" "$C/$HOST.pem" "$C/$HOST-key.pem"; [ "$AP" = 1 ] && "$W/scripts/lab" apache site-remove "$NAME" >/dev/null 2>&1; true; }
 mkdir -p "$C"; chmod 700 "$C"   # Mac baru: Homebrew tidak membuat folder ini
-( cd "$C" && mkcert -cert-file "$HOST.pem" -key-file "$HOST-key.pem" "${MKNAMES[@]}" >/dev/null 2>&1 ) || { echo "mkcert gagal"; rollback; exit 1; }
+WHY=$( (cd "$C" && mkcert -cert-file "$HOST.pem" -key-file "$HOST-key.pem" "${MKNAMES[@]}") 2>&1 ) || stop "mkcert gagal: $(printf '%s' "$WHY" | tail -n 2 | tail -c 200)"
 chmod 600 "$C/$HOST-key.pem"
 
 cat > "$F" <<EOF
@@ -97,8 +151,7 @@ server {
 }
 EOF
 
-if nginx -t -c "$N/nginx.conf" >/dev/null 2>&1; then
-  reload; echo "https://$HOST"
-else
-  echo "config tidak valid, dibatalkan:"; nginx -t -c "$N/nginx.conf" 2>&1 | grep -iE 'emerg|error' | head -3; rollback; exit 1
-fi
+nginx_ok || { echo "config tidak valid, dibatalkan:"; stop "$WHY"; }
+reload || stop "nginx tidak mau dimuat ulang, dibatalkan"
+DONE=1
+echo "$NOTE"; echo "https://$HOST"

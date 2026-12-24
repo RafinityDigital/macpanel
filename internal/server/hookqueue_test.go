@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/deploy"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/deploy"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Push yang datang selagi deploy berjalan, atau dalam jeda minimal, dulu dibuang: situs tertinggal di commit lama sampai ada push berikutnya.

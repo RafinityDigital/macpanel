@@ -42,8 +42,8 @@ export default function Account({ forced, onDone }: { forced?: boolean; onDone?:
           <Field label={t("settings.acct.again")} hint={mismatch ? t("settings.acct.again.hint") : undefined}>{(id, dd) => <input id={id} aria-describedby={dd} aria-invalid={mismatch} type="password" placeholder={t("settings.acct.again.ph")} value={again} onChange={(e) => setAgain(e.target.value)} autoComplete="new-password" required />}</Field>
         </div>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
-        <div>
-          <button className="btn" disabled={busy || !cur || nw.length < 12 || nw !== again}>{busy ? t("settings.saving") : t("settings.acct.pwTitle")}</button>
+        <div className="row-end">
+          <button className="btn btn-primary" disabled={busy || !cur || nw.length < 12 || nw !== again}>{busy ? t("settings.saving") : t("settings.acct.pwTitle")}</button>
         </div>
       </form>
     </Card>

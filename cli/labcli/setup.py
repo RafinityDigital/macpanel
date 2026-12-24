@@ -49,6 +49,15 @@ def t(id_, en):
     return en if LANG == "en" else id_
 
 
+def reason(e):
+    """Alasan galat dalam bahasa keluaran. Modul bersama (dbswitch, dbcore, domain) menulisnya dalam bahasa Indonesia."""
+    if LANG != "en":
+        return str(e)
+    from labcli.shared_en import translate
+
+    return translate(str(e)) or str(e)
+
+
 def tool(name, default):
     """Perintah sistem dengan jalur tetap; di tes, tiruan di <prefix>/bin didahulukan supaya sistem asli tidak tersentuh."""
     p = PREFIX / "bin" / name
@@ -86,11 +95,8 @@ def disabled(label):
 
 def _broken(path):
     """True bila plist tidak terbaca atau skrip yang dituju sudah tidak ada."""
-    try:
-        args = plistlib.loads(path.read_bytes())["ProgramArguments"]
-        return not Path(args[-1] if args[0] == "/bin/bash" else args[0]).exists()
-    except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
-        return True
+    args = launchd.read_plist(path).get("ProgramArguments")
+    return not args or not Path(args[-1] if args[0] == "/bin/bash" else args[0]).exists()
 
 
 def ensure_agent(label, data):
@@ -131,13 +137,40 @@ def nginx_reload_or_undo(undo):
     sh([ng, "-s", "reload"])
 
 
+def panel_snippet():
+    """panel_proxy.conf yang terpasang mengikuti rilis ini. Aturannya sama dengan `place` di install.sh: hanya salinan persis rilis lama yang diganti, jadi yang
+    pernah Anda ubah sendiri tidak disentuh."""
+    rel = "nginx/snippets/panel_proxy.conf"
+    repo, snip = OPS / "panel", OPS / rel
+    new = (repo / rel).read_text()
+    if not snip.exists():
+        snip.write_text(new)
+        return
+    have = snip.read_text()
+    if have == new:
+        return
+    git = ["git", "-C", str(repo)]
+    if not any(sh([*git, "show", f"{c}:{rel}"]).stdout == have for c in sh([*git, "log", "--format=%H", "--", rel]).stdout.split()):
+        print("  " + t(f"situs panel: {snip} Anda ubah sendiri; tidak disentuh", f"panel site: you changed {snip}; left alone"))
+        return
+    shutil.copy2(snip, OPS / f"nginx/panel_proxy.conf.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+
+    def put(body):
+        tmp = snip.with_name(".panel_proxy.conf.tmp")
+        tmp.write_text(body)
+        os.replace(tmp, snip)
+
+    put(new)
+    nginx_reload_or_undo(lambda: put(have))
+    print("  " + t("situs panel: aturan nginx disamakan dengan rilis ini", "panel site: nginx rules now match this release"))
+
+
 def panel_site():
     """Situs panel memakai panel_proxy.conf (batas tunggu 1 jam) alih-alih proxy.conf (300 detik, tetap untuk situs lain)."""
     conf, snip = OPS / "nginx/sites/panel.conf", OPS / "nginx/snippets/panel_proxy.conf"
     if not conf.exists():
         return
-    if not snip.exists():
-        shutil.copy2(OPS / "panel/nginx/snippets/panel_proxy.conf", snip)
+    panel_snippet()
     text = conf.read_text()
     old, new = f"include {OPS}/nginx/snippets/proxy.conf;", f"include {snip};"
     if new in text:
@@ -163,10 +196,7 @@ def jobs_via_panel():
     from labcli import autoupdate, backuploc
 
     for job, path in (("backup", backup.BK_PLIST), ("backup-mount", backuploc.MOUNT_PLIST), ("backup-catchup", backupcatch.PLIST), ("auto-update", autoupdate.AGENTS / f"{autoupdate.LABEL}.plist")):
-        try:
-            pl = plistlib.loads(path.read_bytes())
-        except (OSError, ValueError, plistlib.InvalidFileException):
-            continue
+        pl = launchd.read_plist(path)
         old = pl.get("ProgramArguments") or []
         new = launchd.via_panel(job, old)
         if new == old or not any(str(x).endswith(("/backup.sh", "/lab")) for x in old):
@@ -194,10 +224,9 @@ def workers():
     """Kembalikan worker/cron yang definisinya disimpan uninstall tingkat 2. Yang sudah ada di LaunchAgents tidak ditimpa."""
     done = 0
     for src in sorted(SAVED.glob("com.lab.*.plist")) if SAVED.is_dir() else []:
-        try:
-            d = plistlib.loads(src.read_bytes())
-            label, folder = d["Label"], d.get("WorkingDirectory", str(HOME))
-        except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
+        d = launchd.read_plist(src)
+        label, folder = d.get("Label"), d.get("WorkingDirectory", str(HOME))
+        if not label:
             print("  " + t(f"dilewati (rusak): {src.name}", f"skipped (unreadable): {src.name}"))
             continue
         dst = LAUNCH / src.name
@@ -581,6 +610,6 @@ def setup_cmd(a):
     except (SetupError, sw.SwitchError, OSError) as e:
         import sys
 
-        print("lab:", e, file=sys.stderr)
+        print("lab:", reason(e), file=sys.stderr)
         return 1
     return 0

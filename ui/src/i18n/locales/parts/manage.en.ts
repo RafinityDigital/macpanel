@@ -79,7 +79,7 @@ const manage: Record<string, string> = {
   "manage.dk.searchImg": "Search images",
   "manage.dk.searchImgHint": "Name or tag",
   "manage.dk.searchProj": "Search projects",
-  "manage.dk.removed": "{name} removed.",
+  "manage.dk.removed": "{name} deleted.",
   "manage.dk.autoUnknown": "Its status has not been read yet, so it cannot be changed.",
   "manage.av.user": "Person",
   "manage.av.smile": "Smile",

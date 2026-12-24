@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/databases"
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/databases"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestMariaDBEngine(t *testing.T) {
@@ -191,9 +191,9 @@ func TestDBUploadTooBig(t *testing.T) {
 // Format nyata `lab db list` memuat nomor versi di judul; panel pernah menampilkan daftar kosong karena parser
 // hanya mengenal judul tanpa versi.
 func TestParseDBListAcceptsVersionedHeaders(t *testing.T) {
-	out := "MariaDB 11.8:\n  (kosong)\nMySQL 8.4:\n  urusin_demo\n  urusin_landlord\nPostgreSQL 17:\n  dev\n"
+	out := "MariaDB 11.8:\n  (kosong)\nMySQL 8.4:\n  untung_demo\n  untung_landlord\nPostgreSQL 17:\n  dev\n"
 	got := databases.ParseDBList(out)
-	if len(got["mysql"]) != 2 || got["mysql"][0] != "urusin_demo" || len(got["mariadb"]) != 0 || len(got["pgsql"]) != 1 {
+	if len(got["mysql"]) != 2 || got["mysql"][0] != "untung_demo" || len(got["mariadb"]) != 0 || len(got["pgsql"]) != 1 {
 		t.Fatalf("daftar salah: %v", got)
 	}
 	if g := databases.ParseDBList("MySQL 9.1:\n  a\nMariaDB 12.0:\n  b\n"); len(g["mysql"]) != 1 || len(g["mariadb"]) != 1 {
@@ -208,7 +208,7 @@ func TestParseDBListMatchesPythonGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := databases.ParseDBList(string(b))
-	if len(got["mariadb"]) != 0 || len(got["mysql"]) != 2 || got["mysql"][1] != "urusin_landlord" || len(got["pgsql"]) != 2 || got["pgsql"][1] != "tokoku" {
+	if len(got["mariadb"]) != 0 || len(got["mysql"]) != 2 || got["mysql"][1] != "untung_landlord" || len(got["pgsql"]) != 2 || got["pgsql"][1] != "tokoku" {
 		t.Fatalf("parser tidak membaca format golden: %v", got)
 	}
 }

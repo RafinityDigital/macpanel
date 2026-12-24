@@ -2,10 +2,11 @@
 
 import os
 import re
+import shutil
 import sys
 from pathlib import Path
 
-from labcli.core import OPS, die, sh
+from labcli.core import OPS, active_tlds, die, sh, tld
 
 NGINX_CONF = OPS / "nginx/nginx.conf"
 
@@ -17,7 +18,19 @@ def nginx_test():
     return sh(["/opt/homebrew/bin/nginx", "-t", "-c", str(NGINX_CONF)])
 
 
+def reload_error():
+    """Muat ulang nginx; mengembalikan alasan bila gagal, kosong bila berhasil. Nginx yang tidak berjalan bukan kegagalan: config dibaca saat ia dinyalakan."""
+    if sh(["/usr/bin/pgrep", "-f", "nginx: master"]).returncode:
+        return ""
+    r = sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
+    return ((r.stdout + r.stderr).strip()[-200:] or f"kode {r.returncode}") if r.returncode else ""
+
+
 def nginx(a):
+    if a.act == "reload":
+        from labcli import public  # di sini, bukan di atas: public memakai modul ini
+
+        public.sync()
     t = nginx_test()
     out = (t.stdout + t.stderr).strip()
     if t.returncode:
@@ -33,28 +46,50 @@ def nginx(a):
     print("OK: nginx -t lolos, reload berhasil")
 
 
+LABEL = r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?"  # nama situs, sama dengan core.SiteRE di panel (1-40); label DNS maksimal 63
+
+
+def local_names(text):
+    """Nama lokal di `server_name` (termasuk wildcard, dan akhiran lama selama migrasi domain): semuanya harus ada di sertifikat mkcert."""
+    tlds = "|".join(re.escape(t) for t in active_tlds())
+    names = [n for m in re.finditer(r"^\s*server_name\s+([^;]+);", text, re.M) for n in m.group(1).split()]
+    return [n for n in dict.fromkeys(names) if re.fullmatch(rf"(\*\.)?({LABEL}\.)+({tlds})", n)]
+
+
 def cert(name, aliases=()):
-    if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?", name):
+    """Buat ulang sertifikat situs untuk semua nama yang dilayaninya ditambah `aliases`. Gagal di mana pun = sertifikat lama tetap dipakai."""
+    if not re.fullmatch(LABEL, name):
         die("nama situs tidak valid")
     if not (OPS / "tld").exists():
         die(f"{OPS / 'tld'} belum ada; jalankan install.sh dulu")
-    tld = (OPS / "tld").read_text().strip()
-    host = f"{name}.{tld}"
-    if not (OPS / f"nginx/sites/{name}.conf").exists():
+    host = f"{name}.{tld()}"
+    conf = next((p for p in (OPS / f"nginx/sites/{name}.conf", OPS / f"nginx/sites/{name}.conf.disabled") if p.exists()), None)
+    if conf is None:
         die("situs tidak ada")
-    pem, key = CERTS / f"{host}.pem", CERTS / f"{host}-key.pem"
-    names = [host]
     for al in aliases:
-        l, _, t = al.partition(".")
-        if t != tld or not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?", l):
+        if not re.fullmatch(rf"{LABEL}\.{re.escape(tld())}", al):
             die(f"domain tambahan tidak valid: {al!r}")
-        names.append(al)
-    r = sh(["/opt/homebrew/bin/mkcert", "-cert-file", str(pem), "-key-file", str(key), *names])
-    if r.returncode:
-        die("mkcert gagal: " + (r.stderr or r.stdout)[-200:])
-    os.chmod(key, 0o600)
-    t = nginx_test()
-    if t.returncode:
-        die("nginx -t gagal setelah sertifikat baru: " + (t.stdout + t.stderr)[-200:])
-    sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
+    names = list(dict.fromkeys([host, *local_names(conf.read_text(errors="replace")), *aliases]))
+    CERTS.mkdir(parents=True, exist_ok=True)
+    files = [CERTS / f"{host}.pem", CERTS / f"{host}-key.pem"]
+    new, old = ([p.with_name(f".{p.name}.{x}") for p in files] for x in ("baru", "lama"))
+    try:
+        r = sh(["/opt/homebrew/bin/mkcert", "-cert-file", str(new[0]), "-key-file", str(new[1]), *names])
+        if r.returncode:
+            die("mkcert gagal: " + (r.stderr or r.stdout)[-200:])
+        os.chmod(new[1], 0o600)
+        had = [p.exists() for p in files]
+        for p, n, o, h in zip(files, new, old, had, strict=True):
+            if h:
+                shutil.copy2(p, o)
+            os.replace(n, p)
+        t = nginx_test()
+        why = "nginx -t gagal: " + (t.stdout + t.stderr).strip()[-200:] if t.returncode else reload_error()
+        if why:
+            for p, o, h in zip(files, old, had, strict=True):
+                os.replace(o, p) if h else p.unlink()
+            die(f"sertifikat baru gagal dimuat, yang lama dikembalikan: {why}")
+    finally:
+        for p in (*new, *old):
+            p.unlink(missing_ok=True)
     print(f"OK: sertifikat {', '.join(names)} diperbarui, nginx reload")

@@ -93,7 +93,12 @@ class Rec:
 
 def fresh_dump(env):
     def f():
-        (env.mp / "backup/dump-baru.sql.gz").write_bytes(b"dump")
+        ts = time.strftime("%Y%m%d-%H%M%S")
+        d = env.mp / "backup/staging" / ts
+        d.mkdir(parents=True)
+        for n in ("mysql-all.sql.gz", "mariadb-all.sql.gz", "postgres-all.sql.gz"):
+            (d / n).write_bytes(b"dump")
+        (env.home / ".config/macminiops/backup-last.json").write_text(json.dumps({"ok": True, "loc": "internal", "name": ts, "at": int(time.time())}))
         return True
 
     return f
@@ -662,7 +667,7 @@ def test_execute_level3_full_with_verified_backup(tmp_path):
     with tarfile.open(bk / "wwwroot.tar.gz") as t:
         names = t.getnames()
     assert any(n.endswith("index.php") for n in names) and not any("node_modules" in n for n in names)
-    assert (bk / "backup/dump-baru.sql.gz").exists()
+    assert len(list(bk.glob("backup/staging/*/mysql-all.sql.gz"))) == 1
     assert oct(os.stat(bk).st_mode & 0o777) == "0o700" and oct(os.stat(bk / "config.tar.gz").st_mode & 0o777) == "0o600"
     assert any(r for r, a in rec.calls), "ada langkah root yang lewat sudo"
     for r, a in rec.calls:
@@ -708,7 +713,7 @@ def test_verify_detects_tamper_and_truncation(tmp_path):
         U.verify_backup(out)
     f.write_bytes(data)
     U.verify_backup(out)
-    (out / "backup/dump-baru.sql.gz").write_bytes(b"lain")
+    next(out.glob("backup/staging/*/mysql-all.sql.gz")).write_bytes(b"lain")
     with pytest.raises(U.UninstallError, match="verifikasi"):
         U.verify_backup(out)
     (out / "MANIFEST.json").unlink()

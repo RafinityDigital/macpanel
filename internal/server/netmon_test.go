@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/netmon"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/netmon"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func netSnap(inetOK bool, ms float64, tsState string) netmon.Snapshot {

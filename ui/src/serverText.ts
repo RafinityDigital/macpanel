@@ -21,19 +21,21 @@ export const cleanCost = (r: CleanRow) => (has(ck(r.id, "c")) ? t(ck(r.id, "c"))
 
 // ---------- teks server mentah -> kunci ----------
 // Kamus bahasa dasar (id) memuat teks server apa adanya: err.* dibuat `make gen-api` dari katalog Go (internal/core/errtexts.go),
-// jobsum.* adalah baris ringkasan lab tanpa awalannya. {x} = bagian yang berubah. Indeks balik ini mencocokkan teks mentah ke kunci.
+// policy.* dan lab.* adalah penolakan dan alasan dari CLI lab, jobsum.* baris ringkasan lab tanpa awalannya. {x} = bagian yang berubah.
+// Indeks balik ini mencocokkan teks mentah ke kunci. Kelengkapannya dijaga cli/tests/test_server_texts.py dan errtexts_test.go.
 
 interface Pattern { key: string; re: RegExp; names: string[]; fixed: number }
 interface Index { exact: Map<string, string>; pats: Pattern[] }
 const indexes = new Map<string, Index>();
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function index(prefix: string): Index {
-  const hit = indexes.get(prefix);
+function index(prefixes: readonly string[]): Index {
+  const id = prefixes.join("|");
+  const hit = indexes.get(id);
   if (hit) return hit;
   const idx: Index = { exact: new Map(), pats: [] };
   for (const [key, msg] of Object.entries(LOCALES[DEFAULT_LANG].messages)) {
-    if (!key.startsWith(prefix)) continue;
+    if (!prefixes.some((p) => key.startsWith(p)) || key.endsWith(".one")) continue; // .one = bentuk tunggal en; teks id-nya sama dengan kunci dasarnya
     const names: string[] = [];
     let src = "";
     let prev = 0;
@@ -54,18 +56,19 @@ function index(prefix: string): Index {
     idx.pats.push({ key, re: new RegExp(`^${src}$`), names, fixed });
   }
   idx.pats.sort((a, b) => b.fixed - a.fixed); // pola paling spesifik dulu, sama dengan core.ErrCode di Go
-  indexes.set(prefix, idx);
+  indexes.set(id, idx);
   return idx;
 }
 
-/** Cocokkan teks mentah server ke kunci berawalan prefix ("err." atau "jobsum."). null bila tidak dikenal. */
-export function matchServerText(prefix: string, text: string): { key: string; args: Record<string, string> } | null {
-  const idx = index(prefix);
+/** Cocokkan teks mentah server ke kunci berawalan salah satu prefix ("err.", "jobsum.", ...). null bila tidak dikenal. */
+export function matchServerText(prefix: string | readonly string[], text: string): { key: string; args: Record<string, string> } | null {
+  const idx = index(typeof prefix === "string" ? [prefix] : prefix);
   const k = idx.exact.get(text);
   if (k) return { key: k, args: {} };
   for (const p of idx.pats) {
     const m = p.re.exec(text);
-    if (!m) continue;
+    // {term} hanya cocok dengan kata tetap yang terdaftar: "--cron: jam: di luar rentang" adalah alasan di dalam "--cron: {a}", bukan term "--cron: jam"
+    if (!m || p.names.some((n, i) => n === "term" && !(`job.word.${m[i + 1]}` in LOCALES[DEFAULT_LANG].messages))) continue;
     const args: Record<string, string> = {};
     p.names.forEach((n, i) => {
       args[n] = m[i + 1];
@@ -75,17 +78,31 @@ export function matchServerText(prefix: string, text: string): { key: string; ar
   return null;
 }
 
-/** Galat dari katalog Go (err.*) atau penolakan katalog dan kebijakan Docker dari CLI (policy.*). */
-const matchErr = (text: string) => matchServerText("err.", text) ?? matchServerText("policy.", text);
+/** Galat dari katalog Go (err.*), penolakan katalog dan kebijakan Docker (policy.*), dan alasan CLI lab (lab.*): satu indeks supaya pola paling spesifik menang. */
+const ERR = ["err.", "policy.", "lab."] as const;
+const SUM = ["jobsum."] as const;
+const matchErr = (text: string) => matchServerText(ERR, text);
+
+/** Placeholder yang isinya kata tetap dari lab (job.word.*). Nama lain bisa berisi nama situs atau paket, jadi tidak disentuh. */
+const WORD_ARGS = new Set(["term", "when", "state", "label"]);
 
 /** Argumen yang sendiri berupa pesan server (mis. "ditolak kebijakan: {err}") ikut diterjemahkan, paling dalam dua tingkat.
- *  Argumen bernama status adalah status job ("job masih {status}"); list = beberapa pesan yang dipisah "; ". */
+ *  status = status job ("job masih {status}"); list = beberapa pesan yang dipisah "; "; steps = nama langkah yang dipisah ", ".
+ *  n berupa angka dikirim sebagai angka supaya bentuk tunggal (.one) berlaku. */
 function trArgs(args: Record<string, string | number> | undefined, depth: number): Record<string, string | number> {
   const out: Record<string, string | number> = {};
+  const n = typeof args?.n === "string" && /^\d{1,15}$/.test(args.n) ? Number(args.n) : undefined;
+  const count: Record<string, number> = n === undefined ? {} : { n };
   for (const [k, v] of Object.entries(args ?? {})) {
-    if (k === "status" && typeof v === "string" && has(`job.status.${v}`)) out[k] = t(`job.status.${v}`).toLowerCase();
-    else if (k === "list" && typeof v === "string" && depth < 2) out[k] = v.split("; ").map((x) => errMsgAt(x, depth + 1)).join("; ");
-    else out[k] = typeof v === "string" && depth < 2 ? errMsgAt(v, depth + 1) : v;
+    if (k === "tld") continue; // akhiran domain yang berlaku diisi format(); teks CLI bisa masih menulis .lab
+    if (typeof v !== "string") out[k] = v;
+    else if (k === "n" && n !== undefined) out[k] = n;
+    else if (k === "status" && has(`job.status.${v}`)) out[k] = t(`job.status.${v}`).toLowerCase();
+    else if (WORD_ARGS.has(k) && has(`job.word.${v}`)) out[k] = t(`job.word.${v}`, count);
+    else if (k === "steps") out[k] = v.split(", ").map((x) => (has(`job.word.${x}`) ? t(`job.word.${x}`, { n: 1 }) : x)).join(", ");
+    else if (depth >= 2) out[k] = v;
+    else if (k === "list") out[k] = v.split("; ").map((x) => errMsgAt(x, depth + 1)).join("; ");
+    else out[k] = errMsgAt(v, depth + 1);
   }
   return out;
 }
@@ -94,19 +111,23 @@ function trArgs(args: Record<string, string | number> | undefined, depth: number
 const LAB = "lab: ";
 
 function errMsgAt(msg: string, depth: number): string {
-  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null);
-  return m && has(m.key) ? t(m.key, trArgs(m.args, depth)) : msg;
+  // Di dalam pesan lain, potongannya bisa berupa kata keadaan dari baris ringkasan ("menyala", "sudah aktif").
+  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null) ?? (depth > 0 ? matchServerText(SUM, msg) : null);
+  if (m && has(m.key)) return t(m.key, trArgs(m.args, depth));
+  if (depth > 0 && msg.includes("; ")) return msg.split("; ").map((x) => errMsgAt(x, depth)).join("; ");
+  // Pesan beberapa baris: baris pertama dari lab, sisanya keluaran alat apa adanya.
+  const nl = msg.indexOf("\n");
+  return nl > 0 ? errMsgAt(msg.slice(0, nl), depth) + msg.slice(nl) : msg;
 }
 
 /** Pesan galat server (teks Indonesia mentah) dalam bahasa UI; pesan yang tidak dikenal (keluaran lab/OS) tampil apa adanya.
- *  Penolakan CLI lab ("lab: <pesan>") yang terdaftar di katalog err.* ikut diterjemahkan, tanpa awalan "lab: ". */
+ *  Penolakan CLI lab ("lab: <pesan>") yang terdaftar ikut diterjemahkan, tanpa awalan "lab: ". */
 export const errMsg = (msg: string) => errMsgAt(msg, 0);
 
-/** Baris "lab: <pesan>" yang pesannya terdaftar di katalog err.* -> terjemahannya; selain itu null (baris tampil apa adanya). */
+/** Baris "lab: <pesan>" (atau penolakan addsite.sh, yang tidak berawalan) yang terdaftar -> terjemahannya; selain itu null (baris tampil apa adanya). */
 export function labErrLine(line: string): string | null {
   const raw = line.trim();
-  if (!raw.startsWith(LAB)) return null;
-  const m = matchErr(raw.slice(LAB.length));
+  const m = raw.startsWith(LAB) ? matchErr(raw.slice(LAB.length)) : matchServerText("lab.addsite.", raw);
   return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
 }
 
@@ -116,7 +137,7 @@ export const labOutput = (out: string) =>
     .split("\n")
     .map((l) => {
       const tr = labErrLine(l);
-      return tr === null || tr === l.trim().slice(LAB.length) ? l : tr;
+      return tr === null || l.trim().endsWith(tr) ? l : tr;
     })
     .join("\n");
 
@@ -138,6 +159,7 @@ const SUM_PREFIX: [string, string][] = [
   ["SEBAGIAN BERHASIL.", "partial"],
   ["PERINGATAN KERAS:", "strong"],
   ["PERINGATAN:", "warn"],
+  ["PERINGATAN", "warn"], // backup.sh: "PERINGATAN LOKASI BACKUP: ...", "PERINGATAN OFFSITE: ..."
   ["SELESAI:", "done"],
   ["GAGAL:", "fail"],
   ["SARAN:", "tip"],
@@ -146,35 +168,59 @@ const SUM_PREFIX: [string, string][] = [
 export type SumKind = "ok" | "done" | "fail" | "failStep" | "partial" | "warn" | "strong" | "tip";
 export interface SumLine { kind: SumKind; label: string; text: string; raw: string }
 
-/** Satu baris keluaran lab -> baris ringkasan terjemahan bila berawalan OK:/GAGAL:/PERINGATAN (KERAS):/SARAN:/SELESAI:.
- *  Argumen berupa kata tetap dari lab (paket, pustaka) diterjemahkan lewat job.word.*, argumen lain lewat errMsg. */
+/** Teks ringkasan atau butir masalah lab dalam bahasa UI: jobsum.* dulu, lalu alasan yang juga dipakai die(). null bila tidak dikenal. */
+function sumText(body: string): string | null {
+  const m = body ? (matchServerText(SUM, body) ?? matchErr(body)) : null;
+  return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
+}
+
+/** Satu baris keluaran lab -> baris ringkasan terjemahan bila berawalan OK:/GAGAL:/PERINGATAN (KERAS):/SARAN:/SELESAI:. */
 export function summaryLine(line: string): SumLine | null {
   const raw = line.trim();
   for (const [p, kind] of SUM_PREFIX) {
     if (!raw.startsWith(p)) continue;
     const body = raw.slice(p.length).trim();
-    const m = body ? matchServerText("jobsum.", body) : null;
-    let text = body;
-    if (m && has(m.key)) {
-      const args = trArgs(m.args, 0);
-      for (const [k, v] of Object.entries(m.args)) if (has(`job.word.${v}`)) args[k] = t(`job.word.${v}`);
-      text = t(m.key, args);
-    }
-    return { kind: kind as SumKind, label: t(`job.sum.${kind}`), text, raw };
+    return { kind: kind as SumKind, label: t(`job.sum.${kind}`), text: sumText(body) ?? body, raw };
   }
-  // Penolakan lab ("lab: <pesan>") yang terdaftar di katalog err.* juga menjadi baris ringkasan Gagal.
+  // Penolakan lab ("lab: <pesan>") yang terdaftar juga menjadi baris ringkasan Gagal.
   const lab = labErrLine(raw);
   return lab === null ? null : { kind: "fail", label: t("job.sum.fail"), text: lab, raw };
 }
 
 /** Alasan satu baris job gagal (dari daftar job) dalam bahasa UI: penolakan lab, baris GAGAL, atau butir masalah; selain itu apa adanya. */
 export function failReason(raw: string): string {
-  const s = summaryLine(raw);
-  if (s) return s.text;
-  const m = matchServerText("jobsum.", raw);
-  if (m && has(m.key)) return t(m.key, m.args);
-  return raw.startsWith(LAB) ? raw.slice(LAB.length) : raw;
+  return summaryLine(raw)?.text ?? sumText(raw) ?? (raw.startsWith(LAB) ? raw.slice(LAB.length) : raw);
 }
+
+/** Jalur berkas dari keluaran `lab db dump` ("OK: <jalur> (<n> byte)"); "" bila barisnya tidak ada. */
+export function dumpPath(out: string): string {
+  for (const l of out.split("\n")) {
+    const m = l.startsWith("OK: ") ? matchServerText("jobsum.db_dumped", l.slice(4).trim()) : null;
+    if (m) return m.args.path;
+  }
+  return "";
+}
+
+// ---------- log audit ----------
+/** Satu bagian detail audit; beberapa bagian dipisah "; " (pembaruan otomatis) atau ", " (pengaturan notifikasi). */
+function auditPart(s: string): string {
+  if (s.includes("; ")) return s.split("; ").map(auditPart).join("; ");
+  const m = matchServerText("audit.det.", s);
+  if (m && has(m.key)) return t(m.key, trArgs(m.args, 2));
+  return s.includes(", ") ? s.split(", ").map(auditPart).join(", ") : s;
+}
+
+/** Detail catatan audit ("lokal -> mulai", "2 sesi") dalam bahasa UI. Nama situs, berkas, dan nilai lain apa adanya; "-" (aksi tanpa sasaran) dibuang. */
+export function auditDetail(raw: string): string {
+  const at = raw.lastIndexOf(" -> ");
+  const st = at < 0 ? "" : `audit.det.st.${raw.slice(at + 4)}`;
+  if (!st || !has(st)) return auditPart(raw);
+  const what = raw.slice(0, at).trim();
+  return what && what !== "-" ? `${auditPart(what)} -> ${t(st)}` : t(st);
+}
+
+/** Pelaku di log audit: nama akun apa adanya, "otomatis" (pembaruan terjadwal) diterjemahkan. */
+export const auditUser = (user: string) => (has(`audit.user.${user}`) ? t(`audit.user.${user}`) : user);
 
 export interface AppText { id: string; desc: string; notes?: string }
 /** Aplikasi katalog bawaan: deskripsi dan catatan lewat id; aplikasi dari sumber katalog lain memakai teks aslinya. */

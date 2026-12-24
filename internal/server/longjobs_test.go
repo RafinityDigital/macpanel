@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Ganti versi database dan pemindahan data Docker sah berjalan lebih lama dari LongTimeout. Lewat batas itu prosesnya di-SIGKILL, jadi pemulihan

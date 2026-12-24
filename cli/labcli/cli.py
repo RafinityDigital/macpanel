@@ -761,7 +761,6 @@ def run_docker(a):
             )
         )
         return
-        return
     {"container": cmd_container, "image": cmd_image, "compose": cmd_compose}[a.cmd](a)
 
 

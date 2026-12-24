@@ -99,10 +99,17 @@ def _php_formulas(opt="/opt/homebrew/opt"):
         return []
 
 
-USER_SERVICES = ["nginx", "php", *_php_formulas(), "mysql@8.4", "mariadb@11.8", "postgresql@17", "redis", "mailpit", "netdata", "memcached"]
+USER_SERVICES = ["nginx", "httpd", "php", *_php_formulas(), "mysql@8.4", "mariadb@11.8", "postgresql@17", "redis", "mailpit", "netdata", "memcached"]
 ROOT_SERVICES = ["dnsmasq"]
+# Paket yang namanya memuat versi: `lab db switch` dan seri PHP baru memasang nama yang tidak ada di daftar tetap.
+VERSIONED = re.compile(r"(php|mysql|mariadb|postgresql)(@[\d.]+)?")
+# Folder data database di var/: bawaan Homebrew, milik `lab db switch` (mysql-9.4), dan sisa pemasangan atau pindah versi (.fresh-, .failed-, .setup-).
+DB_DIR = re.compile(r"(mysql|mariadb|postgresql)(?:@\d+|-[\d.]+)?(?:\.(?:fresh|failed|setup)-\d{8}-\d{6})?")
+# mesin -> (kunci kata sandi root di db.env, berkas dump di backup). Tanpa kata sandi itu cli/backup.sh melewati mesinnya.
+DB_DUMP = {"mysql": ("MYSQL_ROOT_PASSWORD", "mysql-all.sql.gz"), "mariadb": ("MARIADB_ROOT_PASSWORD", "mariadb-all.sql.gz"), "postgresql": ("POSTGRES_PASSWORD", "postgres-all.sql.gz")}
 FORMULAS = [
     "nginx",
+    "httpd",
     "php",
     "php@8.2",
     "php@8.3",
@@ -116,7 +123,9 @@ FORMULAS = [
     "netdata",
     "memcached",
     "dnsmasq",
+    "cloudflared",
     "macmon",
+    "smartmontools",
     "mihomo",
     "tor",
     "gost",
@@ -124,16 +133,19 @@ FORMULAS = [
 ]
 # Alat Docker mungkin dipakai di luar panel: hanya dihapus bila diminta (--with-docker-tools atau dijawab ya saat apply).
 DOCKER_FORMULAS = ["colima", "docker", "docker-compose", "lima"]
-DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx"]
+DATA_DIRS = ["mysql", "mariadb", "postgresql@17", "db/redis", "netdata", "lib/netdata", "cache/netdata", "log/nginx", "run/nginx", "log/httpd", "run/httpd"]
+MP_DIRS = ["wwwroot", "docs", "notes", "backup", "server"]  # buatan panel di ~/MacPanel, semuanya masuk backup akhir; server terakhir: `lab` berjalan dari sana
 LOG_FILES = {
-    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-auto-update.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops"],
-    2: ["9router.log", "colima.log", "mariadb.log", "uptime-kuma.log", "macminiops-logrotate.log"],
+    1: ["panel.log", "regproxy.log", "macminiops-backup.log", "macminiops-auto-update.log", "macminiops-doh.log", "macminiops-warp-guard.log", "macminiops-warp-full.log", "macminiops"],
+    2: ["9router.log", "colima.log", "mariadb.log", "mysql.log", "uptime-kuma.log", "macminiops-logrotate.log", "macminiops-pg-guard.log"],
     3: ["lab"],
 }
+RUSTDESK, HERMES = "aplikasi RustDesk", "Hermes: ~/.hermes dan LaunchAgent com.macminiops.hermes-dashboard"
+RUSTDESK_APP = Path("/Applications/RustDesk.app")
 UNTOUCHED = [
     "Tailscale dan /etc/resolver/ts.net",
-    "aplikasi RustDesk",
-    "Hermes: ~/.hermes dan LaunchAgent com.macminiops.hermes-dashboard",
+    RUSTDESK,
+    HERMES,
     "Homebrew, mise, go, node, pnpm, composer, mkcert (biner), sqlite",
     "file pribadi di luar daftar rencana",
 ]
@@ -192,6 +204,9 @@ class Env:
         colima_data=False,
         tun=False,
         panel_site=False,
+        db_dirs=(),
+        undumped=(),
+        strangers=(),
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -206,6 +221,8 @@ class Env:
         self.doh_snippet, self.webrtc, self.colima_data = doh_snippet, webrtc, colima_data
         self.tunnels, self.workers, self.resolvers = list(tunnels), list(workers), list(resolvers)
         self.daemons, self.leftovers = list(daemons), list(leftovers)
+        self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # folder data database yang ada; di antaranya yang tidak pernah ikut backup
+        self.strangers = list(strangers)  # isi ~/MacPanel yang bukan buatan panel
 
 
 def _json(path):
@@ -238,6 +255,32 @@ def our_resolvers(tlds, folder="/etc/resolver"):
     return out
 
 
+def untouched(env):
+    """Yang tidak pernah disentuh. Dua program yang tidak dipasang MacPanel hanya disebut bila memang ada di Mac ini."""
+    absent = {RUSTDESK: not RUSTDESK_APP.exists(), HERMES: env is not None and not (env.home / ".hermes").exists()}
+    return [u for u in UNTOUCHED if not absent.get(u)]
+
+
+def strangers(mp):
+    """Isi ~/MacPanel yang bukan buatan panel. Tidak masuk backup akhir, jadi tidak ikut dihapus."""
+    return sorted(p.name for p in mp.iterdir() if p.name not in (*MP_DIRS, ".DS_Store")) if mp.is_dir() else []
+
+
+def engine_of(folder):
+    """Mesin pemilik sebuah folder data di var/ ("" bila bukan folder data database)."""
+    m = DB_DIR.fullmatch(folder)
+    return m[1] if m else ""
+
+
+def undumped_dirs(var, folders, db_env):
+    """Folder berisi data milik mesin yang kata sandi root-nya tidak ada di db.env. MacPanel tidak mengelolanya dan `lab backup` melewatinya."""
+    try:
+        known = {k.strip() for k, _, v in (ln.partition("=") for ln in Path(db_env).read_text().splitlines()) if v.strip().strip("'\"")}
+    except OSError:
+        known = set()
+    return [d for d in folders if DB_DUMP[engine_of(d)][0] not in known and any((var / d).iterdir())]
+
+
 def panel_conf(mp):
     return Path(mp) / "server/nginx/sites/panel.conf"
 
@@ -248,8 +291,12 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
 
     la, cfg = home / "Library/LaunchAgents", home / ".config/macminiops"
     sysproxy, doh = _json(cfg / "warp-sysproxy.json"), _json(cfg / "doh/state.json")
-    pub = cfg / "public"
+    pub, var = cfg / "public", brew / "var"
+    db_dirs = sorted(p.name for p in var.iterdir() if p.is_dir() and engine_of(p.name)) if var.is_dir() else []
     return {
+        "strangers": strangers(mp),
+        "db_dirs": db_dirs,
+        "undumped": undumped_dirs(var, db_dirs, cfg / "db.env"),
         "fw_helper": (daemons / "com.macminiops.fw-helper.plist").exists() or (libexec / "macminiops-fwhelper").exists(),
         "fw_ports": blocked_ports(etc / "macminiops-pf.ports"),
         "pf_backups": sorted(str(p) for p in etc.glob("pf.macminiops.conf.bak*")),
@@ -328,6 +375,8 @@ def guard_path(env, path):
     p = Path(os.path.abspath(path))
     if p in (env.home, Path("/"), env.home / "Library", env.brew, env.brew / "var", env.brew / "bin", env.home / "Library/LaunchAgents", env.home / "Library/Logs"):
         raise UninstallError(f"menolak menghapus {p}")
+    if _inside(env.home, p) or _inside(env.brew, p):  # MACPANEL_HOME bebas diisi, juga dengan induk folder rumah atau huruf besar yang berbeda
+        raise UninstallError(f"menolak menghapus {p}: folder rumah atau Homebrew ada di dalamnya")
     for root in allowed_roots(env):
         if root is None:
             continue
@@ -343,6 +392,16 @@ def _inside(child, parent):
     return any(a == p or (a.exists() and p.exists() and os.path.samefile(a, p)) for a in (c, *c.parents))
 
 
+def data_dirs(env):
+    """Folder di var/ yang dihapus tingkat 3: daftar tetap dan folder database versi lain, tanpa yang tidak pernah ikut backup."""
+    return [d for d in dict.fromkeys([*DATA_DIRS, *env.db_dirs]) if d not in env.undumped]
+
+
+def ours(names, fixed):
+    """Nama paket atau layanan milik bundel: daftar tetap (menurut urutannya), lalu versi lain yang terpasang."""
+    return [*[n for n in fixed if n in names], *sorted(n for n in names if n not in fixed and VERSIONED.fullmatch(n))]
+
+
 def build_plan(env, level, backup_dir=None, with_docker=False):
     """Daftar langkah berurutan. Tidak mengubah mesin; yang dibaca hanya letak --backup-dir."""
     if level not in (1, 2, 3, 4):
@@ -350,10 +409,11 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     if level == 4:
         return tailscale_steps(env)
     if level == 3:
+        guard_path(env, env.mp)  # sebelum apa pun dilepas, bukan di langkah terakhir
         if not backup_dir:
             raise UninstallError("tingkat 3 wajib --backup-dir (lokasi di luar ~/MacPanel)")
         bd = Path(os.path.abspath(backup_dir))
-        doomed = [env.mp, env.home / ".config/macminiops", env.home / ".cache/macpanel", *(env.brew / "var" / d for d in DATA_DIRS)]
+        doomed = [env.mp, env.home / ".config/macminiops", env.home / ".cache/macpanel", *(env.brew / "var" / d for d in data_dirs(env))]
         if any(_inside(bd, d) for d in [*doomed, *([Path(env.mkcert_caroot)] if env.mkcert_caroot else [])]):
             raise UninstallError("--backup-dir tidak boleh berada di dalam folder yang ikut dihapus (~/MacPanel, ~/.config/macminiops, data database)")
     P = []
@@ -422,10 +482,9 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     P.append(step(2, "L2 aplikasi", "exec", "hentikan Docker/Colima (VM)", argv=[str(env.brew / "bin/colima"), "stop"], tolerate=True))
     agent_steps(APP_AGENTS, 2, "L2 aplikasi")
     agent_steps(unknown_agents(env), 2, "L2 aplikasi")
-    for s in USER_SERVICES:
-        if s in env.services:
-            web = s == "nginx" or s.startswith("php")
-            P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
+    for s in ours(env.services, USER_SERVICES):
+        web = s in ("nginx", "httpd") or s.startswith("php")
+        P.append(step(2, "L2 situs" if web else "L2 aplikasi", "exec", f"hentikan dan lepas layanan brew {s}", argv=[str(env.brew / "bin/brew"), "services", "stop", s], tolerate=True))
     if env.nginx_link:  # setelah nginx berhenti. Di tingkat 1 tautan ini tetap: tanpa itu situs hilang begitu nginx atau Mac dimulai ulang
         ngx = str(env.brew / "etc/nginx/nginx.conf")
         P.append(step(2, "L2 situs", "rm", "lepas tautan nginx.conf ke ~/MacPanel", path=ngx))
@@ -453,9 +512,9 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     # tingkat 3
     bd = Path(os.path.abspath(backup_dir))
     P.append(step(3, "L3 backup", "backup", f"backup akhir ke {bd} (backup DB, situs tanpa node_modules, backup lama, konfigurasi, catatan) lalu verifikasi", dest=str(bd)))
-    for f in [x for x in FORMULAS + (DOCKER_FORMULAS if with_docker else []) if x in env.formulas]:
+    for f in ours(env.formulas, FORMULAS + (DOCKER_FORMULAS if with_docker else [])):
         P.append(step(3, "L3 hapus", "exec", f"brew uninstall {f}", argv=[str(env.brew / "bin/brew"), "uninstall", "--formula", f], tolerate=True))
-    for d in DATA_DIRS:
+    for d in data_dirs(env):
         P.append(step(3, "L3 hapus", "rm", f"hapus data {d}", path=str(env.brew / "var" / d), missing_ok=True))
     if env.mkcert_caroot:
         P.append(step(3, "L3 hapus", "exec", "lepas CA mkcert dari Keychain (macOS meminta otorisasi)", argv=[str(env.brew / "bin/mkcert"), "-uninstall"], tolerate=True))
@@ -463,7 +522,11 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     for n in LOG_FILES[3]:
         P.append(step(3, "L3 hapus", "rm", "hapus log worker dan cron", path=str(env.home / "Library/Logs" / n), missing_ok=True))
     P.append(step(3, "L3 hapus", "rm", "hapus pengaturan dan kredensial ~/.config/macminiops", path=str(env.home / ".config/macminiops"), missing_ok=True))
-    P.append(step(3, "L3 akhir", "rm", "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)", path=str(env.mp)))
+    if env.strangers:
+        for d in MP_DIRS:
+            P.append(step(3, "L3 akhir", "rm", f"hapus ~/MacPanel/{d}", path=str(env.mp / d), missing_ok=True))
+    else:
+        P.append(step(3, "L3 akhir", "rm", "hapus ~/MacPanel (situs, backup lama, dokumentasi, kode panel)", path=str(env.mp)))
     for l in env.cli_links:
         P.append(step(3, "L3 akhir", "rm", f"hapus tautan {l.name}", path=str(l)))
     return _sorted(P)
@@ -556,13 +619,18 @@ def kept(env, level, plan, with_docker=False):
         out += [f"layanan yang sedang berjalan: {', '.join(sorted(env.services))}"] if env.services else []
         out += [f"/etc/resolver/{z}" for z in env.resolvers]
     removed = {s["argv"][-1] for s in plan if s["op"] == "exec" and s["argv"][1:2] == ["uninstall"]}
-    ours = [f for f in sorted(env.formulas) if f in {*FORMULAS, *DOCKER_FORMULAS} or re.fullmatch(r"(php|mysql|mariadb|postgresql)(@.+)?", f)]
-    left = [f for f in ours if f not in removed]
+    left = [f for f in sorted(ours(env.formulas, [*FORMULAS, *DOCKER_FORMULAS])) if f not in removed]
     if left:
         out.append("paket Homebrew: " + ", ".join(left))
     if env.colima_data:
         out.append(f"{env.home / '.colima'}: mesin virtual Docker beserta container dan volumenya")
     if level == 3:
+        if env.undumped:
+            out.append("data database yang bukan dipasang MacPanel; tidak ikut backup, jadi tidak dihapus: " + ", ".join(str(env.brew / "var" / d) for d in env.undumped))
+        if env.strangers:
+            out.append(f"isi {env.mp} yang bukan buatan panel: {', '.join(env.strangers[:12])}{' ...' if len(env.strangers) > 12 else ''}")
+        elif env.mp.is_symlink():
+            out.append(f"isi {os.path.realpath(env.mp)}: ~/MacPanel hanya tautan ke sana, dan yang dihapus tautannya")
         out.append(f"berkas konfigurasi paket di {env.brew / 'etc'}")
     if env.leftovers:
         out.append(f"{len(env.leftovers)} berkas cadangan plist di {la} (tidak dijalankan)")
@@ -608,6 +676,25 @@ def _tar(src, out, skip=("node_modules",)):
         t.add(src, arcname=Path(src).name, filter=flt)
 
 
+def new_backup(env, since):
+    """Folder yang baru dibuat `lab backup run` menurut catatannya sendiri (backup-last.json). Lokasinya bisa di disk lain, dan folder kerja di
+    ~/MacPanel/backup selalu berubah, jadi umur berkas di sana tidak membuktikan apa pun."""
+    d = _json(env.home / ".config/macminiops/backup-last.json")
+    name, loc, at = d.get("name"), d.get("loc"), d.get("at")
+    if d.get("ok") is True and isinstance(at, int) and at >= since - 5 and re.fullmatch(r"\d{8}-\d{6}", str(name)):
+        p = (env.mp / "backup/staging" if loc == "internal" else Path(str(loc)) / "macmini-backup") / str(name)
+        if p.is_dir():
+            return p
+    raise UninstallError("backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus")
+
+
+def missing_dumps(env, backup):
+    """Folder data yang akan dihapus tetapi dump mesinnya tidak ada di backup itu."""
+    var = env.brew / "var"
+    filled = [(var / d, backup / DB_DUMP[engine_of(d)][1]) for d in data_dirs(env) if engine_of(d) and (var / d).is_dir() and any((var / d).iterdir())]
+    return [f"{d} ({dump.name})" for d, dump in filled if not (dump.is_file() and dump.stat().st_size)]
+
+
 def make_backup(env, dest, run_lab_backup, now=time.time):
     """Backup akhir. Mengembalikan folder backup. Dibatalkan (UninstallError) bila ruang kurang atau verifikasi gagal."""
     dest = Path(dest)
@@ -617,21 +704,31 @@ def make_backup(env, dest, run_lab_backup, now=time.time):
     free = shutil.disk_usage(dest).free
     if free < need * 1.2 + (200 << 20):
         raise UninstallError(f"ruang kosong di {dest} kurang: perlu ±{need * 1.2 / 1e9:.1f} GB, ada {free / 1e9:.1f} GB")
+    started = now()
     run_lab_backup()
-    bk = env.mp / "backup"
-    fresh = [p for p in bk.iterdir() if now() - p.stat().st_mtime < 1800] if bk.is_dir() else []
-    if not fresh:
-        raise UninstallError("backup baru (dump database) tidak ditemukan setelah `lab backup`; tidak ada yang dihapus")
+    bk, fresh = env.mp / "backup", new_backup(env, started)
+    lost = missing_dumps(env, fresh)
+    if lost:
+        raise UninstallError(f"data ini tidak ada salinannya di backup, jadi tidak ada yang dihapus: {', '.join(lost)}")
     out = dest / f"macpanel-final-{time.strftime('%Y%m%d-%H%M%S', time.localtime(now()))}"
     out.mkdir(mode=0o700)
     arts = []
-    for name, src in (("wwwroot", env.mp / "wwwroot"), ("config", env.home / ".config/macminiops"), ("notes", env.mp / "notes"), ("docs", env.mp / "docs"), ("server", env.mp / "server")):
+    for name, src in (
+        ("wwwroot", env.mp / "wwwroot"),
+        ("config", env.home / ".config/macminiops"),
+        ("notes", env.mp / "notes"),
+        ("docs", env.mp / "docs"),
+        ("server", env.mp / "server"),
+        ("redis", env.brew / "var/db/redis"),
+    ):
         if src.exists():
             o = out / f"{name}.tar.gz"
             _tar(src, o, skip=("node_modules",) if name in ("wwwroot", "server") else ())
             arts.append(o)
     if bk.is_dir():
         shutil.copytree(bk, out / "backup", symlinks=True)
+    if bk not in fresh.parents:  # lokasi backup di disk lain: dump terakhirnya tetap ikut ke sini
+        shutil.copytree(fresh, out / "backup/staging" / fresh.name, symlinks=True)
     manifest = {}
     for p in sorted(out.rglob("*")):
         if p.is_file():
@@ -855,7 +952,7 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
         if opt:
             print("\n" + T(f"Opsional, TIDAK ikut dihapus: {', '.join(opt)}. Tambahkan --with-docker-tools bila memang ingin menghapusnya."), file=out)
     if level == 4:
-        print("\n" + T("Tidak disentuh: panel, situs, database, backup, Hermes, RustDesk, dan /etc/resolver/*."), file=out)
+        print("\n" + T("Tidak disentuh: panel, situs, database, backup, dan /etc/resolver/*."), file=out)
         print(T("Status node di Tailscale (/var/lib/tailscale) tetap; hapus perangkat ini di admin console Tailscale bila tidak dipakai lagi."), file=out)
         return
     if env is not None:
@@ -863,7 +960,7 @@ def print_plan(plan, level, out=sys.stdout, env=None, with_docker=False):
         for k in kept(env, level, plan, with_docker):
             print(f"  - {T(k)}", file=out)
     print("\n" + T("Tidak disentuh:"), file=out)
-    for u in UNTOUCHED:
+    for u in untouched(env):
         print(f"  - {T(u)}", file=out)
 
 
@@ -878,7 +975,7 @@ def uninstall_cmd(a):
                 raise UninstallError("jangan jalankan sebagai root; sudo dipanggil per langkah")
             if a.apply and remote_over_tailnet() and not a.allow_remote_cut:
                 raise UninstallError(
-                    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar."
+                    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar."
                 )
             plan = build_plan(env, 4)
             if not plan:

@@ -1,4 +1,4 @@
-module github.com/roqianjas/macpanel
+module github.com/RafinityDigital/macpanel
 
 go 1.27.4
 

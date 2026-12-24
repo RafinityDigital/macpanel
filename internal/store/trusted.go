@@ -3,7 +3,7 @@ package store
 import (
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 // Perangkat tepercaya: setelah login lengkap (kata sandi + 2FA) dengan centang "percayai perangkat",
@@ -38,6 +38,15 @@ func (s *Store) AddTrusted(uid int64, label string, now time.Time) string {
 		uid, crypto.Sha256hex(tok), label, now.Unix(), now.Unix(), now.Add(TrustTTL).Unix())
 	_, _ = s.DB.Exec("DELETE FROM trusted WHERE user_id=? AND id NOT IN (SELECT id FROM trusted WHERE user_id=? ORDER BY id DESC LIMIT ?)", uid, uid, MaxTrusted)
 	return tok
+}
+
+// TrustedID: id perangkat tepercaya milik user itu (0 = bukan). Hanya memeriksa, tidak merotasi token.
+func (s *Store) TrustedID(tok string, uid int64, now time.Time) (id int64) {
+	if tok == "" || len(tok) > 100 {
+		return 0
+	}
+	_ = s.DB.QueryRow("SELECT id FROM trusted WHERE hash=? AND user_id=? AND expires>?", crypto.Sha256hex(tok), uid, now.Unix()).Scan(&id)
+	return id
 }
 
 // UseTrusted memeriksa token milik user itu dan menggantinya dengan token baru (rotasi); masa berlaku tetap.

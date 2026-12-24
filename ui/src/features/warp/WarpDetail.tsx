@@ -4,6 +4,7 @@ import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Field } from "../../ui";
 import { useExpire } from "../ui/useExpire";
+import { Fold } from "../ui/Fold";
 import { fullTunnel, phase, type WarpStatus } from "./model";
 import { useAct, type Note } from "./useAct";
 
@@ -54,13 +55,10 @@ export default function WarpDetail({ w, busy, chosen, onAllApps, onMode }: { w: 
         </button>
         {copied === "fail" && <span className="small" role="alert">{t("system.clipFail")}</span>}
       </div>}
-      <details className="px-more">
-        <summary>{t("warp.about")}</summary>
-        <div className="stack">
-          <p className="small">{t("warp.intro")}</p>
-          <p className="small">{t("warp.ip.limits")}</p>
-        </div>
-      </details>
+      <Fold title={t("warp.about")}>
+        <p className="small">{t("warp.intro")}</p>
+        <p className="small">{t("warp.ip.limits")}</p>
+      </Fold>
     </div>
   );
 }

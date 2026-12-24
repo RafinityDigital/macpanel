@@ -15,17 +15,22 @@ from labcli.uninstall import BREW, TS_FORMULA, Runner, UninstallError, execute, 
 DAEMON_PLIST = Path("/Library/LaunchDaemons/sh.brew.tailscale.plist")
 
 
+IN_APP = "Tailscale di Mac ini dari Tailscale.app; login, nyalakan, atau matikan lewat aplikasinya. Paket Homebrew tidak dipasang di sampingnya"
+
+
 class TsEnv:
-    def __init__(self, formula, daemon, home=None, brew=BREW):
-        self.formula, self.daemon = formula, daemon
+    def __init__(self, formula, daemon, home=None, brew=BREW, app=False):
+        self.formula, self.daemon, self.app = formula, daemon, app and not formula
         self.home = Path(home or Path.home())
         self.brew = Path(brew)
         self.mp = self.home / "MacPanel"
 
 
 def detect():
+    from labcli import netcheck
+
     brew = Path(BREW)
-    return TsEnv((brew / "Cellar" / TS_FORMULA).is_dir(), DAEMON_PLIST.exists())
+    return TsEnv((brew / "Cellar" / TS_FORMULA).is_dir(), DAEMON_PLIST.exists(), app=os.access(netcheck.TS_FALLBACK, os.X_OK))
 
 
 def plan_install(env):
@@ -153,6 +158,9 @@ def tailscale_cmd(a):
     env = detect()
     if a.tact in ("start", "stop", "restart", "down"):
         return _service_cmd(a, env)
+    if env.app:
+        print(IN_APP + ".")
+        return 0
     plan = plan_install(env)
     if not plan:
         print("Tailscale sudah terpasang dan daemon sistem terdaftar. Tidak ada yang perlu dilakukan.")
@@ -182,12 +190,12 @@ def _service_cmd(a, env):
 
     plan = plan_service(env, a.tact)
     if not plan:
-        print("lab: Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install", file=sys.stderr)
+        print("lab: " + (IN_APP if env.app else "Tailscale tidak terpasang lewat Homebrew. Pasang dulu: lab tailscale install"), file=sys.stderr)
         return 1
     cuts = a.tact in ("stop", "down")
     print(f"Rencana: {plan[0]['desc']}")
     if cuts:
-        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac mini.")
+        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac ini.")
     if not a.apply:
         print("\nINI HANYA RENCANA. Tambahkan --apply untuk menjalankan.")
         return 0
@@ -196,7 +204,7 @@ def _service_cmd(a, env):
         return 1
     if cuts and remote_over_tailnet() and not a.allow_remote_cut:
         print(
-            "lab: sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.",
+            "lab: sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
             file=sys.stderr,
         )
         return 1

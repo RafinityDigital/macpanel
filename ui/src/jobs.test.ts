@@ -106,6 +106,17 @@ describe("sinkronisasi job aktif", () => {
     expect(j?.started).toBe(130);
   });
 
+  it("jawaban daftar aktif yang terlambat tidak menghidupkan lagi pekerjaan yang sudah selesai (dulu 'Berjalan' menetap di baki)", async () => {
+    const { syncActiveJobs, snapshotJobs } = await load();
+    const active = { jobs: [{ id: 6, at: 100, started: 130, ended: 0, action: "deploy x", status: "berjalan", user: "u", code: 0, size: 0 }], now: 200 };
+    getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? active : { status: "gagal", output: "x" }));
+    await syncActiveJobs();
+    await vi.advanceTimersByTimeAsync(700); // pemantauan membaca hasil akhirnya lalu berhenti
+    expect(snapshotJobs().find((j) => j.id === 6)?.status).toBe("gagal");
+    await syncActiveJobs(); // daftar yang disusun server sebelum pekerjaannya selesai
+    expect(snapshotJobs().find((j) => j.id === 6)?.status).toBe("gagal");
+  });
+
   it("setelah 35 menit masih aktif: berhenti memantau tanpa memanggil onDone", async () => {
     const { trackJob } = await load();
     getMock.mockImplementation(async (path: string) => (path === "/api/jobs/active" ? { jobs: [], now: 0 } : { status: "berjalan", output: "x" }));

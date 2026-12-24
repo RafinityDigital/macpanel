@@ -6,7 +6,7 @@ let sizesReply: unknown = null;
 let sizeCalls = 0;
 vi.mock("../api", () => ({
   get: async (u: string) => {
-    if (u === "/api/db") return { databases: { mariadb: [], mysql: ["urusin_demo", "kosong"], pgsql: ["dev", "proj"] }, system: ["dev"] };
+    if (u === "/api/db") return { databases: { mariadb: [], mysql: ["untung_demo", "kosong"], pgsql: ["dev", "proj"] }, system: ["dev"] };
     if (u === "/api/db/sizes") {
       sizeCalls++;
       if (sizesReply instanceof Error) throw sizesReply;
@@ -36,33 +36,33 @@ describe("daftar database menampilkan ukuran", () => {
   afterEach(cleanup);
 
   it("ukuran tiap database tampil di barisnya (nol juga tampil), per mesin", async () => {
-    sizesReply = { sizes: { mariadb: {}, mysql: { urusin_demo: 5783552, kosong: 0 }, pgsql: { dev: 7960243, proj: 123456789 } } };
+    sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 5783552, kosong: 0 }, pgsql: { dev: 7960243, proj: 123456789 } } };
     render(<Databases />);
-    await waitFor(() => expect(sizeOf("urusin_demo")).toMatch(/^5[.,]78 MB$/));
+    await waitFor(() => expect(sizeOf("untung_demo")).toMatch(/^5[.,]78 MB$/));
     expect(sizeOf("kosong")).toMatch(/^0/);
     expect(sizeOf("proj")).toMatch(/^123 MB$/);
   });
 
   it("ukuran dimuat ulang tiap daftar database berubah (setelah buat/hapus/restore angkanya tidak basi)", async () => {
-    sizesReply = { sizes: { mariadb: {}, mysql: { urusin_demo: 1 }, pgsql: {} } };
+    sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 1 }, pgsql: {} } };
     render(<Databases />);
-    await waitFor(() => expect(sizeOf("urusin_demo")).toBeTruthy());
+    await waitFor(() => expect(sizeOf("untung_demo")).toBeTruthy());
     expect(sizeCalls).toBeGreaterThanOrEqual(2);
   });
 
   it("ukuran gagal dibaca: daftar tetap tampil tanpa ukuran dan tanpa galat di layar", async () => {
     sizesReply = new Error("gagal membaca ukuran database");
     render(<Databases />);
-    await waitFor(() => expect(document.body.textContent).toContain("urusin_demo"));
+    await waitFor(() => expect(document.body.textContent).toContain("untung_demo"));
     await new Promise((r) => setTimeout(r, 50));
     expect(document.querySelectorAll(".db-size")).toHaveLength(0);
     expect(document.body.textContent).not.toContain("gagal membaca ukuran");
   });
 
   it("nama database yang sama di dua mesin tidak saling menimpa ukuran", async () => {
-    sizesReply = { sizes: { mariadb: {}, mysql: { urusin_demo: 1048576 }, pgsql: { urusin_demo: 5 * 1048576 } } };
+    sizesReply = { sizes: { mariadb: {}, mysql: { untung_demo: 1048576 }, pgsql: { untung_demo: 5 * 1048576 } } };
     render(<Databases />);
-    await waitFor(() => expect(sizeOf("urusin_demo")).toBeTruthy());
-    expect(sizeOf("urusin_demo")).toMatch(/^1[.,]05 MB$/);
+    await waitFor(() => expect(sizeOf("untung_demo")).toBeTruthy());
+    expect(sizeOf("untung_demo")).toMatch(/^1[.,]05 MB$/);
   });
 });

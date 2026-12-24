@@ -64,14 +64,13 @@ def test_password_goes_via_env_never_argv(monkeypatch, tmp_path):
 
     def fake_run(cmd, **kw):
         seen["cmd"], seen["env"] = cmd, kw.get("env", {})
-        return subprocess.CompletedProcess(cmd, 0, stdout="1\n", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout=b"1\n", stderr=b"")
 
     monkeypatch.setattr(R.subprocess, "run", fake_run)
-    R.rcli_raw(0, "DBSIZE")
-    assert "SUPERSECRET123" not in " ".join(seen["cmd"]), "kata sandi tidak boleh ada di argumen (terlihat di ps)"
-    assert seen["env"].get("REDISCLI_AUTH") == "SUPERSECRET123"
-    R.rcli(0, "DBSIZE")
-    assert "SUPERSECRET123" not in " ".join(seen["cmd"]) and seen["env"].get("REDISCLI_AUTH") == "SUPERSECRET123"
+    for ask in (lambda: R.call(0, "DBSIZE"), lambda: R.batch(0, [[b"DBSIZE"]]), lambda: R.info(0, "memory")):
+        ask()
+        assert "SUPERSECRET123" not in " ".join(seen["cmd"]), "kata sandi tidak boleh ada di argumen (terlihat di ps)"
+        assert seen["env"].get("REDISCLI_AUTH") == "SUPERSECRET123"
 
 
 def test_no_auth_env_when_no_password_file(monkeypatch, tmp_path):
@@ -82,9 +81,9 @@ def test_no_auth_env_when_no_password_file(monkeypatch, tmp_path):
 
 def test_noauth_error_has_actionable_message(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(R, "REDIS_ENV", tmp_path / "tidak-ada.env")
-    monkeypatch.setattr(R.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="NOAUTH Authentication required."))
+    monkeypatch.setattr(R.subprocess, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout=b"", stderr=b"NOAUTH Authentication required."))
     with pytest.raises(SystemExit):
-        R.rcli_raw(0, "DBSIZE")
+        R.call(0, "DBSIZE")
     assert "lab redis password status" in capsys.readouterr().err
 
 
@@ -154,7 +153,7 @@ def test_enable_requires_password_then_disable_restores(sb):
     assert R.ping(None) == "noauth", "tanpa kata sandi harus ditolak"
     assert R.ping("salah-besar") == "wrong"
     assert R.ping(pw) == "ok"
-    assert R.rcli_raw(0, "DBSIZE")[0] == "0", "lab redis harus bisa bekerja otomatis lewat berkas env"
+    assert R.call(0, "DBSIZE") == 0, "lab redis harus bisa bekerja otomatis lewat berkas env"
     baks = list(sb.conf.parent.glob("redis.conf.bak.*"))
     assert len(baks) == 1 and oct(baks[0].stat().st_mode & 0o777) == "0o600"
     assert "requirepass" not in baks[0].read_text(), "cadangan adalah konfigurasi sebelum diubah"

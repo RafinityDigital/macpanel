@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/services"
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/services"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
 func dockerSite(http int, mode, target string, enabled bool) []sites.SiteRow {

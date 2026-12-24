@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // waitCall menunggu job latar memanggil lab. Batasnya 10 dtk (berhenti begitu terpanggil): di bawah

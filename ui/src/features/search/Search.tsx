@@ -37,7 +37,7 @@ export default function GlobalSearch({ role }: { role: string }) {
     const k = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setOpen((o) => !o);
+        setOpen((o) => !o && !document.body.classList.contains("modal-open")); // tidak menumpuk di atas dialog lain (konfirmasi, kata sandi ulang)
       } else if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !typing(e.target) && !document.body.classList.contains("modal-open")) {
         e.preventDefault();
         setOpen(true);
@@ -47,13 +47,13 @@ export default function GlobalSearch({ role }: { role: string }) {
     return () => removeEventListener("keydown", k);
   }, []);
   const t = useT();
-  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const key = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K";
   return (
     <>
-      <button className="top-search" onClick={() => setOpen(true)} aria-label={t("common.search.aria")} aria-haspopup="dialog">
+      <button className="top-search" onClick={() => setOpen(true)} aria-label={t("common.search.aria", { key })} aria-haspopup="dialog">
         <SearchIcon size={18} aria-hidden="true" />
         <span className="top-search-text">{t("common.search.short")}</span>
-        <kbd className="kbd" aria-hidden="true">{mac ? "⌘K" : "Ctrl K"}</kbd>
+        <kbd className="kbd" aria-hidden="true">{key}</kbd>
       </button>
       {open && (
         <ErrorBoundary resetKey={String(open)}>

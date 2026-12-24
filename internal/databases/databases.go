@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // headerEngine mengenali judul bagian dari `lab db list`, dengan atau tanpa nomor versi
@@ -115,12 +115,21 @@ func DBCreate(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	a.Record(w, ss, a.ClientIP(r), "db_create", in.Engine+"/"+in.Name, a.Mutate(args, ""))
 }
 
+// mutateLong = Mutate dengan batas aksi lama. Dump (juga yang selalu dibuat sebelum hapus) tumbuh bersama datanya; lewat batas aksi cepat prosesnya
+// di-SIGKILL, jadi database besar tidak pernah bisa di-dump atau dihapus dari panel.
+func mutateLong(a *core.App, args []string, stdin string) core.Result {
+	a.Mu.Lock()
+	defer a.Mu.Unlock()
+	defer a.MutGen.Add(1)
+	return a.RunLabTimeout(args, stdin, a.LongTimeout)
+}
+
 func DBDump(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	engine, name, ok := dbParams(w, r)
 	if !ok {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "db_dump", engine+"/"+name, a.Mutate([]string{"db", "dump", name, "--engine", engine}, ""))
+	a.Record(w, ss, a.ClientIP(r), "db_dump", engine+"/"+name, mutateLong(a, []string{"db", "dump", name, "--engine", engine}, ""))
 }
 
 func DBDrop(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -140,5 +149,5 @@ func DBDrop(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	// `lab db drop` meminta nama diketik ulang lewat stdin; konfirmasi manusia sudah dilakukan di atas.
-	a.Record(w, ss, a.ClientIP(r), "db_drop", engine+"/"+name, a.Mutate([]string{"db", "drop", name, "--engine", engine}, name+"\n"))
+	a.Record(w, ss, a.ClientIP(r), "db_drop", engine+"/"+name, mutateLong(a, []string{"db", "drop", name, "--engine", engine}, name+"\n"))
 }

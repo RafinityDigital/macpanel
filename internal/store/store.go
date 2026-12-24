@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 	_ "modernc.org/sqlite"
 )
 
@@ -134,7 +134,8 @@ func (s *Store) NewSession(uid int64, stage string, now time.Time) (string, *Ses
 	return tok, ss
 }
 
-func (s *Store) GetSession(tok string, now time.Time) *Session {
+// GetSession: idle = sudah berapa lama pemiliknya tidak menyentuh halaman (0 = permintaan ini dari pemiliknya, atau klien tidak menyebutnya).
+func (s *Store) GetSession(tok string, now time.Time, idle time.Duration) *Session {
 	if tok == "" || len(tok) > 100 {
 		return nil
 	}
@@ -150,7 +151,7 @@ func (s *Store) GetSession(tok string, now time.Time) *Session {
 		s.DelSession(id)
 		return nil
 	}
-	_, _ = s.DB.Exec("UPDATE sessions SET last_seen=? WHERE id=?", n, id)
+	_, _ = s.DB.Exec("UPDATE sessions SET last_seen=MAX(last_seen,?) WHERE id=?", n-int64(idle.Seconds()), id)
 	return ss
 }
 
@@ -172,3 +173,51 @@ func (s *Store) CountAttempts(k string, since time.Time) int {
 }
 
 func (s *Store) ClearAttempts(k string) { _, _ = s.DB.Exec("DELETE FROM attempts WHERE k=?", k) }
+
+// Limit: paling banyak Max percobaan untuk satu kunci dalam jendela penguncian.
+type Limit struct {
+	Key string
+	Max int
+}
+
+// TakeAttempts memeriksa semua batas dan mencatat satu percobaan per kunci dalam SATU transaksi. CountAttempts lalu AddAttempt adalah dua
+// langkah: permintaan serentak sama-sama lolos pemeriksaan sebelum ada kegagalan yang tercatat, sehingga batasnya tidak berlaku.
+// ok=false: salah satu kunci sudah penuh (atau basis data tidak bisa dibaca) dan tidak ada yang dicatat. ids diberikan ke
+// ReturnAttempts bila percobaannya ternyata sah.
+func (s *Store) TakeAttempts(limits []Limit, since, now time.Time) (ids []int64, ok bool) {
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return nil, false
+	}
+	defer tx.Rollback()
+	// Pernyataan pertama menulis supaya kunci tulis didapat di awal; memulai dengan membaca bisa gagal (SQLITE_BUSY_SNAPSHOT) bila perintah
+	// `panel ...` di terminal menulis di sela keduanya.
+	if _, err := tx.Exec("DELETE FROM attempts WHERE at<?", now.Add(-time.Hour).Unix()); err != nil {
+		return nil, false
+	}
+	for _, l := range limits {
+		var n int
+		if err := tx.QueryRow("SELECT COUNT(*) FROM attempts WHERE k=? AND at>=?", l.Key, since.Unix()).Scan(&n); err != nil || n >= l.Max {
+			return nil, false
+		}
+	}
+	for _, l := range limits {
+		r, err := tx.Exec("INSERT INTO attempts(k,at) VALUES(?,?)", l.Key, now.Unix())
+		if err != nil {
+			return nil, false
+		}
+		id, _ := r.LastInsertId()
+		ids = append(ids, id)
+	}
+	if tx.Commit() != nil {
+		return nil, false
+	}
+	return ids, true
+}
+
+// ReturnAttempts menghapus percobaan yang dicatat TakeAttempts (percobaannya sah, jadi tidak dihitung).
+func (s *Store) ReturnAttempts(ids []int64) {
+	for _, id := range ids {
+		_, _ = s.DB.Exec("DELETE FROM attempts WHERE id=?", id)
+	}
+}
