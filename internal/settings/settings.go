@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"errors"
 	"net/http"
 	"regexp"
 	"strings"
@@ -50,14 +51,19 @@ func PanelSettingsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *s
 		return
 	}
 	var ch []string
+	var err error
 	if in.Name != nil {
 		n := strings.TrimSpace(*in.Name)
-		a.Store.SetSetting("panel_name", n)
+		err = a.Store.SetSetting("panel_name", n)
 		ch = append(ch, "nama="+n)
 	}
 	if in.Theme != nil {
-		a.Store.SetSetting("theme", *in.Theme)
+		err = errors.Join(err, a.Store.SetSetting("theme", *in.Theme))
 		ch = append(ch, "tema="+*in.Theme)
+	}
+	if err != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return
 	}
 	a.Store.Audit(ss.User, "settings_change", strings.Join(ch, " "), a.ClientIP(r), a.Now())
 	core.WriteJSON(w, 200, publicSettings(a))

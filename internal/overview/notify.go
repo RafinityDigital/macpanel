@@ -271,7 +271,7 @@ func (x *notifyState) rateOK(now time.Time) bool {
 func saveState(a *core.App, x *notifyState) {
 	b, err := json.Marshal(x.active)
 	if err == nil {
-		a.Store.SetSetting(kState, string(b))
+		_ = a.Store.SetSetting(kState, string(b))
 	}
 }
 
@@ -492,21 +492,23 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		return
 	}
 	var ch []string
+	var bad error
+	set := func(k, v string) { bad = errors.Join(bad, a.Store.SetSetting(k, v)) }
 	if in.Server != nil {
-		a.Store.SetSetting(kServer, *in.Server)
+		set(kServer, *in.Server)
 		ch = append(ch, "server")
 	}
 	if in.Min != nil {
-		a.Store.SetSetting(kMin, *in.Min)
+		set(kMin, *in.Min)
 		ch = append(ch, "tingkat="+*in.Min)
 	}
 	if in.Lang != nil {
-		a.Store.SetSetting(kLang, *in.Lang)
+		set(kLang, *in.Lang)
 		ch = append(ch, "bahasa="+*in.Lang)
 	}
 	if in.ClearTopic {
-		a.Store.SetSetting(kTopic, "")
-		a.Store.SetSetting(kEnabled, "")
+		set(kTopic, "")
+		set(kEnabled, "")
 		ch = append(ch, "topik dihapus", "nonaktif")
 	} else if in.Topic != nil {
 		enc, err := crypto.Seal(a.Key, []byte(*in.Topic))
@@ -514,7 +516,7 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 			core.WriteError(w, 500, "gagal menyimpan topik")
 			return
 		}
-		a.Store.SetSetting(kTopic, hex.EncodeToString(enc))
+		set(kTopic, hex.EncodeToString(enc))
 		ch = append(ch, "topik diganti")
 	}
 	if in.Enabled != nil && !in.ClearTopic {
@@ -522,17 +524,21 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		if *in.Enabled {
 			v = "1"
 			if a.Store.Setting(kEnabled, "") != "1" { // keadaan dari sebelum dimatikan sudah basi: jangan kirim "pulih" lama atau membanjiri yang sudah ada
-				a.Store.SetSetting(kState, "")
+				set(kState, "")
 				x.mu.Lock()
 				x.fresh = true
 				x.mu.Unlock()
 			}
 		}
-		a.Store.SetSetting(kEnabled, v)
+		set(kEnabled, v)
 		ch = append(ch, map[bool]string{true: "aktif", false: "nonaktif"}[*in.Enabled])
 	}
 	if len(ch) == 0 {
 		core.WriteError(w, 400, "tidak ada yang diubah")
+		return
+	}
+	if bad != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
 		return
 	}
 	a.Store.Audit(ss.User, "notify_config", strings.Join(ch, ", "), a.ClientIP(r), a.Now())

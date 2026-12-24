@@ -85,13 +85,13 @@ func AutoUpdateTick(a *core.App, now time.Time) {
 	}
 	if seen != "audit:"+id {
 		a.Store.Audit("otomatis", "update_auto_run", run.AuditDetail(), "", now)
-		a.Store.SetSetting(kAutoSeen, "audit:"+id)
+		_ = a.Store.SetSetting(kAutoSeen, "audit:"+id)
 		updates.ForgetCheck(a)
 	}
 	if run.Push && now.Unix()-run.Ended < 86400 && !NotifyOnce(a, now, run) {
 		return
 	}
-	a.Store.SetSetting(kAutoSeen, id)
+	_ = a.Store.SetSetting(kAutoSeen, id)
 }
 
 // NotifyOnce mengirim ringkasan lewat saluran notifikasi yang sudah diatur. True = selesai (terkirim, atau notifikasi memang mati).

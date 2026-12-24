@@ -1,6 +1,7 @@
 package system
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"strconv"
@@ -129,8 +130,10 @@ func SetRetention(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	oldA, oldJ := retentionDays(a.Store)
-	a.Store.SetSetting(keyAuditDays, strconv.Itoa(*in.AuditDays))
-	a.Store.SetSetting(keyJobsDays, strconv.Itoa(*in.JobsDays))
+	if errors.Join(a.Store.SetSetting(keyAuditDays, strconv.Itoa(*in.AuditDays)), a.Store.SetSetting(keyJobsDays, strconv.Itoa(*in.JobsDays))) != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return
+	}
 	detail := "audit " + strconv.Itoa(oldA) + "->" + strconv.Itoa(*in.AuditDays) + " hari, job " + strconv.Itoa(oldJ) + "->" + strconv.Itoa(*in.JobsDays) + " hari"
 	var pa, pj int64
 	if in.ApplyNow {

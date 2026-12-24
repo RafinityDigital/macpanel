@@ -94,6 +94,7 @@ func (s *Store) RevokeTrusted(uid, id int64) bool {
 	return n == 1
 }
 
-func (s *Store) RevokeAllTrusted(uid int64) {
-	_, _ = s.DB.Exec("DELETE FROM trusted WHERE user_id=?", uid)
+func (s *Store) RevokeAllTrusted(uid int64) error {
+	_, err := s.DB.Exec("DELETE FROM trusted WHERE user_id=?", uid)
+	return err
 }

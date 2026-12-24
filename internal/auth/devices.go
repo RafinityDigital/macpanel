@@ -49,7 +49,10 @@ func DeviceRevoke(a *core.App, w http.ResponseWriter, r *http.Request, ss *store
 		return
 	}
 	if in.All {
-		a.Store.RevokeAllTrusted(ss.UserID)
+		if a.Store.RevokeAllTrusted(ss.UserID) != nil {
+			core.WriteError(w, 500, "gagal menyimpan")
+			return
+		}
 		a.Store.Audit(ss.User, "trust_revoke_all", "", a.ClientIP(r), a.Now())
 		setTrust(a, w, "", -1)
 		core.WriteJSON(w, 200, map[string]bool{"ok": true})

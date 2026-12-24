@@ -162,17 +162,18 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 			fatal("pakai: panel settings set name|theme|session-idle <nilai>")
 		}
 		v := strings.TrimSpace(strings.Join(pos[1:], " "))
+		var err error
 		switch pos[0] {
 		case "name":
 			if !settings.NameRE19.MatchString(v) {
 				fatal("nama panel: 1-40 karakter (huruf, angka, spasi, _ . & ' -)")
 			}
-			st.SetSetting("panel_name", v)
+			err = st.SetSetting("panel_name", v)
 		case "theme":
 			if !settings.Themes[v] {
 				fatal("tema: system, light, atau dark")
 			}
-			st.SetSetting("theme", v)
+			err = st.SetSetting("theme", v)
 		case "session-idle":
 			n, _ := strconv.Atoi(v)
 			old := int(st.IdleTTL().Minutes())
@@ -184,6 +185,9 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 			return true
 		default:
 			fatal("kunci: name, theme, atau session-idle")
+		}
+		if err != nil {
+			fatal(err.Error())
 		}
 		st.Audit("cli", "settings_change", pos[0]+"="+v, "local", time.Now())
 		fmt.Println("OK:", pos[0], "=", v)

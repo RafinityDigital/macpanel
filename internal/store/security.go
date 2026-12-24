@@ -122,11 +122,11 @@ func (s *Store) RevokeSession(uid, rowid int64, keep string) (SessionRow, bool) 
 }
 
 // RevokeOtherSessions menghapus semua sesi user kecuali keep; mengembalikan jumlah sesi hidup yang dikeluarkan.
-func (s *Store) RevokeOtherSessions(uid int64, keep string, now time.Time) int {
+func (s *Store) RevokeOtherSessions(uid int64, keep string, now time.Time) (int, error) {
 	var n int
 	_ = s.DB.QueryRow("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>? AND stage='full' AND expires>? AND last_seen>?", uid, keep, now.Unix(), now.Add(-s.IdleTTL()).Unix()).Scan(&n)
-	_, _ = s.DB.Exec("DELETE FROM sessions WHERE user_id=? AND id<>?", uid, keep)
-	return n
+	_, err := s.DB.Exec("DELETE FROM sessions WHERE user_id=? AND id<>?", uid, keep)
+	return n, err
 }
 
 // LoginReq: filter riwayat login. Result: "" (semua) | ok | fail | locked | logout. User kosong = semua akun.

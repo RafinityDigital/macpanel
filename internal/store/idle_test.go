@@ -73,7 +73,7 @@ func TestEveryIdleRuleFollowsTheSetting(t *testing.T) {
 		if n := st.AccountRows("ani")[0].Sessions; n != want {
 			t.Errorf("%d menit: jumlah sesi akun %d, harus %d", c.minutes, n, want)
 		}
-		if n := st.RevokeOtherSessions(uid, mine.ID, now); n != want-1 {
+		if n, err := st.RevokeOtherSessions(uid, mine.ID, now); err != nil || n != want-1 {
 			t.Errorf("%d menit: sesi lain yang dikeluarkan %d, harus %d", c.minutes, n, want-1)
 		}
 		_, _ = st.DB.Exec("INSERT INTO sessions(id,user_id,stage,csrf,created,last_seen,expires) VALUES(?,?,'full','x',?,?,?)",

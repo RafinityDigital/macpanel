@@ -149,6 +149,6 @@ func markReleased(a *core.App, before []string) {
 		}
 	}
 	if b, err := json.Marshal(m); err == nil {
-		a.Store.SetSetting(kReleased, string(b))
+		_ = a.Store.SetSetting(kReleased, string(b))
 	}
 }

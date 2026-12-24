@@ -129,7 +129,11 @@ func SessionRevokeOthers(a *core.App, w http.ResponseWriter, r *http.Request, ss
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	n := a.Store.RevokeOtherSessions(ss.UserID, ss.ID, a.Now())
+	n, err := a.Store.RevokeOtherSessions(ss.UserID, ss.ID, a.Now())
+	if err != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return
+	}
 	a.Store.Audit(ss.User, "session_revoke_others", strconv.Itoa(n)+" sesi", a.ClientIP(r), a.Now())
 	core.WriteJSON(w, 200, map[string]any{"ok": true, "revoked": n})
 }

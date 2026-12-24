@@ -94,7 +94,10 @@ func ThresholdsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 		return
 	}
 	if in.Reset {
-		a.Store.SetSetting(thresholdKey, "")
+		if a.Store.SetSetting(thresholdKey, "") != nil {
+			core.WriteError(w, 500, "gagal menyimpan")
+			return
+		}
 		a.Store.Audit(ss.User, "hw_thresholds", "reset ke bawaan", a.ClientIP(r), a.Now())
 		ThresholdsGet(a, w, r, ss)
 		return
@@ -104,7 +107,10 @@ func ThresholdsSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 		return
 	}
 	b, _ := json.Marshal(in.Thresholds)
-	a.Store.SetSetting(thresholdKey, string(b))
+	if a.Store.SetSetting(thresholdKey, string(b)) != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return
+	}
 	a.Store.Audit(ss.User, "hw_thresholds", string(b), a.ClientIP(r), a.Now())
 	ThresholdsGet(a, w, r, ss)
 }

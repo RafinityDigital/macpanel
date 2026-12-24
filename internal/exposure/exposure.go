@@ -364,9 +364,13 @@ func Handler(a *core.App, w http.ResponseWriter, _ *http.Request, ss *store.Sess
 	core.WriteJSON(w, 200, view(a, ss))
 }
 
-func save(a *core.App, list []string) {
+func save(a *core.App, w http.ResponseWriter, list []string) bool {
 	b, _ := json.Marshal(list)
-	a.Store.SetSetting(allowKey, string(b))
+	if a.Store.SetSetting(allowKey, string(b)) != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return false
+	}
+	return true
 }
 
 // Change: POST /api/exposure/allow dan /api/exposure/revoke. Hanya admin; mengubah daftar izin memengaruhi peringatan saja.
@@ -403,7 +407,9 @@ func Change(add bool) func(*core.App, http.ResponseWriter, *http.Request, *store
 				return
 			}
 			act = "exposure_allow"
-			save(a, append(cur, e))
+			if !save(a, w, append(cur, e)) {
+				return
+			}
 			a.Store.Audit(ss.User, act, e, a.ClientIP(r), a.Now())
 		default:
 			next := []string{}
@@ -412,7 +418,9 @@ func Change(add bool) func(*core.App, http.ResponseWriter, *http.Request, *store
 					next = append(next, x)
 				}
 			}
-			save(a, next)
+			if !save(a, w, next) {
+				return
+			}
 			a.Store.Audit(ss.User, act, e, a.ClientIP(r), a.Now())
 		}
 		core.WriteJSON(w, 200, view(a, ss))

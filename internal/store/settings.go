@@ -16,6 +16,8 @@ func (s *Store) Setting(k, def string) string {
 	return v
 }
 
-func (s *Store) SetSetting(k, v string) {
-	_, _ = s.DB.Exec("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v)
+// SetSetting: galatnya (disk penuh, panel.db tidak bisa ditulis) harus sampai ke pemakai. Pemanggil di latar belakang mengabaikannya dengan `_ =`.
+func (s *Store) SetSetting(k, v string) error {
+	_, err := s.DB.Exec("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", k, v)
+	return err
 }

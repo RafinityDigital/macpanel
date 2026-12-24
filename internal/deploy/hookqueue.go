@@ -51,7 +51,7 @@ func remember(a *core.App, site string, p *hookPush) {
 		b, _ := json.Marshal(p)
 		v = string(b)
 	}
-	a.Store.SetSetting(pendingKey(site), v)
+	_ = a.Store.SetSetting(pendingKey(site), v)
 }
 
 // resumeOnce melanjutkan push yang belum selesai saat panel terakhir mati. Jedanya sama dengan deploy susulan.
