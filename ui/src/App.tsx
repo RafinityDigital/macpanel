@@ -371,7 +371,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
           <span className="top-info" />
           <div className="top-actions">
             <RefreshButton />
-            <AlertMenu />
+            <AlertMenu role={role} />
             <ProcessMenu />
             <button className="btn theme-btn" onClick={theme.next} aria-label={t("theme.aria", { name: themeLabel })} title={t("theme.aria", { name: themeLabel })}>
               <ThemeIcon size={18} aria-hidden="true" />

@@ -77,6 +77,13 @@ func (c *volCache) reset() {
 	c.mu.Unlock()
 }
 
+// peek: hasil terakhir tanpa membaca ulang.
+func (c *volCache) peek() []Volume {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.vols
+}
+
 type volHolder struct{ c volCache }
 
 func forgetVolumes(a *core.App) { core.Local[volHolder](a, "volumes").c.reset() }

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Bell, BellRing } from "lucide-react";
+import { Bell, BellRing, Check } from "lucide-react";
+import { errText, post } from "../../api";
 import { useAlerts, type AlertItem } from "../../data";
 import { alertDetail, alertTitle } from "../../serverText";
 import { useT } from "../../i18n";
 import { Chip, EmptyState } from "../../ui";
+import AlertHistory from "./AlertHistory";
 
 export type AlertTab = "all" | "bad" | "warn";
 export const ALERT_TABS: AlertTab[] = ["all", "bad", "warn"];
@@ -39,12 +41,27 @@ export function notifyKey(
  * Tiap baris membawa ke halaman yang bersangkutan. Data dari poll bersama /api/alerts (60 detik), jadi membuka menu
  * tidak menambah permintaan.
  */
-export default function AlertMenu() {
+export default function AlertMenu({ role = "" }: { role?: string }) {
   const t = useT();
   const q = useAlerts();
   const list = sortAlerts(q.data?.alerts ?? []);
   const nBad = list.filter((a) => a.level === "bad").length;
   const n = list.length;
+  const unread = list.filter((a) => !a.read);
+  const u = unread.length;
+  const uBad = unread.some((a) => a.level === "bad");
+  const [err, setErr] = useState("");
+  const [hist, setHist] = useState(false);
+  /** id kosong = semua. Hanya menghilangkan angkanya; peringatannya tetap ada sampai masalahnya selesai. */
+  const markRead = async (id: string) => {
+    setErr("");
+    try {
+      await post("/api/alerts/read", { id });
+      await q.reload();
+    } catch (e) {
+      setErr(errText(e));
+    }
+  };
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<AlertTab>("all");
   const box = useRef<HTMLDivElement>(null);
@@ -72,7 +89,7 @@ export default function AlertMenu() {
   const counts = { all: n, bad: nBad, warn: n - nBad };
   const shown = filterAlerts(list, tab);
   const nk = notifyKey(q.data?.notify_code, q.data?.notify);
-  const label = q.error && !q.data ? t("manage.alerts.unknown") : n > 0 ? t("common.alerts", { n }) : t("alerts.none.btn");
+  const label = q.error && !q.data ? t("manage.alerts.unknown") : n > 0 ? (u > 0 ? t("alerts.unread", { n, u }) : t("alerts.allRead", { n })) : t("alerts.none.btn");
 
   const onTabKey = (e: React.KeyboardEvent, i: number) => {
     let k = i;
@@ -100,20 +117,22 @@ export default function AlertMenu() {
         onClick={() => {
           setOpen((o) => !o);
           setTab("all");
+          setHist(false);
+          setErr("");
         }}
       >
-        {n > 0 ? (
+        {u > 0 ? (
           <BellRing size={18} aria-hidden="true" />
         ) : (
           <Bell size={18} aria-hidden="true" />
         )}
         <span className="btn-text">{t("alerts.btn")}</span>
-        {n > 0 && (
+        {u > 0 && (
           <span
-            className={`proc-badge alert-badge${nBad ? " bad" : " warn"}`}
+            className={`proc-badge alert-badge${uBad ? " bad" : " warn"}`}
             aria-hidden="true"
           >
-            {n}
+            {u}
           </span>
         )}
       </button>
@@ -124,16 +143,14 @@ export default function AlertMenu() {
           aria-label={t("alerts.title")}
         >
           <div className="proc-head">
-            <p className="proc-title">{t("alerts.title")}</p>
-            <a
-              className="small"
-              href="#/pengaturan"
-              onClick={() => setOpen(false)}
-            >
-              {t("alerts.settings")}
-            </a>
+            <p className="proc-title">{t(hist ? "alerts.hist.title" : "alerts.title")}</p>
+            <button type="button" className="btn btn-sm" onClick={() => setHist((h) => !h)}>
+              {t(hist ? "alerts.hist.back" : "alerts.hist.open")}
+            </button>
           </div>
-          {n > 0 && (
+          {err && <p className="small alert-err" role="alert">{err}</p>}
+          {hist && <AlertHistory admin={role === "admin"} />}
+          {!hist && n > 0 && (
             <div
               className="ftabs proc-tabs"
               role="tablist"
@@ -158,7 +175,7 @@ export default function AlertMenu() {
               ))}
             </div>
           )}
-          <div
+          {!hist && <div
             id="alert-panel"
             role={n > 0 ? "tabpanel" : undefined}
             aria-labelledby={n > 0 ? `atab-${tab}` : undefined}
@@ -173,35 +190,51 @@ export default function AlertMenu() {
             {q.error && q.data && <p className="muted small proc-empty">{t("manage.alerts.stale")}</p>}
             {q.data && n === 0 && !q.error && <EmptyState kind="ok" compact title={t("alerts.none.title")} desc={t("alerts.none.body")} />}
             {shown.map((a) => (
-              <a
-                key={a.id}
-                className="proc-row alert-row"
-                href={a.link}
-                onClick={() => setOpen(false)}
-              >
+              <div key={a.id} className={`proc-row alert-row${a.read ? " read" : ""}`}>
                 <span
                   className={`alert-bar ${a.level === "bad" ? "bad" : "warn"}`}
                   aria-hidden="true"
                 />
-                <span className="proc-main">
+                <a
+                  className="proc-main alert-link"
+                  href={a.link}
+                  onClick={() => {
+                    setOpen(false);
+                    if (!a.read) void markRead(a.id);
+                  }}
+                >
                   <span className="proc-name">{alertTitle(a)}</span>
                   {alertDetail(a) && (
                     <span className="small muted">{alertDetail(a)}</span>
                   )}
-                </span>
+                </a>
                 <Chip tone={a.level === "bad" ? "bad" : "warn"}>
                   {a.level === "bad" ? t("ov.alert.bad") : t("ov.alert.warn")}
                 </Chip>
-              </a>
+                {a.read ? (
+                  <span className="small muted alert-done">{t("alerts.read")}</span>
+                ) : (
+                  <button type="button" className="btn btn-sm alert-mark" aria-label={t("alerts.markOne", { name: alertTitle(a) })} title={t("alerts.mark")} onClick={() => void markRead(a.id)}>
+                    <Check size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             ))}
-          </div>
-          {q.data && (
+          </div>}
+          {!hist && u > 0 && (
+            <button type="button" className="btn btn-sm alert-all" onClick={() => void markRead("")}>
+              <Check size={16} aria-hidden="true" />
+              {t("alerts.markAll")}
+            </button>
+          )}
+          {!hist && q.data && (
             <p className="small muted proc-foot">
               {nk.key === "ntfy"
                 ? t("ov.alert.footerNtfy", { host: nk.x ?? "" })
                 : nk.key === "custom"
                   ? t("ov.alert.footerCustom", { x: nk.x ?? "" })
-                  : t("ov.alert.footer")}
+                  : t("ov.alert.footer")}{" "}
+              <a href="#/pengaturan" onClick={() => setOpen(false)}>{t("alerts.settings")}</a>
             </p>
           )}
         </div>

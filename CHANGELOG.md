@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Alerts can be marked as read, and a 30-day history shows when each alert appeared and was resolved. Closing a disk image or releasing a disk from the panel no longer raises an alert.
 - After a restart, a VPN connection whose network is not ready yet shows Connecting and is retested every few seconds, instead of showing Cannot connect. Spare servers with an old failed test are tested again when their list is opened.
 - WARP for all apps no longer reconnects each time Tailscale's control server addresses rotate: their published ranges are excluded once, and the list is left alone while the network is changing.
 - Losing the network while WARP covers all apps no longer removes the Tailscale exclusions, which left Tailscale offline for minutes.

@@ -312,6 +312,7 @@ const server: Record<string, string> = {
   "audit.act.hw_thresholds": "Ambang perangkat keras diubah",
   "audit.act.notify_config": "Notifikasi dikonfigurasi",
   "audit.act.notify_test": "Notifikasi uji dikirim",
+  "audit.act.alerts_clear": "Riwayat peringatan dikosongkan",
   "audit.act.job_add": "Tugas ditambah",
   "audit.act.job_remove": "Tugas dihapus",
   "audit.act.warp_strict": "Mode ketat diubah",

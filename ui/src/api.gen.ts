@@ -4,6 +4,7 @@
 export type GetPath =
   | "/api/accounts"
   | "/api/alerts"
+  | "/api/alerts/history"
   | "/api/audit"
   | "/api/backups"
   | "/api/backups/config"
@@ -123,6 +124,8 @@ export type PostPath =
   | `/api/accounts/${string}/remove`
   | `/api/accounts/${string}/reset`
   | `/api/accounts/${string}/role`
+  | "/api/alerts/history/clear"
+  | "/api/alerts/read"
   | `/api/apps/${string}/install`
   | `/api/apps/${string}/remove`
   | "/api/audit/prune"

@@ -207,7 +207,7 @@ const AlertsTTL = 30 * time.Second
 func computeAlerts(a *core.App) []Alert {
 	si := system.CachedSystemInfo(a)
 	svcs, _ := services.CachedList(a) // galat membaca = tanpa daftar, seperti sebelumnya
-	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(recentVolumes(a)))
+	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(RecentVolumes(a)))
 	for _, f := range hardware.Findings(hardware.InputsNow(a)) {
 		link := "#/pantau"
 		if f.Link != "" {
@@ -244,6 +244,7 @@ func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	defer al.mu.Unlock()
 	if al.cache == nil || a.Now().Sub(al.at) > AlertsTTL {
 		al.cache, al.at = computeAlerts(a), a.Now()
+		trackAlerts(a, al.cache)
 	}
 	return nonNil(al.cache), al.at
 }
@@ -260,6 +261,7 @@ func warmAlerts(a *core.App) {
 	al.refreshing = true
 	al.mu.Unlock()
 	c := computeAlerts(a)
+	trackAlerts(a, c)
 	al.mu.Lock()
 	al.cache, al.at, al.refreshing = c, a.Now(), false
 	al.mu.Unlock()
@@ -283,9 +285,9 @@ func RunAlertsWarmer(ctx context.Context, a *core.App) {
 	}
 }
 
-func Alerts(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
+func Alerts(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	list, at := CurrentAlerts(a)
-	core.WriteJSON(w, 200, map[string]any{"alerts": list, "at": at.Unix(), "notify": NotifyHint(a), "notify_code": notifyCode(a)})
+	core.WriteJSON(w, 200, map[string]any{"alerts": viewAlerts(a, list, ss.UserID), "at": at.Unix(), "notify": NotifyHint(a), "notify_code": notifyCode(a)})
 }
 
 // nonNil menyalin daftar dan menjamin hasilnya tidak nil: JSON-nya harus "[]", bukan "null"
@@ -296,11 +298,15 @@ func nonNil(l []Alert) []Alert {
 	return out
 }
 
-// recentVolumes: disk tambahan yang terukur dalam VolGoneWindow terakhir.
-func recentVolumes(a *core.App) []SeenVolume {
+// RecentVolumes: disk tambahan yang terukur dalam VolGoneWindow terakhir.
+func RecentVolumes(a *core.App) []SeenVolume {
 	win := int64(VolGoneWindow / time.Second)
 	out := []SeenVolume{}
+	released := system.ReleasedVolumes(a)
 	for _, v := range a.Store.VolSeriesAll(a.Now().Unix()-win, win) {
+		if v.Kind == "image" || released[v.Mount] >= v.LastT {
+			continue // disk image wajar ditutup; yang dilepas dari panel bukan disk yang hilang
+		}
 		out = append(out, SeenVolume{Mount: v.Mount, Name: v.Name, LastT: v.LastT})
 	}
 	return out

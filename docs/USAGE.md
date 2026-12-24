@@ -471,6 +471,14 @@ Bagian **Konektivitas** di Pantau (dan dua baris di kartu Kesehatan mesin) mengu
 - **DNS**: apakah nama lokal (domain panel) dan satu nama publik bisa di-resolve.
 - Persen ketersediaan dihitung dari sampel yang ada, bukan dari waktu: bila panel sendiri mati, itu tidak dihitung sebagai internet turun. Pengukuran yang gagal dijalankan tidak pernah ditulis sebagai "mati".
 
+## Lonceng Peringatan
+
+Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap peringatan hilang sendiri saat masalahnya selesai.
+
+- **Tandai dibaca** menghilangkan angkanya untuk akun Anda saja. Peringatannya tetap ada, dan tampil sebagai baru lagi bila memburuk atau terulang sesudah 10 menit.
+- **Riwayat** mencatat kapan peringatan muncul dan selesai selama 30 hari. Admin bisa **Kosongkan riwayat**; yang masih aktif tidak ikut terhapus.
+- Menutup disk image dan melepas disk dari panel tidak memicu peringatan.
+
 ## Notifikasi ponsel
 Di **Pengaturan > Notifikasi ponsel**, peringatan penting dapat dikirim ke ponsel lewat [ntfy](https://ntfy.sh) (aplikasi gratis untuk Android dan iOS), termasuk pesan "pulih" saat masalah selesai.
 

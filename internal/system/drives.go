@@ -1,6 +1,7 @@
 package system
 
 import (
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strings"
@@ -99,6 +100,51 @@ func SysDriveAct(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	if in.Force {
 		detail += " (paksa)"
 	}
+	before := mountedNow(a)
 	// Setelah selesai, buang cache daftar disk supaya kartu, Ringkasan, dan Pantau langsung melihat perubahan.
-	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "drive_"+in.Action, detail, args, "", func() { forgetVolumes(a) }))
+	core.RespondAsync(w, a.StartAsyncThen(ss, a.ClientIP(r), "drive_"+in.Action, detail, args, "", func() {
+		forgetVolumes(a)
+		if in.Action != "mount" {
+			markReleased(a, before)
+		}
+	}))
+}
+
+const kReleased = "vol_released"
+
+// ReleasedVolumes: titik pasang yang dilepas atau dikeluarkan dari panel dan kapan, supaya tidak dikira disk yang putus sendiri.
+func ReleasedVolumes(a *core.App) map[string]int64 {
+	m := map[string]int64{}
+	_ = json.Unmarshal([]byte(a.Store.Setting(kReleased, "")), &m)
+	return m
+}
+
+func mountedNow(a *core.App) []string {
+	out := []string{}
+	for _, v := range core.Local[volHolder](a, "volumes").c.peek() {
+		out = append(out, v.Mount)
+	}
+	return out
+}
+
+// markReleased mencatat volume yang benar-benar hilang sesudah aksi; aksi yang gagal tidak mencatat apa pun.
+func markReleased(a *core.App, before []string) {
+	still := map[string]bool{}
+	for _, v := range volumesInfo(a) {
+		still[v.Mount] = true
+	}
+	now, m := a.Now().Unix(), ReleasedVolumes(a)
+	for k, t := range m {
+		if now-t > 86400 {
+			delete(m, k)
+		}
+	}
+	for _, mount := range before {
+		if !still[mount] {
+			m[mount] = now
+		}
+	}
+	if b, err := json.Marshal(m); err == nil {
+		a.Store.SetSetting(kReleased, string(b))
+	}
 }

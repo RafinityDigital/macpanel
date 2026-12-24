@@ -471,6 +471,14 @@ The **Connectivity** section in Monitor (and two rows in the Machine health card
 - **DNS**: whether a local name (the panel domain) and one public name can be resolved.
 - The availability percentage is calculated from the samples that exist, not from time: if the panel itself is down, that is not counted as the internet being down. A measurement that failed to run is never recorded as "down".
 
+## The Alerts bell
+
+The **Alerts** bell in the top bar lists problems happening now; each alert goes away by itself once its problem is resolved.
+
+- **Mark as read** clears the number for your account only. The alert stays, and shows as new again if it gets worse or returns after 10 minutes.
+- **History** records when alerts appeared and were resolved, for 30 days. An admin can **Clear history**; active alerts are not deleted.
+- Closing a disk image or releasing a disk from the panel raises no alert.
+
 ## Phone notifications
 In **Settings > Phone notifications**, important alerts can be sent to your phone through [ntfy](https://ntfy.sh) (a free app for Android and iOS), including a "recovered" message when the problem is resolved.
 

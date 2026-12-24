@@ -1142,6 +1142,13 @@ tr.row-off td { color: var(--muted); }
 .alert-bar { position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; }
 .alert-bar.bad { background: var(--bad); }
 .alert-bar.warn { background: var(--warn); }
+.alert-link { flex: 1; color: inherit; text-decoration: none; }
+.alert-row.read .proc-name { font-weight: 500; color: var(--muted); }
+.alert-row.read .alert-bar { background: var(--line); }
+.alert-mark, .alert-done { flex: none; }
+.alert-all { justify-self: start; }
+.alert-ask { flex-wrap: wrap; gap: var(--s2); }
+.alert-err { color: var(--bad); margin: 0; }
 /* Pemilih disk di Ruang dan memori: deretan pilihan satu baris (geser dengan panah/pudar seperti tab). */
 .dpick-wrap { display: grid; gap: 6px; }
 .dpick-label { margin: 0; font-weight: 600; }

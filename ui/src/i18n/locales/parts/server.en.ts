@@ -312,6 +312,7 @@ const server: Record<string, string> = {
   "audit.act.hw_thresholds": "Hardware thresholds changed",
   "audit.act.notify_config": "Notifications configured",
   "audit.act.notify_test": "Test notification sent",
+  "audit.act.alerts_clear": "Alert history cleared",
   "audit.act.job_add": "Task added",
   "audit.act.job_remove": "Task removed",
   "audit.act.warp_strict": "Strict mode changed",

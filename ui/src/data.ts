@@ -98,6 +98,9 @@ export interface AlertItem {
   link: string;
   code?: string;
   args?: Record<string, string | number>;
+  /** Kapan kejadian ini mulai, dan apakah pengguna ini sudah menandainya dibaca. */
+  since?: number;
+  read?: boolean;
 }
 // alerts dijaga tidak null di sini: satu respons null pernah membuat seluruh aplikasi kosong (App membaca .length).
 export const useAlerts = () => useSharedPoll("alerts", async () => {

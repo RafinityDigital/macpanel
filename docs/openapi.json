@@ -172,6 +172,42 @@
         "x-token": true
       }
     },
+    "/api/alerts/history": {
+      "get": {
+        "operationId": "get_api_alerts_history",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/alerts/history/clear": {
+      "post": {
+        "operationId": "post_api_alerts_history_clear",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
+    "/api/alerts/read": {
+      "post": {
+        "operationId": "post_api_alerts_read",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": true
+      }
+    },
     "/api/apps/{id}/install": {
       "post": {
         "operationId": "post_api_apps_id_install",
