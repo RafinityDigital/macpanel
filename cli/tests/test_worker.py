@@ -72,6 +72,11 @@ def test_cron_needs_exactly_a_schedule(env):
             worker.build("job", "tugas", args(env, **bad))
 
 
-def test_php_path_prepended(env):
+def test_php_path_prepended(env, monkeypatch, tmp_path):
+    exe = tmp_path / "php84/bin/php"
+    exe.parent.mkdir(parents=True)
+    exe.write_text("#!/bin/sh\n")
+    exe.chmod(0o755)
+    monkeypatch.setattr(worker, "php_bin", lambda v: str(exe.parent))
     _, p = worker.build("worker", "api", args(env, php="8.4"))
     assert p["EnvironmentVariables"]["PATH"].startswith(worker.php_bin("8.4"))

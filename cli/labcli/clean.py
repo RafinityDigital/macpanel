@@ -26,10 +26,10 @@ WHITELIST_FILE = HOME / ".config/macminiops/clean-whitelist.json"
 HISTORY_FILE = HOME / ".config/macminiops/clean-history.jsonl"
 HISTORY_KEEP = 200
 WL_MAX = 200
-WL_ID = re.compile(r"^(?:bk:|cx:|lc:|xc:)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}$")
+WL_ID = re.compile(r"^(?:bk:|cx:|lc:|xc:)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}\Z")
 LOG_DIR = HOME / "Library/Logs"
 LOG_AGE_DAYS = 14
-CAREFUL_BK = re.compile(r"^(migrasi-[A-Za-z0-9._-]{1,80}|unduh-mac|pre-macpanel-[0-9-]{1,30})$")
+CAREFUL_BK = re.compile(r"^(migrasi-[A-Za-z0-9._-]{1,80}|unduh-mac|pre-macpanel-[0-9-]{1,30})\Z")
 MAX_ITEMS = 8
 
 
@@ -241,11 +241,15 @@ def docker_ready():
 
 
 def docker_dangling_bytes():
-    ids = sh(["docker", "image", "ls", "-f", "dangling=true", "-q"]).stdout.split()
+    """(byte, terbaca) image tanpa nama. Perintah docker yang gagal = ukuran tidak diketahui, bukan 0."""
+    ls = sh(["docker", "image", "ls", "-f", "dangling=true", "-q"])
+    if ls.returncode:
+        return 0, False
+    ids = (ls.stdout or "").split()
     if not ids:
-        return 0
+        return 0, True
     r = sh(["docker", "image", "inspect", "--format", "{{.Size}}", *ids[:200]])
-    return sum(int(x) for x in r.stdout.split() if x.isdigit())
+    return sum(int(x) for x in (r.stdout or "").split() if x.isdigit()), r.returncode == 0
 
 
 _UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4}
@@ -271,7 +275,8 @@ def docker_build_cache_bytes():
         except ValueError:
             continue
         if d.get("Type") == "Build Cache":
-            return parse_size(str(d.get("Reclaimable", "")).split(" ")[0]), True
+            size = parse_size(str(d.get("Reclaimable", "")).split(" ")[0])
+            return (size, True) if size is not None else (0, False)  # angka tak dikenali: tidak pasti, bukan None (menjatuhkan pengurutan)
     return 0, False
 
 
@@ -293,16 +298,16 @@ def entry_size(e):
     if e["kind"] == "brew":
         return brew_cleanup_bytes()
     if e["kind"] == "docker":
-        return (docker_dangling_bytes(), True) if docker_ready() else (0, False)
+        return docker_dangling_bytes() if docker_ready() else (0, False)
     if e["kind"] == "logs":
         fs = old_logs(e["paths"][0])
-        total = 0
+        total, ok = 0, True
         for f in fs:
             try:
                 total += f.stat().st_size
             except OSError:
-                pass
-        return total, True
+                ok = False
+        return total, ok
     total, ok = 0, True
     for p in e["paths"]:
         b, k = du_bytes(p)
@@ -576,13 +581,21 @@ def clean_entry(e, apply):
         p = Path(e["paths"][0])
         if p.is_symlink() or not p.is_dir():
             raise CleanError("bukan folder biasa", "not_folder")
-        shutil.rmtree(p)
+        try:
+            shutil.rmtree(p)
+        except OSError as x:  # sebagian bisa sudah terhapus: laporkan sebagai galat item (tercatat di riwayat), bukan traceback
+            errs.append(f"{p.name}: {x.strerror or x}")
     else:
         for p in e["paths"]:
             d = Path(p)
             if d.is_symlink() or not d.is_dir():
                 continue
-            for child in d.iterdir():
+            try:
+                kids = list(d.iterdir())
+            except OSError as x:  # folder entri tidak bisa didaftar (izin macOS)
+                errs.append(f"{d.name}: {x.strerror or x}")
+                continue
+            for child in kids:
                 try:
                     if not _safe_child(d, child):
                         errs.append(f"{child.name}: dilewati (bukan langsung di bawah folder entri)")
@@ -590,7 +603,7 @@ def clean_entry(e, apply):
                     _rm_child(child)
                 except OSError as x:
                     errs.append(f"{child.name}: {x.strerror or x}")
-    after, _ = entry_size(e) if e["kind"] != "tree" else (0, True)
+    after, _ = entry_size(e) if (e["kind"] != "tree" or errs) else (0, True)
     return max(size - after, 0), ("; ".join(errs[:3]) if errs else None)
 
 
@@ -801,6 +814,18 @@ def mem_top():
 
 # ------------------------------------------------------------------ CLI
 
+EXIT_PARTIAL = 3  # sebagian item gagal; sama dengan update.EXIT_PARTIAL dan core.ExitPartial di panel
+
+
+def exit_code(res, apply):
+    """Kode keluar untuk hasil berbentuk items/skipped: item yang gagal saat --apply tidak boleh berakhir 0 (skrip dan job panel
+    membacanya). Semua item gagal = 1, sebagian = EXIT_PARTIAL. Pratinjau tidak menghapus apa pun, jadi selalu None (0)."""
+    items = res.get("items") if apply and isinstance(res, dict) else None
+    bad = sum(1 for i in items or [] if i.get("error"))
+    if not bad:
+        return None
+    return EXIT_PARTIAL if bad < len(items) else 1
+
 
 def clean_cmd(a):
     if a.cact == "scan":
@@ -836,7 +861,7 @@ def clean_cmd(a):
             print("lab:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
-        return None
+        return exit_code(res, getattr(a, "apply", False))
     if a.cact == "apps":
         from labcli import cleanapps
 
@@ -852,7 +877,7 @@ def clean_cmd(a):
             print("lab:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
-        return None
+        return exit_code(res, getattr(a, "apply", False))
     if a.cact == "agents":
         from labcli import cleanagents
 
@@ -862,7 +887,7 @@ def clean_cmd(a):
             print("lab:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
-        return None
+        return exit_code(res, getattr(a, "apply", False))
     if a.cact == "purge":
         from labcli import cleanpurge
 
@@ -878,7 +903,7 @@ def clean_cmd(a):
             print("lab:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
-        return None
+        return exit_code(res, getattr(a, "apply", False))
     if a.cact == "installers":
         from labcli import cleaninst
 
@@ -888,7 +913,7 @@ def clean_cmd(a):
             print("lab:", x, file=sys.stderr)
             return 1
         print(json.dumps(res))
-        return None
+        return exit_code(res, getattr(a, "apply", False))
     if a.cact == "whitelist":
         try:
             if a.wact == "add":
@@ -908,9 +933,7 @@ def clean_cmd(a):
         print("lab:", x, file=sys.stderr)
         return 1
     print(json.dumps(res))
-    if a.apply and any(i.get("error") for i in res["items"]):
-        return None
-    return None
+    return exit_code(res, a.apply)
 
 
 def mem_cmd(a):

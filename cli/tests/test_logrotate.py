@@ -1,11 +1,91 @@
 """logrotate.sh asli di HOME palsu: log agen panel yang terus tumbuh ikut dirotasi."""
 
+import glob
+import gzip
 import os
+import re
 import subprocess
 
 import pytest
 
 SCRIPT = os.path.join(os.path.dirname(__file__), "..", "logrotate.sh")
+
+
+def rotate(tmp_path, **env):
+    # Hanya berkas di HOME palsu yang boleh tersentuh: jalur Homebrew mesin ini diganti ke folder di tmp_path.
+    text = open(SCRIPT).read().replace("/opt/homebrew", str(tmp_path / "brew")).replace("pgrep -f 'nginx: master'", "false")
+    r = subprocess.run(["/bin/bash", "-c", text], env={"HOME": str(tmp_path), "PATH": "/usr/bin:/bin", "LIMIT_KB": "64", **env}, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and not r.stderr, r.stderr
+    return r.stdout
+
+
+def lines(n, width=100):
+    return "".join(f"{i:08d} {'x' * (width - 10)}\n" for i in range(n))
+
+
+@pytest.mark.macos
+def test_site_access_logs_are_rotated_and_keep_their_tail(tmp_path):
+    """Log akses per situs (dibuat saat setelan situs disimpan lewat panel) dulu tidak pernah dirotasi dan tumbuh tanpa batas. Halaman Trafik dan
+    Log membaca ekornya, jadi ekor itu dipertahankan."""
+    d = tmp_path / "brew/var/log/nginx/sites"
+    d.mkdir(parents=True)
+    f = d / "toko.log"
+    f.write_text(lines(3000))
+    small = d / "kecil.log"
+    small.write_text(lines(10))
+    out = rotate(tmp_path, SITE_LIMIT_KB="200", SITE_KEEP_KB="50")
+    left = f.read_text().splitlines()
+    assert "toko.log" in out and small.read_text() == lines(10)
+    assert 0 < f.stat().st_size <= 50 * 1024 and left[-1].startswith("00002999"), "baris terbaru tetap ada"
+    gz = list(d.glob("toko.log.*.gz"))
+    assert len(gz) == 1
+    old = gzip.decompress(gz[0].read_bytes()).decode()
+    assert old + f.read_text() == lines(3000), "tidak ada baris yang hilang atau tercatat dua kali"
+    rotate(tmp_path, SITE_LIMIT_KB="200", SITE_KEEP_KB="50")
+    assert len(list(d.glob("toko.log.*.gz"))) == 1, "belum besar lagi: tidak dirotasi lagi"
+
+
+@pytest.mark.macos
+def test_every_log_the_code_writes_is_covered(tmp_path):
+    names = [
+        "brew/var/log/httpd/error.log",
+        "brew/var/log/httpd/access.log",
+        "brew/var/log/httpd/launchd.log",
+        "brew/var/log/mailpit.log",
+        "brew/var/mysql/mac.err",
+        "brew/var/mysql/macpanel-slow.log",
+        "brew/var/mariadb/macpanel-slow.log",
+        "brew/var/mariadb/mac.err",
+        "Library/Logs/mysql.log",
+        "Library/Logs/mariadb.log",
+        "Library/Logs/colima.log",
+        "Library/Logs/lab/api.log",
+    ]
+    # LaunchAgent milik MacPanel: nama lognya dibaca dari kode supaya agen baru tidak terlupa.
+    src = "".join(open(p).read() for p in glob.glob(os.path.join(os.path.dirname(__file__), "..", "labcli", "*.py")))
+    agents = sorted(set(re.findall(r"\b(macminiops-[a-z-]+\.log)\b", src)) - {"macminiops-pf-block.log", "macminiops-fw-helper.log", "macminiops-pf-rustdesk.log"})  # /var/log, milik root
+    assert len(agents) >= 6
+    for n in names + [f"Library/Logs/{a}" for a in agents]:
+        f = tmp_path / n
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(lines(1000))
+    rotate(tmp_path)
+    fat = [n for n in names + [f"Library/Logs/{a}" for a in agents] if (tmp_path / n).stat().st_size]
+    assert fat == [], "log ini tumbuh tanpa batas"
+
+
+@pytest.mark.macos
+def test_only_the_newest_copies_are_kept(tmp_path):
+    f = tmp_path / "Library/Logs/lab/api.log"
+    f.parent.mkdir(parents=True)
+    for i in range(7):
+        g = f.with_name(f"api.log.2026010{i}-000000.gz")
+        g.write_bytes(b"x")
+        os.utime(g, (1000 + i, 1000 + i))
+    f.with_name("api.log-lain.log").write_text("bukan salinannya")
+    f.write_text(lines(1000))
+    rotate(tmp_path)
+    assert len(list(f.parent.glob("api.log.*.gz"))) == 5 and (f.parent / "api.log-lain.log").exists()
 
 
 @pytest.mark.macos

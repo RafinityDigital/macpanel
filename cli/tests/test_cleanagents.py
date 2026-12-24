@@ -197,3 +197,20 @@ def test_program_that_is_a_dangling_symlink_counts_as_present_conservatively(hom
     link.symlink_to(tmp_path / "tidak-ada")
     agent(home, "x.dangling.plist", prog=str(link))
     assert states(home) == {}
+
+
+def test_program_on_an_unmounted_disk_or_behind_a_refusal_is_not_an_orphan(home, tmp_path):
+    """SSD eksternal yang sedang dilepas, atau folder yang tidak boleh dilihat: programnya tidak terbukti hilang, jadi jangan ditawarkan untuk dibuang."""
+    agent(home, "com.acme.ssd.plist", prog="/Volumes/Disk yang tidak terpasang/bin/x")
+    locked = tmp_path / "terkunci"
+    (locked / "bin").mkdir(parents=True)
+    agent(home, "com.acme.locked.plist", prog=str(locked / "bin/x"))
+    agent(home, "com.acme.hilang.plist", prog=str(tmp_path / "tidak/ada"))
+    locked.chmod(0)
+    try:
+        assert states(home) == {"com.acme.ssd": "unknown", "com.acme.locked": "unknown", "com.acme.hilang": "orphan"}
+        rec = Rec()
+        res = cleanagents.act("trash", [cleanagents._id("com.acme.ssd")], True, home=home, runner=rec, history_path=tmp_path / "h.json")
+        assert not res["items"] and rec.calls == [] and (home / "Library/LaunchAgents/com.acme.ssd.plist").exists()
+    finally:
+        locked.chmod(0o700)

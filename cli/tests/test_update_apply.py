@@ -59,6 +59,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(update, "sh", sh)
     monkeypatch.setattr(update.uc, "read_npm_outdated", lambda npm, folder: state["outdated"])
     monkeypatch.setattr(update, "_alive", lambda port, wait=45: state["alive"])
+    monkeypatch.setattr(update.svcmod, "launchd_loaded", lambda label: True)  # layanan sedang berjalan (yang dimatikan: test_update_reads.py)
     monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=int(time.time()) + 5))
     return SimpleNamespace(app=app, calls=calls, state=state, root=root, data=data)
 
@@ -226,10 +227,15 @@ class FakeBrew:
 @pytest.fixture
 def fake(env, monkeypatch):
     fb = FakeBrew({})
+    fb.raw = []  # argv apa adanya; di tempat lain --formula (penunjuk jenis, dicek test_tap_packages.py) dilepas supaya nama mudah dibandingkan
     base_sh, base_stream = update.sh, update.stream
 
+    def plain(cmd):
+        fb.raw.append(list(map(str, cmd)))
+        return [x for x in fb.raw[-1] if x != "--formula"]
+
     def sh(cmd, **kw):
-        c = list(map(str, cmd))
+        c = plain(cmd)
         if c[1:2] == ["unpin"]:
             fb.pin_ops.append(("unpin", c[2]))
             fb.pins.discard(c[2])
@@ -248,7 +254,7 @@ def fake(env, monkeypatch):
         return base_sh(cmd, **kw)
 
     def stream(cmd, **kw):
-        c = list(map(str, cmd))
+        c = plain(cmd)
         env.calls.append(c)
         if c[1:2] == ["upgrade"] and "--dry-run" not in c:
             return fb.upgrade(c[2:], kw.get("env"))

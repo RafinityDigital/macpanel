@@ -197,6 +197,7 @@ type alState struct {
 	cache      []Alert
 	at         time.Time
 	refreshing bool
+	src        sources
 }
 
 // AlertsTTL: umur maksimum peringatan sebelum dihitung ulang.
@@ -204,18 +205,24 @@ const AlertsTTL = 30 * time.Second
 
 // computeAlerts menghitung seluruh peringatan. Lambat (ringkasan sistem, daftar layanan, hardware, jaringan,
 // exposure: beberapa detik), jadi tidak boleh dijalankan sambil memegang al.mu kecuali saat cache masih kosong.
-func computeAlerts(a *core.App) []Alert {
+// prev: peringatan yang terakhir diketahui; yang sumbernya sekarang tidak terbaca dipertahankan (lihat unread.go).
+func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
+	now, u := a.Now(), &unread{}
+	started := src.since(now)
 	si := system.CachedSystemInfo(a)
-	svcs, _ := services.CachedList(a) // galat membaca = tanpa daftar, seperti sebelumnya
-	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), a.Now(), a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(RecentVolumes(a)))
-	for _, f := range hardware.Findings(hardware.InputsNow(a)) {
+	unreadSystem(&si, u)
+	svcs, err := services.CachedList(a)
+	out := ComputeAlerts(&si, svcs, sites.ListSiteRows(a), now, a.ProbeAddr != "", WithDockerDeps(core.ComposePortOwners(a.Wwwroot)), WithRecentVolumes(RecentVolumes(a)))
+	out = append(out, src.services(now, err, u)...)
+	out = append(out, disksUnread(a, now, started)...)
+	for _, f := range hardware.Findings(hardwareInputs(a, started, prev, u)) {
 		link := "#/pantau"
 		if f.Link != "" {
 			link = f.Link
 		}
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: link}, f.Code, f.Args))
 	}
-	for _, f := range netmon.Findings(netmon.InputsNow(a)) {
+	for _, f := range netmon.Findings(netInputs(a, started, u)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/pantau"}, f.Code, f.Args))
 	}
 	for _, f := range warp.Findings(warp.OutageNow(a)) {
@@ -224,14 +231,14 @@ func computeAlerts(a *core.App) []Alert {
 	for _, f := range warp.TunFindings(a.Now()) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/proxy"}, f.Code, f.Args))
 	}
-	for _, f := range exposure.Findings(exposure.InputsNow(a)) {
+	for _, f := range exposure.Findings(exposureInputs(a, started, u)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/sistem/keamanan"}, f.Code, f.Args))
 	}
 	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
 	}
 	_, hold := updates.ReadAutoState(a.Home)
-	return nonNil(append(out, autoAlert(hold)...))
+	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))
 }
 
 // CurrentAlerts mengembalikan peringatan aktif (dihitung ulang paling cepat tiap AlertsTTL) dan waktu hitungnya.
@@ -243,7 +250,7 @@ func CurrentAlerts(a *core.App) ([]Alert, time.Time) {
 	al.mu.Lock()
 	defer al.mu.Unlock()
 	if al.cache == nil || a.Now().Sub(al.at) > AlertsTTL {
-		al.cache, al.at = computeAlerts(a), a.Now()
+		al.cache, al.at = computeAlerts(a, &al.src, lastKnown(a, al.cache)), a.Now()
 		trackAlerts(a, al.cache)
 	}
 	return nonNil(al.cache), al.at
@@ -259,8 +266,9 @@ func warmAlerts(a *core.App) {
 		return
 	}
 	al.refreshing = true
+	prev := al.cache
 	al.mu.Unlock()
-	c := computeAlerts(a)
+	c := computeAlerts(a, &al.src, lastKnown(a, prev))
 	trackAlerts(a, c)
 	al.mu.Lock()
 	al.cache, al.at, al.refreshing = c, a.Now(), false

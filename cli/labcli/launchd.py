@@ -8,6 +8,7 @@ Helper tidak melempar galat: pemanggil memeriksa `returncode` hasil akhir dan me
 Hanya pustaka standar; tidak mengimpor modul labcli lain."""
 
 import os
+import plistlib
 import time
 
 BOOTSTRAP_TRIES = 4
@@ -15,6 +16,17 @@ GONE_TRIES = 20
 GONE_INTERVAL = 0.25
 RETRY_DELAY = 1.0
 _sleep = time.sleep  # diganti di tes (conftest)
+
+
+def read_plist(path):
+    """Isi plist berupa kamus; {} bila tidak ada atau rusak. plistlib melempar banyak jenis galat, dan ExpatError (XML yang terpotong karena mati
+    listrik) bukan ValueError: satu berkas rusak tidak boleh menghentikan perintah atau menyembunyikan tugas yang lain."""
+    try:
+        with open(path, "rb") as fh:
+            d = plistlib.load(fh)
+    except Exception:
+        return {}
+    return d if isinstance(d, dict) else {}
 
 
 def _pause(sleep, s):

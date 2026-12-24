@@ -46,7 +46,11 @@ NEXT=()
 say "Preflight checks"
 [ "$(uname -s)" = Darwin ] || die "macOS only."
 [ "$(id -u)" != 0 ] || die "Do not run as root."
-[ "$(uname -m)" = arm64 ] || echo "warning: designed for Apple Silicon (arm64); the /opt/homebrew path is used as-is."
+if [ "$(uname -m)" != arm64 ]; then
+  [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || die "this terminal runs in Intel mode (Rosetta), where Homebrew refuses to work. Run: arch -arm64 /bin/bash $0"
+  [ -x "$BREWP/bin/brew" ] || die "MacPanel needs a Mac with Apple Silicon (M1 or newer). It only works with Homebrew in $BREWP; on an Intel Mac Homebrew lives in /usr/local."
+  echo "warning: designed for Apple Silicon (arm64); the $BREWP path is used as-is."
+fi
 xcode-select -p >/dev/null 2>&1 || die "Command Line Tools are missing. Run 'xcode-select --install', wait until it finishes, then run this again."
 [ -x "$BREWP/bin/brew" ] || die "Homebrew not found in $BREWP. Install it from https://brew.sh and run this again."
 export PATH="$BREWP/bin:$BREWP/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -54,6 +58,12 @@ if [ "$SRC" != "$PANEL" ] && [ -e "$PANEL" ] && [ ! -L "$PANEL" ]; then die "$PA
 OLDTLD=""; if [ -f "$OPS/tld" ]; then OLDTLD="$(tr -d '[:space:]' < "$OPS/tld")"; fi
 if [ -n "$OLDTLD" ] && [ -n "$TLD" ] && [ "$TLD" != "$OLDTLD" ]; then die "this installation already uses .$OLDTLD. Change it with 'lab domain set $TLD', not with --tld."; fi
 TLD="${OLDTLD:-${TLD:-lab}}"
+
+# `nginx -t` tetap lulus walau port dipegang program lain, jadi diperiksa di sini, sebelum ada yang dipasang.
+taken() { nc -z -w 1 127.0.0.1 "$1" >/dev/null 2>&1; }
+BUSY=""
+pgrep -f "nginx: master process $BREWP/" >/dev/null || for p in 80 443; do if taken $p; then BUSY="$BUSY $p"; fi; done
+if [ ! -f "$AGENT" ] && taken 9100; then BUSY="$BUSY 9100"; fi
 
 NEED=(nginx mkcert dnsmasq sqlite)
 [ "$(uname -m)" = arm64 ] && NEED+=(macmon smartmontools)  # suhu CPU/GPU dan SSD tanpa sudo; hanya Apple Silicon
@@ -74,7 +84,9 @@ cat <<EOF
                  LaunchAgents for the panel (127.0.0.1:9100), the daily backup and log rotation; starts nginx
   Never does   : sudo, passwords, overwriting your sites, databases or changed configuration files
 EOF
+[ -z "$BUSY" ] || echo "  Ports in use :$BUSY (by another program; MacPanel needs them)"
 [ "$DRY" = 1 ] && exit 0
+[ "$SYSTEM" = 0 ] || [ -z "$BUSY" ] || die "port$BUSY already in use by another program, for example Laravel Herd, Valet, MAMP or Docker. nginx needs 80 and 443, the panel needs 9100. Quit that program or move it to another port, then run this again. To see which one: sudo lsof -nP -iTCP:${BUSY##* } -sTCP:LISTEN"
 if [ "$YES" != 1 ]; then
   a=""; read -r -p "Continue? [y/N] " a || true
   [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled. (Without a terminal, use --yes.)"; exit 1; }
@@ -103,12 +115,21 @@ for f in lab panelctl addsite.sh backup.sh logrotate.sh pg-stale-pid-guard.sh; d
 done
 [ -n "$OLDTLD" ] || echo "$TLD" > "$OPS/tld"
 bash "$SRC/scripts/guide.sh" install  # panduan pengguna untuk halaman Dokumentasi
-# Berkas nginx dari repo. Yang sudah ada dan berbeda tidak ditimpa: bisa berisi perubahan Anda (batas akses, streaming).
+# Berkas nginx dari repo. Yang Anda ubah tidak ditimpa (batas akses, streaming). Yang persis sama dengan rilis lama tidak pernah Anda ubah,
+# jadi diganti; tanpa ini perbaikan nginx tidak pernah sampai ke pemasangan lama.
+from_older_release() { # $1 = sumber di repo, $2 = berkas terpasang
+  local rel="${1#"$SRC"/}" c
+  for c in $(git -C "$SRC" log --format=%H -- "$rel" 2>/dev/null); do
+    if git -C "$SRC" show "$c:$rel" 2>/dev/null | sed -e "s#__ROOT__#$MP#g" -e "s#__HOME__#$HOME#g" | cmp -s - "$2"; then return 0; fi
+  done
+  return 1
+}
 place() { # $1 = sumber di repo, $2 = tujuan
   sed "s#__ROOT__#$MP#g" "$1" > "$2.new"
   if [ ! -f "$2" ]; then mv "$2.new" "$2"
   elif cmp -s "$2" "$2.new"; then rm -f "$2.new"
-  else echo "  kept your $2; the version from this release is in $2.new"; fi
+  elif from_older_release "$1" "$2"; then cp -p "$2" "$2.bak.$STAMP"; mv "$2.new" "$2"; echo "  updated $2 (the previous one: $2.bak.$STAMP)"
+  else echo "  kept your $2; the version from this release is in $2.new"; NEXT+=("You changed $2, so it was kept. Compare it with this release: diff $2 $2.new"); fi
 }
 for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename "$f")"; done
 place "$SRC/nginx/nginx.conf" "$NGINX/nginx.conf"
@@ -223,7 +244,13 @@ if [ -t 0 ] && [ -z "$("$PANEL/panel" user list 2>/dev/null || true)" ]; then
   echo; a=""; read -r -p "Create the admin account now? [Y/n] " a || true
   if [[ ! "$a" =~ ^[Nn]$ ]]; then
     u=""; read -r -p "Admin username (3-32 lowercase letters, digits, - _): " u || true
-    if [[ "$u" =~ ^[a-z0-9_-]{3,32}$ ]]; then "$PANEL/panel" user add "$u" || true; else echo "Skipped: not a valid name."; fi
+    if [[ "$u" =~ ^[a-z0-9_-]{3,32}$ ]]; then
+      echo "The panel now asks for a password of at least 12 characters, twice (\"Ulangi\" = repeat), and then shows the 2FA setup key and the"
+      echo "recovery codes (\"SIMPAN\" = save them). They are shown only once."
+      ADDED=0
+      for _ in 1 2 3; do if "$PANEL/panel" user add "$u"; then ADDED=1; break; fi; done
+      [ "$ADDED" = 1 ] || { echo "The admin account was NOT created (reason above)."; NEXT+=("Create the admin account, password of at least 12 characters: $PANEL/panel user add $u"); }
+    else echo "Skipped: not a valid name."; NEXT+=("Create the admin account: $PANEL/panel user add <name>"); fi
   fi
 fi
 

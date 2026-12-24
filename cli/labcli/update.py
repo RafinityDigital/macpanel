@@ -34,6 +34,8 @@ DATA_SKIP = ("runtime", "logs")
 # Kode keluar "sebagian berhasil": sebagian target naik, tetapi ada yang tertinggal, rusak, atau layanan bermasalah.
 # Panel memetakan kode ini (hanya untuk update_apply) ke status job "sebagian".
 EXIT_PARTIAL = 3
+# `make deploy` hanya membangun kode yang sudah ada di disk; yang mengambil versi barunya adalah git pull.
+PANEL_UPDATE = f"cd {OPS}/panel && git pull --ff-only && ./install.sh --yes"
 
 # brew hanya menyentuh yang diminta dan dependensinya. Tanpa ini brew sendiri menaikkan semua dependent usang (php sebagai pemakai
 # freetds) beserta dependensi MEREKA (krb5) yang tidak disebut di dry-run mana pun. Tugas yang dimatikan itu diambil alih di sini:
@@ -42,6 +44,9 @@ BREW_ENV = dict(ENV, HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK="1", HOMEBREW_NO_INS
 # Dengan HOMEBREW_NO_AUTO_UPDATE saja, data versi Homebrew tidak pernah disegarkan dan daftar pembaruan bisa basi berhari-hari.
 # Ini menyegarkan datanya saja (maksimal sekali per 24 jam atau sesuai umur bawaan brew), bukan Homebrew atau paket.
 CHECK_ENV = dict(ENV, HOMEBREW_FORCE_API_AUTO_UPDATE="1")
+
+# --formula: tanpa ini nama yang juga dimiliki sebuah cask (alat `flock` dari tap vs cask `flock`) dianggap cask dan upgrade-nya gagal.
+UPGRADE = [BREW, "upgrade", "--formula"]
 
 _GRAPH = {}
 
@@ -63,12 +68,20 @@ def pin_links(pins, graph, libs):
     return out
 
 
+class BrewUnreadable(Exception):
+    """`brew outdated` atau daftar pin tidak terbaca: keadaan paket TIDAK DIKETAHUI, bukan "semuanya terbaru"."""
+
+
 def collect_brew():
     """(item_homebrew, pins). Keluaran brew bisa diawali baris '==> ...', jadi JSON diambil mulai kurung kurawal pertama.
-    Pustaka ditandai penjaga pin: dipakai oleh formula ter-pin yang me-link-nya -> ikut diperbarui bersama atau dilewati."""
-    pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
+    Pustaka ditandai penjaga pin: dipakai oleh formula ter-pin yang me-link-nya -> ikut diperbarui bersama atau dilewati.
+    BrewUnreadable bila pembacaannya gagal; pin yang tidak terbaca akan melewati penjaga pin, jadi itu juga gagal."""
+    pinned = sh([BREW, "list", "--pinned"])
+    pins = uc.short_names(pinned.stdout)
     out = uc.json_from(sh([BREW, "outdated", "--json=v2"], env=CHECK_ENV).stdout)
-    leaves = set(sh([BREW, "leaves"]).stdout.split())
+    if pinned.returncode or not isinstance(out.get("formulae"), list):
+        raise BrewUnreadable
+    leaves = uc.short_names(sh([BREW, "leaves"]).stdout)
     svc = {ln.split()[0] for ln in sh([BREW, "services", "list"]).stdout.splitlines()[1:] if ln.split()}
     g = brew_graph()
     items = uc.brew_items(out, pins, svc, leaves, g, brew_versions())
@@ -78,15 +91,27 @@ def collect_brew():
     return items, pins
 
 
+def mise_json(*args):
+    """Keluaran JSON sebuah perintah mise. ValueError bila perintahnya gagal: kosong karena galat bukan berarti tidak ada pembaruan."""
+    r = sh([MISE, *args, "--json"])
+    if r.returncode:
+        raise ValueError(f"mise {' '.join(args)} gagal")
+    return json.loads(r.stdout or "{}")
+
+
 def collect(with_net=True):
-    items, pins = collect_brew()
     errors = []
     try:
-        o = json.loads(sh([MISE, "outdated", "--json"]).stdout or "{}")
-        b = json.loads(sh([MISE, "outdated", "--bump", "--json"]).stdout or "{}")
-        ls = json.loads(sh([MISE, "ls", "--json"]).stdout or "{}")
+        items, pins = collect_brew()
+    except BrewUnreadable:
+        items, pins = [], set()
+        errors.append("homebrew")
+    try:
+        o, b, ls = mise_json("outdated"), mise_json("outdated", "--bump"), mise_json("ls")
         inst = {k: {uc.series_of(k, v.get("version", "")) for v in vs} for k, vs in ls.items()}
         items += uc.mise_items(o, set(TOOLS), installed=inst, bump=b)
+    except FileNotFoundError:
+        pass  # mise tidak terpasang di Mac ini: tidak ada runtime mise yang perlu diperiksa
     except (ValueError, AttributeError):
         errors.append("mise")
     if with_net:
@@ -114,8 +139,12 @@ def check(a):
         autoupdate.annotate(items, g, autoupdate.service_names(g))
         print(json.dumps(dict(checked=int(time.time()), pins=pins, items=items, errors=errors, counts=uc.summarize(items))))
         return
+
+    def head(title, rows, key):
+        print(f"{title}:" if rows else f"{title}: {'TIDAK TERBACA' if any(e.split(':')[0] == key for e in errors) else 'semua terbaru'}")
+
     brew = [i for i in items if i["source"] == "homebrew"]
-    print("Homebrew:" if brew else "Homebrew: semua terbaru")
+    head("Homebrew", brew, "homebrew")
     for i in brew:
         tag = "PIN" if i["pinned"] else ""
         why = {"blocked": f"(dilewati: dipakai oleh {', '.join(i.get('blocked_by', []))} yang di-pin)", "major": "(MAYOR: dilewati)", "pinned": "(di-pin)"}.get(i.get("skip", ""), "")
@@ -128,15 +157,15 @@ def check(a):
         used = f" dipakai oleh: {', '.join(i['used_by'][:4])}" if i["kind"] == "lib" and i.get("used_by") else ""
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {tag} {why}  [{i['kind']}]{used}")
     mise = [i for i in items if i["source"] == "mise"]
-    print("mise:" if mise else "mise: semua terbaru")
+    head("mise", mise, "mise")
     for i in mise:
         print(f"  {i['name']:10} {i['from']} -> {i['to']}")
     npm = [i for i in items if i["source"] == "npm"]
-    print("npm:" if npm else "npm: semua terbaru")
+    head("npm", npm, "npm")
     for i in npm:
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
     pn = [i for i in items if i["kind"] == "panel"]
-    print(f"MacPanel: {pn[0]['behind']} commit baru di origin/main ({pn[0]['from']} -> {pn[0]['to']}); upgrade lewat make deploy" if pn else "MacPanel: terbaru")
+    print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: {PANEL_UPDATE}" if pn else "MacPanel: terbaru")
     if errors:
         print("Gagal diperiksa:", ", ".join(errors))
     print("Pin aktif:", ", ".join(pins) or "-")
@@ -210,8 +239,10 @@ def apply_npm(a, name):
     if major and not getattr(a, "allow_major", False):
         die(f"{cur} -> {new} berganti versi mayor (atau minor di seri 0.x): baca catatan rilis, lalu ulangi dengan --allow-major")
     data = NPM_DATA.get(name)
+    was_up = svcmod.launchd_loaded(label)  # yang dimatikan pemilik dinyalakan sebentar untuk uji sehat, lalu dimatikan lagi
     plan = "simpan package*.json" + (f" dan data {data}" if data else "")
-    print(f"rencana: {plan} -> npm install {name}@{new} (tanpa skrip) -> restart {label} -> uji sehat -> rollback bila gagal")
+    how = f"restart {label}" if was_up else f"nyalakan {label} sebentar"
+    print(f"rencana: {plan} -> npm install {name}@{new} (tanpa skrip) -> {how} -> uji sehat -> rollback bila gagal" + ("" if was_up else " -> matikan lagi"))
     if major:
         print("PERINGATAN: versi mayor. Rollback memulihkan paket dan data bila tidak sehat, tetapi masalah yang tidak terlihat dari uji sehat tetap mungkin.")
     if a.dry_run:
@@ -233,27 +264,40 @@ def apply_npm(a, name):
         for f in keep:
             shutil.copy2(bk / f, folder / f)
 
+    lc = lambda *a: sh(["/bin/launchctl", *a])  # noqa: E731
+    target, plist = f"gui/{UID}/{label}", HOME / "Library/LaunchAgents" / f"{label}.plist"
+
+    def leave():
+        """Kembalikan keadaan semula: layanan yang tadinya mati dimatikan lagi."""
+        if not was_up:
+            lc("bootout", target)
+
     if install(new):
         restore()
         die("npm install gagal; package.json dikembalikan. Versi lama masih terpasang.")
-    sh(["/bin/launchctl", "kickstart", "-k", f"gui/{UID}/{label}"])
+    if was_up:
+        lc("kickstart", "-k", target)
+    else:
+        launchd.bootstrap(lc, f"gui/{UID}", plist)
     if not _alive(port):
         print(f"{name} tidak menjawab setelah upgrade; mengembalikan {cur} ...")
         install(cur)
         restore()
         if data:
             # Versi baru bisa sudah memigrasi data saat start; hentikan layanan dulu supaya data lama tidak ditimpa lagi.
-            plist = HOME / "Library/LaunchAgents" / f"{label}.plist"
-            sh(["/bin/launchctl", "bootout", f"gui/{UID}/{label}"])
+            lc("bootout", target)
             restore_data(bk / "data", data)
-            lc = lambda *a: sh(["/bin/launchctl", *a])
-            launchd.wait_gone(lc, f"gui/{UID}/{label}")
+            launchd.wait_gone(lc, target)
             launchd.bootstrap(lc, f"gui/{UID}", plist)
         else:
-            sh(["/bin/launchctl", "kickstart", "-k", f"gui/{UID}/{label}"])
-        what = "paket dan data" if data else "paket"
-        die(f"upgrade {name} dibatalkan: tidak sehat setelah restart. {what.capitalize()} dikembalikan ke {cur} ({'sehat' if _alive(port, 30) else 'CEK MANUAL: belum menjawab'}). Cadangan: {bk}")
-    print(f"OK: {name} {cur} -> {new} | restart {label} | menjawab di :{port} | cadangan {bk.name}")
+            lc("kickstart", "-k", target)
+        what, ok = "paket dan data" if data else "paket", _alive(port, 30)
+        leave()
+        die(f"upgrade {name} dibatalkan: tidak sehat setelah restart. {what.capitalize()} dikembalikan ke {cur} ({'sehat' if ok else 'CEK MANUAL: belum menjawab'}). Cadangan: {bk}")
+    leave()
+    print(
+        f"OK: {name} {cur} -> {new} | " + (f"restart {label} | menjawab di :{port}" if was_up else f"menjawab saat diuji di :{port}, layanan tetap dimatikan seperti semula") + f" | cadangan {bk.name}"
+    )
 
 
 def snapshot_data(src, dst):
@@ -373,7 +417,7 @@ def apply_libs(a):
 
 def dry_run_read(names):
     """(hasil parse_dry_run, galat) untuk `brew upgrade --dry-run`; galat "" bila terbaca."""
-    r = sh([BREW, "upgrade", "--dry-run", *names], env=BREW_ENV)
+    r = sh([*UPGRADE, "--dry-run", *names], env=BREW_ENV)
     d = uc.parse_dry_run((r.stdout or "") + "\n" + (r.stderr or ""))
     if r.returncode:
         return d, "brew upgrade --dry-run gagal: " + ((r.stderr or r.stdout or "").strip().splitlines() or ["tanpa pesan"])[-1][:160]
@@ -479,8 +523,9 @@ def brew_versions():
 
 
 def outdated_names():
+    """Nama formula yang masih usang; None bila `brew outdated` gagal (tidak diketahui, bukan kosong)."""
     d = uc.json_from(sh([BREW, "outdated", "--json=v2"]).stdout)
-    return {f.get("name") for f in d.get("formulae", [])}
+    return {uc.short(f.get("name")) for f in d["formulae"]} if isinstance(d.get("formulae"), list) else None
 
 
 def listeners(name):
@@ -546,7 +591,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
         if diff:
             print(f"GAGAL: rencana Homebrew berbeda dari yang ditampilkan ({'; '.join(diff[:5])}). Tidak ada yang diubah")
             return 1
-        rc = stream([BREW, "upgrade", *want], env=env)
+        rc = stream([*UPGRADE, *want], env=env)
     finally:
         for p in unpinned:
             if sh([BREW, "pin", p]).returncode != 0:
@@ -554,7 +599,8 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
                 problems.append(f"{p}: pin gagal dipasang lagi")
     after = brew_versions()
     changed = {n for n, v in after.items() if before.get(n) != v}
-    left = sorted(set(want) & outdated_names())
+    old = outdated_names()
+    left = sorted(set(want) - changed if old is None else set(want) & old)  # tidak terbaca: yang versinya tidak berubah dianggap belum naik
     done = [n for n in want if n in changed]
     print(f"\nHasil brew upgrade (kode keluar {rc}): {len(done)}/{len(want)} {label} naik")
     for n in want:
@@ -573,9 +619,12 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
     repaired = set()
     if broken:
         print(f"Linkage rusak setelah upgrade: {', '.join(sorted(broken))}")
-        pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
-        old = outdated_names()
-        held = uc.held_libs(collect_brew()[0]) if set(broken) - pins else {}
+        pins = uc.short_names(sh([BREW, "list", "--pinned"]).stdout)
+        old = outdated_names() or set()
+        try:
+            held = uc.held_libs(collect_brew()[0]) if set(broken) - pins else {}
+        except BrewUnreadable:
+            held = {}
         for n in sorted(broken):
             hit = sorted(set(held) & (g.get("deps_all", {}).get(n, set()) | {n}))
             if n not in pins and hit:
@@ -587,7 +636,7 @@ def brew_upgrade(names, pinned_co, label="paket", expected=None):
                 print(f"PERINGATAN KERAS: {n} di-pin dan linkage-nya rusak. Perbaiki: brew unpin {n} && brew upgrade {n} && brew pin {n}")
                 problems.append(f"{n}: rusak dan di-pin")
                 continue
-            r = stream([BREW, "upgrade" if n in old else "reinstall", n], env=env)
+            r = stream([BREW, "upgrade" if n in old else "reinstall", "--formula", n], env=env)
             print(f"  perbaikan {n}: {'upgrade' if n in old else 'reinstall'} -> kode {r}")
             repaired.add(n)
         broken = linkage_broken(check)
@@ -670,7 +719,7 @@ def apply_newver(a, t):
         die_if_plan_differs(["php", *p["along"]], p["touched"], p["pinned"])
         _backup_or_die(databases_in(p, rows), getattr(a, "no_backup", False))
         _log(f"newver:php:{spec} {row['from']} -> {row['to']}")
-        if stream([BREW, "upgrade", "php", *p["along"]], env=BREW_ENV):
+        if stream([*UPGRADE, "php", *p["along"]], env=BREW_ENV):
             die("brew upgrade php gagal. Versi lama masih di Cellar: brew info php")
         broken = linkage_broken({d for n in p["touched"] for d in brew_graph().get("used_by_all", {}).get(n, ())})
         if broken:
@@ -718,12 +767,18 @@ def apply_pin(a):
     print(f"OK: {name} {'di-pin: tidak ikut brew upgrade' if on else 'tidak lagi di-pin'}")
 
 
+BREW_UNREADABLE = "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan atau Homebrew); tidak ada yang diubah. Cek: brew doctor"
+
+
 def apply(a):
     """Satu pekerjaan paket pada satu waktu: berbagi kunci dengan pembaruan otomatis dan `lab pkg`."""
-    if a.dry_run:
-        return _apply(a)
-    with pkglock.hold(f"update {a.target}"):
-        return _apply(a)
+    try:
+        if a.dry_run:
+            return _apply(a)
+        with pkglock.hold(f"update {a.target}"):
+            return _apply(a)
+    except BrewUnreadable:
+        die(BREW_UNREADABLE)
 
 
 def _apply(a):
@@ -731,7 +786,7 @@ def _apply(a):
     if t.startswith("newver:"):
         return apply_newver(a, t)
     if t == "panel":
-        die("MacPanel diperbarui lewat make deploy di repo panel, bukan dari sini")
+        die(f"MacPanel diperbarui dari Terminal, bukan dari sini: {PANEL_UPDATE}")
     if t == "lib:all":
         return apply_libs(a)
     if t.startswith("npm:"):
@@ -740,6 +795,8 @@ def _apply(a):
         tool = t[5:]
         if tool not in TOOLS:
             die("tool mise tidak dikenal")
+        if not Path(MISE).exists():
+            die("mise belum terpasang: brew install mise")
         if a.dry_run:
             print("dry-run:", MISE, "upgrade", tool)
             return
@@ -841,7 +898,10 @@ def plan(a):
     """`lab update plan <target> [--json]`: semua yang akan berubah sebelum konfirmasi. Hanya membaca; `brew upgrade --dry-run`
     tidak mengubah paket terpasang (hanya mengunduh manifes bottle ke cache)."""
     t = a.target
-    items, _ = collect_brew() if not t.startswith(("npm:", "mise:")) else ([], set())
+    try:
+        items, _ = collect_brew() if not t.startswith(("npm:", "mise:")) else ([], set())
+    except BrewUnreadable:
+        die(BREW_UNREADABLE)
     rows = {i["name"]: i for i in items}
     res = dict(target=t, requested=[], dependents=[], pinned=[], restart=[], skipped=[], libs=[], notes=[], databases=[], backup=None)
 
@@ -907,10 +967,10 @@ def plan(a):
 def inventory(a):
     """`lab update inventory [--json]`: semua paket Homebrew terpasang (formula + cask), hanya baca."""
     info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
-    leaves = set(sh([BREW, "leaves"]).stdout.split())
+    leaves = uc.short_names(sh([BREW, "leaves"]).stdout)
     sl = sh([BREW, "services", "list"]).stdout
     svc = pkgmod.services_names(sl)
-    pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
+    pins = uc.short_names(sh([BREW, "list", "--pinned"]).stdout)
     items = uc.inventory_items(info, svc, leaves, pins, brew_versions())
     # Kolom aksi tab Paket: boleh dihapus, alasan terkunci, dan link ke halaman Aplikasi (lab pkg menghitung ulang saat eksekusi).
     pkgmod.annotate(items, info, started=pkgmod.services_started(sl), svc_names=svc, leaves=leaves, pins=pins)

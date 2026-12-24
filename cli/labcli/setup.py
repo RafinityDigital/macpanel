@@ -86,11 +86,8 @@ def disabled(label):
 
 def _broken(path):
     """True bila plist tidak terbaca atau skrip yang dituju sudah tidak ada."""
-    try:
-        args = plistlib.loads(path.read_bytes())["ProgramArguments"]
-        return not Path(args[-1] if args[0] == "/bin/bash" else args[0]).exists()
-    except (OSError, ValueError, KeyError, IndexError, plistlib.InvalidFileException):
-        return True
+    args = launchd.read_plist(path).get("ProgramArguments")
+    return not args or not Path(args[-1] if args[0] == "/bin/bash" else args[0]).exists()
 
 
 def ensure_agent(label, data):
@@ -163,10 +160,7 @@ def jobs_via_panel():
     from labcli import autoupdate, backuploc
 
     for job, path in (("backup", backup.BK_PLIST), ("backup-mount", backuploc.MOUNT_PLIST), ("backup-catchup", backupcatch.PLIST), ("auto-update", autoupdate.AGENTS / f"{autoupdate.LABEL}.plist")):
-        try:
-            pl = plistlib.loads(path.read_bytes())
-        except (OSError, ValueError, plistlib.InvalidFileException):
-            continue
+        pl = launchd.read_plist(path)
         old = pl.get("ProgramArguments") or []
         new = launchd.via_panel(job, old)
         if new == old or not any(str(x).endswith(("/backup.sh", "/lab")) for x in old):
@@ -194,10 +188,9 @@ def workers():
     """Kembalikan worker/cron yang definisinya disimpan uninstall tingkat 2. Yang sudah ada di LaunchAgents tidak ditimpa."""
     done = 0
     for src in sorted(SAVED.glob("com.lab.*.plist")) if SAVED.is_dir() else []:
-        try:
-            d = plistlib.loads(src.read_bytes())
-            label, folder = d["Label"], d.get("WorkingDirectory", str(HOME))
-        except (OSError, ValueError, KeyError, plistlib.InvalidFileException):
+        d = launchd.read_plist(src)
+        label, folder = d.get("Label"), d.get("WorkingDirectory", str(HOME))
+        if not label:
             print("  " + t(f"dilewati (rusak): {src.name}", f"skipped (unreadable): {src.name}"))
             continue
         dst = LAUNCH / src.name

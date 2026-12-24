@@ -211,7 +211,8 @@ type Collector struct {
 	mu       sync.Mutex
 	prev     map[string]netCounter
 	prevT    time.Time
-	lastAt   int64
+	cpuAt    int64 // kapan nilai di last terakhir benar-benar terbaca (0 = belum pernah)
+	memAt    int64
 	last     struct {
 		CPU, Mem, Disk float64
 		Load           [3]float64
@@ -292,8 +293,26 @@ func (c *Collector) Sample(now time.Time) {
 			c.a.Store.AddNet(t, name, IfaceLabel(name, cur.IP), float64(cur.RX-p.RX)/dt, float64(cur.TX-p.TX)/dt, int64(cur.RX-p.RX), int64(cur.TX-p.TX))
 		}
 	}
-	c.prev, c.prevT, c.lastAt = nets, now, t
-	c.last.CPU, c.last.Mem, c.last.Disk, c.last.Load, c.last.Nets = cpu, mem, diskPct, load, nets
+	c.prev, c.prevT = nets, now
+	c.last.Disk, c.last.Load, c.last.Nets = diskPct, load, nets
+	if cpuOK { // yang gagal dibaca memakai nilai sah terakhir, bukan nol: `top` justru melewati batas waktu saat Mac sibuk
+		c.last.CPU, c.cpuAt = cpu, t
+	}
+	if memOK {
+		c.last.Mem, c.memAt = mem, t
+	}
+}
+
+// sampleTTL: nilai CPU dan memori yang lebih tua dari ini tampil sebagai tidak diketahui.
+const sampleTTL = 10 * sampleEvery
+
+// sampleAt: waktu nilai CPU dan memori terakhir terbaca (yang lebih tua dari keduanya); 0 = belum ada atau sudah terlalu lama. c.mu terkunci.
+func (c *Collector) sampleAt(now time.Time) int64 {
+	at := min(c.cpuAt, c.memAt)
+	if now.Unix()-at > int64(sampleTTL/time.Second) {
+		return 0
+	}
+	return at
 }
 
 // volEvery: pemakaian disk tambahan berubah lambat, jadi dicatat tiap 10 sampel (5 menit), bukan tiap 30 detik.
@@ -301,8 +320,11 @@ const volEvery = 10
 
 // SampleVolumes mencatat pemakaian tiap disk tambahan (bukan volume data internal, yang sudah ada di metrics.disk).
 func SampleVolumes(a *core.App, now time.Time) {
-	pts := []store.VolPoint{}
-	for _, v := range volumesInfo(a) {
+	pts, vols := []store.VolPoint{}, volumesInfo(a)
+	if a.Now().Sub(VolumesRead(a)) > volumesTTL {
+		return // gagal dibaca: daftar lama bukan pengukuran baru
+	}
+	for _, v := range vols {
 		if v.Mount == DataMount || v.Total == 0 {
 			continue
 		}
@@ -476,10 +498,8 @@ func systemInfo(a *core.App) SystemInfo {
 			si.DiskPurgeable = parsePurgeable(o, si.DiskFree)
 		}
 		c.mu.Lock()
-		si.CPU, si.Mem, si.Disk, si.Load, si.SampleAt = c.last.CPU, c.last.Mem, c.last.Disk, c.last.Load, c.lastAt
+		si.CPU, si.Mem, si.Disk, si.Load, si.SampleAt = c.last.CPU, c.last.Mem, c.last.Disk, c.last.Load, c.sampleAt(a.Now())
 		cur := c.last.Nets
-		prevT := c.prevT
-		_ = prevT
 		c.mu.Unlock()
 		names := make([]string, 0, len(cur))
 		for n := range cur {
