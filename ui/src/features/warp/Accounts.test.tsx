@@ -134,6 +134,22 @@ describe("ServerPicker", () => {
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Ganti nama server", "Tambah server"]);
   });
 
+  it("server cadangan dengan kegagalan lama: tampil sedang diuji, lalu hasil barunya terbaca sendiri", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      list.servers = [sv(1, { ms: 67, ok: true }), sv(2, { ok: false, retest: true })];
+      await show({ ...LINKS, count: 2 });
+      expect(text()).toContain("Menguji");
+      expect(text()).not.toContain("Tidak menjawab");
+      list = { ...list, servers: [sv(1, { ms: 67, ok: true }), sv(2, { ms: 76, ok: true })] };
+      await vi.advanceTimersByTimeAsync(6500);
+      await screen.findByText("76 ms");
+      expect(text()).not.toContain("Menguji");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("dua server: penjelasan, cara memilih, dan satu keadaan per server; tanpa cari dan saringan", async () => {
     list.servers = [sv(1), sv(2)];
     await show({ ...LINKS, count: 2 });

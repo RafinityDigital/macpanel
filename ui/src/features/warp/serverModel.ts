@@ -10,6 +10,8 @@ export interface ProxyServer {
   ms: number | null;
   /** null = belum diuji, false = tidak menjawab pada uji terakhir. */
   ok: boolean | null;
+  /** Kegagalan ini sudah lama dan sedang diuji ulang di latar. */
+  retest?: boolean;
   /** Akun meminta sertifikat tidak diperiksa: diizinkan pengguna, atau permintaannya ditolak. */
   insecure: "" | "allowed" | "refused";
   plain: boolean;

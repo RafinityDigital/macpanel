@@ -343,6 +343,20 @@ def test_a_failed_first_test_right_after_boot_is_still_connecting(env, monkeypat
     assert P.status()["sources"][0]["why"] != ""  # alasannya sudah dicari: tidak disembunyikan
 
 
+def test_an_old_failure_of_a_spare_server_is_tested_again(env, monkeypatch):
+    """Regresi 2026-12-24: server cadangan gagal diuji saat Mac baru menyala, lalu tetap tertulis tidak menjawab padahal sehat."""
+    M.add("xx", f"{TJ}\n{VL}")
+    M.start("xx")
+    k = keys()
+    env.delays = {k["SG"]: 67, k["VL"]: 0}
+    env.nudged.clear()
+    monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 10)
+    assert [r["retest"] for r in M.servers("xx")["servers"]] == [False, False] and env.nudged == []
+    monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 60)
+    assert {r["name"]: r["retest"] for r in M.servers("xx")["servers"]} == {"SG": False, "VL": True}
+    assert env.nudged == [("xx", k["VL"])]
+
+
 def test_process_age_is_read_from_ps(monkeypatch):
     out = [""]
     monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=out[0]))

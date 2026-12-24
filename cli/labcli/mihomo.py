@@ -38,6 +38,7 @@ MAX_PASTE = 1024 * 1024
 FRESH_S = 60  # umur hasil uji yang masih dipercaya penjaga
 WARMUP_S = 120  # detik sejak mihomo menyala; sesudah Mac dimulai ulang, Tailscale atau Wi-Fi bisa siap belakangan
 WARMUP_RETEST_S = 5
+RETEST_MAX = 10  # server per pembacaan daftar
 RETEST_S = 30  # detik; uji yang gagal dan lebih tua dari ini diulang saat statusnya dibaca
 SWEEP_S = 60  # jeda paling singkat antara dua uji semua server oleh penjaga
 CTL_TIMEOUT = 5
@@ -950,10 +951,15 @@ def servers(sid, snap=None):
     doc = load_doc(sid)
     snap = snap or (snapshot() if s.get("enabled") else {"pid": None, "ports": set(), "proxies": {}})
     blocked = set(doc.get("blocked", ()))
-    rows, labels = [], doc.get("labels")
+    rows, labels, again = [], doc.get("labels"), 0
     for x in doc["servers"]:
-        ms, _ = last_delay(snap, f"{sid}|{x['key']}")
+        ms, at = last_delay(snap, f"{sid}|{x['key']}")
         p = x["proxy"]
+        # Server cadangan tidak pernah diuji ulang mihomo, jadi kegagalan lama (misalnya sesudah Mac dimulai ulang) akan menempel.
+        retest = ms == 0 and x["key"] not in blocked and again < RETEST_MAX and time.time() - at > RETEST_S
+        if retest:
+            again += 1
+            nudge(sid, x["key"])
         rows.append(
             {
                 "key": x["key"],
@@ -962,6 +968,7 @@ def servers(sid, snap=None):
                 "host": proxyacct.mask_host(p["server"]),
                 "ms": ms or None,
                 "ok": None if ms is None else ms > 0,
+                "retest": retest,
                 "insecure": ("allowed" if s.get("tls") == "insecure" and not x.get("deny") else "refused") if x.get("insecure") else "",
                 "plain": proxyacct.is_plain(p),
                 "blocked": x["key"] in blocked,

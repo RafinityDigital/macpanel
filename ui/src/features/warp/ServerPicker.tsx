@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Gauge, Pencil, Plus, RefreshCw } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { useT } from "../../i18n";
@@ -15,6 +15,7 @@ import { bySpeed, LONG_LIST, typeLabel, type ProxyServer, type ServerList } from
 // Ikon: Gauge = uji jeda, RefreshCw = perbarui langganan, Plus = tambah server, Pencil = ubah server.
 
 export const SERVER_PAGE = 10;
+const RETEST_WAIT = 6000; // sedikit lebih lama daripada batas waktu uji jeda di mihomo (5 detik)
 const FACETS = ["trojan", "vless", "vmess", "ss", "hysteria2"].map((id) => ({ id, label: typeLabel(id), test: (s: ProxyServer) => s.type === id }));
 
 interface Props {
@@ -41,6 +42,15 @@ export default function ServerPicker({ s, covered = false, busy, run, reload }: 
   }, [s.id]);
   // Dimuat ulang saat keadaannya berubah, juga bila diubah dari terminal.
   useEffect(() => { void load(); }, [load, s.running, s.updated, s.pick, s.server?.name, s.server?.at, s.check?.at]);
+  // Kegagalan lama sedang diuji ulang di latar: hasilnya dibaca sesudah batas waktu ujinya. Dibatasi, supaya tidak berputar terus.
+  const again = useRef(0);
+  const retesting = !!data?.servers.some((x) => x.retest);
+  useEffect(() => {
+    if (!retesting) again.current = 0;
+    if (!retesting || again.current >= 3) return;
+    const id = setTimeout(() => { again.current++; void load(); }, RETEST_WAIT);
+    return () => clearTimeout(id);
+  }, [data, retesting, load]);
   useRefreshable(load); // Muat ulang di bilah atas juga mencoba lagi daftar yang gagal dibaca
   const rows = useMemo(() => bySpeed(data?.servers ?? []), [data]);
   const [adding, setAdding] = useState(false);
@@ -66,6 +76,7 @@ export default function ServerPicker({ s, covered = false, busy, run, reload }: 
 
   const speed = (x: ProxyServer) => {
     if (x.blocked) return <Chip tone="mute">{t("proxy.sv.blocked")}</Chip>;
+    if (x.retest && again.current < 3) return <Chip tone="mute" busy>{t("proxy.sv.testing")}</Chip>;
     if (x.ok === false) return <Chip tone="bad">{t("proxy.sv.dead")}</Chip>;
     return <span className={x.ok ? "px-ms" : "px-ms muted"}>{x.ok ? `${x.ms} ms` : t("proxy.sv.untested")}</span>;
   };
