@@ -1,6 +1,11 @@
 # lab commands
 
-`lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are idempotent.
+`lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
+
+- The full list of commands and options: `lab --help` and `lab <command> --help`.
+- Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
+- Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
+- Some commands in `--help` are called by LaunchAgents or by other commands and are not meant to be used directly, for example `guard`, `tick`, `serve`, and `lab apache site-add`.
 
 ## Uninstall
 
@@ -13,14 +18,33 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # plan: everything
 lab uninstall --level 1 --apply              # execute
 ```
 
-- The plan prints exactly what is removed, followed by a list of what stays after that level. Uninstalling is refused while a firewall change is waiting to be kept. Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
-- If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
-- **Level 1**: the panel LaunchAgent, the `panel.lab` site in nginx, npm proxy, daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs. macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. **Port blocks stay in effect.** Databases, apps, workers, cron jobs, and logrotate keep running. **Your other sites are still served, also after nginx or the Mac restarts**: the nginx configuration, certificates, and `.lab` DNS are not removed. If nginx rejects its configuration once the panel site is gone, that site is put back and the uninstall stops before the panel agents are removed. A copy of the panel site is kept at `~/MacPanel/server/nginx/panel.conf.bak-<time>`. To install the panel again, run `./install.sh` from `~/MacPanel/server/panel`; the nginx configuration and the list of devices allowed to open the panel are used again. Accounts with 2FA need `panel user 2fa off <name>` and then `panel user 2fa on <name>`, because level 1 also deletes their encryption key.
-- **Level 2**: adds stopping and removing from login nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate. The `nginx.conf` link to `~/MacPanel` is removed and the Homebrew default restored. Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`. Port blocks are removed, so ports that were blocked are open to the home network again. Packages and data remain.
-- **Level 3**: adds a final backup to a folder **outside** `~/MacPanel`, verified (hash and archive readability) before anything is deleted; then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted. You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation. It is aborted if free space is insufficient or the backup fails verification.
-- Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed at level 3 unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
-- Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
+- The plan prints exactly what is removed, followed by the list "Still there after this level". Add `--lang en` to print the plan, questions, and errors in English; the panel adds it for you when it is set to English.
 - Run as a regular user; `sudo` is called per step and asks for your password. The panel only displays the command (bottom of Settings) and does not run it.
+- Uninstalling is refused while a firewall change is waiting to be kept.
+- If all-apps mode (TUN) is installed, you run the first step of levels 1 to 3 yourself: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. While `/Library/MacPanelTun` exists nothing is removed, so the Mac can't lose its internet connection.
+- Levels 1 to 3 never touch Tailscale (see level 4 and `lab tailscale` below), Homebrew itself, and toolchains (mise, go, node, composer).
+
+### Level 1: the panel only
+- **Removed**: the panel LaunchAgent, the `panel.lab` site in nginx, the npm proxy, the daily backup, every proxy connection (WARP, mihomo, `com.macminiops.proxy.*`), encrypted DNS, the root firewall helper, the panel encryption key in Keychain, and the panel cache and logs.
+- **Stays**: your other sites, databases, apps, workers, cron jobs, logrotate, and port blocks. The nginx configuration, certificates, and `.lab` DNS are not removed, so sites are still served after nginx or the Mac restarts.
+- **Safeguards**: macOS proxy and DNS settings are restored first; if they still point to MacPanel, the process stops before the connections are removed. If nginx rejects its configuration once the panel site is gone, that site is put back and the uninstall stops. A copy of the panel site is kept at `~/MacPanel/server/nginx/panel.conf.bak-<time>`.
+- **Installing the panel again**: run `./install.sh` from `~/MacPanel/server/panel`. The nginx configuration and the list of devices allowed to open the panel are used again. The 2FA encryption key is deleted too, so for every account with 2FA run `~/MacPanel/server/panel/panel user 2fa on <name>`.
+
+### Level 2: the apps too
+Everything in level 1, plus:
+
+- nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate are stopped and no longer start at login. Packages and data stay.
+- Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`.
+- The `nginx.conf` link to `~/MacPanel` is removed and the Homebrew default restored.
+- Port blocks are removed, so ports that were blocked are open to the home network again.
+
+### Level 3: packages and data too
+Everything in level 2, and then the bundled Homebrew packages, database data, the mkcert CA, `~/.config/macminiops`, and `~/MacPanel` are deleted.
+
+- Before anything is deleted, a final backup is made to a folder **outside** `~/MacPanel` and verified (hash and archive readability). If there is not enough free space or the verification fails, nothing is deleted.
+- You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation.
+- Databases that MacPanel did not install are not in the backup, so their data is not deleted. Your own files in `~/MacPanel` that the panel did not create are left alone too. The plan names both.
+- Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - The final backup folder contains `config.tar.gz`, which holds credentials; store it carefully (permissions 0600).
 
 ## Closing a port to the home network
@@ -39,12 +63,13 @@ lab firewall block 3000 --allow none --revert-after 60   # automatically revert 
 lab firewall confirm                # keep a change that is waiting for automatic revert
 ```
 
-- **One-time installation**: `lab firewall install` asks for the `sudo` password once in your terminal, then installs a small root-owned helper. From the panel, enter the Mac login password in the firewall card: the panel passes it via stdin to the same command (only that command), without storing or logging it; wrong attempts are limited to 5 per 10 minutes. `lab firewall uninstall` (or the Remove button) removes the helper and all rules without `sudo`. After that, `block`, `unblock`, and the panel buttons no longer need `sudo`. Without the helper, commands still work with `sudo` per step as before.
+- **One-time installation**: `lab firewall install` asks for the `sudo` password once in Terminal, then installs a small root-owned helper. From then on `block`, `unblock`, and the panel buttons no longer need `sudo`. From the panel, enter the Mac login password in the firewall card: the panel passes it via stdin to the same command (only that command), without storing or logging it; wrong attempts are limited to 5 per 10 minutes. If that card says the helper is older than the panel, reinstall it the same way; your rules are kept.
+- **Removing the helper**: `lab firewall uninstall` (or **Remove helper and all rules** on the same card) removes the helper and all rules without `sudo`, so blocked ports are open again. Without the helper, `block` and `unblock` still work in Terminal and ask for `sudo` at each step.
 - **Helper limits**: it only changes the port list (block from LAN or block entirely), accepts no other commands, and only answers the user who installed it. The panel itself holds no root privileges.
 - **Safeguards**: port 22 (SSH) cannot be blocked. Important ports (53, 80, 443, 9100, 9101, 41641) may only be blocked from the LAN, not entirely. A full block through the panel is automatically reverted after 60 seconds unless confirmed, so you do not lock yourself out.
-- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the tailnet allowance is applied automatically. Changes to the port list are also reloaded without a restart.
+- Rules are reloaded automatically at boot by a LaunchDaemon. At boot, the port is closed first and then **waits for Tailscale with no time limit**; as soon as Tailscale is ready, the tailnet allowance is applied automatically. Changes to the port list are loaded right away, without restarting the Mac.
 - The existing pf configuration is backed up (`.bak.<time>`) and the rule syntax is tested before replacing it.
-- Testing from this machine through the LAN IP does not prove the port is closed (local connections go through loopback). Test from another device on the same network.
+- Testing from this Mac through the LAN IP does not prove the port is closed (local connections go through loopback). Test from another device on the same network.
 
 ## Websites
 ```
@@ -71,7 +96,7 @@ lab apache sites                   # list Apache vhosts
 lab apache config                  # regenerate config and test syntax
 ```
 
-The Apache config is generated by `lab` (do not edit it by hand; it will be overwritten). `--apache` cannot be combined with `--wordpress` or a proxy port. In the panel: Websites, Add site, check "Serve with Apache".
+The Apache config is generated by `lab` (do not edit it by hand; it will be overwritten). `--apache` cannot be combined with `--wordpress` or a proxy port. In the panel: **Websites > Add site**, tick **Serve with Apache**.
 
 ## Temporary public access
 ```
@@ -90,13 +115,15 @@ lab db create <name> [--engine mariadb|mysql|pgsql]
 lab db dump <name> [--engine ...]
 lab db restore <name> [--engine ...] [--file <dump>]   # only into an empty database
 lab db drop <name> [--engine ...]
-lab db passwd <name> [--engine ...] [--password-stdin]   # project user password
+lab db creds <name> [--engine ...]            # project user credentials (prints the password)
+lab db passwd <name> [--engine ...] [--password-stdin]   # change the project user's password
 lab db user list <db> [--engine ...]
 lab db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
 lab db user passwd|remove <db> <user> [--engine ...]
 lab db user privs <db> <user> --privs ro|rw|all [--engine ...]
 lab db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 lab dbcfg get|set|slow mariadb|mysql|redis ...
+lab redis info | scan [pattern] | get <key> | del <key> [--db N]
 lab redis password status|enable|disable
 ```
 A password of your own choosing is read from stdin (`--password-stdin`), never through arguments. Without it, a random password is generated and printed once. The default `--engine` is `mariadb`. Ports: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
@@ -138,7 +165,7 @@ lab domain set test --dry-run  # show the plan without changing anything
 lab domain set test          # change the suffix; the old name stays served alongside (needs sudo)
 lab domain set mycompany --accept-risk   # a suffix outside the suggested list, risk accepted
 lab domain finish            # switch the old name off once every device has moved
-lab domain rollback          # cancel an unfinished migration and restore the backup
+lab domain rollback          # cancel an unfinished migration; changes made during the transition are kept
 ```
 
 The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, `dnsmasq.conf`, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
@@ -208,7 +235,8 @@ lab service autostart docker on|off|status    # starts by itself at login; does 
 ## Services and apps
 ```
 lab service list
-lab service start|stop|restart|logs <name>
+lab service start|stop|restart|logs <name>   # stop: stays off, also after the Mac restarts; restart does not turn on a stopped service
+lab app list                                 # optional apps and their status
 lab app install|remove <name>
 lab nginx test | reload
 ```
@@ -217,7 +245,7 @@ lab nginx test | reload
 ```
 lab setup check [--json]                     # check every piece; exit code 1 when the panel cannot be used
 lab setup agents | certs | workers           # backup schedule and log rotation | missing certificates | workers saved by uninstall level 2
-lab setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, run automatically on deploy
+lab setup upgrade                            # apply release changes outside the panel (nginx, schedules); safe to repeat, ./install.sh runs it for you
 lab setup db mariadb|mysql|pgsql             # install one database on loopback; existing data is not overwritten
 lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtimes; without --yes only a plan
 lab restore plan [backup] [--json]           # compare a backup with this Mac (read-only)
@@ -231,7 +259,8 @@ Add `--lang en` for English output. The full steps are in the chapter Reinstalli
 ## Backups and updates
 ```
 lab backup run | list | prune | delete | ls | extract
-lab backup config                            # schedule and retention
+lab backup config get|set                    # schedule and retention
+lab backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
 lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
 lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
@@ -250,58 +279,85 @@ lab update apply newver:php:<series>           # new PHP series (e.g. 8.7): the 
 lab update pin <formula> [--off]             # hold a Homebrew formula (e.g. composer) so it does not jump to a new major version
 lab php rotate [--dry-run]                   # move the old PHP series from the php formula to php@X.Y (side by side)
 ```
+Commands that install, update, or remove packages share one lock, including `lab ext` and database version changes. While one of them runs, the others are refused with a message; repeat them once it finishes.
 
 ## System
 ```
-lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
+lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name name]
 ```
-
 
 ## Disk space and memory (`lab clean`, `lab mem`)
 
-Also available in the panel: **System → Disk space** and **System → Memory**.
+Also available in the panel: **System > Disk space** and **System > Memory**. Every `lab clean` command that deletes or moves something follows the same rules:
 
-- `lab clean scan`: measures the catalog of known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically (new apps are detected without code changes), then saves the result. Read-only.
+- Without `--apply` it is only a preview. None of them use `sudo`.
+- Only **ids** from `scan` are accepted, never paths. The target is checked again right before it is deleted or moved. A symlink only loses the link, never its target.
+- Anything that cannot be confirmed as safe is skipped with a reason, for example because its app is running or the process list cannot be read. Folders macOS refuses are reported, not treated as empty.
+- Installers, apps, and schedule files are moved to the **Trash**, not deleted permanently. Finder's "Put Back" is not available; restore an item by dragging it out of there.
+- In the panel, deleting asks for your password again (some actions also for a confirmation word) and is logged in Activity. An API token cannot trigger deletion.
+
+### Caches
+- `lab clean scan`: measures the known locations, plus the direct subfolders of `~/Library/Caches` and `~/.cache` that are discovered automatically, then saves the result. Read-only. Sizes that cannot be read are marked "partial", not guessed.
 - `lab clean last`: shows the most recent analysis result.
-- The catalog also has **All Docker build cache** (Careful tier; can free several GB, the next build is slower) and **Old Homebrew package versions** (same as `brew cleanup`). Both are measured before deletion; Docker must be running.
-- `lab clean run <id> [<id> ...]`: **previews** what would be cleaned. Add `--apply` to actually delete. Entries at the Careful level also need `--confirm-careful`. Detected caches of the Review class need `--confirm-review`; the Locked class (Apple system caches, apps that are currently running, not fully readable) is never deleted.
-- `lab clean whitelist list|add <id>|remove <id>`: the **protection** list. A protected entry is never cleaned, even if selected or named directly in `lab clean run` (it is skipped with the reason "protected"). Only entries that can be deleted can be protected (a "shown only" entry is never deleted anyway). In the panel: a **Protect** button on every row. A protection file (`clean-whitelist.json`, mode 0600) that is corrupt or unreadable **stops** cleanup instead of being treated as empty; fix or delete that file.
-- `lab clean history [--limit N]`: the history of real cleanups (previews are not recorded) with the total space freed. Only entry ids, sizes and skip reasons are stored, never file paths; the last 200 records are kept. In the panel: the **Cleanup history** card.
-- Deletion safeguards: an entry folder too close to the disk root, or equal to the home folder, is refused before its size is even measured, and every child is re-checked right before it is deleted. A symlink only loses the link, never its target.
-- `lab clean installers scan` and `lab clean installers trash <id> [<id> ...] [--apply]`: find old installers (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) in `~/Downloads` and `~/Desktop` (one subfolder level) and **move them to the Trash** (not a permanent delete; restore by hand from the Trash, Finder's "Put Back" is not available). Symlinks, hidden files and files modified less than 10 minutes ago are left out. The command only accepts **ids** from `scan`, never paths; `trash` re-scans and re-checks right before moving. A folder macOS does not let the panel read is reported, not treated as empty. In the panel: the **Old installers** card.
-- `lab clean apps scan|last` and `lab clean apps remove <id> [<id> ...] [--apply]`: moves your macOS apps to the **Trash** (a rename, not a permanent delete) together with leftovers that are safe to recreate, **without `sudo`**. The scan reads top-level `*.app` in `/Applications` and `~/Applications` (bundle id from `Info.plist`) and saves its result in `~/.config/macminiops/clean-apps.json` (0600). Each app has a status: **can be removed**, **needs admin** (not yours or the parent folder is not writable, for example App Store apps), **protected** (`com.apple.*` and remote access and network apps, e.g. Tailscale and Cloudflare), **running now**, **processes unchecked** (the process list could not be read, so everything counts as unsafe), or **cannot read app** (broken `Info.plist`). Only removable apps can be selected, at most 10 at a time. Moved: the app and the leftovers of that bundle id in `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages` and `Library/WebKit`. **Kept and only reported** (personal data and settings): `Application Support`, `Preferences`, `Containers` and a LaunchAgent with the same label. The client only sends ids (`ap:` plus 12 hex characters from a hash of the path); `remove` scans again and re-checks right before acting (not a symlink, same bundle id, not running). The reported size counts only what was really moved. Finder's "Put Back" is not available; restore by moving the app from the Trash back to the Applications folder. In the panel: the **Applications** card; moving asks for a typed confirmation word and a password re-check.
-- `lab clean agents scan` and `lab clean agents disable|trash <id> [<id> ...] [--apply]`: your own scheduled jobs (LaunchAgents) in `~/Library/LaunchAgents` whose **program no longer exists** ("orphaned"), so they fail every time they are due. A job is orphaned only when its program is an absolute path that is really gone; a plist without `Program`/`ProgramArguments`, with a relative path, or unreadable is marked **cannot tell** and never acted on. Labels `com.macminiops.*` (our own infrastructure) and `com.apple.*` are **protected**. `disable` stops the job (`launchctl bootout`) then renames the file to `.plist.disabled` (launchd ignores it; rename it back and log in again to enable it). `trash` stops it then moves the file to the Trash. The client only sends ids (`la:` plus 12 hex characters from a hash of the label), and the action re-checks right before acting (not a symlink, program still missing). Without `--apply` it is a preview only. No `sudo`.
-- `lab clean optimize scan` and `lab clean optimize run <id> [<id> ...] [--apply]`: user-level maintenance tasks, all opt-in with no `sudo` or network access. There are two: `op:saved-state` (delete `*.savedState` folders in `~/Library/Saved Application State` unchanged for 30 days or more; skipped when the app seems to be running or the process list cannot be read) and `op:ql-cache` (reset the Quick Look thumbnail cache through `qlmanage -r cache`; the reported size is the real difference before and after, including 0). Tasks that need `sudo` or cut the network (flushing DNS or routes, Spotlight reindex, font cache) are intentionally absent. In the panel: the **Maintenance** and **Scheduled jobs (LaunchAgents)** cards; every action asks for a typed confirmation word and a password re-check.
-- `lab clean purge scan|last` and `lab clean purge run <id> [<id> ...] [--apply]`: delete the **`node_modules`** (its parent has a `package.json`) and **`vendor`** (its parent has a `composer.json`) folders of **inactive** projects, which can be installed again from the lockfile (`npm install`, `composer install`). The search takes at most 60 seconds from the home folder (depth 6; `~/Library`, hidden folders, `~/MacPanel`, symlinks and other devices are skipped) and saves its result in `~/.config/macminiops/clean-purge.json` (0600). A folder can only be deleted when **all** conditions hold, and when unsure it counts as not met:
-  - the project has a lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock(b)`, or `composer.lock`);
-  - it is **not served by nginx**: a `root` or `alias` in the nginx configuration (including disabled sites) and all of `~/MacPanel`; if the configuration cannot be read, everything counts as served;
-  - it is **not used by a process**: no process has its working directory (cwd, read through `lsof`) inside the project; if the process list cannot be read, everything counts as in use. A process whose working directory is a parent folder (for example `~`) does not block;
-  - it is **inactive for 30 days**: no change to the project folder, its top-level entries, the lockfile, or `.git` (changes inside `node_modules`/`vendor` do not count).
-
-  The client only sends ids (`pg:` plus 12 hex characters from a hash of the relative path), never a path. `run` searches again, acts only on ids with an eligible status, and re-checks right before deleting (not a symlink, under the home folder, correct name and manifest, lockfile still there). Without `--apply` it is a preview only. Deletion is **permanent** but only for the dependency folder: project files and the lockfile are not touched, and a symlink inside is removed as a link only. Skip reasons: `served`, `running`, `procs`, `nolock`, `recent`, `gone`, `changed`. A real run is recorded in the cleanup history (only ids and sizes), and deleted folders are struck from the saved search result. In the panel: the **Project dependencies** card (each folder's status is written out; ineligible ones cannot be ticked); removing asks for a typed confirmation word and a password re-check.
-- `lab clean large scan` and `lab clean large last`: find large files (200 MB and up) in the home folder, at most 60 seconds, top 50, and save the result (JSON, `~/.config/macminiops/clean-large.json`, 0600). **Read-only**: nothing is deleted or moved. Sizes are the space really used on disk (not the apparent size, so sparse files do not mislead). `~/Library`, the Trash, symlinks and folders on other devices are skipped. If time runs out the result is marked incomplete; folders macOS refuses are reported. In the panel: the **Large files** card (path, size, last modified, **Copy path** button). Names containing a long run (40+ alphanumeric characters, for example a `.git/objects/pack` hash) are masked by the panel's secret filter and their rows have no copy button; find those files in Finder by size.
-- `lab sys vol scan /Volumes/<name>` and `lab sys vol last`: measure usage per top-level folder of one mounted external disk together with files of 200 MB and up (up to 180 seconds, read only), saved per disk under `~/.config/macminiops/vol-scan/` (0600). The path is refused unless it is an external disk that is mounted now. `last` prints all saved results (JSON).
-- `lab sys drive list`: every physical external disk that is plugged in with its volumes, mounted or not (JSON; from `diskutil list -plist external physical` and `diskutil info -plist`). `lab sys drive check <id> [--eject]`: whether the volume (or its whole physical disk) is safe to release: running Docker, running backup, open files (JSON). `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: mount, unmount (the disk stays connected), or eject its physical disk; no sudo, `--dry-run` only prints the commands. `<id>` is a volume identifier such as `disk5s1` and must belong to a physical external disk; internal disks are refused. `list` also includes disk images (`images`) mounted in `/Volumes`; their volumes work with `check` and `eject`. `--force` only skips open files, never a running Docker or backup.
-- `lab mem top`: a memory summary, the biggest consumers per service, and saving suggestions.
-- `lab mem swap`: swap used and total, free RAM, memory pressure as macOS reports it, and up to 8 processes holding the most compressed/swap memory (the `top` CMPRS column, 20 MB and up) with their type: panel service (child processes merged), app, macOS, or root background process. Read only, no sudo (JSON).
-
-Three levels, set by the catalog in code (not a free path taken from input):
+- `lab clean run <id> [<id> ...] [--apply]`: cleans entries. The Careful level also needs `--confirm-careful`, and caches of the Review class need `--confirm-review`. The Locked class (Apple system caches, apps that are running, not fully readable) is never deleted.
+- `lab clean whitelist list|add <id>|remove <id>`: the **protection** list. A protected entry is never cleaned, even if named directly in `lab clean run`. In the panel: the **Protect** button on every row. If the list file (`~/.config/macminiops/clean-whitelist.json`) is damaged, cleanup stops; fix or delete that file.
+- `lab clean history [--limit N]`: the last 200 cleanups with the total space freed. Only ids, sizes and skip reasons are stored, never file paths. In the panel: the **Cleanup history** card.
 
 | Level | Contents | Handling |
 |---|---|---|
-| Safe | automatically regenerated caches (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, npm proxy cache, Trash, old rotated logs) | can be selected directly; the contents are deleted, the folder itself stays |
-| Careful | one-off folders in `backup/`; Colima image cache (used to rebuild the VM boot disk; Colima does not re-download it by itself) | one at a time; in the panel the folder name must be retyped |
+| Safe | automatically regenerated caches (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, Chrome, Puppeteer, npm proxy cache), old Homebrew package versions, dangling Docker images and build cache older than 7 days, Trash, old rotated logs | can be selected directly; the contents are deleted, the folder itself stays |
+| Careful | one-off folders in `backup/`; all Docker build cache (the next build is slower); Colima image cache (used to rebuild the VM boot disk; Colima does not re-download it by itself) | one at a time; in the panel the folder name must be retyped |
 | Shown only | Documents, sites, database data, regular backups, Docker data, Applications | never deleted |
 
-Safety rules:
-- An entry is skipped if the related process is running (e.g. `go`, `brew`, `npm`).
-- Symlinks are never followed out of the entry's path.
-- Sizes that cannot be read (macOS permissions) are marked "partial", not guessed.
-- macOS system parts that need Full Disk Access are not counted.
-- Deleting from the panel requires password re-verification and is logged in Activity. An API token must not trigger deletion.
+Docker entries can only be measured and cleaned while Docker is running.
 
-Memory: macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap. Saving suggestions only mention running optional services and PHP-FPM versions not used by nginx (site sockets and snippets such as Adminer are mapped to their versions).
+### Old installers
+`lab clean installers scan` and `lab clean installers trash <id> [<id> ...] [--apply]`: installers (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) in `~/Downloads` and `~/Desktop` (one subfolder level). Hidden files and files modified less than 10 minutes ago are left out. In the panel: the **Old installers** card.
 
+### Applications
+`lab clean apps scan|last` and `lab clean apps remove <id> [<id> ...] [--apply]`: your own apps in `/Applications` and `~/Applications`, at most 10 at a time. In the panel: the **Applications** card.
+
+- **Moved with the app**: its leftovers in `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, and `Library/WebKit`.
+- **Kept** and only reported: `Application Support`, `Preferences`, `Containers`, and a LaunchAgent with the same label.
+- **Not selectable**: apps that need admin (for example from the App Store), were installed with Homebrew (remove them in **System > Packages**, so the Homebrew record goes too), are protected (`com.apple.*` and remote access and network apps, for example Tailscale and Cloudflare), are running, or cannot be checked.
+
+### Schedules whose program is gone
+`lab clean agents scan` and `lab clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgents in `~/Library/LaunchAgents` whose program no longer exists, so they fail every time they are due. In the panel: the **Scheduled jobs (LaunchAgents)** card.
+
+- `disable` stops the schedule and renames its file to `.plist.disabled`. To enable it again, rename it back and log in again.
+- `trash` stops it and then moves its file to the Trash.
+- Labels `com.macminiops.*` and `com.apple.*` are protected. A schedule whose program cannot be determined is never touched.
+
+### Project dependencies
+`lab clean purge scan|last` and `lab clean purge run <id> [<id> ...] [--apply]` delete the `node_modules` and `vendor` folders of inactive projects. Both can be installed again from the lockfile (`npm install`, `composer install`). Deletion is **permanent**, but project files and the lockfile are not touched. In the panel: the **Project dependencies** card.
+
+The search starts from the home folder (depth 6, at most 60 seconds). `~/Library`, hidden folders, `~/MacPanel`, symlinks, and other disks are skipped. A folder can only be deleted when all of these hold:
+
+- the project has a lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock(b)`, or `composer.lock`);
+- it is **not served by nginx**, including by a disabled site. If the nginx configuration cannot be read, everything counts as served;
+- it is **not used by a process**: no process has its working directory inside the project. If the process list cannot be read, everything counts as in use;
+- it is **inactive for 30 days**: no change to the project folder, its top-level entries, the lockfile, or `.git`. Changes inside `node_modules` and `vendor` do not count.
+
+### Maintenance
+`lab clean optimize scan` and `lab clean optimize run <id> [<id> ...] [--apply]` run two tasks. In the panel: the **Maintenance** card.
+
+- `op:saved-state`: deletes `*.savedState` folders in `~/Library/Saved Application State` that have not changed for 30 days or more.
+- `op:ql-cache`: empties the Quick Look thumbnail cache. The reported size is the real difference before and after, including 0.
+
+Tasks that need `sudo` or cut the network (flushing DNS or routes, Spotlight reindex, font cache) are intentionally absent.
+
+### Large files and external disks
+- `lab clean large scan` and `lab clean large last`: the 50 largest files (200 MB and up) in the home folder, at most 60 seconds. Read-only. Sizes are the space really used on disk. `~/Library`, the Trash, symlinks, and other disks are skipped. If time runs out the result is marked incomplete. In the panel: the **Large files** card. Names that contain a long hash (for example in `.git/objects/pack`) are masked there and have no copy button; find those files in Finder by size.
+- `lab sys vol scan /Volumes/<name>` and `lab sys vol last`: usage of each top-level folder of one mounted external disk, and files of 200 MB and up, at most 180 seconds. Read-only.
+- `lab sys drive list`: external disks that are plugged in with their volumes, mounted or not, and disk images mounted in `/Volumes` (JSON).
+- `lab sys drive check <id> [--eject]`: whether the volume (or its whole physical disk) is safe to release: running Docker, running backup, open files (JSON).
+- `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: mount, unmount (the disk stays connected), or eject its physical disk. `<id>` is a volume identifier such as `disk5s1`; internal disks are refused. `--dry-run` only prints the commands. `--force` only skips open files, never a running Docker or backup.
+
+### Memory
+- `lab mem top`: a memory summary, the biggest consumers per service, and saving suggestions. The suggestions only mention running optional services and PHP-FPM versions not used by nginx.
+- `lab mem swap`: swap used and total, free RAM, memory pressure as macOS reports it, and up to 8 processes holding the most compressed or swap memory with their type. Read-only (JSON).
+
+macOS uses free RAM as a file cache, so a high "used" figure does not necessarily mean a problem. Look at **memory pressure** and swap.
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
@@ -311,10 +367,7 @@ From outside your home, the panel and SSH are reached through Tailscale, so Tail
 - `lab tailscale devices`: devices on the tailnet (name, OS, Tailscale IPs, online) as JSON. Read-only; the panel uses it to name session IPs and for the list of devices allowed to open the panel.
 - `lab tailscale install`: an installation plan (Homebrew package + a system daemon that runs from boot). Add `--apply` to execute. `sudo` steps are called per step with fixed commands. Logging in to the tailnet (`tailscale up`) opens a browser and **you must do it yourself**; it is never run automatically.
 - `lab tailscale start|stop|restart --apply`: starts, stops, or restarts the daemon (a system service, needs sudo). `lab tailscale down --apply`: leaves the tailnet without stopping the daemon. Without `--apply` it is only a plan. `stop` and `down` cut off remote access, so they refuse to run from an SSH session that comes through the tailnet unless `--allow-remote-cut` is given.
+- When Tailscale is installed as an app (Tailscale.app), the commands that change it are refused: sign-in, the connection, and starting automatically are set in that app.
 - `lab uninstall --level 4`: removes **only** Tailscale (stop the daemon, delete the package). The panel, sites, databases, backups, and `/etc/resolver` are unchanged. Without `--apply` it is only a plan.
 
 Level 4 safeguards: remote access ends afterwards, so the command refuses to run from an SSH session that came in through the tailnet (the session would drop midway) unless `--allow-remote-cut` is given, and asks you to retype the machine name. The device stays listed in the Tailscale admin console until you delete it there. The app version (not Homebrew) is removed through Finder.
-
-## List filters in the panel
-
-Pages with lists have filter tabs above the list with a count on each tab; empty tabs are hidden. Websites: type (PHP, Proxy, Static, Custom) plus System and Paused. Apps: service group, Not running, Optional. Databases: engine. Workers and cron: status. Backups: age. Docker: container status. Activity: server-side search shortcuts (Failed, Queued, Running, Login, and the like). Filters and the search box work together.

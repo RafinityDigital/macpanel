@@ -23,7 +23,12 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 ## Mac baru
 1. Pasang Command Line Tools: `xcode-select --install`, tunggu sampai selesai.
 2. Pasang Homebrew dari `https://brew.sh`, lalu jalankan dua perintah "Next steps" yang dicetaknya supaya `brew` dikenal di Terminal.
-3. Masuk ke GitHub, lalu ambil dan jalankan pemasang. Repo MacPanel privat: tanpa masuk dengan akun yang punya akses, GitHub menjawab "not found". Pada `gh auth login` pilih GitHub.com, HTTPS, dan masuk lewat browser. Siapkan kata sandi dan 2FA GitHub Anda di luar Mac lama.
+3. Masuk ke GitHub, lalu ambil dan jalankan pemasang dengan perintah di bawah daftar ini. Repo MacPanel privat: tanpa masuk dengan akun yang punya akses, GitHub menjawab "not found". Pada `gh auth login` pilih GitHub.com, HTTPS, dan masuk lewat browser. Siapkan kata sandi dan 2FA GitHub Anda di luar Mac lama.
+4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
+5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
+6. Setelah baris TODO dikerjakan, periksa lagi dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
+
+Perintah untuk langkah 3:
 ```
 brew install gh
 gh auth login
@@ -32,9 +37,6 @@ cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
-4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
-5. Pemasang diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
-6. Setelah baris TODO dikerjakan, periksa lagi dengan `lab setup check`.
 
 ## Mac yang sama setelah uninstall
 **Tingkat 1** (panel saja): jalankan `./install.sh` dari `~/MacPanel/server/panel`. Situs, database, dan akun masih ada. Kunci 2FA di Keychain ikut terhapus saat uninstall, jadi kode lama tidak berlaku: jalankan `~/MacPanel/server/panel/panel user 2fa on <nama>` untuk kunci baru. Koneksi proxy, DNS terenkripsi, dan pengelola firewall dinyalakan lagi dari panel. Bila lokasi backup di disk eksternal, pilih lagi lokasinya supaya backup juga berjalan saat disk dicolok.
@@ -46,12 +48,12 @@ lab service start php-8.4       # begitu juga redis, mailpit
 lab app install docker          # hanya memasang lagi LaunchAgent-nya
 lab setup workers               # worker dan cron yang disimpan saat uninstall
 ```
-Blokir port dilepas di tingkat ini: pasang lagi di Sistem, tab Firewall dan port. Uptime Kuma dan Adminer tidak punya pemasang di panel; LaunchAgent Uptime Kuma ada di `config.tar.gz` pada backup.
+Blokir port dilepas di tingkat ini: pasang lagi di **Sistem > Firewall & port**. Uptime Kuma tanpa Docker dan Adminer tidak punya pemasang di panel; LaunchAgent Uptime Kuma ada di `config.tar.gz` pada backup.
 
 **Tingkat 3** (semua dihapus): perlakukan seperti Mac baru dengan backup. Backup akhir ada di folder `macpanel-final-...` yang Anda pilih saat uninstall.
 
 ## Tab Proxy
-Kodenya ikut terpasang bersama panel, tetapi proxy **tidak** menyala sendiri: memasang aplikasi jaringan dan layanan administrator butuh kata sandi dan persetujuan Anda. Lakukan sekali di Sistem, tab Proxy:
+Kodenya ikut terpasang bersama panel, tetapi proxy **tidak** menyala sendiri: memasang aplikasi jaringan dan layanan administrator butuh kata sandi dan persetujuan Anda. Lakukan sekali di **Sistem > Proxy**:
 1. **Cloudflare WARP:** **Tambah koneksi**, pilih Cloudflare WARP, isi kata sandi Mac. Setujui ekstensi jaringan bila macOS memintanya, lalu tekan **Sambungkan WARP**. Mac baru mendapat pendaftaran WARP baru.
 2. **Akun VPN** (Trojan, VLESS, dan lainnya): **Tambah koneksi**, lalu tempel tautan atau URL langganannya. Sesudah uninstall tingkat 1 dan 2 daftarnya masih ada; cukup tekan **Jalankan**.
 3. **Semua aplikasi:** pilih koneksinya, pilih **Semua aplikasi**, isi kata sandi Mac, tekan **Siapkan**, lalu nyalakan sakelar **Proxy**.
@@ -68,12 +70,13 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 5. Centang situs, database, worker, dan cron yang diinginkan. Yang belum bisa dipilih menyebut sebabnya, misalnya PHP 8.2 belum terpasang, dengan tautan ke halaman pemasangannya. Bila backup tidak mencatat sebuah database milik situs mana, panel bertanya.
 6. Tekan **Lihat rencana**, baca, lalu **Pulihkan**. Hasilnya tampil per situs: berhasil, perlu tindakan, atau gagal di langkah mana dan apa yang harus dilakukan. Satu situs yang gagal tidak menghentikan yang lain. Menjalankannya lagi melewati yang sudah selesai.
 7. Buka tiap situs dan periksa. Setelah itu nyalakan worker dan cron satu per satu di **Worker dan cron**, tombol **Nyalakan**. Semuanya dipulihkan dalam keadaan mati supaya antrean dan email tidak langsung berjalan.
-8. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu Sistem, tab DNS. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
+8. Tailscale: `lab tailscale install --apply`, `tailscale up`, lalu buka **Sistem > DNS**. IP-nya baru, jadi DNS untuk perangkat lain perlu disesuaikan.
 9. Percayai sertifikat baru di setiap perangkat; CA lama sengaja tidak ada di backup.
 10. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
 
 ### Yang dilakukan panel saat memulihkan
 - **Tidak menimpa.** Folder, alamat, database, worker, dan cron yang sudah ada di Mac ini dilewati, juga saat dijalankan ulang.
+- **Backup sebagian** tetap bisa dipakai. Database yang tidak ada di dalamnya disebut namanya, beserta backup terakhir yang memuatnya.
 - **Kunci** hanya dipakai selama pemulihan. Tidak disimpan, tidak dicatat di log atau riwayat pekerjaan. Tanpa kunci, situs tetap dipulihkan tetapi tanpa `.env`, dan ditandai.
 - **Database** dibuat bersama penggunanya sendiri, dengan kata sandi lama bila tersimpan. Bila tidak, kata sandi baru dibuat dan `.env` disesuaikan; hasilnya menyebutkan itu. Jadwal di dalam database (EVENT) ikut dimatikan.
 - **Paket dan build** (Composer, npm, pnpm, uv, pip) menjalankan kode proyek sebagai pengguna Anda. Langkah ini bisa dimatikan. Migrasi database tidak pernah dijalankan.
@@ -95,4 +98,4 @@ lab restore apply <folder> --sites all --dbs all --tasks all --key-stdin --yes <
 - Backup yang dibuat MacPanel versi lama tidak memuat worker, cron, dan daftar paket. Halaman pemulihan menyebut apa yang kurang; sisanya tetap bisa dipulihkan.
 
 ## Uji backup sebelum dibutuhkan
-Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan situs yang dilayani Apache belum pernah diuji; periksa situs seperti itu dengan teliti setelah dipulihkan.
+Jalankan **Periksa backup** sesekali selagi Mac lama masih hidup, supaya kekurangan backup ketahuan sebelum dibutuhkan. Pemulihan ke Mac lain dan pemulihan situs yang dilayani Apache belum pernah diuji pada mesin sungguhan. Simpan Mac lama dan backupnya sampai semua situs dan database selesai Anda periksa.

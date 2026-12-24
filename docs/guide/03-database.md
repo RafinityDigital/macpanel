@@ -15,22 +15,22 @@ Klien yang terhubung lewat `localhost` memakai socket `/tmp/mysql.sock` yang men
 
 ## Ganti versi mesin database
 
-Kartu **Versi mesin database** di bagian atas halaman menampilkan PostgreSQL, MariaDB, dan MySQL. Tombol **Ganti versi** membuka daftar versi: yang **Aktif**, **Terpasang**, **Tersedia**, dan yang lebih lama (tidak bisa dipilih, menurunkan versi tidak didukung).
+Kartu **Versi mesin database** di halaman Database menampilkan PostgreSQL, MariaDB, dan MySQL. Tombol **Ganti versi** membuka daftar versi: yang **Aktif**, **Terpasang**, **Tersedia**, dan yang lebih lama (tidak bisa dipilih, menurunkan versi tidak didukung).
 
 Dua pilihan:
 
 - **Pasang dan latih**: memasang versi tujuan bila belum ada, lalu melatih pada salinan data Anda. Data asli hanya dibaca, dan versi aktif tidak berubah. Aman untuk dicoba kapan saja.
-- **Pasang, latih, dan ganti**: setelah latihan lolos, panel membekukan tulis (aplikasi hanya bisa membaca selama data disalin dan diverifikasi), menukar layanan, lalu memverifikasi ulang.
+- **Pasang, latih, dan ganti**: setelah latihan lolos, panel menghentikan penulisan (aplikasi hanya bisa membaca selama data disalin dan diverifikasi), menukar layanan, lalu memverifikasi ulang.
 
 Perlu diketahui:
 
-- Ada **jeda tulis** selama penyalinan. Jangan matikan Mac atau tutup MacPanel sampai selesai.
-- Gagal di mana pun (selisih data, layanan tidak naik) berarti versi lama dinyalakan lagi otomatis dan pembekuan dicairkan.
+- Ada **jeda penulisan** selama penyalinan. Jangan matikan Mac atau tutup MacPanel sampai selesai.
+- Gagal di mana pun (selisih data, layanan tidak naik) berarti versi lama dinyalakan lagi otomatis dan penulisan dibuka kembali.
 - Data versi lama **tidak dihapus**. Dump yang dipakai pindah (berisi hash kata sandi) disimpan di `backup/db-switch-*`; hapus sendiri bila sudah yakin.
-- Tombol ini selalu aktif, tetapi tetap meminta verifikasi ulang dan mengetik nama formula tujuan. **Buat backup dulu** (halaman Backup); backup itu masih satu disk, bukan offsite.
+- Tombol ini selalu aktif, tetapi tetap meminta verifikasi ulang dan mengetik nama formula tujuan. **Buat backup dulu** (halaman Backup), sebaiknya ke disk eksternal.
 - Setelah pindah, MySQL berjalan lewat launchd (`com.macminiops.mysql`), bukan `brew services` lagi.
 
-Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover` di terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, tulis masih beku, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan tulis di versi baru.
+Bila MacPanel atau Mac berhenti di tengah pindah versi, jalankan `lab db recover` di Terminal. Tanpa `--yes` ia hanya mendiagnosis (kunci basi, penulisan masih terkunci, layanan mati, konfigurasi yang menunjuk versi baru, folder sisa). Dengan `--yes` ia memulihkan versi lama tanpa menghapus apa pun. Bila konfigurasi sudah menunjuk versi baru dan layanan **sedang menjawab**, ia sengaja tidak mengubah apa-apa dan meminta keputusan Anda, karena mengembalikan otomatis bisa menghilangkan data yang sudah ditulis di versi baru.
 
 Perintah terminalnya ada di bab Perintah lab (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
 
@@ -48,7 +48,7 @@ Driver `mysql` dipakai untuk MariaDB maupun MySQL.
 ## Aksi per database
 - **Ukuran** tiap database tampil di sebelah namanya (data + indeks, dibaca langsung dari mesin; bila gagal dibaca, daftar tetap tampil tanpa ukuran).
 - **Dump**: menyimpan `<nama>-<mesin>-<waktu>.sql.gz` di `backup/db`.
-- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Perintah klien di dalam dump (shell, berkas, pindah server) tidak pernah dijalankan. Hak untuk user lain di dalam dump dilewati: buat lagi user tambahannya di **Akses**.
+- **Pulihkan**: memulihkan dari dump database itu atau dari berkas `.sql` atau `.sql.gz` yang Anda unggah (maksimal 256 MB). Hanya bisa ke database yang **kosong**; data yang ada tidak pernah ditimpa. Untuk database yang sudah berisi: **Hapus** (dump terakhir dibuat dulu), buat lagi dengan nama yang sama, lalu pulihkan. Kata sandinya berganti, jadi perbarui `.env` proyeknya. Perintah klien di dalam dump (shell, berkas, pindah server) tidak pernah dijalankan. Hak untuk user lain di dalam dump dilewati: buat lagi user tambahannya di **Akses**.
 - **Akses**: melihat kredensial (membutuhkan verifikasi ulang), mengganti kata sandi user proyek (acak, atau pilihan sendiri), dan mengelola user database tambahan (lihat di bawah).
 - **Hapus**: menghapus database dan penggunanya; dump terakhir dibuat dulu. Anda harus mengetik ulang nama.
 
@@ -69,7 +69,7 @@ Kartu *Kata sandi root server database* mengganti akun administrator MariaDB, My
 - Tidak tersedia lewat token API.
 
 ## Pengaturan server
-Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis.
+Bagian **Pengaturan server** mengubah nilai penting MariaDB, MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) dan Redis (`maxmemory`, kebijakan eviction, AOF, save). Nilai disimpan di berkas khusus panel, server dimulai ulang sebentar, dan bila gagal naik, perubahan dikembalikan otomatis. Bila server itu sedang Anda hentikan, nilainya disimpan dan baru berlaku saat dinyalakan.
 
 ## Adminer
 Bila Adminer terpasang, `https://db.lab` menyediakan antarmuka web untuk MariaDB, MySQL, dan PostgreSQL. Installer MacPanel tidak memasangnya; penggantinya, pgAdmin dan phpMyAdmin, ada di katalog aplikasi Docker. Pilih sistem yang sesuai dan isi server serta port:
@@ -83,7 +83,7 @@ Gunakan kredensial proyek dari menu Database. Kata sandi akun administrator serv
 ## Redis
 Penelusur Redis di halaman Database memungkinkan mencari dan melihat kunci, serta menghapusnya (hanya admin).
 
-Redis hanya mendengar di loopback, tetapi proses lain di mesin yang sama tetap bisa memakainya bila tanpa kata sandi. Untuk mewajibkan kata sandi, jalankan di terminal:
+Redis hanya mendengar di loopback, tetapi proses lain di mesin yang sama tetap bisa memakainya bila tanpa kata sandi. Untuk mewajibkan kata sandi, jalankan di Terminal:
 
 ```
 lab redis password status     # keadaan sekarang (tidak menampilkan kata sandi)
@@ -94,7 +94,7 @@ lab redis password disable    # kembalikan seperti semula
 - Kata sandi disimpan di `~/.config/macminiops/redis.env` (izin 0600). Lihat dan salin sendiri dari berkas itu untuk aplikasi atau klien seperti DBeaver; jangan dikirim ke chat.
 - `lab redis` dan penelusur di panel memakainya otomatis; kata sandi tidak pernah muncul di argumen proses.
 - Aplikasi Anda yang memakai Redis harus diberi kata sandi itu (di Laravel: `REDIS_PASSWORD` pada `.env`). Aplikasi yang tidak memakai Redis (cache `array`, antrean `sync`, sesi `file`) tidak terpengaruh.
-- `enable` membuat cadangan `redis.conf` bertimestamp dan memverifikasi bahwa koneksi tanpa kata sandi ditolak; bila gagal, konfigurasi dikembalikan otomatis. Bila `redis.conf` sudah memuat `requirepass` yang Anda atur sendiri, perintah berhenti tanpa mengubah apa pun.
+- `enable` membuat cadangan `redis.conf` bertimestamp dan memverifikasi bahwa koneksi tanpa kata sandi ditolak; bila gagal, konfigurasi dikembalikan otomatis. Redis harus sedang berjalan, juga untuk `disable`. Bila `redis.conf` sudah memuat `requirepass` yang Anda atur sendiri, perintah berhenti tanpa mengubah apa pun.
 
 ## Klien lain
-Aplikasi seperti DBeaver dapat terhubung langsung ke `127.0.0.1` pada port di atas. Dari komputer lain gunakan SSH tunnel ke mesin ini.
+Aplikasi seperti DBeaver dapat terhubung langsung ke `127.0.0.1` pada port di atas. Dari komputer lain gunakan SSH tunnel ke Mac ini.

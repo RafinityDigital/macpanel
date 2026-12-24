@@ -15,15 +15,16 @@ Token tampil **sekali** dan hanya hash-nya yang disimpan. Berlaku 1 sampai 365 h
 | Tingkat | Boleh |
 |---|---|
 | `read` | Hanya membaca (GET) |
-| `operate` | Membaca, menambah, dan mengubah: situs, database, deploy, pengaturan. Tidak termasuk aksi yang butuh verifikasi ulang |
-| `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: hapus, ubah config, pasang aplikasi, jalankan backup. Penghapusan wajib menyertakan `confirm` berisi nama target |
+| `operate` | Membaca, dan aksi yang tidak butuh verifikasi ulang: menambah situs dan database, mengubah pengaturan situs, mengaktifkan situs, membuat dump, memasang versi PHP atau runtime, menyalakan layanan atau container, memulai ulang worker |
+| `full` | Semua di atas, plus aksi yang butuh verifikasi ulang: deploy, hapus, jeda situs, hentikan atau mulai ulang layanan, ubah config, pasang aplikasi, jalankan backup, pasang pembaruan. Penghapusan wajib menyertakan `confirm` berisi nama target |
 
 Akun hanya-baca selalu mendapat tingkat `read`. **Tidak pernah tersedia lewat token**, apa pun tingkatnya:
 - login, 2FA, kata sandi, profil, sesi, perangkat tepercaya, dan manajemen token (`/api/auth`, `/api/me`);
-- riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta akun panel (`/api/accounts`);
+- riwayat login dan perangkat yang boleh membuka panel (`/api/security`), serta pengelolaan akun panel (`/api/accounts`);
 - kredensial database (`creds`), kata sandi root database (`/api/dbroot`), dan isi `.env` situs;
 - notifikasi ponsel (`/api/notify`);
-- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, dan pemulihan dari backup.
+- mengubah hal berikut (membacanya boleh): user database, ambang peringatan, tanda layanan yang disengaja terbuka, pembersihan disk, dan pemulihan dari backup;
+- menghapus riwayat pekerjaan, audit, dan peringatan, mengubah masa simpannya, melepas disk eksternal, dan memindahkan data Docker.
 
 Fitur yang butuh kata sandi login Mac (mis. domain lokal, WARP, DNS terenkripsi) tetap memintanya di badan permintaan. Jangan berikan kata sandi itu ke skrip atau agen.
 
@@ -38,12 +39,12 @@ panelctl hw [--range 1h|24h|7d]     # suhu, kipas, daya, tekanan memori, SSD, pe
 panelctl netmon [--range 1h|24h|7d] # Tailscale, internet, DNS
 panelctl audit | jobs [--limit N] [--cursor C] [-q teks]   # riwayat berhalaman, terbaru dulu
 panelctl site-add <nama> <folder|port> [--php 8.4]
-panelctl site-action <nama> enable|disable
+panelctl site-action <nama> enable|disable           # disable: token full
 panelctl site-remove <nama> --confirm <nama>        # token full
 panelctl db-create <nama> [--engine mariadb|mysql|pgsql] [--env <berkas .env>]
 panelctl db-dump <nama> [--engine ...]
 panelctl db-drop <nama> --confirm <nama> [--engine ...]   # token full
-panelctl service <id> start|stop|restart
+panelctl service <id> start|stop|restart             # stop, restart: token full
 panelctl backup-run                                  # token full
 panelctl settings | set --name "..." --theme dark
 panelctl get /api/...       panelctl post /api/... '{"kunci":"nilai"}'
@@ -51,14 +52,14 @@ panelctl job <id>                    # status satu pekerjaan
 panelctl --wait ...         # tunggu aksi latar belakang selesai
 ```
 Keluaran selalu JSON; kode keluar 0 bila sukses, 1 bila ditolak atau gagal, 2 bila salah pakai. Konfigurasi:
-- `PANEL_URL` (bawaan `https://panel.lab`)
+- `PANEL_URL` (bawaan `https://panel.lab`). Bila akhiran domain Anda bukan `.lab`, isi dengan alamat panel Anda
 - `PANEL_TOKEN`, atau simpan token di `~/.config/macpanel/token` dengan izin 0600 (izin lebih longgar ditolak)
 - `PANEL_CA`: berkas CA lokal bila perangkat belum memercayainya (mkcert terdeteksi otomatis)
 
-Dari komputer lain, perintah ini hanya jalan bila perangkat itu ada di jaringan privat yang sama dan dapat me-resolve `panel.lab`.
+Dari komputer lain, perintah ini hanya jalan bila perangkat itu ada di jaringan privat yang sama dan DNS-nya mengenali `panel.lab`.
 
 ## HTTP langsung
-Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint beserta tingkat minimum. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.
+Kirim header `Authorization: Bearer <token>` ke `https://panel.lab/api/...`. Tidak perlu cookie atau CSRF. `GET /api/routes` mengembalikan daftar endpoint. Kolom `min_scope` hanya membedakan baca (`read`) dan ubah (`operate`); aksi yang butuh verifikasi ulang tetap perlu token `full`. Aksi latar belakang (pasang, backup, deploy) menjawab `202` dengan `job`; pantau di `GET /api/jobs/<id>`.
 
 Contoh:
 ```

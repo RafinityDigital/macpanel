@@ -8,12 +8,12 @@ Beberapa versi PHP (8.2 dan yang lebih baru) dapat dipasang berdampingan. Setiap
 - **Terminal (CLI)**: perintah `php` memilih versi lewat shim, dengan urutan: berkas `.php-version` di folder itu atau di atasnya, lalu situs MacPanel yang foldernya mencakup folder itu (jadi sama dengan web), lalu **default global** yang diatur di kartu tadi.
 - Beberapa versi tetap terpasang berdampingan; hanya perintah `php` yang memilih satu. Perintah dengan nomor, misalnya `php8.4`, selalu memakai versi itu.
 - Aktifkan sekali di Terminal: `lab php shims` (menambah satu blok PATH ke `~/.zshrc` dengan cadangan; batalkan dengan `lab php shims --remove`). Lalu buka terminal baru. Cek dengan `lab php which`.
-- Hanya terminal interaktif zsh yang memakai shim. Proses latar (cron, worker) memakai versi yang Anda pilih eksplisit, dan skrip non-interaktif memakai `php` bawaan Homebrew.
+- Hanya terminal interaktif zsh yang memakai shim. Worker dan cron memakai versi yang Anda pilih di formulirnya; pilih versi yang sama dengan situsnya. Tanpa pilihan, yang dipakai `php` bawaan Homebrew, sama seperti skrip non-interaktif.
 
 ### Mengatur satu versi PHP
-Di menu **Runtime**, pasang atau hapus versi PHP, lalu tekan **Kelola** pada versinya:
-- **Ekstensi**: saklar untuk ekstensi PECL (redis, apcu, xdebug, imagick, dan lain-lain). Ekstensi bawaan PHP Homebrew sudah terkompilasi dan tidak dapat dimatikan.
-- **Pengaturan**: nilai umum seperti `memory_limit`, `upload_max_filesize`, `max_execution_time`, serta pool FPM (mode proses dan `pm.max_children`, dengan pemeriksaan konsistensi). Berlaku untuk website, bukan untuk terminal.
+Di menu **Runtime**, pasang atau hapus versi PHP. Versi yang masih dipakai situs (juga situs yang dijeda atau dilayani Apache), worker, atau cron tidak bisa dihapus. Tekan **Kelola** pada sebuah versi untuk mengaturnya:
+- **Ekstensi**: sakelar untuk ekstensi PECL (redis, apcu, xdebug, imagick, dan lain-lain). Ekstensi bawaan PHP Homebrew sudah terkompilasi dan tidak dapat dimatikan.
+- **Pengaturan**: nilai umum seperti `memory_limit`, `upload_max_filesize`, `max_execution_time`, serta pool FPM (mode proses dan `pm.max_children`, dengan pemeriksaan konsistensi). Berlaku untuk website, bukan untuk terminal. Bila PHP-FPM versi itu sedang Anda hentikan, pengaturan dan ekstensinya tetap disimpan dan baru berlaku saat dinyalakan.
 - **FPM dan log**: mulai ulang FPM versi itu dan baca lognya.
 
 Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan berkas `.ini` di `/opt/homebrew/etc/php/<versi>/conf.d/`, misalnya `zz-lab-memory.ini`. Nilai pool FPM tetap mengalahkannya untuk website.
@@ -21,7 +21,7 @@ Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan b
 **Composer** dipasang dan diperbarui dari halaman yang sama. Perintah composer per proyek ada di tab Deploy situsnya.
 
 ## Runtime
-Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi bawaan. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
+Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi default. Versi yang dipakai sebuah proyek tidak bisa dihapus. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
 
 ## Worker dan cron
 Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di atas launchd.
@@ -30,7 +30,7 @@ Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di at
 - **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
 - Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**).
-- Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat path lengkapnya.
+- Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat jalur lengkapnya.
 
 ### Saran untuk proyek Laravel
 

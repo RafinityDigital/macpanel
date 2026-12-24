@@ -8,6 +8,14 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 - Tick **Trust this device** if you want that device to need only a username and password for 30 days.
 - A new phone or laptop shows a certificate warning? See "Opening sites from an iPhone or iPad" in the Websites chapter.
 
+## First steps
+After your first sign-in:
+1. **PHP and a database.** If the installer ran without the recommended packages, install PHP in the **Runtimes** menu and a database engine with `lab setup db mariadb` in Terminal on the Mac.
+2. **Your first site.** In the **Websites** menu, use **Add site** for a folder you already have, or **Quick install** for a new Laravel, WordPress, Go, Python, or Next.js project. Its address is `https://<name>.lab`.
+3. **A database.** In the **Databases** menu, press **Create database**. Its password can be written straight to the project's `.env`.
+4. **Backups.** A daily backup is already scheduled, but it is stored on the same disk as the data. Choose an external disk on the **Backups** page, and set an `age` key so that `.env` files and passwords are saved too. The Backups chapter explains how.
+5. **Your phone and other laptops.** Connect them to Tailscale, then trust the certificate as described in the Websites chapter.
+
 ## Menu map
 | Group | Menu | Purpose |
 |---|---|---|
@@ -25,15 +33,15 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 | System | Activity | Action history |
 | System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
-| System | Users | Panel accounts: add, role, deactivate, reset, delete (admin) |
+| System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
 ## Top bar
 
 At the top of every page there are, from left to right:
 - **Search** (`Ctrl K` or `Cmd K`): jump to a page, site, service, database, task, or document.
-- **Alerts** (bell): badge with the number of active alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. With no alerts the list shows "All clear".
-- **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as recounting disk usage or scans keep their own buttons.
+- **Reload** (circular arrow, shortcut **Shift+R**): fetches fresh data for every card on the current page without refreshing the browser. Old data stays visible until the new data arrives; the tooltip shows when it was last updated. It only re-reads: heavy actions such as measuring disk usage again or scans keep their own buttons.
+- **Alerts** (bell): badge with the number of unread alerts, red when any is important. Click to open a list with All, Important, and Attention tabs; each row goes to the related page. **History** shows the alerts of the last 30 days. With no alerts the list shows "All clear".
 - **Jobs**: everything the panel does in the background (installs, updates, removals, backups). The badge shows how many are queued or running. Click to open a list with tabs **All, Running, Queued, Done, Failed, Timeout** and their counts; click a row to see its details and output. Jobs keep running on the server even if you close the tab or reload the page. Details are in the Account and security chapter. macOS processes (CPU and memory) are under **System > Processes**.
 - **Theme**: light, dark, or follow the system. On very narrow screens this button moves into the profile menu.
 - **Profile**: language, **My profile** (name, avatar, password, 2FA), Settings, and sign out.
@@ -50,6 +58,8 @@ The **Documentation** menu contains this guide. Each chapter has its own icon so
 ## Long lists
 
 The lists of websites, databases, workers/cron, and backups have a **Search** box and page buttons (10 rows per page) once they contain enough items (8 or more). Typing several words narrows the results: every word must match, case does not matter, and characters such as `*` or `%` are searched literally. In **Activity**, audit entries and actions are loaded 25 rows at a time; the "Load ... older" button fetches the next batch, and search runs on the server so it covers the whole history, not just the rows already shown.
+
+Above a list are filter tabs with their counts; empty tabs are hidden. Examples are the site type on Websites, the service group on Apps, the engine on Databases, and the age on Backups. Filters and the search box work together.
 
 The page buttons can be used with the keyboard: after you reach the first or last page, focus moves to the opposite button.
 

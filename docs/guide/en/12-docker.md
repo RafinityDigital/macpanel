@@ -7,10 +7,10 @@ Docker is optional and uses no resources until it is installed and started. The 
 2. Click **Start**. The first start downloads the VM image and can take a few minutes.
 3. The **Docker** menu opens with the tabs Apps (catalog), Containers, Compose projects, and Images.
 
-The virtual machine is limited to 2 CPUs, 4 GB RAM, and 40 GB disk. From your computer, **only the wwwroot folder** is shared with the VM, not your whole home folder. Uninstalling Docker deletes the VM together with all containers, images, and volumes inside it.
+The virtual machine is limited to 2 CPUs, 4 GB RAM, and 40 GB disk. From your computer, **only the wwwroot folder** is shared with the VM, not your whole home folder. Uninstalling Docker deletes the VM. Containers, images, and volumes are kept and used again if Docker is reinstalled; the result names their folder in case you want to delete it yourself.
 
 ## Containers
-The **Containers** tab shows status, image, ports, and CPU and RAM usage. You can start, stop, restart, view logs, and delete containers (re-verification and retyping the name are required). Data in volumes is not deleted when a container is deleted.
+The **Containers** tab shows the name, image, status and uptime, ports, and CPU and RAM usage. You can start, stop, restart, view logs, and delete containers. Deleting requires re-verification and retyping the name. Data in volumes is not deleted when a container is deleted.
 
 ## Compose projects
 Put `compose.yaml` (or `docker-compose.yml`) in a site folder, for example `wwwroot/<name>`. The **Compose projects** tab lists it; **Start** runs `docker compose up -d`, **Stop** runs `down`.
@@ -25,7 +25,7 @@ To stay safe, the file is checked before it is run. Only options the panel knows
 To open a container app over HTTPS, create a **Proxy** site to that port in the Websites menu.
 
 ## Images
-The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clean up unused images.
+The **Images** tab: pull images (lowercase name, tags may use capitals, e.g. `nginx:1.27`), delete images, and clear images without a name (build leftovers) with **Clean up unused**.
 
 ## Docker data location
 
@@ -34,8 +34,8 @@ The **Docker data location** card shows which disk holds images, containers, and
 - Targets come from the disks mounted now. Disks that are not APFS (for example exFAT), read only, or short on space are listed but cannot be chosen, with the reason.
 - **Move** (type `move`) runs in the background: Docker is stopped, the data is copied and compared byte by byte, Docker is pointed at the new location, started again, and the containers that were running are checked. If Docker fails to start, the panel switches back to the old location.
 - The old location is **not deleted**; it shows up as a backup. Remove it with **Delete backup** (type `delete`) once Docker works. While a backup exists, the next move is refused.
-- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings → Privacy & Security → Files & Folders). Without it Docker stalls while reading the disk, with no error message.
-- From the terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
+- Data on an external disk: the disk must be connected before Docker starts and must not be unplugged while Docker runs. If that disk is not mounted, **Start Docker** (and `lab service start|restart docker`) refuses with a message naming the disk; autostart at login waits and retries every 30 seconds until the disk is mounted. The first time, macOS shows a *Removable Volumes* permission dialog for colima on the Mac's screen; click Allow (or System Settings > Privacy & Security > Files & Folders). Without it Docker stalls while reading the disk, with no error message.
+- From Terminal: `lab docker location status|move <internal|/Volumes/name>|forget-backup`.
 
 ## Stopping Docker
 
@@ -43,7 +43,7 @@ On the Docker page, **Stop Docker** sits in the status row (right of the version
 
 When you press **Stop** or **Restart** on Docker in the Apps page, the dialog lists what stops with it: how many containers are running, which Compose projects or standalone containers they belong to, and the nginx sites that depend on them. The list is paged (5 rows) so the dialog does not grow tall. It is read-only, so if it cannot be read you can still continue with the stop.
 
-Once Docker is stopped, sites running inside it answer with an error (502) until Docker is started again. The panel recognises them through the loopback ports in the project's compose file and raises a **"<site> is waiting for Docker"** warning (not a site failure) linking to the Docker page. A site that fails while Docker is running is still flagged Critical. Containers with an automatic restart policy (`unless-stopped`) come back on their own when Docker starts.
+Once Docker is stopped, sites running inside it answer with an error (502) until Docker is started again. The panel recognizes them through the loopback ports in the project's compose file and raises a **"<site> is waiting for Docker"** warning (not a site failure) linking to the Docker page. A site that fails while Docker is running still raises an important alert. Containers with an automatic restart policy (`unless-stopped`) come back on their own when Docker starts.
 
 ## What is deliberately missing
 - Running `docker run` with free-form arguments, and a shell inside containers. Access to Docker is equivalent to administrator access in the VM, so the panel only offers the restricted actions above.
@@ -75,8 +75,8 @@ Deliberately **not** included: apps that need Docker socket access (e.g. Portain
 ### Install and remove
 
 - **Install**: choose a version from the closed list in the manifest (versions are pinned, not `latest`), then the panel prepares the compose file and `.env`, downloads the image, starts the container, creates the nginx site, and tests that the app responds. If the network interrupts a download, the panel retries automatically. Installation runs in the background: it is safe to close or reload the page, and progress is visible in the job tray (bottom right corner) and in the **Activity** menu (see the Background jobs section in the Account and security chapter). Source-based apps (e.g. ScopeWeaver) fetch a release from GitHub and build it; that can take 10 to 20 minutes and about 3 GB.
-- **Remove**: the container and site are deleted, but the **data, `.env`, and volumes are kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
-- API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel and not through chat. After filling them in, restart from the Compose projects tab.
+- **Remove**: the container and site are deleted, but the data, `.env`, and volumes are **kept** so it can be installed again quickly. Tick **Also delete all data** (you must retype the app id) to delete the volumes, image, and folder permanently.
+- API keys (for example the 9Router key) are filled in yourself in the app's `.env` file, not through the panel and not through chat. For ScopeWeaver, also fill in the model name (`SCOPEWEAVER_LLM_MODEL`). After filling them in, restart from the Compose projects tab.
 - Only install security apps such as ScopeWeaver to test your own systems or ones you have written permission for.
 
 ### Extra catalog sources
@@ -91,15 +91,11 @@ You can add a Git repo containing other apps (the **Extra catalog sources** card
 
 Trust only repos you know or have read. Images referenced by a manifest still come from public registries.
 
-From the terminal: `lab docker app list|versions|inspect|install|remove|source`.
-
-## Tables and buttons
-
-The Containers tab shows name, image, status, uptime, CPU/RAM, and ports; the Stop/Start, Restart, Log, and Delete buttons are clearly labeled.
+From Terminal: `lab docker app list|versions|inspect|install|remove|source`.
 
 ## Troubleshooting
 
-- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself at login or reboot. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From the terminal: `lab service autostart docker on|off|status`.
+- **Docker is not running after the Mac restarts**: the **Start automatically** card at the top of the Docker page controls whether Docker (the Colima VM, 4 GB RAM) comes up by itself after you log in on the Mac. By default it is **Off** so RAM is not used unnecessarily. Turn it on if you run containers that must always be up. This setting does not start or stop Docker right now, and it asks for re-verification. From Terminal: `lab service autostart docker on|off|status`.
 - **Docker is not running**: press **Start Docker** on the Docker page (the first start can take a few minutes); logs are in the Apps menu and at `~/Library/Logs/colima.log`.
 - **Compose rejected by policy**: the message names the service and the offending line; change the file according to the list above.
-- **VM disk full**: Images tab, **Clean up unused**.
+- **VM disk full**: on the Images tab, delete images you no longer use with **Remove** on their row. **Clean up unused** only clears images without a name. Old build cache is cleared under **System > Disk space**.

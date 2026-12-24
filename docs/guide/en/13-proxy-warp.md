@@ -1,6 +1,6 @@
 # Proxy and Cloudflare WARP
 
-The **System, Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
+The **System > Proxy** tab sets how apps on the Mac reach the internet: directly, or through the connection you choose (a Trojan/VLESS-style account or subscription, Tor, Cloudflare WARP, or a custom proxy). The sites you visit then see that connection's IP. This is **not anonymity**: whoever runs that connection can still see the traffic.
 
 ## Cards in the panel
 
@@ -33,7 +33,7 @@ Compares the IP that outside sites see without the proxy and through the chosen 
 
 ### Who follows the system proxy
 
-The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (for example Firefox when its proxy is set inside Firefox), and UDP traffic (WebRTC, RustDesk) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show the IP you have without a proxy; see "WebRTC in the browser" below.
+The system proxy applies only to web traffic (TCP) from apps that choose to follow it. Command-line tools (`curl`, `git`, `brew`, `npm`), Go/Node programs, apps with their own proxy settings (for example Firefox when its proxy is set inside Firefox), and UDP traffic (WebRTC, games, remote desktop) do **not** follow it. Because WebRTC does not follow it, sites such as whoer.net may still show the IP you have without a proxy; see "WebRTC in the browser" below.
 
 ## Connections: account or subscription, Tor, WARP, custom proxy
 
@@ -48,7 +48,7 @@ Each connection provides just one local port on `127.0.0.1`. Add one with **Add 
 
 Free public proxies are deliberately not provided: their operators can see your traffic, and many are set up to snoop on or inject content.
 
-- **Choosing:** press **Choose** on a connection that is already connected. A system proxy that is on is redirected to the new connection right away.
+- **Choosing:** press **Choose** on a connection that is already connected. While the proxy is on, the new connection is tested first. If it does not reach the internet, the old one stays in use. A connection that is in use cannot be stopped or removed.
 - **One state per connection:** **Ready** means connected and available to choose. **Chosen** means it will be used once the system proxy is turned on. **In use** means traffic is really going through it right now. **IP unchanged** means its exit IP is the same as without a proxy, so the connection does not change your IP; Status says so too. One cause can be a VPN on the router that exits through the same server. The panel only knows that the two IPs are equal, not why. The comparison uses full addresses on the Mac; only part of them is shown.
 - **Test:** exits through that connection and compares with the direct IP (masked). For Tor it is also verified through `check.torproject.org`. If the result is "same", that connection does not change the visible IP.
 - **Custom proxy with a login:** the login is stored in a file with permission 600 and used by a local forwarder (`gost`, installed through Homebrew). The login does not appear in process arguments, in the registry, in the status sent to the panel, or in Docker containers.
@@ -111,7 +111,7 @@ WARP's mode, proxy address, connect, disconnect and remove are under **Details**
 
 ### WARP mode
 
-WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS of the entire computer. If the computer also uses Tailscale, the two collide: Tailscale loses UDP and goes offline, so remote access (including RustDesk over the Tailscale address) is cut as well. **Proxy** mode only creates a tunnel for apps that are pointed at a local SOCKS5 proxy, without touching system routes or DNS, so Tailscale stays normal.
+WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS of the entire computer. If the computer also uses Tailscale, the two collide: Tailscale loses UDP and goes offline, so remote access over the Tailscale address is cut as well. **Proxy** mode only creates a tunnel for apps that are pointed at a local SOCKS5 proxy, without touching system routes or DNS, so Tailscale stays normal.
 
 | Mode in Details | What goes through WARP | How to turn it on |
 | --- | --- | --- |
@@ -126,8 +126,10 @@ WARP has two ways of working. **Full tunnel** mode takes over the routes and DNS
 If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. The panel downloads Cloudflare's official package through Homebrew (checksum verified), checks that its signature is from Cloudflare, installs it with the macOS installer, registers, and sets **Proxy** mode. WARP is deliberately **not connected** yet: a fresh install defaults to full tunnel, which cuts Tailscale, so Proxy mode is set first and connecting is a separate step.
 
 - Installation needs your Mac login password **once**. The panel passes it through stdin to one fixed command, does not store or log it, masks it from output, and limits wrong attempts (5 per 10 minutes, shared with the firewall helper).
+- Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `lab warp install`.
 - macOS may ask for approval of a network extension in System Settings. You must approve that yourself on screen; the panel cannot do it.
 - **Remove** (retype `warp`) disconnects WARP, deletes the registration, then uninstalls the app through Cloudflare's official uninstaller. It is refused while the system proxy is going through WARP. A new registration is created if it is installed again.
+- An installation that stopped halfway, for example because the registration failed, is resumed with `lab warp install` in Terminal. The package is not downloaded again.
 
 ## Automatic guard
 
@@ -135,9 +137,9 @@ A system proxy pointing at a dead connection cuts the internet in the apps that 
 
 For an account or subscription, "serving" means the server in use answers a small test through that connection, not just that its local port is open. In Automatic mode other servers are tried first.
 
-The guard keeps running, and once the connection has served steadily for **30 seconds** the system proxy is turned back on automatically (for up to 12 hours; after that, turn it on yourself from the Status card). The automatic restore is cancelled if you turn the system proxy off yourself, disconnect WARP while WARP is the chosen connection, or remove the chosen connection.
+The guard keeps running, and once the connection has served steadily for **30 seconds** the system proxy is turned back on automatically (for up to 12 hours; after that, turn it on yourself from the Status card). The automatic restore is canceled if you turn the system proxy off yourself, disconnect WARP while WARP is the chosen connection, or remove the chosen connection.
 
-While the guard has the proxy off, a warning shows in the alert bell on every page. After it comes back, the Status card shows how long it was off for 6 hours. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
+While the guard has the proxy off, a warning shows in the alert bell on every page. For 6 hours after it comes back, the Status card says from when to when the proxy was off. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
 
 ## Strict mode
 
@@ -149,8 +151,8 @@ While it is holding traffic, Status says "Internet on hold" with three choices: 
 |---|---|
 | The connection answers again | Internet comes back by itself |
 | The Mac or the guard restarts | The system proxy stays on; traffic is held until the connection is ready |
-| Choosing another connection | The system proxy moves to the new one. If that fails, it stays on the old one |
-| Removing the connection in use | Refused until the system proxy is turned off |
+| Choosing another connection | The new connection is tested first, then the system proxy moves to it. If that fails, it stays on the old one |
+| Stopping or removing the connection in use | Refused until the system proxy is turned off |
 | Turning off the system proxy | Always possible. Strict mode stays saved for next time |
 | Turning off strict mode while holding | The guard soon turns off the system proxy; the panel asks first |
 
@@ -162,7 +164,7 @@ Passes the TCP connections of every app on the Mac to the chosen connection. Tec
 
 ### Setting up and turning on
 
-1. In the Status card choose **All apps**, type your Mac login password, then press **Set up**. The password is used once through `sudo` and is not stored. Setting up does not turn anything on. To read the script first, open **Use Terminal instead**.
+1. In the Status card choose **All apps**, type your Mac login password, then press **Set up**. The password is used once through `sudo` and is not stored. If this mode was off, it stays off. If you set it up again while it is on, all apps go out without a proxy for about half a minute, then the same connection is turned on again; if that fails, the Status card and the alert bell say so. To read the script first, open **Use Terminal instead**.
 2. Turn the **Proxy** switch on. The panel checks the connection for about half a minute, then this mode stays on until you turn it off. Keep the page open meanwhile.
 3. If the check fails, or your device can no longer reach the panel, this mode turns itself off within 3 minutes and the network goes back to how it was.
 
@@ -201,9 +203,9 @@ While traffic is held, Tailscale, the home network and `.lab` are designed to ke
 
 - **UDP** (video calls, games) goes through the connection. The panel first tests whether the connection really carries UDP; if not, UDP is refused, not leaked, and the Status card says so. Tor does not carry UDP.
 - **IPv6** to the internet is refused, and apps fall back to IPv4. Exception: Cloudflare WARP carries IPv6 itself.
-- **Cloudflare WARP** switches to its full tunnel while All apps is on, because its local proxy only carries TCP. The Tailscale servers are excluded first, and if Tailscale still goes offline, turning it on is cancelled. Connections between Tailscale devices can go through a relay, so remote screens can feel slower. The mode returns to Proxy when it is turned off. `ping` is answered on the Mac itself, so its delay is not the real one.
+- **Cloudflare WARP** switches to its full tunnel while All apps is on, because its local proxy only carries TCP. The Tailscale servers are excluded first, and if Tailscale still goes offline, turning it on is canceled. Connections between Tailscale devices can go through a relay, so remote screens can feel slower. The mode returns to Proxy when it is turned off. `ping` is answered on the Mac itself, so its delay is not the real one.
 - **DNS** lookups by macOS also go through the connection, so the network operator cannot read or redirect them. Turn on **Encrypted DNS** in the DNS tab: automatic DNS from the router is still asked of the router, outside the connection. While Cloudflare WARP is in use, WARP itself handles DNS (through Cloudflare), and the provider you chose is used again afterwards. If the network's DNS answers with substitute `198.18.x.x` addresses (fake-IP from the router), this mode refuses to turn on with that reason.
-- **WARP** must be in Proxy mode.
+- **WARP mode.** If another connection is chosen and the WARP app is installed, WARP must be in Proxy mode. Otherwise this mode refuses to turn on, because the two compete for the routes.
 - **Docker containers** go out through a process on the Mac, so they should be covered. Prove it by checking the IP from inside a container.
 - **Check IP** cannot measure the IP without a proxy while this mode is on.
 
@@ -226,7 +228,7 @@ Video calls in a browser (WebRTC) can use UDP directly, outside the system proxy
 
 The panel has no switch for Chrome, Edge and Brave. The rule those browsers must obey can only be set through a device profile with administrator rights, which the panel does not hold.
 
-This closes only one path. Sites can still recognise you by signed-in accounts, cookies, time zone and browser traits.
+This closes only one path. Sites can still recognize you by signed-in accounts, cookies, time zone and browser traits.
 
 ## Encrypted DNS
 
@@ -236,15 +238,15 @@ The **Encrypted DNS** card under **System > DNS** sets up a local chain: the mac
 
 - **Turning on:** press **Turn on encrypted DNS**, choose a provider, then type your Mac login password. The password is used once for a single `sudo` step (restarting dnsmasq) and is not stored. The panel installs `dnscrypt-proxy` through Homebrew if it is not there yet.
 - **Safe against misconfiguration:** system DNS is only changed after the chain is proven to answer and `*.lab` names still resolve. If any stage fails, everything is rolled back and system DNS is not touched.
-- **Guard and fallback:** dnsmasq tries DoH first and only falls back to the same provider's ordinary DNS if DoH does not answer (e.g. after a reboot, before login, while the DoH agent is not running yet), so the internet and Tailscale do not drop. If the whole chain stays down for about a minute while the internet works, the original DNS is used **for the time being** and the card shows "On, on hold"; once the chain recovers, DNS is encrypted again by itself. A network that is not ready yet (the Mac just started, the internet is down) changes nothing. While the fallback path or the original DNS is in use, DNS is unencrypted.
+- **Guard and fallback:** dnsmasq tries DoH first and only falls back to the same provider's ordinary DNS if DoH does not answer (e.g. after the Mac restarts, before login, while the DoH agent is not running yet), so the internet and Tailscale do not drop. If the whole chain stays down for about a minute while the internet works, the original DNS is used **for the time being** and the card shows "On, on hold"; once the chain recovers, DNS is encrypted again by itself. While **All apps** is on, the same provider's ordinary DNS is used through the connection for that time, not the router's DNS. A network that is not ready yet (the Mac just started, the internet is down) changes nothing. While the fallback path or the original DNS is in use, DNS is unencrypted.
 - **Turning off:** one button, no password. The DNS of each network service is restored exactly as it was (including "automatic").
-- **Test for interception:** compares the resolver that outside sites see through ordinary DNS and through DoH. If they differ, your DNS is being intercepted. If either path does not answer, the result is "cannot conclude", not a guess.
+- **Test for interception:** compares the resolver that outside sites see through ordinary DNS and through DoH. "Intercepted" means the resolvers differ and the ordinary one does not identify itself as the provider that was asked. If either path does not answer, the result is "cannot conclude", not a guess. While **All apps** is on there is nothing to test, because ordinary DNS is answered through the connection too.
 
-Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and an existing dnsmasq now also forwards non-`.lab` names to DoH for devices that use it as DNS over the tailnet. Test sites may show the old resolver for a while because of caching.
+Limits to be aware of: the operator can still see that you are using encrypted DNS, only the names are unreadable; the DoH provider you choose can see the names you look up; and dnsmasq also forwards non-`.lab` names to DoH for devices that use it as DNS over the tailnet. Test sites may show the old resolver for a while because of caching.
 
-## Docker apps (from the terminal)
+## Docker apps (from Terminal)
 
-Docker containers do not follow the system proxy. The Proxy tab no longer has a card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `lab warp app status | on | off`, which uses the chosen connection.
+Docker containers do not follow the system proxy. The Proxy tab has no card for this; if an app is still routed through the panel's proxy, the tab shows a notice with a button to turn that off. Everything else is done with `lab warp app status | on | off`, which uses the chosen connection.
 
 - **Catalog apps that support a proxy** (currently ScopeWeaver): `lab` writes the address `socks5://host.docker.internal:<port>` into the app's settings and restarts its container. A proxy you set yourself is saved and restored exactly when you turn this off.
 - **Other Docker Compose projects:** your compose file is **not modified**. `lab` creates an extra file at `~/.config/macminiops/warp-compose/<project>.yaml` with the proxy variables and recreates the running services. Data in volumes is safe; data that exists only inside the container is lost. Turning it off deletes that file and recreates the services from the original file. Projects outside your home folder, or behind a symlink, are rejected.

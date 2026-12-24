@@ -15,7 +15,7 @@ Clients that connect via `localhost` use the `/tmp/mysql.sock` socket, which poi
 
 ## Changing the database engine version
 
-The **Database engine versions** card at the top of the page shows PostgreSQL, MariaDB, and MySQL. The **Change version** button opens a list of versions: the one that is **Active**, those that are **Installed**, those that are **Available**, and older ones (not selectable; downgrading is not supported).
+The **Database engine versions** card on the Databases page shows PostgreSQL, MariaDB, and MySQL. The **Change version** button opens a list of versions: the one that is **Active**, those that are **Installed**, those that are **Available**, and older ones (not selectable; downgrading is not supported).
 
 Two options:
 
@@ -27,10 +27,10 @@ Good to know:
 - There is a **write pause** during the copy. Do not shut down the Mac or close MacPanel until it finishes.
 - A failure anywhere (data mismatch, service does not come up) means the old version is automatically started again and the freeze is lifted.
 - The old version's data is **not deleted**. The dump used for the move (it contains password hashes) is kept in `backup/db-switch-*`; delete it yourself once you are sure.
-- The button is always available, but it still asks for re-verification and for you to type the target formula name. **Make a backup first** (Backups page); that backup is still on the same disk, not offsite.
+- The button is always available, but it still asks for re-verification and for you to type the target formula name. **Make a backup first** (Backups page), preferably to an external disk.
 - After the move, MySQL runs through launchd (`com.macminiops.mysql`), no longer through `brew services`.
 
-If MacPanel or the Mac stops in the middle of a version change, run `lab db recover` in the terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
+If MacPanel or the Mac stops in the middle of a version change, run `lab db recover` in Terminal. Without `--yes` it only diagnoses (stale lock, writes still frozen, service down, configuration pointing to the new version, leftover folders). With `--yes` it restores the old version without deleting anything. If the configuration already points to the new version and the service is **responding**, it deliberately changes nothing and asks for your decision, because automatically rolling back could lose writes made on the new version.
 
 The terminal commands are in the lab commands chapter (`lab db versions`, `lab db upgrade`, `lab db rehearse`, `lab db switch`).
 
@@ -48,7 +48,7 @@ The `mysql` driver is used for both MariaDB and MySQL.
 ## Per-database actions
 - **Size** of each database appears next to its name (data plus indexes, read from the engine; if it cannot be read the list still shows, without sizes).
 - **Dump**: saves `<name>-<engine>-<time>.sql.gz` in `backup/db`.
-- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. Client commands inside the dump (shell, files, switching servers) are never run. Grants for other users in the dump are skipped: create the extra users again under **Access**.
+- **Restore**: restores from that database's dump or from a `.sql` or `.sql.gz` file you upload (256 MB at most). It only works on an **empty** database; existing data is never overwritten. For a database that already has data: **Delete** it (a final dump is made first), create it again with the same name, then restore. Its password changes, so update the project's `.env`. Client commands inside the dump (shell, files, switching servers) are never run. Grants for other users in the dump are skipped: create the extra users again under **Access**.
 - **Access**: view credentials (requires re-verification), change the project user's password (random, or one of your choosing), and manage additional database users (see below).
 - **Delete**: deletes the database and its user; a final dump is made first. You must retype the name.
 
@@ -69,7 +69,7 @@ The *Database server root passwords* card changes the administrator account of M
 - Not available via API token.
 
 ## Server settings
-The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically.
+The **Server settings** section changes key values for MariaDB and MySQL (`max_connections`, `innodb_buffer_pool_size`, `max_allowed_packet`, slow query log) and Redis (`maxmemory`, eviction policy, AOF, save). The values are stored in a panel-specific file, the server restarts briefly, and if it fails to come up, the change is rolled back automatically. If you have stopped that server, the values are saved and take effect when it starts.
 
 ## Adminer
 If Adminer is installed, `https://db.lab` provides a web interface for MariaDB, MySQL, and PostgreSQL. The MacPanel installer does not install it; pgAdmin and phpMyAdmin in the Docker app catalog are alternatives. Choose the matching system and fill in the server and port:
@@ -83,7 +83,7 @@ Use the project credentials from the Databases menu. The server administrator ac
 ## Redis
 The Redis browser on the Databases page lets you search and view keys, and delete them (admin only).
 
-Redis only listens on loopback, but other processes on the same machine can still use it if there is no password. To require a password, run this in the terminal:
+Redis only listens on loopback, but other processes on the same machine can still use it if there is no password. To require a password, run this in Terminal:
 
 ```
 lab redis password status     # current state (does not show the password)
@@ -94,7 +94,7 @@ lab redis password disable    # restore the original state
 - The password is stored in `~/.config/macminiops/redis.env` (permissions 0600). View and copy it yourself from that file for apps or clients such as DBeaver; do not send it in chat.
 - `lab redis` and the browser in the panel use it automatically; the password never appears in process arguments.
 - Your apps that use Redis must be given that password (in Laravel: `REDIS_PASSWORD` in `.env`). Apps that do not use Redis (`array` cache, `sync` queue, `file` session) are not affected.
-- `enable` makes a timestamped backup of `redis.conf` and verifies that a connection without a password is rejected; if that fails, the configuration is restored automatically. If `redis.conf` already contains a `requirepass` that you set yourself, the command stops without changing anything.
+- `enable` makes a timestamped backup of `redis.conf` and verifies that a connection without a password is rejected; if that fails, the configuration is restored automatically. Redis must be running, also for `disable`. If `redis.conf` already contains a `requirepass` that you set yourself, the command stops without changing anything.
 
 ## Other clients
-Apps such as DBeaver can connect directly to `127.0.0.1` on the ports above. From another computer, use an SSH tunnel to this machine.
+Apps such as DBeaver can connect directly to `127.0.0.1` on the ports above. From another computer, use an SSH tunnel to this Mac.

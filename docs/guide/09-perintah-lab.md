@@ -1,6 +1,11 @@
 # Perintah lab
 
-`lab` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid dan bersifat idempoten.
+`lab` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
+
+- Daftar lengkap perintah dan opsinya: `lab --help` dan `lab <perintah> --help`.
+- Kode keluar: 0 berhasil, 1 gagal, 2 argumen salah, 3 sebagian berhasil (misalnya hanya sebagian paket yang diperbarui, atau ada database yang tidak ikut backup). Kode lain juga berarti gagal, dan pesannya menyebut sebabnya.
+- Yang dibahas di bab lain: `lab proxy` di bab Aplikasi dan layanan; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, dan `lab doh` di bab Proxy dan Cloudflare WARP.
+- Sebagian perintah di `--help` dipanggil LaunchAgent atau perintah lain dan tidak untuk dipakai langsung, misalnya `guard`, `tick`, `serve`, dan `lab apache site-add`.
 
 ## Uninstall
 
@@ -13,14 +18,33 @@ lab uninstall --level 3 --backup-dir ~/Backups-macpanel   # rencana: semuanya
 lab uninstall --level 1 --apply              # jalankan
 ```
 
-- Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan. Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
-- Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
-- **Tingkat 1**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, cache dan log panel. Pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. **Blokir port tetap berlaku.** Database, aplikasi, worker, cron, dan logrotate tetap berjalan. **Situs lain tetap dilayani, juga setelah nginx atau Mac dimulai ulang**: konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti sebelum agen panel dilepas. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`. Untuk memasang panel lagi, jalankan `./install.sh` dari `~/MacPanel/server/panel`; konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Akun yang memakai 2FA perlu `panel user 2fa off <nama>` lalu `panel user 2fa on <nama>`, karena kunci enkripsinya ikut dihapus di tingkat 1.
-- **Tingkat 2**: ditambah menghentikan dan melepas dari login nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate. Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan. Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`. Blokir port dilepas, jadi port yang tadinya diblokir terbuka lagi ke jaringan rumah. Paket dan data tetap ada.
-- **Tingkat 3**: ditambah backup akhir ke folder **di luar** `~/MacPanel` yang diverifikasi (hash dan keterbacaan arsip) sebelum apa pun dihapus, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus. Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini. Dibatalkan bila ruang kosong kurang atau backup gagal diverifikasi.
-- Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus di tingkat 3 kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
-- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
+- Rencana mencetak persis apa yang dilepas, lalu daftar "Tetap ada setelah tingkat ini". Tambahkan `--lang en` untuk mencetak rencana, pertanyaan, dan galatnya dalam bahasa Inggris; panel menambahkannya sendiri bila bahasanya Inggris.
 - Jalankan sebagai pengguna biasa; `sudo` dipanggil per langkah dan meminta kata sandi Anda. Panel hanya menampilkan perintahnya (bagian bawah Pengaturan) dan tidak menjalankannya.
+- Pelepasan ditolak selama ada perubahan firewall yang menunggu dipertahankan.
+- Bila mode semua aplikasi (TUN) terpasang, langkah pertama di tingkat 1 sampai 3 Anda jalankan sendiri: `sudo /bin/bash /Library/MacPanelTun/remove.sh`. Selama `/Library/MacPanelTun` masih ada, tidak ada yang dilepas, supaya Mac tidak kehilangan internet.
+- Tingkat 1 sampai 3 tidak pernah menyentuh Tailscale (lihat tingkat 4 dan `lab tailscale` di bawah), Homebrew sendiri, dan toolchain (mise, go, node, composer).
+
+### Tingkat 1: panel saja
+- **Dilepas**: LaunchAgent panel, situs `panel.lab` di nginx, proxy npm, backup harian, semua koneksi proxy (WARP, mihomo, `com.macminiops.proxy.*`), DNS terenkripsi, helper root firewall, kunci enkripsi panel di Keychain, serta cache dan log panel.
+- **Tetap**: situs lain, database, aplikasi, worker, cron, logrotate, dan blokir port. Konfigurasi nginx, sertifikat, dan DNS `.lab` tidak dilepas, jadi situs tetap dilayani juga setelah nginx atau Mac dimulai ulang.
+- **Pengaman**: pengaturan proxy dan DNS macOS dipulihkan dulu; bila masih mengarah ke MacPanel, prosesnya berhenti sebelum koneksinya dilepas. Bila nginx menolak konfigurasinya setelah situs panel dilepas, situs itu dikembalikan dan pelepasan berhenti. Salinan situs panel disimpan di `~/MacPanel/server/nginx/panel.conf.bak-<waktu>`.
+- **Memasang panel lagi**: jalankan `./install.sh` dari `~/MacPanel/server/panel`. Konfigurasi nginx dan daftar perangkat yang boleh membuka panel dipakai lagi. Kunci enkripsi 2FA ikut dihapus, jadi untuk tiap akun yang memakai 2FA jalankan `~/MacPanel/server/panel/panel user 2fa on <nama>`.
+
+### Tingkat 2: juga aplikasinya
+Semua di tingkat 1, ditambah:
+
+- nginx, PHP-FPM, database, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, dan logrotate dihentikan dan tidak menyala lagi saat login. Paket dan datanya tetap ada.
+- Worker dan cron dihentikan setelah definisinya disalin ke `~/MacPanel/server/saved-agents`.
+- Tautan `nginx.conf` ke `~/MacPanel` dilepas dan bawaan Homebrew dipulihkan.
+- Blokir port dilepas, jadi port yang tadinya diblokir terbuka lagi ke jaringan rumah.
+
+### Tingkat 3: juga paket dan data
+Semua di tingkat 2, lalu paket Homebrew bundel, data database, CA mkcert, `~/.config/macminiops`, dan `~/MacPanel` dihapus.
+
+- Sebelum apa pun dihapus, backup akhir dibuat ke folder **di luar** `~/MacPanel` dan diverifikasi (hash dan keterbacaan arsip). Bila ruang kosong kurang atau verifikasinya gagal, tidak ada yang dihapus.
+- Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini.
+- Database yang bukan dipasang MacPanel tidak ikut backup, jadi datanya tidak dihapus. Berkas Anda sendiri di `~/MacPanel` yang bukan buatan panel juga dibiarkan. Rencana menyebut keduanya.
+- Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 
 ## Menutup port dari jaringan rumah
@@ -39,12 +63,13 @@ lab firewall block 3000 --allow none --revert-after 60   # batalkan otomatis dal
 lab firewall confirm                # tahan perubahan yang menunggu pengembalian otomatis
 ```
 
-- **Pemasangan sekali**: `lab firewall install` meminta password `sudo` satu kali di terminal Anda, lalu memasang helper kecil milik root. Dari panel, isi password login Mac di kartu firewall: panel meneruskannya lewat stdin ke perintah yang sama (hanya perintah itu), tanpa menyimpan atau mencatatnya; percobaan salah dibatasi 5 kali per 10 menit. `lab firewall uninstall` (atau tombol Hapus) menghapus helper dan semua aturan tanpa `sudo`. Sesudahnya `block`, `unblock`, dan tombol di panel tidak lagi butuh `sudo`. Tanpa helper, perintah tetap jalan dengan `sudo` per langkah seperti sebelumnya.
+- **Pemasangan sekali**: `lab firewall install` meminta kata sandi `sudo` satu kali di Terminal Anda, lalu memasang helper kecil milik root. Sesudah itu `block`, `unblock`, dan tombol di panel tidak lagi butuh `sudo`. Dari panel, isi kata sandi login Mac di kartu firewall: panel meneruskannya lewat stdin ke perintah yang sama (hanya perintah itu), tanpa menyimpan atau mencatatnya; percobaan salah dibatasi 5 kali per 10 menit. Bila kartu itu menyebut versi helpernya lebih lama dari panel, pasang ulang dengan cara yang sama; aturan yang ada tetap dipakai.
+- **Mencopot helper**: `lab firewall uninstall` (atau **Hapus helper dan semua aturan** di kartu yang sama) menghapus helper dan semua aturan tanpa `sudo`, jadi port yang diblokir terbuka lagi. Tanpa helper, `block` dan `unblock` tetap bisa dipakai di Terminal dan meminta `sudo` di tiap langkah.
 - **Batas helper**: hanya mengubah daftar port (blokir dari LAN atau blokir total), tidak menerima perintah lain, dan hanya menjawab pengguna yang memasangnya. Panel sendiri tidak memegang hak root.
 - **Perlindungan**: port 22 (SSH) tidak bisa diblokir. Port penting (53, 80, 443, 9100, 9101, 41641) hanya boleh diblokir dari LAN, bukan total. Blokir total lewat panel otomatis dibatalkan setelah 60 detik kecuali dikonfirmasi, supaya Anda tidak terkunci.
-- Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin tailnet dipasang otomatis. Perubahan daftar port juga dimuat ulang tanpa restart.
+- Aturan dimuat ulang otomatis saat boot oleh LaunchDaemon. Saat boot, port ditutup lebih dulu lalu **menunggu Tailscale tanpa batas waktu**; begitu Tailscale siap, izin tailnet dipasang otomatis. Perubahan daftar port langsung dimuat tanpa memulai ulang Mac.
 - Konfigurasi pf yang ada dicadangkan (`.bak.<waktu>`) dan sintaks aturan diuji sebelum diganti.
-- Menguji dari mesin ini lewat IP LAN tidak membuktikan port tertutup (sambungan lokal lewat loopback). Ujilah dari perangkat lain di jaringan yang sama.
+- Menguji dari Mac ini lewat IP LAN tidak membuktikan port tertutup (sambungan lokal lewat loopback). Ujilah dari perangkat lain di jaringan yang sama.
 
 ## Website
 ```
@@ -71,7 +96,7 @@ lab apache sites                   # daftar vhost Apache
 lab apache config                  # bangkitkan ulang config dan uji sintaks
 ```
 
-Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: Website, Tambah situs, centang "Layani dengan Apache".
+Config Apache dibangkitkan oleh `lab` (jangan diedit tangan, akan ditimpa). `--apache` tidak digabung dengan `--wordpress` atau port proxy. Di panel: **Website > Tambah situs**, centang **Layani dengan Apache**.
 
 ## Akses publik sementara
 ```
@@ -90,13 +115,15 @@ lab db create <nama> [--engine mariadb|mysql|pgsql]
 lab db dump <nama> [--engine ...]
 lab db restore <nama> [--engine ...] [--file <dump>]   # hanya ke database yang kosong
 lab db drop <nama> [--engine ...]
-lab db passwd <nama> [--engine ...] [--password-stdin]   # kata sandi user proyek
+lab db creds <nama> [--engine ...]            # kredensial user proyek (mencetak kata sandinya)
+lab db passwd <nama> [--engine ...] [--password-stdin]   # ganti kata sandi user proyek
 lab db user list <db> [--engine ...]
 lab db user add <db> <user> --privs ro|rw|all [--engine ...] [--password-stdin]
 lab db user passwd|remove <db> <user> [--engine ...]
 lab db user privs <db> <user> --privs ro|rw|all [--engine ...]
 lab db root-passwd --engine mariadb|mysql|pgsql [--password-stdin]
 lab dbcfg get|set|slow mariadb|mysql|redis ...
+lab redis info | scan [pola] | get <kunci> | del <kunci> [--db N]
 lab redis password status|enable|disable
 ```
 Kata sandi pilihan sendiri dibaca dari stdin (`--password-stdin`), tidak pernah lewat argumen. Tanpa itu, kata sandi acak dibuat dan dicetak sekali. Bawaan `--engine` adalah `mariadb`. Port: MariaDB 3306, MySQL 3307, PostgreSQL 5432.
@@ -108,7 +135,7 @@ lab db versions <mesin>                       # versi tersedia dan terpasang (JS
 lab db install <mesin> <versi>                # pasang formula tujuan saja, tanpa mengganti apa pun
 lab db rehearse <mesin> <versi> [--json]      # latihan pada salinan data; data asli hanya dibaca
 lab db upgrade <mesin> <versi> [--rehearse-only] [--yes]   # alur yang dipakai panel: pasang, latih, lalu ganti
-lab db switch <mesin> <versi> [--dry-run] [--yes]   # bekukan tulis, salin, verifikasi, tukar layanan; gagal = kembali otomatis
+lab db switch <mesin> <versi> [--dry-run] [--yes]   # hentikan penulisan, salin, verifikasi, tukar layanan; gagal = kembali otomatis
 lab db recover [<mesin>] [--yes]              # diagnosis, atau pemulihan (--yes) bila pindah versi terhenti di tengah jalan
 ```
 
@@ -138,10 +165,10 @@ lab domain set test --dry-run  # tampilkan rencana tanpa mengubah apa pun
 lab domain set test          # ganti akhiran; nama lama tetap dilayani berdampingan (butuh sudo)
 lab domain set mycompany --accept-risk   # akhiran di luar daftar saran, risiko disetujui
 lab domain finish            # matikan nama lama setelah semua perangkat berpindah
-lab domain rollback          # batalkan migrasi yang belum selesai, pulihkan cadangan
+lab domain rollback          # batalkan migrasi yang belum selesai; yang diubah selama transisi dipertahankan
 ```
 
-Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama lama ada di `server/tld-old`. Cadangan tiap langkah ada di `backup/domain-<waktu>-set|finish` (izin 0700). `set` mengubah nginx, sertifikat mkcert, `dnsmasq.conf`, `/etc/resolver/<akhiran>`, dan origin panel; kegagalan di tengah jalan memulihkan semuanya. `sudo` hanya untuk dnsmasq dan `/etc/resolver`; dari panel, password dikirim lewat stdin.
+Akhiran disimpan di `server/tld` (di bawah folder utama). Selama transisi nama lama ada di `server/tld-old`. Cadangan tiap langkah ada di `backup/domain-<waktu>-set|finish` (izin 0700). `set` mengubah nginx, sertifikat mkcert, `dnsmasq.conf`, `/etc/resolver/<akhiran>`, dan origin panel; kegagalan di tengah jalan memulihkan semuanya. `sudo` hanya untuk dnsmasq dan `/etc/resolver`; dari panel, kata sandi dikirim lewat stdin.
 
 ## Worker dan cron
 
@@ -170,7 +197,7 @@ lab worker|job enable <nama>                                        # nyalakan y
 
 Dua batas yang sengaja ditolak, bukan diterjemahkan diam-diam, karena launchd berbeda dari cron:
 - Tanggal **dan** hari-dalam-minggu tidak boleh sama-sama dibatasi (cron memakai OR, launchd memakai AND).
-- Ekspresi yang meluas lebih dari 500 entri jadwal ditolak; perjarang menit atau jam.
+- Ekspresi yang menghasilkan lebih dari 500 entri jadwal ditolak; kurangi menit atau jamnya.
 
 Zona waktu mengikuti Mac. Daftar `lab job list` memisahkan jadwal dan perintah dengan tab.
 
@@ -208,7 +235,8 @@ lab service autostart docker on|off|status    # naik sendiri saat login; tidak m
 ## Layanan dan aplikasi
 ```
 lab service list
-lab service start|stop|restart|logs <nama>
+lab service start|stop|restart|logs <nama>   # stop: tetap mati juga setelah Mac dimulai ulang; restart tidak menyalakan yang di-stop
+lab app list                                 # aplikasi opsional dan statusnya
 lab app install|remove <nama>
 lab nginx test | reload
 ```
@@ -217,7 +245,7 @@ lab nginx test | reload
 ```
 lab setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 lab setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
-lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dipanggil otomatis saat deploy
+lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
 lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa
 lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
@@ -231,7 +259,8 @@ Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di b
 ## Backup dan pembaruan
 ```
 lab backup run | list | prune | delete | ls | extract
-lab backup config                            # jadwal dan retensi
+lab backup config get|set                    # jadwal dan retensi
+lab backup extras info|db|restore [--days N] [--dry-run]   # dump dan hasil ekstrak lama: ukurannya, atau hapus yang lebih tua dari N hari
 lab backup loc list|set|move|forget           # lokasi backup tunggal (internal atau /Volumes/<disk>), pindahkan backup lama
 lab backup dest status|set|clear              # tujuan offsite (--dir /Volumes/<disk>/...) dan kunci publik age (--age-recipient age1...)
 lab update check [--json]                    # dikelompokkan: runtime, layanan, aplikasi, alat, pustaka, panel
@@ -250,58 +279,85 @@ lab update apply newver:php:<seri>           # PHP seri baru (mis. 8.7): seri la
 lab update pin <formula> [--off]             # tahan formula Homebrew (mis. composer) agar tidak ikut naik versi mayor
 lab php rotate [--dry-run]                   # lepas seri PHP lama dari formula php ke php@X.Y (berdampingan)
 ```
+Perintah yang memasang, memperbarui, atau menghapus paket memakai satu kunci bersama, termasuk `lab ext` dan penggantian versi database. Selama salah satunya berjalan, yang lain ditolak dengan pesan; ulangi setelah selesai.
 
 ## Sistem
 ```
-lab sys procs [--all] | disk | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
+lab sys procs [--all] | disk | volumes | exposure | security | docker | dns | stats | kill | hw | ssd | net [--dns-name nama]
 ```
-
 
 ## Ruang disk dan memori (`lab clean`, `lab mem`)
 
-Tersedia juga di panel: **Sistem → Ruang disk** dan **Sistem → Memori**.
+Tersedia juga di panel: **Sistem > Ruang disk** dan **Sistem > Memori**. Semua perintah `lab clean` yang menghapus atau memindahkan mengikuti aturan yang sama:
 
-- `lab clean scan`: mengukur katalog lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis (aplikasi baru ikut terdeteksi tanpa perubahan kode), lalu menyimpan hasilnya. Hanya membaca.
+- Tanpa `--apply` hanya pratinjau. Tidak ada yang memakai `sudo`.
+- Yang diterima hanya **id** dari `scan`, bukan jalur. Sasarannya dicek ulang tepat sebelum dihapus atau dipindahkan. Symlink hanya dihapus tautannya, bukan targetnya.
+- Yang tidak bisa dipastikan aman dilewati dan alasannya disebut, misalnya karena aplikasinya sedang berjalan atau daftar proses tidak terbaca. Folder yang ditolak macOS dilaporkan, bukan dianggap kosong.
+- Installer, aplikasi, dan berkas jadwal dipindahkan ke **Tempat Sampah**, bukan dihapus permanen. "Put Back" di Finder tidak tersedia; kembalikan dengan menyeretnya dari sana.
+- Di panel, menghapus meminta verifikasi ulang kata sandi (sebagian juga kata konfirmasi) dan tercatat di Aktivitas. Token API tidak bisa memicu penghapusan.
+
+### Cache
+- `lab clean scan`: mengukur lokasi yang dikenal, ditambah subfolder langsung `~/Library/Caches` dan `~/.cache` yang ditemukan otomatis, lalu menyimpan hasilnya. Hanya membaca. Ukuran yang tidak terbaca ditandai "sebagian", tidak ditebak.
 - `lab clean last`: menampilkan hasil analisis terakhir.
-- Katalog juga memuat **Semua cache build Docker** (tingkat Hati-hati; bisa membebaskan beberapa GB, build berikutnya lebih lambat) dan **Versi lama paket Homebrew** (setara `brew cleanup`). Keduanya dihitung ukurannya sebelum dihapus; Docker harus hidup.
-- `lab clean run <id> [<id> ...]`: **pratinjau** apa yang akan dibersihkan. Tambahkan `--apply` untuk benar-benar menghapus. Entri tingkat Hati-hati juga butuh `--confirm-careful`. Cache terdeteksi berkelas Tinjau butuh `--confirm-review`; kelas Terkunci (cache sistem Apple, aplikasinya sedang berjalan, tidak terbaca penuh) tidak pernah dihapus.
-- `lab clean whitelist list|add <id>|remove <id>`: daftar **perlindungan**. Entri yang dilindungi tidak pernah dibersihkan, walau dipilih atau disebut langsung di `lab clean run` (dilewati dengan alasan "dilindungi"). Hanya entri yang bisa dihapus yang bisa dilindungi (entri "hanya ditampilkan" memang tidak pernah dihapus). Di panel: tombol **Lindungi** di tiap baris. Berkas daftar (`clean-whitelist.json`, izin 0600) yang rusak atau tidak terbaca **menghentikan** pembersihan, bukan dianggap kosong; perbaiki atau hapus berkas itu.
-- `lab clean history [--limit N]`: riwayat pembersihan nyata (pratinjau tidak dicatat) beserta total ruang yang dibebaskan. Hanya id entri, ukuran, dan alasan dilewati yang disimpan, tidak pernah jalur berkas; 200 catatan terakhir. Di panel: kartu **Riwayat pembersihan**.
-- Pengaman penghapusan: folder entri yang terlalu dekat ke akar disk atau sama dengan folder rumah ditolak sebelum ukurannya dihitung, dan tiap anak dicek ulang tepat sebelum dihapus. Symlink hanya dihapus tautannya, tidak targetnya.
-- `lab clean installers scan` dan `lab clean installers trash <id> [<id> ...] [--apply]`: mencari installer lama (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) di `~/Downloads` dan `~/Desktop` (satu tingkat subfolder), lalu **memindahkannya ke Tempat Sampah** (bukan menghapus permanen; pulihkan manual dari Tempat Sampah, "Put Back" Finder tidak tersedia). Symlink, file tersembunyi, dan file yang diubah kurang dari 10 menit lalu tidak ikut. Perintah hanya menerima **id** dari `scan`, tidak pernah jalur; `trash` memindai ulang dan mengecek ulang tepat sebelum memindahkan. Folder yang tidak diizinkan dibaca macOS dilaporkan, bukan dianggap kosong. Di panel: kartu **Installer lama**.
-- `lab clean apps scan|last` dan `lab clean apps remove <id> [<id> ...] [--apply]`: memindahkan aplikasi macOS milik Anda ke **Tempat Sampah** (rename, bukan hapus permanen) beserta sisa yang aman dibuat ulang, **tanpa `sudo`**. Pemindaian membaca `*.app` tingkat atas di `/Applications` dan `~/Applications` (bundle id dari `Info.plist`) dan menyimpan hasilnya di `~/.config/macminiops/clean-apps.json` (0600). Status tiap aplikasi: **bisa dihapus**, **butuh admin** (bukan milik Anda atau folder induk tak bisa ditulis, mis. aplikasi App Store), **dilindungi** (`com.apple.*` serta aplikasi akses jarak jauh dan jaringan, mis. Tailscale dan Cloudflare), **sedang berjalan**, **proses belum diperiksa** (daftar proses tak terbaca, semua dianggap tidak aman), atau **aplikasi tidak terbaca** (`Info.plist` rusak). Hanya yang bisa dihapus yang dapat dipilih, maksimal 10 sekaligus. Yang dipindah: aplikasinya dan sisa milik bundle id itu di `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, dan `Library/WebKit`. **Dipertahankan dan hanya dilaporkan** (data dan pengaturan pribadi): `Application Support`, `Preferences`, `Containers`, dan LaunchAgent berlabel sama. Klien hanya mengirim id (`ap:` + 12 heksadesimal dari hash jalur); `remove` memindai ulang dan mengecek ulang tepat sebelum bertindak (bukan symlink, bundle id masih sama, tidak berjalan). Ukuran yang dilaporkan hanya yang benar-benar berhasil dipindah. "Put Back" Finder tidak tersedia; kembalikan dengan memindahkan dari Tempat Sampah ke folder Aplikasi. Di panel: kartu **Aplikasi**; memindahkan meminta ketik kata konfirmasi dan verifikasi ulang password.
-- `lab clean agents scan` dan `lab clean agents disable|trash <id> [<id> ...] [--apply]`: jadwal otomatis (LaunchAgent) milik Anda di `~/Library/LaunchAgents` yang **programnya sudah tidak ada** ("yatim"), sehingga gagal setiap kali waktunya tiba. Yatim hanya bila program berupa jalur absolut yang benar-benar hilang; plist tanpa `Program`/`ProgramArguments`, berjalur relatif, atau tak terbaca ditandai **tidak bisa dipastikan** dan tidak pernah diproses. Label `com.macminiops.*` (infrastruktur sendiri) dan `com.apple.*` **dilindungi**. `disable` menghentikan jadwal (`launchctl bootout`) lalu mengganti nama berkas menjadi `.plist.disabled` (launchd mengabaikannya; kembalikan namanya lalu login ulang untuk mengaktifkan lagi). `trash` menghentikan lalu memindahkan berkas ke Tempat Sampah. Klien hanya mengirim id (`la:` + 12 heksadesimal dari hash label), dan aksi mengecek ulang tepat sebelum bertindak (bukan symlink, program masih hilang). Tanpa `--apply` hanya pratinjau. Tanpa `sudo`.
-- `lab clean optimize scan` dan `lab clean optimize run <id> [<id> ...] [--apply]`: tugas pemeliharaan tingkat pengguna, semuanya opt-in dan tanpa `sudo` atau akses jaringan. Ada dua: `op:saved-state` (hapus folder `*.savedState` di `~/Library/Saved Application State` yang tidak berubah 30 hari atau lebih; dilewati bila aplikasinya tampak berjalan atau daftar proses tak terbaca) dan `op:ql-cache` (reset cache thumbnail Quick Look lewat `qlmanage -r cache`; ukuran yang dilaporkan adalah selisih nyata sebelum dan sesudah, termasuk 0). Tugas yang butuh `sudo` atau memutus jaringan (flush DNS atau routing, reindex Spotlight, font cache) sengaja tidak ada. Di panel: kartu **Pemeliharaan** dan **Jadwal otomatis (LaunchAgent)**; setiap aksi meminta ketik kata konfirmasi dan verifikasi ulang password.
-- `lab clean purge scan|last` dan `lab clean purge run <id> [<id> ...] [--apply]`: menghapus **`node_modules`** (induknya punya `package.json`) dan **`vendor`** (induknya punya `composer.json`) milik proyek yang **tidak aktif**, yang bisa dipasang ulang dari lockfile (`npm install`, `composer install`). Pencarian maksimal 60 detik dari folder rumah (kedalaman 6; `~/Library`, folder tersembunyi, `~/MacPanel`, symlink, dan perangkat lain dilewati), hasilnya disimpan di `~/.config/macminiops/clean-purge.json` (0600). Sebuah folder hanya bisa dihapus bila **semua** syarat terpenuhi, dan bila tidak yakin dianggap tidak memenuhi:
-  - proyeknya punya lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock(b)`, atau `composer.lock`);
-  - **tidak dilayani nginx**: `root` atau `alias` di konfigurasi nginx (termasuk situs yang dimatikan) dan seluruh `~/MacPanel`; bila konfigurasi tidak terbaca, semuanya dianggap dilayani;
-  - **tidak dipakai proses**: tidak ada proses yang folder kerjanya (cwd, dibaca lewat `lsof`) berada di dalam proyek; bila daftar proses tidak terbaca, semuanya dianggap dipakai. Proses yang folder kerjanya di folder induk (misalnya `~`) tidak memblokir;
-  - **tidak aktif 30 hari**: tidak ada perubahan pada folder proyek, isi tingkat atasnya, lockfile, atau `.git` (perubahan di dalam `node_modules`/`vendor` tidak dihitung).
-  
-  Klien hanya mengirim id (`pg:` + 12 heksadesimal dari hash jalur relatif), tidak pernah jalur. `run` memindai ulang, hanya bertindak pada id berstatus layak, lalu mengecek ulang tepat sebelum menghapus (bukan symlink, di bawah folder rumah, nama dan manifest benar, lockfile masih ada). Tanpa `--apply` hanya pratinjau. Penghapusan **permanen** tetapi hanya folder dependensi: file proyek dan lockfile tidak disentuh, dan symlink di dalamnya hanya dihapus tautannya. Alasan dilewati: `served`, `running`, `procs`, `nolock`, `recent`, `gone`, `changed`. Hasil nyata dicatat di riwayat pembersihan (hanya id dan ukuran), dan folder yang sudah terhapus dicoret dari hasil pencarian tersimpan. Di panel: kartu **Dependensi proyek** (status tiap folder ditulis; yang tidak layak tidak bisa dicentang), hapus meminta ketik kata konfirmasi dan verifikasi ulang password.
-- `lab clean large scan` dan `lab clean large last`: mencari file besar (200 MB ke atas) di folder rumah, maksimal 60 detik, 50 teratas, lalu menyimpan hasilnya (JSON, `~/.config/macminiops/clean-large.json`, 0600). **Hanya membaca**: tidak ada yang dihapus atau dipindah. Ukuran adalah ruang yang benar-benar terpakai di disk (bukan ukuran semu, jadi file sparse tidak menyesatkan). `~/Library`, Tempat Sampah, symlink, dan folder di perangkat lain dilewati. Bila waktunya habis, hasil ditandai tidak lengkap; folder yang ditolak macOS dilaporkan. Di panel: kartu **File besar** (jalur, ukuran, kapan terakhir diubah, tombol **Salin jalur**). Nama yang memuat runtutan panjang (40+ karakter alfanumerik, mis. hash `.git/objects/pack`) disamarkan oleh filter rahasia panel, dan barisnya tidak punya tombol salin; cari berkas itu di Finder berdasarkan ukurannya.
-- `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`: menghitung pemakaian per folder di akar satu disk eksternal yang terpasang sekaligus file 200 MB ke atas (maksimal 180 detik, hanya membaca), lalu menyimpannya per disk di `~/.config/macminiops/vol-scan/` (0600). Jalur ditolak bila bukan disk eksternal yang sedang terpasang. `last` menampilkan semua hasil tersimpan (JSON).
-- `lab sys drive list`: semua disk eksternal fisik yang tercolok beserta volumenya, terpasang atau belum (JSON; dari `diskutil list -plist external physical` dan `diskutil info -plist`). `lab sys drive check <id> [--eject]`: apakah volume (atau seluruh disk fisiknya) aman dilepas: Docker yang berjalan, backup yang berjalan, file terbuka (JSON). `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: pasang, lepas (disk tetap tercolok), atau keluarkan disk fisiknya; tanpa sudo, `--dry-run` hanya menampilkan perintah. `<id>` adalah pengenal volume seperti `disk5s1` dan harus milik disk eksternal fisik; disk internal ditolak. `list` juga memuat disk image (`images`) yang terpasang di `/Volumes`; volumenya bisa dipakai di `check` dan `eject`. `--force` hanya melewati file yang masih terbuka, tidak pernah Docker atau backup yang berjalan.
-- `lab mem top`: ringkasan memori, pemakai terbesar per layanan, dan saran penghematan.
-- `lab mem swap`: swap terpakai dan total, RAM bebas, tekanan memori menurut macOS, dan sampai 8 proses pemegang memori terkompresi/swap terbesar (kolom CMPRS `top`, 20 MB ke atas) beserta jenisnya: layanan panel (proses anak digabung), aplikasi, macOS, atau proses latar root. Hanya membaca, tanpa sudo (JSON).
-
-Tiga tingkat, ditetapkan oleh katalog di kode (bukan jalur bebas dari masukan):
+- `lab clean run <id> [<id> ...] [--apply]`: membersihkan entri. Tingkat Hati-hati juga butuh `--confirm-careful`, dan cache kelas Tinjau butuh `--confirm-review`. Kelas Terkunci (cache sistem Apple, aplikasinya sedang berjalan, tidak terbaca penuh) tidak pernah dihapus.
+- `lab clean whitelist list|add <id>|remove <id>`: daftar **perlindungan**. Entri yang dilindungi tidak pernah dibersihkan, walau disebut langsung di `lab clean run`. Di panel: tombol **Lindungi** di tiap baris. Bila berkas daftarnya (`~/.config/macminiops/clean-whitelist.json`) rusak, pembersihan berhenti; perbaiki atau hapus berkas itu.
+- `lab clean history [--limit N]`: 200 pembersihan terakhir beserta total ruang yang dibebaskan. Yang disimpan hanya id, ukuran, dan alasan dilewati, bukan jalur berkas. Di panel: kartu **Riwayat pembersihan**.
 
 | Tingkat | Isi | Perlakuan |
 |---|---|---|
-| Aman | cache yang dibuat ulang otomatis (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, cache proxy npm, Tempat Sampah, log lama berputar) | bisa dipilih langsung; yang dihapus isinya, foldernya tetap ada |
-| Hati-hati | folder sekali pakai di `backup/`; cache image Colima (dipakai untuk membuat ulang disk boot VM; Colima tidak mengunduhnya ulang sendiri) | satu per satu; di panel nama folder harus diketik ulang |
+| Aman | cache yang dibuat ulang otomatis (Go, Homebrew, npm, pnpm, pip/uv, Composer, node-gyp, golangci-lint, Chrome, Puppeteer, cache proxy npm), versi lama paket Homebrew, image Docker yatim dan cache build di atas 7 hari, Tempat Sampah, log lama berputar | bisa dipilih langsung; yang dihapus isinya, foldernya tetap ada |
+| Hati-hati | folder sekali pakai di `backup/`; semua cache build Docker (build berikutnya lebih lambat); cache image Colima (dipakai untuk membuat ulang disk boot VM; Colima tidak mengunduhnya ulang sendiri) | satu per satu; di panel nama folder harus diketik ulang |
 | Hanya ditampilkan | Dokumen, situs, data database, backup rutin, data Docker, Aplikasi | tidak pernah dihapus |
 
-Aturan keamanan:
-- Entri dilewati bila proses terkait sedang berjalan (mis. `go`, `brew`, `npm`).
-- Symlink tidak pernah diikuti keluar dari jalur entri.
-- Ukuran yang tidak terbaca (izin macOS) ditandai "sebagian", tidak ditebak.
-- Bagian sistem macOS yang butuh Full Disk Access tidak ikut dihitung.
-- Menghapus dari panel butuh verifikasi kata sandi ulang dan tercatat di Aktivitas. Token API tidak boleh memicu penghapusan.
+Entri Docker hanya bisa diukur dan dibersihkan selagi Docker menyala.
 
-Memori: macOS memakai RAM kosong sebagai cache file, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap. Saran penghematan hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx (socket situs dan snippet seperti Adminer dipetakan ke versinya).
+### Installer lama
+`lab clean installers scan` dan `lab clean installers trash <id> [<id> ...] [--apply]`: installer (`.dmg`, `.pkg`, `.mpkg`, `.iso`, `.xip`) di `~/Downloads` dan `~/Desktop` (satu tingkat subfolder). Berkas tersembunyi dan yang diubah kurang dari 10 menit lalu tidak ikut. Di panel: kartu **Installer lama**.
 
+### Aplikasi
+`lab clean apps scan|last` dan `lab clean apps remove <id> [<id> ...] [--apply]`: aplikasi milik Anda di `/Applications` dan `~/Applications`, paling banyak 10 sekaligus. Di panel: kartu **Aplikasi**.
+
+- **Ikut dipindahkan**: sisa aplikasi itu di `Library/Caches`, `Library/Saved Application State`, `Library/HTTPStorages`, dan `Library/WebKit`.
+- **Dipertahankan** dan hanya dilaporkan: `Application Support`, `Preferences`, `Containers`, dan LaunchAgent berlabel sama.
+- **Tidak bisa dipilih**: yang butuh admin (misalnya dari App Store), dipasang lewat Homebrew (hapus di **Sistem > Paket**, supaya catatan Homebrew ikut terhapus), dilindungi (`com.apple.*` serta aplikasi akses jarak jauh dan jaringan, misalnya Tailscale dan Cloudflare), sedang berjalan, atau tidak bisa diperiksa.
+
+### Jadwal yang programnya hilang
+`lab clean agents scan` dan `lab clean agents disable|trash <id> [<id> ...] [--apply]`: LaunchAgent di `~/Library/LaunchAgents` yang programnya sudah tidak ada, sehingga gagal setiap kali waktunya tiba. Di panel: kartu **Jadwal otomatis (LaunchAgent)**.
+
+- `disable` menghentikan jadwalnya dan mengganti nama berkasnya menjadi `.plist.disabled`. Untuk mengaktifkannya lagi, kembalikan namanya lalu login ulang.
+- `trash` menghentikannya lalu memindahkan berkasnya ke Tempat Sampah.
+- Label `com.macminiops.*` dan `com.apple.*` dilindungi. Jadwal yang programnya tidak bisa dipastikan tidak pernah disentuh.
+
+### Dependensi proyek
+`lab clean purge scan|last` dan `lab clean purge run <id> [<id> ...] [--apply]` menghapus `node_modules` dan `vendor` milik proyek yang tidak aktif. Keduanya bisa dipasang ulang dari lockfile (`npm install`, `composer install`). Penghapusannya **permanen**, tetapi berkas proyek dan lockfile tidak disentuh. Di panel: kartu **Dependensi proyek**.
+
+Pencarian dimulai dari folder rumah (kedalaman 6, paling lama 60 detik). `~/Library`, folder tersembunyi, `~/MacPanel`, symlink, dan disk lain dilewati. Sebuah folder hanya bisa dihapus bila semua syarat ini terpenuhi:
+
+- proyeknya punya lockfile (`package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock(b)`, atau `composer.lock`);
+- **tidak dilayani nginx**, termasuk oleh situs yang dimatikan. Bila konfigurasi nginx tidak terbaca, semuanya dianggap dilayani;
+- **tidak dipakai proses**: tidak ada proses yang folder kerjanya di dalam proyek. Bila daftar proses tidak terbaca, semuanya dianggap dipakai;
+- **tidak aktif 30 hari**: tidak ada perubahan pada folder proyek, isi tingkat atasnya, lockfile, atau `.git`. Perubahan di dalam `node_modules` dan `vendor` tidak dihitung.
+
+### Pemeliharaan
+`lab clean optimize scan` dan `lab clean optimize run <id> [<id> ...] [--apply]` menjalankan dua tugas. Di panel: kartu **Pemeliharaan**.
+
+- `op:saved-state`: menghapus folder `*.savedState` di `~/Library/Saved Application State` yang tidak berubah 30 hari atau lebih.
+- `op:ql-cache`: mengosongkan cache thumbnail Quick Look. Ukuran yang dilaporkan adalah selisih nyata sebelum dan sesudah, termasuk 0.
+
+Tugas yang butuh `sudo` atau memutus jaringan (flush DNS atau routing, reindex Spotlight, font cache) sengaja tidak ada.
+
+### File besar dan disk eksternal
+- `lab clean large scan` dan `lab clean large last`: 50 berkas terbesar (200 MB ke atas) di folder rumah, paling lama 60 detik. Hanya membaca. Ukurannya adalah ruang yang benar-benar terpakai di disk. `~/Library`, Tempat Sampah, symlink, dan disk lain dilewati. Bila waktunya habis, hasilnya ditandai tidak lengkap. Di panel: kartu **File besar**. Nama yang memuat hash panjang (misalnya di `.git/objects/pack`) disamarkan di sana dan tidak punya tombol salin; cari berkas itu di Finder berdasarkan ukurannya.
+- `lab sys vol scan /Volumes/<nama>` dan `lab sys vol last`: pemakaian tiap folder di akar satu disk eksternal yang terpasang dan berkas 200 MB ke atas, paling lama 180 detik. Hanya membaca.
+- `lab sys drive list`: disk eksternal yang tercolok beserta volumenya, terpasang atau belum, dan disk image yang terpasang di `/Volumes` (JSON).
+- `lab sys drive check <id> [--eject]`: apakah volume (atau seluruh disk fisiknya) aman dilepas: Docker yang berjalan, backup yang berjalan, berkas yang terbuka (JSON).
+- `lab sys drive mount <id>`, `lab sys drive unmount <id> [--force]`, `lab sys drive eject <id> [--force]`: pasang, lepas (disk tetap tercolok), atau keluarkan disk fisiknya. `<id>` adalah pengenal volume seperti `disk5s1`; disk internal ditolak. `--dry-run` hanya menampilkan perintahnya. `--force` hanya melewati berkas yang masih terbuka, tidak pernah Docker atau backup yang berjalan.
+
+### Memori
+- `lab mem top`: ringkasan memori, pemakai terbesar per layanan, dan saran penghematan. Sarannya hanya menyebut layanan opsional yang berjalan dan versi PHP-FPM yang tidak dipakai nginx.
+- `lab mem swap`: swap terpakai dan total, RAM bebas, tekanan memori menurut macOS, dan sampai 8 proses yang memegang memori terkompresi atau swap terbesar beserta jenisnya. Hanya membaca (JSON).
+
+macOS memakai RAM kosong sebagai cache berkas, jadi angka "terpakai" yang tinggi belum berarti masalah. Lihat **tekanan memori** dan swap.
 
 ## Tailscale (`lab tailscale`, `lab uninstall --level 4`)
 
@@ -311,10 +367,7 @@ Dari luar rumah, panel dan SSH dijangkau lewat Tailscale, jadi Tailscale diperla
 - `lab tailscale devices`: perangkat di tailnet (nama, OS, IP Tailscale, online) sebagai JSON. Hanya membaca; dipakai panel untuk memberi nama pada IP sesi dan untuk daftar perangkat yang boleh membuka panel.
 - `lab tailscale install`: rencana pemasangan (paket Homebrew + daemon sistem yang hidup sejak boot). Tambahkan `--apply` untuk menjalankan. Langkah `sudo` dipanggil per langkah dengan perintah tetap. Login ke tailnet (`tailscale up`) membuka browser dan **harus Anda lakukan sendiri**; tidak pernah dijalankan otomatis.
 - `lab tailscale start|stop|restart --apply`: menjalankan, menghentikan, atau memulai ulang daemon (layanan sistem, butuh sudo). `lab tailscale down --apply`: keluar dari tailnet tanpa menghentikan daemon. Tanpa `--apply` hanya rencana. `stop` dan `down` memutus akses jarak jauh, jadi menolak berjalan dari sesi SSH yang lewat tailnet kecuali dengan `--allow-remote-cut`.
+- Bila Tailscale dipasang sebagai aplikasi (Tailscale.app), perintah yang mengubahnya ditolak: login, sambungan, dan nyala otomatisnya diatur di aplikasi itu.
 - `lab uninstall --level 4`: melepas **hanya** Tailscale (hentikan daemon, hapus paket). Panel, situs, database, backup, dan `/etc/resolver` tidak diubah. Tanpa `--apply` hanya rencana.
 
 Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak berjalan dari sesi SSH yang masuk lewat tailnet (sesi akan putus di tengah jalan) kecuali `--allow-remote-cut`, dan meminta Anda mengetik ulang nama mesin. Perangkat tetap tercatat di admin console Tailscale sampai Anda menghapusnya di sana. Versi aplikasi (bukan Homebrew) dilepas lewat Finder.
-
-## Filter daftar di panel
-
-Halaman dengan daftar punya tab filter di atas daftar dengan jumlah di tiap tab; tab yang kosong disembunyikan. Website: jenis (PHP, Proxy, Statis, Kustom) serta Sistem dan Dijeda. Aplikasi: grup layanan, Tidak berjalan, Opsional. Database: mesin. Worker dan cron: status. Backup: umur. Docker: status container. Aktivitas: pintasan pencarian ke server (Gagal, Antre, Berjalan, Login, dan sejenisnya). Filter dan kolom cari bekerja bersamaan.
