@@ -1,7 +1,9 @@
 package auth
 
 import (
+	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -52,7 +54,33 @@ func Sessions(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		b, o := core.UAInfo(x.UA)
 		out = append(out, sessionView{ID: x.ID, Browser: b, OS: o, IP: x.IP, Device: tn.NameOf(x.IP), Created: x.Created, LastSeen: x.LastSeen, Expires: x.Expires, Current: x.Key == ss.ID})
 	}
-	core.WriteJSON(w, 200, map[string]any{"sessions": out, "tailnet_error": nullable(tn.Err), "idle_minutes": int(store.IdleTTL.Minutes())})
+	core.WriteJSON(w, 200, map[string]any{"sessions": out, "tailnet_error": nullable(tn.Err), "idle_minutes": int(ss.Idle.Minutes()), "idle_choices": store.IdleChoices})
+}
+
+// SessionIdle mengubah lama tanpa sentuhan sebelum sesi berakhir. Berlaku untuk semua akun dan langsung untuk sesi yang sedang berjalan.
+func SessionIdle(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AdminOnly(w, ss) {
+		return
+	}
+	var in struct {
+		Minutes int `json:"minutes"`
+	}
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if !slices.Contains(store.IdleChoices, in.Minutes) {
+		core.WriteError(w, 400, store.ErrIdleChoice.Error())
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	if err := a.Store.SetIdleTTL(in.Minutes, a.Now()); err != nil {
+		core.WriteError(w, 500, "gagal menyimpan")
+		return
+	}
+	a.Store.Audit(ss.User, "session_idle", fmt.Sprintf("%d -> %d menit", int(ss.Idle.Minutes()), in.Minutes), a.ClientIP(r), a.Now())
+	core.WriteJSON(w, 200, map[string]any{"ok": true, "idle_minutes": in.Minutes})
 }
 
 // SessionRevoke mengeluarkan satu sesi lain milik akun ini. Sesi yang sedang dipakai keluar lewat tombol Keluar biasa.

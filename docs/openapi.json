@@ -3044,6 +3044,18 @@
         "x-token": false
       }
     },
+    "/api/security/session-idle": {
+      "post": {
+        "operationId": "post_api_security_session_idle",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "x-level": "full",
+        "x-token": false
+      }
+    },
     "/api/services": {
       "get": {
         "operationId": "get_api_services",

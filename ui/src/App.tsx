@@ -15,6 +15,9 @@ import ProcessMenu from "./features/jobs/ProcessMenu";
 import AlertMenu from "./features/alerts/AlertMenu";
 import RefreshButton from "./features/refresh/RefreshButton";
 import { applyMe, clearMe, type MeResp } from "./session";
+import { forgetSession, timeLeft } from "./idle";
+import IdleWarning from "./features/security/IdleWarning";
+import { idleSpan } from "./features/security/model";
 import Profile from "./pages/Profile";
 import Settings, { TwoFactor } from "./pages/Settings";
 import Users from "./pages/Users";
@@ -22,6 +25,7 @@ import Account from "./pages/Account";
 import Security from "./pages/Security";
 import Docs from "./pages/Docs";
 import { dismissJob, elapsedSec, fmtDur, isActive, jobStatusText, jobSummary, lastLineText, syncActiveJobs, useTrackedJobs } from "./jobs";
+import { labOutput } from "./serverText";
 import { JobSummary } from "./features/jobs/JobDetail";
 import Overview from "./pages/Overview";
 import Monitoring from "./pages/Monitoring";
@@ -50,7 +54,17 @@ function usePageTitle(label: string) {
 
 // ---------- masuk ----------
 
-type LoginNotice = "" | "expired" | "logoutFailed";
+type LoginNotice = "" | "expired" | "idle" | "logoutFailed";
+
+/** Penanda bersama antar-tab: ditulis setiap kali berhasil masuk lewat formulir. */
+const SIGNED = "panel-signed";
+const tellOtherTabs = () => {
+  try {
+    localStorage.setItem(SIGNED, String(Date.now()));
+  } catch {
+    /* penyimpanan terblokir: tab lain masuk sendiri-sendiri */
+  }
+};
 
 /** /api/me tidak terjawab (jaringan putus, server galat): jelaskan dan coba lagi sendiri, jangan tampilkan formulir masuk. */
 function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; onRetry: () => void }) {
@@ -80,7 +94,7 @@ function Unreachable({ error, busy, onRetry }: { error: string; busy: boolean; o
 /** Server sengaja tidak membedakan nama yang salah dari kata sandi yang salah; pesannya menyebut keduanya. */
 const loginError = (x: unknown) => (x instanceof ApiError && x.status === 429 ? t("login.locked") : x instanceof ApiError && x.data?.code === "err.auth.login_failed" ? t("login.failed") : sentence(errText(x)));
 
-function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) {
+function Login({ onDone, notice, idleMin }: { onDone: () => void; notice: LoginNotice; idleMin: number }) {
   const t = useT();
   const panelName = usePanelName();
   const [step, setStep] = useState<"pwd" | "totp">("pwd");
@@ -141,7 +155,7 @@ function Login({ onDone, notice }: { onDone: () => void; notice: LoginNotice }) 
           <span>{panelName}</span>
         </div>
         <h1>{step === "pwd" ? t("login.title") : t("login.title2")}</h1>
-        {step === "pwd" && notice && !err && <Alert tone="warn">{t(`login.notice.${notice}`)}</Alert>}
+        {step === "pwd" && notice && !err && <Alert tone="warn">{t(`login.notice.${notice}`, { span: idleSpan(idleMin) })}</Alert>}
         {step === "pwd" ? (
           <form onSubmit={submitPwd} className="stack">
             <Field label={t("login.user")}>{(id) => <input id={id} autoFocus autoComplete="username" placeholder={t("login.user.ph")} value={name} onChange={(e) => setName(e.target.value)} required />}</Field>
@@ -272,7 +286,7 @@ function JobTray() {
               {j.status === "antre" && <p className="small muted tray-note">{t("tray.queuedNote")}</p>}
               {live && <p className="mono small muted tray-live" title={live}>{live}</p>}
               {/* Ringkasan sudah memuat pesan dan sarannya; keluaran mentah hanya bila tidak ada yang bisa diringkas. */}
-              {failed && (jobSummary(failed, 2).length ? <JobSummary output={failed} compact /> : <pre className="tray-out">{failed.slice(-600)}</pre>)}
+              {failed && (jobSummary(failed, 2).length ? <JobSummary output={failed} compact /> : <pre className="tray-out">{labOutput(failed.slice(-600))}</pre>)}
             </div>
           );
         })}
@@ -478,6 +492,7 @@ export default function App() {
   const [stepUp, setStepUp] = useState<null | ((ok: boolean) => void)>(null);
   const [mustChange, setMustChange] = useState(false);
   const [notice, setNotice] = useState<LoginNotice>("");
+  const [idleMin, setIdleMin] = useState(0);
   const [boot, setBoot] = useState<{ error: string; busy: boolean }>({ error: "", busy: false });
   const [tries, setTries] = useState(0);
   const signedIn = useRef(false);
@@ -508,8 +523,14 @@ export default function App() {
     }));
     const un = () => {
       pending.current?.(false); // dialog kata sandi tidak boleh tertinggal di atas halaman masuk
-      if (signedIn.current) setNotice("expired");
+      if (signedIn.current) {
+        const left = timeLeft();
+        const idle = left?.why === "idle" && left.sec <= 5; // server menghitung dari penyegaran terakhir, jadi bisa beberapa detik lebih dulu
+        setNotice(idle ? "idle" : "expired");
+        setIdleMin(left ? left.limit / 60 : 0);
+      }
       signedIn.current = false;
+      forgetSession();
       clearSharedPolls();
       clearMe();
       setUser(null);
@@ -518,6 +539,13 @@ export default function App() {
     return () => removeEventListener(UNAUTH, un);
   }, []);
   useEffect(() => { void loadMe((r) => applyMe(r)); }, [tries, loadMe]);
+  // Masuk di tab lain mengganti cookie yang dipakai semua tab: tab yang menunggu di formulir masuk ikut masuk ke halamannya sendiri, dan yang
+  // masih terbuka mengambil token CSRF yang baru.
+  useEffect(() => {
+    const on = (e: StorageEvent) => { if (e.key === SIGNED) setTries((n) => n + 1); };
+    addEventListener("storage", on);
+    return () => removeEventListener("storage", on);
+  }, []);
   // Pulih sendiri: coba lagi tiap 5 detik dan saat jaringan kembali. `boot` objek baru tiap kegagalan, jadi jedanya mulai lagi.
   useEffect(() => {
     if (!boot.error || boot.busy) return;
@@ -531,6 +559,7 @@ export default function App() {
     let failed = false;
     try { await api("POST", "/api/auth/logout", {}); } catch (e) { failed = !(e instanceof ApiError && e.status === 401); /* 401: sesi memang sudah habis */ }
     setNotice(failed ? "logoutFailed" : "");
+    forgetSession();
     clearSharedPolls();
     clearMe();
     setUser(null);
@@ -544,8 +573,10 @@ export default function App() {
     );
   return (
     <ErrorBoundary>
-      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={() => { setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} />}
+      {user && mustChange ? <ForcedChange onLogout={logout} /> : user ? <Shell user={user} role={role} onLogout={logout} /> : <Login onDone={() => { tellOtherTabs(); setUser(undefined); void loadMe((r) => applyMe(r)); }} notice={notice} idleMin={idleMin} />}
       {stepUp && <StepUpDialog resolve={stepUp} />}
+      {/* Terakhir, supaya di atas dialog lain yang sedang terbuka. */}
+      {user && <IdleWarning onLogout={logout} />}
     </ErrorBoundary>
   );
 }

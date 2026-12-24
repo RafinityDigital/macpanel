@@ -1,5 +1,6 @@
 import type { GetUrl, PostUrl } from "./api.gen";
 import { localeTag, t } from "./i18n";
+import { idleSeconds, noteSession } from "./idle";
 import { NetError } from "./netError";
 import { errFromBody, jobStatusText, labOutput } from "./serverText";
 
@@ -20,7 +21,10 @@ export const setRole = (r: string) => {
 };
 export const getRole = () => role;
 let csrf = "";
+/** Naik tiap kali masuk. Permintaan yang dikirim dengan cookie sebelumnya boleh terlambat dijawab 401; itu bukan tentang sesi yang sekarang. */
+let signIns = 0;
 export const setCsrf = (t: string) => {
+  if (t !== csrf) signIns++;
   csrf = t;
 };
 
@@ -30,19 +34,12 @@ export const setStepUpHandler = (h: StepUp) => {
   stepUp = h;
 };
 
-// Panel menyegarkan datanya sendiri tiap beberapa detik. Server menghitung batas 30 menit dari sentuhan terakhir ini, bukan dari permintaan terakhir;
-// tanpa itu sesi di tab yang ditinggal terbuka tidak pernah berakhir sebelum 12 jam.
-let touched = Date.now();
-if (typeof window !== "undefined") {
-  for (const ev of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"]) window.addEventListener(ev, () => { touched = Date.now(); }, { capture: true, passive: true });
-}
-const idleSeconds = () => String(Math.max(0, Math.floor((Date.now() - touched) / 1000)));
-
 /** Satu permintaan. Jaringan putus menjadi pesan dalam bahasa UI (bukan "Failed to fetch"), dan halaman galat HTML dari nginx (502 saat panel dimulai ulang) tidak ditampilkan mentah. */
 async function call(path: string, init: RequestInit): Promise<{ res: Response; data: any }> {
   let res: Response, text: string;
+  const era = signIns;
   try {
-    res = await fetch(path, { credentials: "same-origin", ...init, headers: { ...init.headers, "X-Idle": idleSeconds() } });
+    res = await fetch(path, { credentials: "same-origin", ...init, headers: { ...init.headers, "X-Idle": String(idleSeconds()) } });
     text = await res.text();
   } catch {
     throw new NetError(t("net.offline"));
@@ -53,6 +50,9 @@ async function call(path: string, init: RequestInit): Promise<{ res: Response; d
   } catch {
     data = text.trimStart().startsWith("<") ? null : { error: text.slice(0, 200) };
   }
+  if (sessionOver(res.status, path)) {
+    if (era === signIns) window.dispatchEvent(new Event(UNAUTH));
+  } else noteSession(res.headers);
   return { res, data };
 }
 
@@ -76,7 +76,6 @@ export async function api<T = any>(method: string, path: string, body?: unknown)
   if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await send(method, path, body));
   }
-  if (sessionOver(res.status, path)) window.dispatchEvent(new Event(UNAUTH));
   if (!res.ok) throw new ApiError(res.status, data?.error || `HTTP ${res.status}`, data);
   return data as T;
 }
@@ -88,7 +87,6 @@ export async function upload<T = any>(path: string, file: File): Promise<T> {
   if (needsStepUp(res.status, data) && stepUp) {
     if (await stepUp()) ({ res, data } = await once());
   }
-  if (res.status === 401) window.dispatchEvent(new Event(UNAUTH));
   if (!res.ok) throw new ApiError(res.status, data?.error || `HTTP ${res.status}`, data);
   return data as T;
 }

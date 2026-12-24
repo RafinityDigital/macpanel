@@ -1246,6 +1246,9 @@ tr.row-off td { color: var(--muted); }
 .sec-lock { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex: none; margin: 5px 3px 0 4px; color: var(--muted); }
 .sec-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
 .sec-foot > p { margin: 0; flex: 1 1 260px; }
+.sec-idle { border-top: 1px solid var(--line-soft); padding-top: var(--s3); }
+.sec-idle .field { flex: 0 1 240px; }
+.sec-idle p { margin: 0; }
 .sec-names { margin: 0; padding-left: 20px; display: grid; gap: 2px; font-weight: 600; }
 .sec-link { justify-content: space-between; }
 .sec-link > p { margin: 0; flex: 1 1 260px; }

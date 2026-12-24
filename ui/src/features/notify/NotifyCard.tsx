@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BellRing } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, ConfirmDialog, Field, State, useLoad } from "../../ui";
-import { useT } from "../../i18n";
+import { LOCALES, currentLang, useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { useNoteExpire } from "../ui/useExpire";
 import { genTopic, lastText, serverError, topicError, type NotifyCfg } from "./model";
@@ -19,6 +19,7 @@ export default function NotifyCard() {
   const [server, setServer] = useState<string | null>(null);
   const [topic, setTopic] = useState("");
   const [min, setMin] = useState<"bad" | "warn" | null>(null);
+  const [lang, setMsgLang] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(null);
   useNoteExpire(note, () => setNote(null));
@@ -28,9 +29,10 @@ export default function NotifyCard() {
 
   const srv = server ?? c?.server ?? "";
   const lvl = min ?? c?.min ?? "bad";
+  const msgLang = lang ?? (c?.lang || currentLang());
   const sErr = server !== null ? serverError(srv) : "";
   const tErr = topic !== "" ? topicError(topic) : "";
-  const dirty = server !== null || topic !== "" || min !== null;
+  const dirty = server !== null || topic !== "" || min !== null || lang !== null;
 
   const save = async (extra: Record<string, unknown>, done: string) => {
     setBusy(true);
@@ -42,6 +44,7 @@ export default function NotifyCard() {
       if ("server" in extra) setServer(null);
       if ("topic" in extra) setTopic("");
       if ("min" in extra) setMin(null);
+      if ("lang" in extra) setMsgLang(null);
       await q.reload();
       setNote({ tone: "ok", text: done });
     } catch (e) {
@@ -56,6 +59,8 @@ export default function NotifyCard() {
     if (server !== null) body.server = srv.trim();
     if (topic !== "") body.topic = topic;
     if (min !== null) body.min = min;
+    // Pengaturan pertama menyimpan bahasa yang ditawarkan, walau pilihannya tidak disentuh.
+    if (lang !== null || c?.lang === "") body.lang = msgLang;
     save(body, topic !== "" ? t("settings.notify.savedTopic") : t("settings.notify.saved"));
   };
 
@@ -129,6 +134,15 @@ export default function NotifyCard() {
                   </select>
                 )}
               </Field>
+              {c.lang !== undefined && (
+                <Field label={t("settings.notify.lang")} hint={t("settings.notify.langHint")}>
+                  {(id, dd) => (
+                    <select id={id} aria-describedby={dd} value={msgLang} onChange={(e) => setMsgLang(e.target.value)}>
+                      {Object.entries(LOCALES).map(([code, l]) => <option key={code} value={code}>{l.native}</option>)}
+                    </select>
+                  )}
+                </Field>
+              )}
               <div className="row-end">
                 <button className="btn btn-primary" disabled={busy || !dirty || !!sErr || !!tErr}>
                   {busy ? t("settings.saving") : t("common.save")}

@@ -1,5 +1,5 @@
 import { t } from "./i18n";
-import { LOCALES, currentLang, DEFAULT_LANG } from "./i18n";
+import { LOCALES, currentLang, currentTld, DEFAULT_LANG } from "./i18n";
 
 /** Teks yang dibuat server: terjemahkan lewat kunci stabil (id layanan, kode peringatan); bila belum ada terjemahannya pakai teks server apa adanya. */
 const has = (k: string) => k in (LOCALES[currentLang()]?.messages ?? {});
@@ -21,10 +21,10 @@ export const cleanCost = (r: CleanRow) => (has(ck(r.id, "c")) ? t(ck(r.id, "c"))
 
 // ---------- teks server mentah -> kunci ----------
 // Kamus bahasa dasar (id) memuat teks server apa adanya: err.* dibuat `make gen-api` dari katalog Go (internal/core/errtexts.go),
-// policy.* dan lab.* adalah penolakan dan alasan dari CLI lab, jobsum.* baris ringkasan lab tanpa awalannya. {x} = bagian yang berubah.
+// policy.* dan lab.* adalah penolakan dan alasan dari CLI lab, jobsum.* baris ringkasan lab tanpa awalannya, joblog.* baris log lainnya. {x} = bagian yang berubah.
 // Indeks balik ini mencocokkan teks mentah ke kunci. Kelengkapannya dijaga cli/tests/test_server_texts.py dan errtexts_test.go.
 
-interface Pattern { key: string; re: RegExp; names: string[]; fixed: number }
+interface Pattern { key: string; re: RegExp; names: string[]; fixed: number; /** Potongan tetap terpanjang: disaring dulu dengan includes(), jauh lebih murah daripada RegExp untuk log ribuan baris. */ lit: string }
 interface Index { exact: Map<string, string>; pats: Pattern[] }
 const indexes = new Map<string, Index>();
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -53,22 +53,28 @@ function index(prefixes: readonly string[]): Index {
     }
     src += esc(msg.slice(prev));
     fixed += msg.length - prev;
-    idx.pats.push({ key, re: new RegExp(`^${src}$`), names, fixed });
+    idx.pats.push({ key, re: new RegExp(`^${src}$`), names, fixed, lit: msg.split(/\{\w+\}/).reduce((a, b) => (b.length > a.length ? b : a), "") });
   }
   idx.pats.sort((a, b) => b.fixed - a.fixed); // pola paling spesifik dulu, sama dengan core.ErrCode di Go
   indexes.set(id, idx);
   return idx;
 }
 
-/** Cocokkan teks mentah server ke kunci berawalan salah satu prefix ("err.", "jobsum.", ...). null bila tidak dikenal. */
-export function matchServerText(prefix: string | readonly string[], text: string): { key: string; args: Record<string, string> } | null {
+/** "disk X tidak terpasang" bukan "{name} terpasang" dengan nama "disk X tidak": pola yang memotong kalimat tepat sesudah kata ini dilewati. */
+const CUT = /(?:^|\s)(?:tidak|belum|bukan|sudah|sedang)$/i;
+
+/** Cocokkan teks mentah server ke kunci berawalan salah satu prefix ("err.", "jobsum.", ...). null bila tidak dikenal. least = panjang minimal bagian tetapnya. */
+export function matchServerText(prefix: string | readonly string[], text: string, least = 0): { key: string; args: Record<string, string> } | null {
   const idx = index(typeof prefix === "string" ? [prefix] : prefix);
-  const k = idx.exact.get(text);
+  const k = text.length >= least ? idx.exact.get(text) : undefined;
   if (k) return { key: k, args: {} };
   for (const p of idx.pats) {
+    if (p.fixed < least) break; // urut dari yang terpanjang
+    if (!text.includes(p.lit)) continue;
     const m = p.re.exec(text);
     // {term} hanya cocok dengan kata tetap yang terdaftar: "--cron: jam: di luar rentang" adalah alasan di dalam "--cron: {a}", bukan term "--cron: jam"
     if (!m || p.names.some((n, i) => n === "term" && !(`job.word.${m[i + 1]}` in LOCALES[DEFAULT_LANG].messages))) continue;
+    if (p.names.some((_, i) => CUT.test(m[i + 1]) && !text.endsWith(m[i + 1]))) continue;
     const args: Record<string, string> = {};
     p.names.forEach((n, i) => {
       args[n] = m[i + 1];
@@ -81,6 +87,9 @@ export function matchServerText(prefix: string | readonly string[], text: string
 /** Galat dari katalog Go (err.*), penolakan katalog dan kebijakan Docker (policy.*), dan alasan CLI lab (lab.*): satu indeks supaya pola paling spesifik menang. */
 const ERR = ["err.", "policy.", "lab."] as const;
 const SUM = ["jobsum."] as const;
+const LOG = ["joblog."] as const;
+/** Potongan di dalam pesan lain: kata keadaan dari baris ringkasan ("menyala", "sudah aktif") atau dari log ("alat CLI", "batas IP"). */
+const NESTED = ["jobsum.", "joblog."] as const;
 const matchErr = (text: string) => matchServerText(ERR, text);
 
 /** Placeholder yang isinya kata tetap dari lab (job.word.*). Nama lain bisa berisi nama situs atau paket, jadi tidak disentuh. */
@@ -111,8 +120,7 @@ function trArgs(args: Record<string, string | number> | undefined, depth: number
 const LAB = "lab: ";
 
 function errMsgAt(msg: string, depth: number): string {
-  // Di dalam pesan lain, potongannya bisa berupa kata keadaan dari baris ringkasan ("menyala", "sudah aktif").
-  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null) ?? (depth > 0 ? matchServerText(SUM, msg) : null);
+  const m = matchErr(msg) ?? (msg.startsWith(LAB) ? matchErr(msg.slice(LAB.length)) : null) ?? (depth > 0 ? matchServerText(NESTED, msg) : null);
   if (m && has(m.key)) return t(m.key, trArgs(m.args, depth));
   if (depth > 0 && msg.includes("; ")) return msg.split("; ").map((x) => errMsgAt(x, depth)).join("; ");
   // Pesan beberapa baris: baris pertama dari lab, sisanya keluaran alat apa adanya.
@@ -131,15 +139,55 @@ export function labErrLine(line: string): string | null {
   return m && has(m.key) ? t(m.key, trArgs(m.args, 0)) : null;
 }
 
-/** Keluaran job mentah dengan baris penolakan lab yang dikenal diterjemahkan; baris lain (log alat, OS) dan bahasa dasar tidak diubah. */
-export const labOutput = (out: string) =>
-  out
-    .split("\n")
-    .map((l) => {
-      const tr = labErrLine(l);
-      return tr === null || l.trim().endsWith(tr) ? l : tr;
-    })
-    .join("\n");
+/** Baris penolakan lab yang dikenal -> terjemahannya. Di bahasa dasar barisnya tetap seperti aslinya, termasuk awalan "lab: ". */
+function refusal(line: string): string {
+  const tr = labErrLine(line);
+  return tr === null || line.trim().endsWith(tr) ? line : tr;
+}
+
+/** Alasan yang dicetak sebagai baris biasa dikenali hanya bila bagian tetapnya cukup panjang: "{a}: {b}" cocok dengan keluaran alat apa pun, dan satu kata seperti
+ *  "menyala" bisa saja dicetak aplikasi pengguna. */
+const LOG_FIXED = 12;
+
+/** Satu baris log pekerjaan (tanpa indentasi) dalam bahasa UI; null bila bukan baris lab yang dikenal. */
+function logText(body: string): string | null {
+  const m = matchServerText(LOG, body);
+  if (m && has(m.key)) return t(m.key, trArgs(m.args, 0));
+  const lab = labErrLine(body);
+  if (lab !== null) return lab;
+  const s = summaryLine(body);
+  if (s) return `${s.label}: ${s.text}`;
+  const r = matchServerText(ERR, body, LOG_FIXED) ?? matchServerText(SUM, body, LOG_FIXED);
+  return r && has(r.key) ? t(r.key, trArgs(r.args, 0)) : null;
+}
+
+/** Log yang sedang berjalan dibaca ulang tiap beberapa detik; baris yang sudah diterjemahkan tidak dicocokkan lagi. */
+const seen = new Map<string, string>();
+let seenFor = "";
+
+function logLine(line: string): string {
+  const body = line.trim();
+  if (!body) return line;
+  const hit = seen.get(line);
+  if (hit !== undefined) return hit;
+  const tr = logText(body);
+  const out = tr === null ? line : line.slice(0, line.indexOf(body)) + tr;
+  if (seen.size > 20000) seen.clear();
+  seen.set(line, out);
+  return out;
+}
+
+/** Keluaran job mentah dalam bahasa UI, baris demi baris: log, ringkasan, dan penolakan lab yang dikenal diterjemahkan; baris lain (keluaran alat, OS) dan bahasa dasar
+ *  tidak diubah. Hanya untuk ditampilkan: yang disalin pengguna tetap keluaran aslinya. */
+export function labOutput(out: string): string {
+  const lang = currentLang();
+  const at = `${lang} ${currentTld()}`; // terjemahan memuat akhiran domain yang berlaku
+  if (at !== seenFor) {
+    seen.clear();
+    seenFor = at;
+  }
+  return out.split("\n").map(lang === DEFAULT_LANG ? refusal : logLine).join("\n");
+}
 
 /** Badan JSON galat server: pakai "code"/"args" bila ada terjemahannya, selain itu cocokkan teks "error" (atau fallback). */
 export function errFromBody(data: { error?: unknown; code?: unknown; args?: unknown } | null | undefined, fallback: string): string {
@@ -187,9 +235,9 @@ export function summaryLine(line: string): SumLine | null {
   return lab === null ? null : { kind: "fail", label: t("job.sum.fail"), text: lab, raw };
 }
 
-/** Alasan satu baris job gagal (dari daftar job) dalam bahasa UI: penolakan lab, baris GAGAL, atau butir masalah; selain itu apa adanya. */
+/** Alasan satu baris job gagal (dari daftar job) dalam bahasa UI: penolakan lab, baris GAGAL, butir masalah, atau baris log yang dikenal; selain itu apa adanya. */
 export function failReason(raw: string): string {
-  return summaryLine(raw)?.text ?? sumText(raw) ?? (raw.startsWith(LAB) ? raw.slice(LAB.length) : raw);
+  return summaryLine(raw)?.text ?? sumText(raw) ?? (raw.startsWith(LAB) ? raw.slice(LAB.length) : labOutput(raw));
 }
 
 /** Jalur berkas dari keluaran `lab db dump` ("OK: <jalur> (<n> byte)"); "" bila barisnya tidak ada. */

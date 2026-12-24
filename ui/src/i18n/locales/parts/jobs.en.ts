@@ -7,6 +7,7 @@ const jobs: Record<string, string> = {
   "job.status.timeout": "Timed out",
   "job.status.terputus": "Interrupted",
   "job.status.sebagian": "Partly done",
+  "job.log.translated": "Lines from MacPanel are translated. {copy} gives the original text.",
   "job.sum.ok": "Done",
   "job.sum.done": "Finished",
   "job.sum.fail": "Failed",

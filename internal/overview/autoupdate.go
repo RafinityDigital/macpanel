@@ -1,7 +1,6 @@
 package overview
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -32,11 +31,11 @@ func autoAlert(h *updates.AutoHold) []Alert {
 	return []Alert{coded(Alert{ID: "autoupdate", Level: "bad", Title: "Pembaruan otomatis gagal", Detail: detail, Link: "#/pembaruan", Local: true}, code, map[string]any{"name": h.Name})}
 }
 
-func namesOf(in []updates.AutoItem, max int) string {
+func namesOf(lang string, in []updates.AutoItem, max int) string {
 	out := []string{}
 	for i, x := range in {
 		if i == max {
-			out = append(out, fmt.Sprintf("+%d lagi", len(in)-max))
+			out = append(out, mustText(lang, "push.auto.more", map[string]any{"n": len(in) - max}))
 			break
 		}
 		out = append(out, strings.TrimSpace(x.Name+" "+x.To))
@@ -44,30 +43,32 @@ func namesOf(in []updates.AutoItem, max int) string {
 	return strings.Join(out, ", ")
 }
 
-// AutoSummary: satu pesan untuk satu jalan (judul, isi, tingkat).
-func AutoSummary(r *updates.AutoRun) (title, body, level string) {
+// AutoSummary: satu pesan untuk satu jalan (judul, isi, tingkat) dalam bahasa pesan yang dipilih.
+func AutoSummary(lang string, r *updates.AutoRun) (title, body, level string) {
 	parts := []string{}
+	say := func(key string, args map[string]any) { parts = append(parts, mustText(lang, "push.auto."+key, args)) }
 	if r.Failed != nil {
-		parts = append(parts, "Gagal: "+r.Failed.Name+". Sisanya tidak dilanjutkan; periksa di halaman Pembaruan.")
+		say("failed", map[string]any{"name": r.Failed.Name})
 	} else if r.Result == "failed" {
-		parts = append(parts, "Terhenti sebelum selesai; periksa di halaman Pembaruan.")
+		say("stopped", nil)
 	}
 	if len(r.Installed) > 0 {
-		parts = append(parts, "Dipasang: "+namesOf(r.Installed, 6)+".")
+		say("installed", map[string]any{"names": namesOf(lang, r.Installed, 6)})
 	}
 	if r.Why == "backup" {
-		parts = append(parts, "Tidak ada yang dipasang karena belum ada backup baru yang berhasil.")
+		say("noBackup", nil)
 	}
 	if n := len(r.Skipped); n > 0 {
-		parts = append(parts, strconv.Itoa(n)+" pembaruan menunggu Anda.")
+		say("waiting", map[string]any{"n": n})
 	}
+	body = strings.Join(parts, " ")
 	switch {
 	case r.Result == "failed":
-		return "MacPanel: pembaruan otomatis gagal", strings.Join(parts, " "), "bad"
+		return mustText(lang, "push.auto.failed.t", nil), body, "bad"
 	case len(r.Installed) > 0:
-		return fmt.Sprintf("MacPanel: %d alat diperbarui", len(r.Installed)), strings.Join(parts, " "), "ok"
+		return mustText(lang, "push.auto.done.t", map[string]any{"n": len(r.Installed)}), body, "ok"
 	}
-	return "MacPanel: ada pembaruan", strings.Join(parts, " "), "warn"
+	return mustText(lang, "push.auto.waiting.t", nil), body, "warn"
 }
 
 // AutoUpdateTick mencatat jalan baru di audit dan mengirim satu ringkasannya bila layak dan notifikasi ponsel aktif. Batas laju bersama
@@ -103,6 +104,6 @@ func NotifyOnce(a *core.App, now time.Time, run *updates.AutoRun) bool {
 	if !x.rateOK(now) {
 		return false
 	}
-	title, body, level := AutoSummary(run)
+	title, body, level := AutoSummary(c.Lang, run)
 	return x.deliver(c, now, title, body, level) == nil
 }

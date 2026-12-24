@@ -412,7 +412,7 @@ func TestNineRouterIsOptionalAppWithSafeGuards(t *testing.T) {
 	}
 }
 
-// UI menyegarkan datanya sendiri tiap beberapa detik. Itu bukan pemakaian: tab yang ditinggal terbuka harus tetap berakhir setelah IdleTTL.
+// UI menyegarkan datanya sendiri tiap beberapa detik. Itu bukan pemakaian: tab yang ditinggal terbuka harus tetap berakhir setelah batasnya (Store.IdleTTL).
 func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 	for _, c := range []struct {
 		name  string
@@ -422,7 +422,7 @@ func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 		e := testenv.NewEnv(t)
 		ck, _, _ := e.Login(e.Code(0))
 		start, last, code := e.Now, e.Now, 200
-		for e.Now.Sub(start) < 2*store.IdleTTL && code == 200 {
+		for e.Now.Sub(start) < 2*store.DefaultIdle && code == 200 {
 			e.Now = e.Now.Add(time.Minute)
 			if c.touch > 0 && e.Now.Sub(last) >= c.touch {
 				last = e.Now
@@ -432,8 +432,8 @@ func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 		if (code == 200) != c.alive {
 			t.Errorf("%s: %d setelah %s", c.name, code, e.Now.Sub(start))
 		}
-		if !c.alive && e.Now.Sub(start) != store.IdleTTL {
-			t.Errorf("%s: berakhir setelah %s, harus %s", c.name, e.Now.Sub(start), store.IdleTTL)
+		if !c.alive && e.Now.Sub(start) != store.DefaultIdle {
+			t.Errorf("%s: berakhir setelah %s, harus %s", c.name, e.Now.Sub(start), store.DefaultIdle)
 		}
 	}
 	// Tab kedua yang ditinggal tidak boleh mengakhiri sesi yang masih dipakai di tab pertama.
@@ -451,7 +451,7 @@ func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
 	e := testenv.NewEnv(t)
 	ck, _, _ := e.Login(e.Code(0))
 	for _, h := range []string{"", "x", "-5"} {
-		e.Now = e.Now.Add(store.IdleTTL - time.Minute)
+		e.Now = e.Now.Add(store.DefaultIdle - time.Minute)
 		if w := e.Do("GET", "/api/jobs/active", "", ck, "", map[string]string{"X-Idle": h}); w.Code != 200 {
 			t.Fatalf("X-Idle %q: %d", h, w.Code)
 		}
@@ -1220,11 +1220,11 @@ func TestDestructiveNeedsConfirmAndStepUp(t *testing.T) {
 func TestSessionIdleAndAbsoluteExpiry(t *testing.T) {
 	e := testenv.NewEnv(t)
 	c, _, _ := e.Login(e.Code(0))
-	e.Now = e.Now.Add(store.IdleTTL - time.Minute)
+	e.Now = e.Now.Add(store.DefaultIdle - time.Minute)
 	if w := e.Do("GET", "/api/me", "", c, "", nil); w.Code != 200 {
 		t.Fatal("sesi aktif ditolak")
 	}
-	e.Now = e.Now.Add(store.IdleTTL + time.Second)
+	e.Now = e.Now.Add(store.DefaultIdle + time.Second)
 	if w := e.Do("GET", "/api/me", "", c, "", nil); w.Code != 401 {
 		t.Fatal("sesi idle tidak kedaluwarsa")
 	}

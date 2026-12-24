@@ -36,7 +36,7 @@ func TestAccountRowsCarryLastLoginAndLiveSessions(t *testing.T) {
 	if _, err := st.DB.Exec("UPDATE sessions SET expires=? WHERE id=?", now.Add(-time.Minute).Unix(), exp.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DB.Exec("UPDATE sessions SET last_seen=? WHERE id=?", now.Add(-2*IdleTTL).Unix(), idle.ID); err != nil {
+	if _, err := st.DB.Exec("UPDATE sessions SET last_seen=? WHERE id=?", now.Add(-2*DefaultIdle).Unix(), idle.ID); err != nil {
 		t.Fatal(err)
 	}
 

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { get } from "./api";
 import { t } from "./i18n";
-import { failReason, jobStatusText, summaryLine, type SumLine } from "./serverText";
+import { failReason, jobStatusText, labOutput, summaryLine, type SumLine } from "./serverText";
 
 export type JobStatus = "antre" | "berjalan" | "ok" | "gagal" | "timeout" | "terputus" | "sebagian";
 
@@ -102,11 +102,11 @@ export function jobSummary(out: string, max = 4): SumLine[] {
   return rows.slice(-max);
 }
 
-/** Baris terakhir untuk progres singkat: baris ringkasan ikut diterjemahkan, baris lain apa adanya. */
+/** Baris terakhir untuk progres singkat, dalam bahasa UI bila dikenal; keluaran alat lain apa adanya. */
 export function lastLineText(out: string): string {
   const l = lastLine(out);
   const s = l ? summaryLine(l) : null;
-  return s ? `${s.label}: ${s.text}` : l;
+  return s ? `${s.label}: ${s.text}` : labOutput(l);
 }
 
 export { failReason, jobStatusText };

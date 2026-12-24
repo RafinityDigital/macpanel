@@ -169,20 +169,21 @@ describe("teks server di UI dua bahasa", () => {
     expect(errMsg("web: privileged tidak diizinkan")).toBe("web: privileged tidak diizinkan");
   });
 
-  it("setiap entri lab.*, policy.*, dan jobsum.* menemukan terjemahannya sendiri, tidak tertutup pola lain yang lebih umum", () => {
+  it("setiap entri lab.*, policy.*, jobsum.*, dan joblog.* menemukan terjemahannya sendiri, tidak tertutup pola lain yang lebih umum", () => {
     const { id, en } = LOCALES;
     const shape = (k: string) => en.messages[k]?.replace(/\{\w+\}/g, "{}"); // nama isian boleh berbeda, hasilnya di layar sama
     const bad: string[] = [];
-    let n = 0;
+    const n = { jobsum: 0, joblog: 0, lab: 0 };
     for (const [k, v] of Object.entries(id.messages)) {
-      const sum = k.startsWith("jobsum.");
-      if (!sum && !/^(lab|policy)\./.test(k)) continue;
-      n++;
-      const hit = matchServerText(sum ? "jobsum." : ["err.", "policy.", "lab."], v.replace(/\{(\w+)\}/g, (_, a) => (a === "term" ? "jam" : `<${a}>`)));
+      const own = /^(jobsum|joblog)\./.exec(k)?.[1] as "jobsum" | "joblog" | undefined;
+      if (!own && !/^(lab|policy)\./.test(k)) continue;
+      n[own ?? "lab"]++;
+      const hit = matchServerText(own ? `${own}.` : ["err.", "policy.", "lab."], v.replace(/\{(\w+)\}/g, (_, a) => (a === "term" ? "jam" : `<${a}>`)));
       const want = k.replace(/\.one$/, "");
       if (!hit || shape(hit.key) !== shape(want)) bad.push(`${k} -> ${hit?.key}`);
     }
-    expect(n).toBeGreaterThan(600);
+    expect(n.lab + n.jobsum).toBeGreaterThan(600);
+    expect(n.joblog).toBeGreaterThan(200);
     expect(bad).toEqual([]);
   });
 

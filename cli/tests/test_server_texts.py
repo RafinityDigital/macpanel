@@ -24,7 +24,7 @@ NOT_TEXT = {"SystemExit", "KeyError", "StopIteration", "NotImplementedError"}
 # Fungsi yang mengembalikan atau mengumpulkan alasan yang kemudian ditampilkan (dirangkai ke die/raise, baris ringkasan, atau JSON yang dirender UI).
 REASONS = {
     "appproxy.py": {"app_set"},
-    "backup.py": {"extras_remove"},
+    "backup.py": {"extras_remove", "bk_plan"},
     "backupdest.py": {"offsite_state"},
     "dbrecover.py": {"diagnose", "drift", "recover"},
     "dbswitch.py": {"preflight", "diff"},
@@ -45,6 +45,28 @@ REASONS = {
     "warp.py": {"not_serving", "source_name", "_trace_once"},
 }
 SUMMARY = ("GAGAL pada langkah", "SEBAGIAN BERHASIL.", "PERINGATAN KERAS:", "PERINGATAN:", "PERINGATAN", "SELESAI:", "GAGAL:", "SARAN:", "OK:")
+# Baris log pekerjaan: print, atau pembungkusnya. step(log, pesan) di dbcut.py menerima fungsi catatnya sebagai argumen pertama.
+LOG_CALLS = {"print", "say", "log", "step"}
+LOG_FIXED = 12  # sama dengan LOG_FIXED di ui/src/serverText.ts: alasan yang dicetak sebagai baris biasa dikenali hanya bila bagian tetapnya cukup panjang
+# Fungsi yang keluarannya tidak pernah menjadi log pekerjaan di panel: daftar dan status untuk terminal, rencana yang hanya muncul tanpa --yes,
+# dan catatan LaunchAgent. Fungsi baru TIDAK perlu didaftarkan di sini kecuali memang begitu.
+TERMINAL_ONLY = {
+    "autoupdate.py": {"run_slot", "finish", "print_human", "auto_cmd"},
+    "backupcatch.py": {"_say"},
+    "db.py": {"cmd_list"},
+    "dbcutdrv.py": {"cmd_switch"},
+    "dbrecover.py": {"cmd_recover"},
+    "dbswitch.py": {"cmd_rehearse"},
+    "mihomo.py": {"read_stdin"},
+    "phpdefault.py": {"php_default"},
+    "public.py": {"status"},
+    "regproxy.py": {"proxy_serve"},
+    "tailscale.py": {"tailscale_cmd", "_service_cmd", "plan_install", "plan_service"},
+    "update.py": {"head", "check", "plan"},
+    "worker.py": {"row"},
+}
+# Baris daftar untuk terminal di fungsi yang juga menjalankan pekerjaan (lab php list, lab app list, lab worker list).
+LISTING = re.compile(r"fpm_socket=|JADWAL/CMD|\{\}(?:terpasang|belum)\{\}")
 ID_WORDS = re.compile(
     r"\b(tidak|gagal|harus|sudah|belum|untuk|dengan|hanya|tanpa|atau|lewat|dulu|situs|berkas|pengguna|layanan|dihapus|terpasang|sedang|masih|yang"
     r"|dan|di|ke|dari|ada|baru|lama|menyala|dimatikan|dinyalakan|dipakai|perbarui|versi|menit|jam|hari|kunci|kata sandi|rusak|ditahan|sumber|tujuan"
@@ -54,6 +76,7 @@ ID_WORDS = re.compile(
 )
 MAX_ALTS = 48
 WORD_ARGS = {"term", "when", "state", "label"}  # sama dengan WORD_ARGS di ui/src/serverText.ts
+CUT = re.compile(r"(?:^|\s)(?:tidak|belum|bukan|sudah|sedang)$", re.I)  # sama dengan CUT di ui/src/serverText.ts
 
 
 # ---------- kamus, dicocokkan dengan cara yang sama seperti ui/src/serverText.ts ----------
@@ -81,14 +104,16 @@ def index(words, *prefixes):
     return exact, pats, {k.removeprefix("job.word.") for k in words}
 
 
-def find(idx, text):
+def find(idx, text, least=0):
     """(kunci, [(nama, isi)]) seperti matchServerText di UI, atau (None, []). Isi {term} harus kata yang terdaftar di job.word.* (X1 = contoh)."""
     exact, pats, terms = idx
-    if text in exact:
+    if text in exact and len(text) >= least:
         return exact[text], []
-    for _, rx, names, k in pats:
-        if m := rx.fullmatch(text):
+    for fixed, rx, names, k in pats:
+        if fixed >= least and (m := rx.fullmatch(text)):
             args = list(zip(names, m.groups()))
+            if any(CUT.search(x) and not text.endswith(x) for _, x in args):
+                continue
             if all(n != "term" or x in terms or re.fullmatch(r"X\d+", x) for n, x in args):
                 return k, args
     return None, []
@@ -172,7 +197,20 @@ class Texts(ast.NodeVisitor):
         elif name in ("append", "add") and self.fn in REASONS.get(self.file, ()):
             for a in node.args:
                 self.add(node.lineno, "reason", shapes(a.elts[-1] if isinstance(a, ast.Tuple) else a, self.names))
+        if self.fn not in TERMINAL_ONLY.get(self.file, ()):
+            self.add(node.lineno, f"log {self.fn}", self.log_lines(name, node.args))
         self.generic_visit(node)
+
+    def log_lines(self, name, args):
+        if name == "sudo" and args:  # Runner.sudo(keterangan, perintah) di firewall.py mencetak "- <keterangan>: sudo <perintah>"
+            return [f"- {t}: {{}}" for t in shapes(args[0], self.names) or ()]
+        if name == "on_failure" and len(args) > 1:  # undo.on_failure(batalkan, catatan) mencetak catatannya
+            return shapes(args[1], self.names)
+        if name not in LOG_CALLS:
+            return []
+        args = args[1:] if name == "step" else args
+        texts = [x.strip() for t in self.joined(args) for x in t.split("\n")] if args else []
+        return [t for t in texts if not t.startswith((*SUMMARY, "lab:")) and not LISTING.search(t)]
 
     def visit_Raise(self, node):
         c = node.exc
@@ -239,6 +277,10 @@ def shell_texts(name, code):
                 t = re.sub(r"\$\([^()]*$", "{}", SH_VAR.sub("{}", m[1]))  # $(... "x") terpotong di kutip pertamanya
                 if t.startswith(SUMMARY) == (kind == "sum"):
                     yield name, i, kind, t
+        if not re.search(r"\b(?:exit 1|return 1|stop)\b", line):  # yang itu penolakan, sudah tercatat di atas
+            for m in re.finditer(rf"echo {quoted}", SH_VAR.sub("{}", line)):
+                if not m[1].strip().startswith(SUMMARY):
+                    yield name, i, "log -", m[1].strip()
 
 
 def sample(t):
@@ -251,34 +293,46 @@ def summary_body(t):
     return t[len(p) :].strip()
 
 
-def missing(texts, words):
-    """Teks yang tidak dikenal UI. Urutan dan kedalamannya sama dengan errMsgAt/sumText di ui/src/serverText.ts."""
-    errs, sums = index(words, "err.", "policy.", "lab."), index(words, "jobsum.")
+def vocabulary(words):
+    return {x for v in words.values() for x in re.findall(r"[a-z]{3,}", re.sub(r"\{\w+\}", " ", v.lower()))}
+
+
+def missing(texts, words, english=None):
+    """Teks yang tidak dikenal UI. Urutan dan kedalamannya sama dengan errMsgAt/sumText/logLine di ui/src/serverText.ts."""
+    errs, sums, logs = index(words, "err.", "policy.", "lab."), index(words, "jobsum."), index(words, "joblog.")
+    only_id = vocabulary(words) - vocabulary(english or {})  # kata yang hanya ada di kamus Indonesia
+
+    def foreign(t):
+        """Baris log tanpa satu pun kata Indonesia (nama langkah, perintah) tampil apa adanya."""
+        return not ID_WORDS.search(t) and not only_id.intersection(re.findall(r"[a-z]{3,}", t.lower()))
 
     def word(name, x):
         return name in WORD_ARGS and f"job.word.{x}" in words or name == "steps" and all(f"job.word.{y}" in words or not ID_WORDS.search(y) for y in x.split(", "))
 
-    def known(t, order, depth=0):
+    def known(t, order, depth=0, least=0):
         """Dikenal, dan isi placeholder yang berupa kalimat Indonesia (alasan di dalam alasan) juga dikenal."""
-        key, args = next((hit for i in order if (hit := find(i, t))[0]), (None, []))
+        key, args = next((hit for i in order if (hit := find(i, t, 0 if i is logs else least))[0]), (None, []))
         if not key:
             return 0 < depth < 3 and "; " in t and all(plain(x) or known(x, order, depth) for x in t.split("; "))
-        return all(word(n, x) or plain(x) or known(x, (errs, sums), depth + 1) for n, x in args)
+        return all(word(n, x) or plain(x) or known(x, (errs, sums, logs), depth + 1) for n, x in args)
 
     def plain(x):
         return not ID_WORDS.search(x)
 
-    order = {"refuse": (errs,), "reason": (errs, sums), "sum": (sums, errs)}
+    order = {"refuse": (errs,), "reason": (errs, sums), "sum": (sums, errs), "log": (logs, errs, sums)}
     out = set()
     for f, ln, kind, t in texts:
         x = sample(summary_body(t) if kind == "sum" else t)
-        if re.search(r"[A-Za-z]{3}", re.sub(r"X\d+", " ", x)) and not known(x, order[kind]):
+        what = kind.split()[0]
+        if what == "log" and foreign(re.sub(r"X\d+", " ", x)):
+            continue
+        if re.search(r"[A-Za-z]{3}", re.sub(r"X\d+", " ", x)) and not known(x, order[what], least=LOG_FIXED if what == "log" else 0):
             out.add(f"{f}:{ln} [{kind}] {t}")
     return sorted(out)
 
 
 def stale(texts, words):
-    both = index(words, "err.", "policy.", "lab."), index(words, "jobsum.")
+    both = index(words, "err.", "policy.", "lab."), index(words, "jobsum."), index(words, "joblog.")
     used = set()
 
     def note(t, depth=0):
@@ -295,8 +349,14 @@ def stale(texts, words):
     # sisanya potongan di dalam placeholder (label kolom cron, petunjuk isian): cukup bagian tetapnya masih tertulis di sumber
     src = "\n".join(p.read_text() for p in sorted(LAB.glob("*.py")))
     flat = re.sub(r"\{[^{}\n]*\}", "{}", re.sub(r'"\s*\n\s*[rbfu]*"', "", src)) + (ROOT / "internal/sites/siteconf.go").read_text()
-    ours = {k: v for k, v in words.items() if k.startswith(("lab.", "jobsum.")) and not k.endswith(".one")}
-    return [k for k, v in ours.items() if k not in used and re.sub(r"\{\w+\}", "{}", v).strip("{}") not in flat]
+    ours = {k: v for k, v in words.items() if k.startswith(("lab.", "jobsum.", "joblog.")) and not k.endswith(".one")}
+
+    def written(v):
+        """Masih tertulis di sumber, utuh atau sebagai potongan yang dirangkai ' dan '.join(...)."""
+        t = re.sub(r"\{\w+\}", "{}", v).strip("{}")
+        return t in flat or all(p.strip("{} ") in flat for p in t.split(" dan "))
+
+    return [k for k, v in ours.items() if k not in used and not written(v)]
 
 
 # ---------- tes ----------
@@ -304,8 +364,18 @@ def stale(texts, words):
 
 def test_every_text_the_panel_can_show_is_in_the_dictionary():
     texts = cli_texts()
-    assert len(texts) > 700, "pemindai tidak lagi menemukan teksnya"
-    assert missing(texts, dictionary("id")) == [], "daftarkan di ui/src/i18n/locales/parts/lab.id.ts dan lab.en.ts"
+    assert len([t for t in texts if t[2][:3] != "log"]) > 700, "pemindai tidak lagi menemukan teksnya"
+    gone = [m for m in missing(texts, dictionary("id"), dictionary("en")) if "[log " not in m]
+    assert gone == [], "daftarkan di ui/src/i18n/locales/parts/lab.id.ts dan lab.en.ts"
+
+
+def test_every_job_log_line_is_in_the_dictionary():
+    """Baris print atau echo yang masuk log pekerjaan, di luar baris ringkasan dan penolakan."""
+    texts = [t for t in cli_texts() if t[2][:3] == "log"]
+    assert len(texts) > 150, "pemindai tidak lagi menemukan barisnya"
+    gone = missing(texts, dictionary("id"), dictionary("en"))
+    where = "daftarkan di ui/src/i18n/locales/parts/joblog.id.ts dan joblog.en.ts (atau TERMINAL_ONLY bila tidak pernah menjadi pekerjaan):\n"
+    assert not gone, where + "\n".join(gone)
 
 
 def test_dictionary_entries_still_exist_in_the_source():
@@ -314,7 +384,7 @@ def test_dictionary_entries_still_exist_in_the_source():
 
 
 def test_english_values_have_no_indonesian_left():
-    bad = {k: v for k, v in dictionary("en").items() if k.startswith(("lab.", "jobsum.")) and ID_WORDS.search(re.sub(r"\{\w+\}", " ", v).replace("/di", ""))}
+    bad = {k: v for k, v in dictionary("en").items() if k.startswith(("lab.", "jobsum.", "joblog.")) and ID_WORDS.search(re.sub(r"\{\w+\}", " ", v).replace("/di", ""))}
     assert bad == {}
 
 
@@ -352,3 +422,30 @@ def f(x):
     ]
     words["jobsum.lama"] = "baris yang sudah {n} kali diganti"
     assert stale(cli_texts(src), words) == ["jobsum.lama"]
+
+
+def test_the_job_log_guard_can_fail():
+    words = {"joblog.x.a": "[1/2] menyiapkan {a}", "joblog.x.b": "- hapus berkas: {a}", "lab.x.c": "folder terkunci"}
+    src = {
+        "contoh.py": """
+def kerja(run, x, log=print):
+    print(f"[1/2] menyiapkan {x}")
+    print("[2/2] menyalakan layanan")
+    print("brew upgrade", x)
+    log(f"  gagal dibaca: {x}\\n  dilanjutkan tanpa itu")
+    run.sudo("hapus berkas", ["/bin/rm", x])
+    run.sudo("pasang daemon", ["/bin/cp", x])
+    with on_failure(lambda: None, "dibatalkan: folder baru dibersihkan"):
+        pass
+""",
+        "worker.py": 'def row(x):\n    print("tidak terbaca", x)\n',  # TERMINAL_ONLY
+    }
+    assert [m.split(" ", 1)[1] for m in missing(cli_texts(src), words)] == [
+        "[log kerja] [2/2] menyalakan layanan",
+        "[log kerja] dilanjutkan tanpa itu",
+        "[log kerja] gagal dibaca: {}",
+        "[log kerja] - pasang daemon: {}",
+        "[log kerja] dibatalkan: folder baru dibersihkan",
+    ]
+    words["joblog.x.lama"] = "langkah yang sudah {n} kali diganti"
+    assert "joblog.x.lama" in stale(cli_texts(src), words)

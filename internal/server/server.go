@@ -157,6 +157,7 @@ func Routes() []core.Route {
 		{Method: "GET", Path: "/api/me/sessions", Level: core.Full, H: auth.Sessions},
 		{Method: "POST", Path: "/api/me/sessions/revoke", Level: core.Full, H: auth.SessionRevoke},
 		{Method: "POST", Path: "/api/me/sessions/revoke-others", Level: core.Full, H: auth.SessionRevokeOthers},
+		{Method: "POST", Path: "/api/security/session-idle", Level: core.Full, H: auth.SessionIdle},
 		{Method: "GET", Path: "/api/security/logins", Level: core.Full, H: auth.LoginHistory},
 		{Method: "GET", Path: "/api/security/new-logins", Level: core.Full, H: auth.NewLogins},
 		{Method: "POST", Path: "/api/security/new-logins/ack", Level: core.Full, H: auth.NewLoginAck},

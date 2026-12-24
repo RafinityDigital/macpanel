@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Copy } from "lucide-react";
 import { fmtTime, get } from "../../api";
 import { fmtDur, isActive, jobLabel, jobStatusText, jobSummary, serverNow, type JobRowInfo } from "../../jobs";
 import { Chip, EmptyState, Modal, State, statusTone, usePoll } from "../../ui";
-import { useT } from "../../i18n";
+import { useLang, useT } from "../../i18n";
+import { labOutput } from "../../serverText";
 
 type Job = JobRowInfo;
 
@@ -39,6 +40,7 @@ export function durationOf(j: Pick<Job, "status" | "started" | "ended">): string
 
 export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) {
   const t = useT();
+  const lang = useLang();
   const [copied, setCopied] = useState(false);
   const [copyFail, setCopyFail] = useState(false);
   const copy = async (text: string) => {
@@ -53,6 +55,8 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
   const d = usePoll(() => get<Job & { output: string }>(`/api/jobs/${id}`), 2000, [id]);
   const j = d.data;
   const live = !!j && isActive(j.status);
+  const output = j?.output ?? "";
+  const log = useMemo(() => labOutput(output), [output, lang]); // hanya yang tampil; Salin memakai keluaran aslinya
   // berhenti memuat ulang setelah job selesai: usePoll tetap berjalan, tetapi data tidak lagi berubah
   useEffect(() => {
     if (!copied) return;
@@ -80,7 +84,8 @@ export function JobDetail({ id, onClose }: { id: number; onClose: () => void }) 
             {j.status === "terputus" && <p className="alert alert-warn" role="status">{t("ops.job.interrupted")}</p>}
             {j.status === "antre" && <p className="small muted">{t("tray.queuedNote")}</p>}
             {j.output && <JobSummary output={j.output} />}
-            {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{j.output}</pre> : live ? <p className="muted">{t("ops.job.waitOut")}</p> : <EmptyState kind="start" compact title={t("ops.job.noOutput")} />}
+            {j.output ? <pre className="job-out" tabIndex={0} aria-label={t("ops.job.output")}>{log}</pre> : live ? <p className="muted">{t("ops.job.waitOut")}</p> : <EmptyState kind="start" compact title={t("ops.job.noOutput")} />}
+            {log !== output && <p className="small muted">{t("job.log.translated", { copy: t("ops.job.copy") })}</p>}
             <div className="row">
               {j.output && (
                 <button type="button" className="btn btn-sm" onClick={() => void copy(j.output)}>

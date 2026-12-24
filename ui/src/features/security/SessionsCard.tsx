@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { LogOut, MonitorSmartphone } from "lucide-react";
-import { errText, fmtTime, get, post } from "../../api";
+import { errText, fmtTime, get, getRole, post } from "../../api";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
 import { OK_MS, useExpire } from "../ui/useExpire";
-import { uaText, type SessionRow } from "./model";
+import IdleSetting from "./IdleSetting";
+import { idleSpan, uaText, type SessionRow } from "./model";
 
 interface Resp {
   sessions: SessionRow[];
   tailnet_error: string | null;
   idle_minutes: number;
+  /** Tidak ada di server lama. */
+  idle_choices?: number[];
 }
 
 /** Nama perangkat tailnet bila dikenal, selalu bersama IP-nya. */
@@ -32,6 +35,8 @@ export default function SessionsCard() {
   const list = q.data?.sessions ?? [];
   const others = list.filter((s) => !s.current).length;
   const now = Math.floor(Date.now() / 1000);
+  const idle = q.data?.idle_minutes ?? 30;
+  const max = idle >= 720; // sama dengan batas mutlak: menyebut keduanya hanya mengulang
   const done = (m: string) => {
     setMsg(m);
     void q.reload();
@@ -42,7 +47,7 @@ export default function SessionsCard() {
       action={others > 0 ? <button type="button" className="btn" onClick={() => setAsk("others")}><LogOut size={16} aria-hidden="true" /> {t("sec.sess.others")}</button> : undefined}
     >
       <div className="stack">
-        <p className="small muted">{t("sec.sess.help", { idle: q.data?.idle_minutes ?? 30 })}</p>
+        <p className="small muted">{t(max ? "sec.sess.helpMax" : "sec.sess.help", { idle: idleSpan(idle) })}</p>
         {msg && <Alert tone="ok">{msg}</Alert>}
         {q.data?.tailnet_error && <p className="small muted">{t("sec.tailnetUnknown")}</p>}
         <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload} empty={!!q.data && list.length === 0} emptyState={{ kind: "ok", compact: true, icon: MonitorSmartphone, title: t("sec.sess.none"), desc: t("empty.sess.d") }}>
@@ -86,6 +91,7 @@ export default function SessionsCard() {
             </table>
           </div>
         </State>
+        {q.data?.idle_choices && getRole() === "admin" && <IdleSetting minutes={idle} choices={q.data.idle_choices} onSaved={q.reload} />}
       </div>
       {ask && (
         <RevokeDialog

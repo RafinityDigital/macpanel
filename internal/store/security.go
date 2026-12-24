@@ -2,6 +2,9 @@ package store
 
 import (
 	"database/sql"
+	"errors"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -45,12 +48,51 @@ type SessionRow struct {
 	Expires  int64
 }
 
+// IdleChoices: pilihan lama tanpa sentuhan (menit) sebelum sesi berakhir. Yang terpanjang sama dengan AbsTTL, jadi di sana hanya batas mutlak yang berlaku.
+var IdleChoices = []int{15, 30, 60, 240, 720}
+
+const kIdle = "session_idle_minutes"
+
+// IdleTTL: lama tanpa sentuhan sebelum sesi berakhir, sama untuk semua akun. Dibaca dari pengaturan tiap kali, jadi perubahan dari panel atau dari
+// `panel settings set` langsung berlaku untuk sesi yang sedang berjalan. Koneksi SQLite hanya satu: panggil SEBELUM membuka rows.
+func (s *Store) IdleTTL() time.Duration {
+	n, err := strconv.Atoi(s.Setting(kIdle, ""))
+	if err != nil || !slices.Contains(IdleChoices, n) {
+		return DefaultIdle
+	}
+	return time.Duration(n) * time.Minute
+}
+
+// ErrIdleChoice: lama yang diminta bukan salah satu IdleChoices.
+var ErrIdleChoice = errors.New("lama sesi: 15, 30, 60, 240, atau 720 menit")
+
+// SetIdleTTL menyimpan lama yang baru (menit) untuk semua akun. Sesi yang sudah berakhir menurut lama yang sekarang dihapus dulu: barisnya tersisa
+// sampai cookie-nya dipakai lagi, jadi tanpa ini menaikkan batas menghidupkan kembali browser yang sudah lama ditinggalkan.
+func (s *Store) SetIdleTTL(minutes int, now time.Time) error {
+	if !slices.Contains(IdleChoices, minutes) {
+		return ErrIdleChoice
+	}
+	ended := now.Add(-s.IdleTTL()).Unix()
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("DELETE FROM sessions WHERE stage='full' AND last_seen<=?", ended); err != nil {
+		return err
+	}
+	if _, err := tx.Exec("INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", kIdle, strconv.Itoa(minutes)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // LiveSessions: sesi penuh milik user yang masih hidup (belum kedaluwarsa dan belum menganggur melewati IdleTTL),
 // terbaru dipakai dulu. Definisinya sama dengan GetSession dan jumlah sesi di daftar akun.
 func (s *Store) LiveSessions(uid int64, now time.Time) []SessionRow {
 	out := []SessionRow{}
 	rows, err := s.DB.Query(`SELECT rowid,id,ua,ip,created,last_seen,expires FROM sessions
-	  WHERE user_id=? AND stage='full' AND expires>? AND last_seen>? ORDER BY last_seen DESC, rowid DESC`, uid, now.Unix(), now.Add(-IdleTTL).Unix())
+	  WHERE user_id=? AND stage='full' AND expires>? AND last_seen>? ORDER BY last_seen DESC, rowid DESC`, uid, now.Unix(), now.Add(-s.IdleTTL()).Unix())
 	if err != nil {
 		return out
 	}
@@ -82,7 +124,7 @@ func (s *Store) RevokeSession(uid, rowid int64, keep string) (SessionRow, bool) 
 // RevokeOtherSessions menghapus semua sesi user kecuali keep; mengembalikan jumlah sesi hidup yang dikeluarkan.
 func (s *Store) RevokeOtherSessions(uid int64, keep string, now time.Time) int {
 	var n int
-	_ = s.DB.QueryRow("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>? AND stage='full' AND expires>? AND last_seen>?", uid, keep, now.Unix(), now.Add(-IdleTTL).Unix()).Scan(&n)
+	_ = s.DB.QueryRow("SELECT COUNT(*) FROM sessions WHERE user_id=? AND id<>? AND stage='full' AND expires>? AND last_seen>?", uid, keep, now.Unix(), now.Add(-s.IdleTTL()).Unix()).Scan(&n)
 	_, _ = s.DB.Exec("DELETE FROM sessions WHERE user_id=? AND id<>?", uid, keep)
 	return n
 }

@@ -245,6 +245,7 @@ var stepUpSamples = map[string]string{
 	"/api/clean/installers/trash":                   `/api/clean/installers/trash {"ids":["in:{ID12}"]}`,
 	"/api/clean/whitelist":                          `/api/clean/whitelist {"id":"nginx","protect":false}`,
 	"/api/notify":                                   `/api/notify {"min":"bad"}`,
+	"/api/security/session-idle":                    `/api/security/session-idle {"minutes":60}`,
 	"/api/runtime/{tool}/{version}/remove":          `/api/runtime/node/24/remove {"confirm":"node@24"}`,
 	"/api/tasks/{kind}/{name}/remove":               `/api/tasks/worker/kerja/remove {"confirm":"kerja"}`,
 	"/api/apps/{id}/install":                        `/api/apps/mailpit/install {}`,
@@ -298,7 +299,7 @@ var plainSamples = map[string]string{
 }
 
 // Rute dengan contoh permintaan yang bekerja di dalam panel saja.
-var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history)(/|$)|/hook$`)
+var noLab = regexp.MustCompile(`^/api/(accounts|me|jobs|notify|history|security/session-idle)(/|$)|/hook$`)
 
 // Isian yang memang teks bebas, dengan nilai "buruk" yang boleh lewat. Semuanya sampai sebagai satu argumen utuh, tidak pernah lewat shell; baris baru, NUL,
 // dan nilai yang bisa dibaca sebagai opsi tetap ditolak.
