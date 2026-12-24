@@ -2,7 +2,7 @@
 """panelctl: kendalikan MacPanel dari terminal atau agen AI lewat API (token).
 
 Konfigurasi (urutan prioritas):
-  --url / PANEL_URL        bawaan https://panel.lab
+  --url / PANEL_URL        bawaan https://panel.<akhiran domain Mac ini>, atau https://panel.lab di komputer lain
   --token / PANEL_TOKEN    atau berkas ~/.config/macpanel/token (izin 0600)
   PANEL_CA                 berkas CA (bawaan: CA mkcert lokal bila ditemukan)
 Keluaran selalu JSON (mudah dibaca agen). Kode keluar: 0 sukses, 1 ditolak/gagal, 2 salah pakai.
@@ -15,6 +15,7 @@ import argparse
 import http.client
 import json
 import os
+import re
 import ssl
 import subprocess
 import sys
@@ -36,6 +37,15 @@ def die(msg, code=1, extra=None):
         out.update(extra)
     print(json.dumps(out, ensure_ascii=False), file=sys.stderr)
     sys.exit(code)
+
+
+def default_url():
+    """Alamat panel mengikuti akhiran domain Mac ini (server/tld, ditulis `lab domain set`). Di komputer lain berkasnya tidak ada: pakai PANEL_URL."""
+    try:
+        tld = (Path(os.environ.get("MACPANEL_HOME") or Path.home() / "MacPanel") / "server/tld").read_text().strip().lower()
+    except OSError:
+        tld = ""
+    return f"https://panel.{tld if re.fullmatch('[a-z0-9.-]{1,40}', tld) else 'lab'}"
 
 
 def find_ca():
@@ -95,7 +105,7 @@ class Client:
         except TimeoutError:
             die("panel belum menjawab; aksinya mungkin masih berjalan", 1, {"hint": "periksa dengan: panelctl jobs"})
         except (OSError, http.client.HTTPException) as e:
-            die(f"tidak bisa menghubungi {self.url}: {getattr(e, 'reason', e)}", 1, {"hint": "pastikan Tailscale aktif, DNS .lab benar, dan PANEL_CA menunjuk CA mkcert"})
+            die(f"tidak bisa menghubungi {self.url}: {getattr(e, 'reason', e)}", 1, {"hint": "pastikan Tailscale aktif, alamatnya benar (PANEL_URL), dan PANEL_CA menunjuk CA mkcert"})
 
     def wait_job(self, jid):
         """Tunggu job selesai. "antre" = menunggu giliran, belum mulai. Panel yang sedang dimulai ulang menjawab 502 atau menolak koneksi
@@ -136,7 +146,7 @@ def emit(code, obj):
 
 def main():
     ap = argparse.ArgumentParser(prog="panelctl", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", default=os.environ.get("PANEL_URL", "https://panel.lab"))
+    ap.add_argument("--url", default=os.environ.get("PANEL_URL") or default_url())
     ap.add_argument("--token")
     ap.add_argument("--wait", action="store_true", help="tunggu aksi latar belakang (job) selesai")
     sp = ap.add_subparsers(dest="cmd", required=True)

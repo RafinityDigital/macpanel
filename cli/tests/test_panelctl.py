@@ -94,3 +94,16 @@ def test_write_timeout_is_not_shorter_than_the_panel_proxy(ctl):
     conf = (SRC.parents[1] / "nginx/snippets/panel_proxy.conf").read_text()
     limit = int(conf.split("proxy_read_timeout ")[1].split("s;")[0])
     assert limit <= ctl.WRITE_TIMEOUT
+
+
+@pytest.mark.parametrize(
+    ("isi", "url"),
+    [("test\n", "https://panel.test"), ("home.arpa", "https://panel.home.arpa"), (None, "https://panel.lab"), ("x/../y", "https://panel.lab"), ("", "https://panel.lab")],
+)
+def test_default_url_follows_the_domain_suffix(ctl, monkeypatch, tmp_path, isi, url):
+    """Sesudah `lab domain set test` selesai, panel.lab tidak dilayani lagi; panelctl di Mac yang sama harus ikut pindah."""
+    monkeypatch.setenv("MACPANEL_HOME", str(tmp_path))
+    if isi is not None:
+        (tmp_path / "server").mkdir()
+        (tmp_path / "server/tld").write_text(isi)
+    assert ctl.default_url() == url

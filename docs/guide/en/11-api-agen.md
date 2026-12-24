@@ -51,7 +51,7 @@ panelctl job <id>                    # status of one job
 panelctl --wait ...         # wait for the background action to finish
 ```
 Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, and 2 on wrong usage. Configuration:
-- `PANEL_URL` (default `https://panel.lab`). If your domain suffix is not `.lab`, set it to your panel's address
+- `PANEL_URL` (default: this Mac's domain suffix, e.g. `https://panel.lab`; on another computer, set it yourself if the suffix is not `.lab`)
 - `PANEL_TOKEN`, or store the token in `~/.config/macpanel/token` with permissions 0600 (looser permissions are rejected)
 - `PANEL_CA`: the local CA file, if the device does not yet trust it (mkcert is detected automatically)
 
