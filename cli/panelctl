@@ -12,6 +12,7 @@ penghapusan wajib --confirm <nama>).
 """
 
 import argparse
+import http.client
 import json
 import os
 import ssl
@@ -22,6 +23,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+# Sama dengan batas tunggu nginx untuk situs panel (nginx/snippets/panel_proxy.conf): aksi sinkron, mis. menyalakan Docker, boleh selama itu.
+READ_TIMEOUT, WRITE_TIMEOUT = 180, 3600
+POLL = 2  # detik di antara dua pemeriksaan job
+LOST_MAX = 150  # pemeriksaan berturut-turut tanpa jawaban sah (5 menit) sebelum --wait menyerah
 
 
 def die(msg, code=1, extra=None):
@@ -68,7 +74,7 @@ class Client:
         self.url, self.token = url.rstrip("/"), token
         self.ctx = ssl.create_default_context(cafile=ca) if ca else ssl.create_default_context()
 
-    def call(self, method, path, body=None):
+    def send(self, method, path, body=None):
         if not path.startswith("/api/") and path != "/healthz":
             die("path harus diawali /api/", 2)
         data = None if body is None else json.dumps(body).encode()
@@ -78,12 +84,39 @@ class Client:
         if data is not None:
             req.add_header("Content-Type", "application/json")
         try:
-            with urllib.request.urlopen(req, context=self.ctx, timeout=180) as r:
+            with urllib.request.urlopen(req, context=self.ctx, timeout=READ_TIMEOUT if method == "GET" else WRITE_TIMEOUT) as r:
                 return r.status, r.read().decode()
         except urllib.error.HTTPError as e:
-            return e.code, e.read().decode()
-        except (urllib.error.URLError, ssl.SSLError, OSError) as e:
+            return e.code, e.read().decode(errors="replace")
+
+    def call(self, method, path, body=None):
+        try:
+            return self.send(method, path, body)
+        except TimeoutError:
+            die("panel belum menjawab; aksinya mungkin masih berjalan", 1, {"hint": "periksa dengan: panelctl jobs"})
+        except (OSError, http.client.HTTPException) as e:
             die(f"tidak bisa menghubungi {self.url}: {getattr(e, 'reason', e)}", 1, {"hint": "pastikan Tailscale aktif, DNS .lab benar, dan PANEL_CA menunjuk CA mkcert"})
+
+    def wait_job(self, jid):
+        """Tunggu job selesai. "antre" = menunggu giliran, belum mulai. Panel yang sedang dimulai ulang menjawab 502 atau menolak koneksi
+        sebentar; itu bukan akhir job, jadi diperiksa lagi."""
+        lost = 0
+        while lost < LOST_MAX:
+            time.sleep(POLL)
+            try:
+                code, text = self.send("GET", f"/api/jobs/{jid}")
+                job = json.loads(text) if code == 200 else None
+            except (OSError, http.client.HTTPException, ValueError):
+                code, job = 0, None
+            if code in (401, 403, 404):  # token dicabut atau job dihapus: tidak akan pulih
+                break
+            if job is None:
+                lost += 1
+                continue
+            lost = 0
+            if job.get("status") not in ("antre", "berjalan"):
+                return (200 if job.get("status") == "ok" else 500), job
+        die(f"hasil job {jid} tidak bisa dibaca; aksinya mungkin masih berjalan", 1, {"job": jid, "hint": f"periksa dengan: panelctl job {jid}"})
 
     def run(self, method, path, body=None, wait=False):
         code, text = self.call(method, path, body)
@@ -92,14 +125,7 @@ class Client:
         except ValueError:
             obj = {"raw": text[:2000]}
         if wait and code == 202 and isinstance(obj, dict) and "job" in obj:
-            jid = obj["job"]
-            for _ in range(1800):
-                time.sleep(2)
-                c2, t2 = self.call("GET", f"/api/jobs/{jid}")
-                j = json.loads(t2) if c2 == 200 else {}
-                if j.get("status") != "berjalan":
-                    obj, code = j, (200 if j.get("status") == "ok" else 500)
-                    break
+            return self.wait_job(obj["job"])
         return code, obj
 
 

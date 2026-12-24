@@ -42,3 +42,32 @@ func TestPasswordHash(t *testing.T) {
 		t.Fatal("salt tidak acak")
 	}
 }
+
+// Setiap perhitungan argon2id memakai 64 MiB; ledakan login dari klien tanpa akun tidak boleh memakan 64 MiB per koneksi.
+func TestArgonHashingIsBounded(t *testing.T) {
+	h := HashPassword("rahasia-panjang-1")
+	for i := 0; i < cap(argonSlots); i++ {
+		argonSlots <- struct{}{} // semua giliran terpakai
+	}
+	done := make(chan bool, 1)
+	go func() { done <- VerifyPassword(h, "rahasia-panjang-1") }()
+	select {
+	case <-done:
+		t.Fatal("perhitungan di atas batas harus menunggu giliran")
+	case <-time.After(400 * time.Millisecond):
+	}
+	for i := 0; i < cap(argonSlots); i++ {
+		<-argonSlots
+	}
+	select {
+	case ok := <-done:
+		if !ok {
+			t.Fatal("setelah giliran didapat, hasilnya harus tetap benar")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("giliran tidak pernah didapat")
+	}
+	if n := cap(argonSlots) * argonM / 1024; n > 256 {
+		t.Fatalf("batas memori argon2 %d MiB terlalu besar", n)
+	}
+}

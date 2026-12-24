@@ -65,11 +65,17 @@ to() { # to KEADAAN [ALASAN]
 
 # ---------------------------------------------------------------- permintaan
 
-valid_ip() {
-  local o='(0|[1-9][0-9]{0,2})' p
+valid_ip() { # hanya alamat publik: jalan langsung ke alamat pribadi atau tailnet akan membelokkan lalu lintas Tailscale ke router rumah
+  local o='(0|[1-9][0-9]{0,2})' p a b
   if [[ $1 =~ ^$o\.$o\.$o\.$o$ ]]; then
     for p in 1 2 3 4; do [ "${BASH_REMATCH[$p]}" -le 255 ] || return 1; done
-    [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -ne 127 ] && [ "${BASH_REMATCH[1]}" -le 223 ]
+    a=${BASH_REMATCH[1]} b=${BASH_REMATCH[2]}
+    [ "$a" -ge 1 ] && [ "$a" -le 223 ] || return 1
+    case $a.$b in
+      10.* | 127.* | 169.254 | 192.168 | 198.1[89]) return 1 ;;
+      100.*) [ "$b" -lt 64 ] || [ "$b" -gt 127 ] ;;
+      172.*) [ "$b" -lt 16 ] || [ "$b" -gt 31 ] ;;
+    esac
   else # IPv6 hanya bentuk penuh dan hanya alamat publik (2000::/3)
     [[ $1 =~ ^[23][0-9a-f]{3}(:[0-9a-f]{4}){7}$ ]]
   fi

@@ -244,7 +244,10 @@ func StatusOf(res Result) string {
 // Hanya aksi di PartialActions yang memakai arti ini; aksi lain tetap "gagal" untuk kode bukan 0.
 const ExitPartial = 3
 
-var PartialActions = map[string]bool{"update_apply": true, "restore_run": true}
+var PartialActions = map[string]bool{
+	"update_apply": true, "restore_run": true, "pkg_autoremove": true,
+	"clean_run": true, "clean_installers": true, "clean_purge": true, "clean_agents": true, "clean_optimize": true, "clean_apps": true,
+}
 
 func (a *App) StartAsync(ss *store.Session, ip, action, detail string, args []string, stdin string) int64 {
 	return a.StartAsyncThen(ss, ip, action, detail, args, stdin, nil)

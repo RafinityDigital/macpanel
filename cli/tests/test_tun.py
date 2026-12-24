@@ -439,6 +439,8 @@ def test_a_valid_request_is_read_whole(root):
     ip6 = "2606:4700:4700:0000:0000:0000:0000:1111"
     assert parse(root, H + f"ep 203.0.113.9\nep {ip6}\nend\n") == f"trial 40300 1 1 203.0.113.9 {ip6}"
     assert parse(root, tun.request_text("off")) == "off 0 0 0"
+    public = "1.1.1.1 11.0.0.1 100.63.0.1 100.128.0.1 172.15.0.1 172.32.0.1 192.167.0.1 198.17.0.1 198.20.0.1 223.1.1.1"
+    assert parse(root, H + "".join(f"ep {ip}\n" for ip in public.split()) + "end\n") == f"trial 40300 1 1 {public}"
 
 
 @pytest.mark.parametrize(
@@ -462,6 +464,7 @@ def test_a_valid_request_is_read_whole(root):
         H + "ep 0.0.0.0\nend\n",
         H + "ep 0.0.0.0/0\nend\n",
         H + "ep 127.0.0.1\nend\n",
+        *(H + f"ep {ip}\nend\n" for ip in ("10.0.0.1", "100.64.0.1", "100.100.100.100", "100.127.255.254", "169.254.169.254", "172.16.0.1", "172.31.0.1", "192.168.1.1", "198.18.0.1")),
         H + "ep 224.0.0.1\nend\n",
         H + "ep 1.1.1.256\nend\n",
         H + "ep 01.1.1.1\nend\n",

@@ -57,11 +57,12 @@ type Route struct {
 }
 
 const (
-	LockWindow  = 15 * time.Minute
-	MaxPerUser  = 5
-	MaxPerIP    = 10
-	CookieName  = "__Host-panel"
-	MaxBodySize = 8 << 10
+	LockWindow    = 15 * time.Minute
+	MaxPerUser    = 5  // salah per akun dari satu IP, per perangkat tepercaya, per tahap 2FA, atau per pemegang sesi (lihat attempts.go)
+	MaxPerUserAll = 20 // salah per akun dari semua IP
+	MaxPerIP      = 10
+	CookieName    = "__Host-panel"
+	MaxBodySize   = 8 << 10
 )
 
 // EnvOr membaca env opsional (dipakai untuk instance demo/uji); nilai bawaan dipakai bila kosong.

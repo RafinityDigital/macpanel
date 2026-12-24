@@ -280,6 +280,30 @@ func TestHandleRejectsWrongUserAndMalformedInput(t *testing.T) {
 	}
 }
 
+// Permintaan tanpa akhir baris tidak boleh ditampung terus oleh proses root sampai batas waktunya.
+func TestHandleStopsReadingAnOversizedRequest(t *testing.T) {
+	s, f, _ := newServer(t)
+	client, server := net.Pipe()
+	go s.Handle(server, nil)
+	_ = client.SetDeadline(time.Now().Add(5 * time.Second))
+	sent := make(chan int, 1)
+	go func() {
+		n, _ := client.Write([]byte(strings.Repeat("a", 8<<20)))
+		sent <- n
+	}()
+	var r Response
+	if err := json.NewDecoder(client).Decode(&r); err != nil || r.OK || r.Error != "permintaan tidak valid" {
+		t.Fatalf("permintaan 8 MiB tanpa akhir baris harus langsung ditolak: %+v %v", r, err)
+	}
+	client.Close()
+	if n := <-sent; n > 64<<10 {
+		t.Fatalf("%d byte ditampung, batas permintaan %d", n, maxRequest)
+	}
+	if len(f.calls) != 0 {
+		t.Fatalf("tidak boleh ada perintah: %v", f.calls)
+	}
+}
+
 func TestUninstallRunsFixedTeardownInOrderAndRemovesFilesBeforeSelfStop(t *testing.T) {
 	s, f, _ := newServer(t)
 	d := t.TempDir()

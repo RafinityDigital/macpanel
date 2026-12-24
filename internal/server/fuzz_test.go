@@ -295,7 +295,7 @@ type hostile struct{ tag, val string }
 
 var hostileStrings = []hostile{
 	{"zzflag", "--zzflag-x"},
-	{"zzdash", "-zzrf"},
+	{"-zzrf", "-zzrf"},
 	{"zztrav", "../zztrav/../../etc/passwd"},
 	{"zzabs", "/etc/zzabs"},
 	{"zznul", "zznul\x00x"},
@@ -303,11 +303,19 @@ var hostileStrings = []hostile{
 	{"zztick", "zztick`id`"},
 	{"zzsemi", "zzsemi;rm -rf /"},
 	{"zznl", "zznl\nINJECT"},
-	{"zzspace", "zz space"},
-	{"zzquote", "zzq'\"\\"},
+	{"zz space", "zz space"},
+	{"zzq'", "zzq'\"\\"},
 	{"zzlong", "zzlong" + strings.Repeat("A", 6000)},
 	{"zzuni", "zzuni\u202e\u0000\ufeff"},
 	{"zzglob", "zzglob*?[a-z]"},
+}
+
+func TestEveryHostileValueCanBeRecognised(t *testing.T) {
+	for _, h := range hostileStrings {
+		if !strings.Contains(h.val, h.tag) {
+			t.Errorf("penanda %q tidak ada di nilainya, jadi nilai ini tidak pernah terdeteksi", h.tag)
+		}
+	}
 }
 
 func TestFuzzPostRoutesRejectHostileInput(t *testing.T) {
