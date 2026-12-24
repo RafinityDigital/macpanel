@@ -229,8 +229,38 @@ func (a *App) Record(w http.ResponseWriter, ss *store.Session, ip, action, detai
 	WriteJSON(w, code, map[string]any{"job": id, "status": status, "output": res.Out})
 }
 
+// QuickWait: berapa lama aksi cepat menunggu aksi panjang (pembaruan, kloning, pemulihan: bisa 30 menit atau lebih). Lewat dari itu pemakai sudah
+// meninggalkan halamannya, dan aksi yang tetap dijalankan belakangan (mis. hapus situs) mengejutkan.
+var QuickWait = 20 * time.Second
+
+var errBusy = errors.New("aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai")
+
+// LockQuick mengambil Mu untuk satu aksi cepat. false = masih dipakai setelah QuickWait; jangan jalankan apa pun.
+func (a *App) LockQuick() bool {
+	for end := time.Now().Add(QuickWait); !a.Mu.TryLock(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(end) {
+			return false
+		}
+	}
+	return true
+}
+
+// LockOr409 = LockQuick untuk handler yang menjawab sendiri.
+func (a *App) LockOr409(w http.ResponseWriter) bool {
+	if a.LockQuick() {
+		return true
+	}
+	WriteError(w, 409, errBusy.Error())
+	return false
+}
+
+// Busy: hasil aksi yang tidak dijalankan karena LockQuick gagal.
+func Busy() Result { return Result{Code: 75, Out: errBusy.Error()} }
+
 func (a *App) Mutate(args []string, stdin string) Result {
-	a.Mu.Lock() // satu aksi mutasi pada satu waktu
+	if !a.LockQuick() { // satu aksi mutasi pada satu waktu
+		return Busy()
+	}
 	defer a.Mu.Unlock()
 	defer a.MutGen.Add(1)
 	return a.RunLab(args, stdin)

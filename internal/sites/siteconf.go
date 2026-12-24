@@ -273,7 +273,9 @@ func atomicWrite(path, content string) error {
 // seen = isi yang menjadi dasar perubahan. Bila berkasnya sudah berbeda setelah menunggu giliran (situs dijeda atau dihapus, akhiran domain diganti), tidak ada
 // yang ditulis, karena menulisnya akan membatalkan perubahan itu: klien dijawab 409 dan hasilnya false.
 func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, note string) (core.Result, bool) {
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return core.Result{}, false
+	}
 	defer a.Mu.Unlock()
 	path := a.SiteFile(name)
 	if old, err := os.ReadFile(path); err != nil || string(old) != seen {

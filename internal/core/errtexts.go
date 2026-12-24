@@ -694,4 +694,5 @@ var ErrTexts = []ErrText{
 	// Pindah dari dan menghentikan koneksi yang sedang dipakai (proxysrc.py).
 	{"err.px.switch_dead", "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai"},
 	{"err.px.stop_in_use", "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan"},
+	{"err.core.busy", "aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai"},
 }

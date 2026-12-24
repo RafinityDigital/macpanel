@@ -680,6 +680,7 @@ const err: Record<string, string> = {
   "err.tun.now_off": "Semua aplikasi sekarang MATI dan aplikasi di Mac ini keluar tanpa proxy; sebabnya: {reason}",
   "err.px.switch_dead": "koneksi ini sedang tidak sampai ke internet, jadi koneksi lama tetap dipakai",
   "err.px.stop_in_use": "koneksi ini sedang dipakai; matikan proxy atau pilih koneksi lain dulu, baru hentikan",
+  "err.core.busy": "aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai",
 };
 
 export default err;

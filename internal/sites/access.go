@@ -166,7 +166,9 @@ func AuthSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return
+	}
 	defer a.Mu.Unlock()
 	m := readAuthMap(a, name)
 	if _, exists := m[in.User]; !exists && len(m) >= 20 {
@@ -198,7 +200,9 @@ func AuthDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return
+	}
 	defer a.Mu.Unlock()
 	m := readAuthMap(a, name)
 	if _, exists := m[user]; !exists {

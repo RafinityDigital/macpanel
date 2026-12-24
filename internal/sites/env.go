@@ -89,7 +89,9 @@ func EnvSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
+	if !a.LockOr409(w) {
+		return
+	}
 	defer a.Mu.Unlock()
 	if fi, err := os.Lstat(p); err == nil {
 		if !fi.Mode().IsRegular() {

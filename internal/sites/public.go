@@ -93,9 +93,11 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Mu.Lock()
-	res := a.RunLabTimeout([]string{"public", "on", name, "--ttl", strconv.Itoa(in.TTL)}, "", 70*time.Second)
-	a.Mu.Unlock()
+	res := core.Busy()
+	if a.LockQuick() {
+		res = a.RunLabTimeout([]string{"public", "on", name, "--ttl", strconv.Itoa(in.TTL)}, "", 70*time.Second)
+		a.Mu.Unlock()
+	}
 	a.Record(w, ss, a.ClientIP(r), "public_on", name+" ttl="+strconv.Itoa(in.TTL)+"m", res)
 }
 

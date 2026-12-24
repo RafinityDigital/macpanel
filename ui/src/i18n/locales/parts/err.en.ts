@@ -666,6 +666,7 @@ const err: Record<string, string> = {
   "err.px.server_exists": "that server is already in this connection",
   "err.px.last_server": "this is the only server; remove the connection if you no longer use it",
   "err.px.server_name_taken": "the name '{name}' is already used by another server in this connection",
+  "err.core.busy": "another long action is still running, so nothing was changed; try again when it finishes",
 };
 
 export default err;
