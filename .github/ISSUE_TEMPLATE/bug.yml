@@ -1,0 +1,44 @@
+name: Bug
+description: Something in the panel, `lab`, `panelctl` or the installer does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Indonesian, both are fine. (Boleh dalam bahasa Indonesia.)
+        This is public: remove passwords, tokens, host names, Tailscale and home IP addresses, and account names from text and screenshots.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got. The exact message helps most.
+      placeholder: |
+        1. Websites > Add site, name "shop", folder ~/MacPanel/wwwroot/shop
+        2. I expected https://shop.lab to open
+        3. The panel says "..."
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: MacPanel version
+      description: "Output of: git -C ~/MacPanel/server/panel log -1 --format='%h %cs'"
+      placeholder: 1c2da7b 2026-11-19
+    validations: { required: true }
+  - type: input
+    id: mac
+    attributes:
+      label: Mac and macOS
+      placeholder: Mac mini M4, macOS 27.3
+    validations: { required: true }
+  - type: textarea
+    id: check
+    attributes:
+      label: Check
+      description: "Output of: lab setup check --lang en"
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The job output from Activity, or the last lines of ~/Library/Logs/panel.log. Read it before posting.
+      render: text

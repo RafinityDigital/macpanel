@@ -1,0 +1,87 @@
+# Uji ujung-ke-ujung di Mac sekali pakai: pasang dari nol, buat/ubah/hapus sungguhan lewat API panel, lepas panel, pasang lagi, hapus semuanya,
+# lalu pastikan tidak ada yang tertinggal. Runner ini satu-satunya tempat CRUD nyata boleh merusak; jangan jalankan .github/e2e/crud.py di Mac Anda.
+# Manual: gh workflow run e2e
+name: e2e
+on:
+  workflow_dispatch:
+    inputs:
+      db:
+        description: Mesin database yang diuji
+        type: choice
+        options: ["mariadb,pgsql,mysql", mariadb, pgsql, mysql]
+        default: "mariadb,pgsql,mysql"
+  push:
+    branches: [main]
+    paths: [install.sh, "cli/**", "cmd/**", "internal/**", "nginx/**", ".github/e2e/**", .github/workflows/e2e.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # Runner Mac gratis untuk repo publik dan mahal untuk repo privat: otomatis begitu repo ini publik, manual selama privat.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      DB: ${{ inputs.db || 'mariadb,pgsql,mysql' }}
+      PHP: "8.4"
+      PYTHONUNBUFFERED: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
+      - name: Runner memang bersih sebelum dipasang
+        run: bash .github/e2e/sisa.sh
+      - name: Pasang dari nol
+        run: ./install.sh --yes --with recommended --php "$PHP" --db "${DB%%,*}"
+      - name: Mesin database lain
+        run: for e in ${DB//,/ }; do lab setup db "$e" --lang en; done
+      - name: DNS lokal (langkah sudo yang dicetak pemasang)
+        run: |
+          sudo brew services start dnsmasq
+          sudo mkdir -p /etc/resolver
+          echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab
+      - name: Akun admin dengan 2FA, dan kunci backup
+        run: |
+          umask 077
+          openssl rand -hex 16 > "$RUNNER_TEMP/sandi"
+          ~/MacPanel/server/panel/panel user add ci-admin --password-stdin < "$RUNNER_TEMP/sandi" > "$RUNNER_TEMP/akun"
+          brew install age
+          age-keygen -o "$RUNNER_TEMP/kunci" 2> /dev/null
+          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/kunci")"
+      - name: CRUD lewat API panel
+        run: python3 .github/e2e/crud.py --akun "$RUNNER_TEMP/akun" --sandi "$RUNNER_TEMP/sandi" --kunci-age "$RUNNER_TEMP/kunci" --db "$DB" --php "$PHP"
+      - name: Rantai audit utuh sesudah semua aksi itu
+        run: ~/MacPanel/server/panel/panel audit verify
+      - name: Lepas panel saja (tingkat 1), situs dan worker tetap jalan
+        run: |
+          lab uninstall --level 1 --apply --yes --lang en
+          if curl -fsS -m 5 http://127.0.0.1:9100/healthz; then echo 'panel masih menjawab'; exit 1; fi  # `!` di tengah skrip diabaikan set -e
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve tetap.lab:443:127.0.0.1 https://tetap.lab/ | grep '^tetap '
+          a=$(wc -l < ~/MacPanel/wwwroot/tugas/tetap.log); sleep 5
+          [ "$(wc -l < ~/MacPanel/wwwroot/tugas/tetap.log)" -gt "$a" ]
+      - name: Pasang lagi di atasnya
+        run: |
+          ./install.sh --yes
+          curl -fsS http://127.0.0.1:9100/healthz
+          ~/MacPanel/server/panel/panel user list | grep ci-admin
+      - name: Hapus semuanya (tingkat 3) dengan backup akhir
+        timeout-minutes: 15
+        run: |
+          lab uninstall --level 3 --apply --lang en --backup-dir "$RUNNER_TEMP/akhir" --confirm-host "$(hostname -s)"
+          cd "$RUNNER_TEMP"/akhir/macpanel-final-*
+          test -s MANIFEST.json
+          tar -tzf wwwroot.tar.gz | grep 'tetap/index.html'
+          tar -tzf server.tar.gz | grep 'saved-agents/com.lab.worker.tetap.plist'
+      - name: Tidak ada yang tertinggal
+        run: bash "$GITHUB_WORKSPACE/.github/e2e/sisa.sh"
+      - name: Log bila gagal
+        if: failure()
+        run: |
+          lab setup check --lang en || true
+          tail -50 ~/Library/Logs/panel.log /opt/homebrew/var/log/nginx/error.log || true
