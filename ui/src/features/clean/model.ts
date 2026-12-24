@@ -63,7 +63,7 @@ export interface Skip {
 }
 
 /** Kode alasan dilewati yang punya terjemahan (dijaga tes terhadap cli/labcli/clean.py). "refused" = teks CLI apa adanya. */
-export const SKIP_CODES = ["bad_folder", "bad_id", "busy", "changed", "docker_down", "gone", "locked", "need_careful", "need_review", "not_folder", "not_in_catalog", "nolock", "procs", "protected", "recent", "running", "served", "show_only", "too_close", "agent_unknown", "agent_protected", "app_unknown", "app_protected", "app_root", "app_procs", "app_running"] as const;
+export const SKIP_CODES = ["bad_folder", "bad_id", "busy", "changed", "docker_down", "gone", "locked", "need_careful", "need_review", "not_folder", "not_in_catalog", "nolock", "procs", "protected", "recent", "running", "served", "show_only", "too_close", "agent_unknown", "agent_protected", "app_unknown", "app_protected", "app_cask", "app_root", "app_procs", "app_running"] as const;
 
 export function skipReason(s: Skip): string {
   if (s.code && (SKIP_CODES as readonly string[]).includes(s.code)) return t(`system.cl.skip.${s.code}` as never, s.args);
@@ -463,7 +463,8 @@ export const orphanIds = (rows: readonly AgentRow[]): string[] => rows.filter((r
 /** Tugas yang punya sesuatu untuk dikerjakan (saved-state: ada kandidat; ql-cache: selalu boleh bila ada cache). */
 export const taskRunnable = (x: OptTask): boolean => x.count > 0;
 
-export type AppState = "ok" | "root" | "protected" | "unknown" | "procs" | "running";
+/** `cask`: dipasang lewat Homebrew, jadi hanya bisa dihapus di Sistem › Paket. */
+export type AppState = "ok" | "root" | "protected" | "unknown" | "procs" | "running" | "cask";
 export const MAX_APP_PICK = 10;
 
 export interface AppLeftover {
@@ -494,7 +495,7 @@ export interface AppsScan {
   procs_ok: boolean;
 }
 
-const APP_STATES: readonly string[] = ["ok", "root", "protected", "unknown", "procs", "running"];
+const APP_STATES: readonly string[] = ["ok", "root", "protected", "unknown", "procs", "running", "cask"];
 
 /** Bentuk salah menghasilkan null (tidak terbaca), bukan tebakan. */
 export function parseApps(v: unknown): AppsScan | null {

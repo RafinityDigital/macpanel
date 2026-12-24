@@ -125,6 +125,8 @@ type BackupRow struct {
 	Available bool   `json:"available"`
 	// Path: folder backup ini, jalur lengkap (~/... untuk disk internal, /Volumes/<disk>/... untuk eksternal).
 	Path string `json:"path"`
+	// Skipped: mesin database (pgsql, mysql, mariadb) yang tidak ikut backup ini. Tidak ada = backup lengkap.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 func Backups(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

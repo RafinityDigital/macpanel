@@ -16,6 +16,8 @@ export interface BackupRow {
   old: boolean;
   /** Memuat arsip .env terenkripsi. */
   secrets: boolean;
+  /** Mesin database yang tidak ikut (backup sebagian). */
+  skipped?: string[];
 }
 
 export interface RestoreList {

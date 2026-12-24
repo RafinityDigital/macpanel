@@ -35,6 +35,8 @@ const ops: Record<string, string> = {
   "ops.bkl.internalIn": "disk internal",
   "ops.bkl.active": "Dipakai",
   "ops.bkl.notFound": "Tidak ditemukan",
+  "ops.bk.partial": "Sebagian",
+  "ops.bk.partialWhat": "Tidak memuat {names}",
   "ops.bkl.free": "{free} bebas dari {total}",
   "ops.bkl.found": "{n} backup ditemukan di disk ini",
   "ops.bkl.found.one": "{n} backup ditemukan di disk ini",

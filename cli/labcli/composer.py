@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 
+from labcli import pkglock
 from labcli.core import BREW, sh, stream
 from labcli.deploy import project, run_step
 from labcli.phpenv import COMPOSER
@@ -34,9 +35,11 @@ def composer(a):
         if Path(COMPOSER).exists():
             print("Composer sudah terpasang")
             return
-        sys.exit(stream([BREW, "install", "composer"]))
+        with pkglock.hold("composer install"):  # satu kunci dengan pembaruan otomatis, `lab update apply`, dan `lab pkg`
+            sys.exit(stream([BREW, "install", "composer"]))
     if a.act == "update":
-        sys.exit(stream([BREW, "upgrade", "composer"]))
+        with pkglock.hold("composer update"):
+            sys.exit(stream([BREW, "upgrade", "composer"]))
     if a.act == "run":
         d, v = project(a.site)
         sys.exit(0 if run_step(a.cmd.replace("-", "_"), d, v) else 1)

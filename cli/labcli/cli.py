@@ -46,7 +46,7 @@ from labcli.docker import (
     status,
 )
 from labcli.domain import run as domain_run
-from labcli.ext import ext_act, ext_list
+from labcli.ext import ext_cmd
 from labcli.firewall import firewall_cmd
 from labcli.ini import ini_get, ini_set
 from labcli.install import app_install, site_clone
@@ -674,7 +674,8 @@ def reg_setup(top):
     q.add_argument("--yes", action="store_true")
     lang(q)
     r = top.add_parser("restore", help="pulihkan dari backup di Mac baru: rencana, paket, dan database (satu per satu)").add_subparsers(dest="act", required=True)
-    r.add_parser("manifest", help="cetak daftar isi mesin ini (JSON); ikut di setiap backup")
+    q = r.add_parser("manifest", help="cetak daftar isi mesin ini (JSON); ikut di setiap backup")
+    q.add_argument("--skipped", default="", metavar="MESIN", help="mesin database yang tidak ikut backup ini, dipisah koma (diisi backup.sh)")
     r.add_parser("files", help="berkas konfigurasi untuk backup.sh: plain (biasa) atau secret (hanya terenkripsi)").add_argument("kind", choices=["plain", "secret"])
     q = r.add_parser("plan", help="bandingkan backup dengan Mac ini (hanya membaca)")
     q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
@@ -780,7 +781,7 @@ HANDLERS = {
     "app": app,
     "pkg": pkg_cmd,
     "update": lambda a: {"check": check, "pin": apply_pin, "plan": plan, "inventory": inventory, "auto": auto_cmd}.get(a.act, apply)(a),
-    "ext": lambda a: ext_list(a.php) if a.act == "list" else ext_act(a),
+    "ext": ext_cmd,
     "ini": lambda a: ini_get(a.php) if a.act == "get" else ini_set(a),
     "composer": composer,
     "deploy": deploy,

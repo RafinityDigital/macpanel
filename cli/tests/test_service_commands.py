@@ -88,7 +88,7 @@ def test_brew_service_sends_exactly_one_brew_services_command(fake, capsys, sid,
     c = sv.BY_ID[sid]
     fake.up = action == "stop"  # mulai dari keadaan sebaliknya
     act(sid, action)
-    brew = [x for x in fake.calls if x[0] == sv.BREW]
+    brew = [x for x in fake.calls if x[0] == sv.BREW and x[2] != "list"]
     want = [sv.BREW, "services", action, c["name"]]
     if c["name"] in sv.CUSTOM_PLIST and action != "stop":
         want.append(f"--file={sv.LAUNCH / (c['name'] + '.plist')}")
@@ -204,11 +204,12 @@ def test_start_retries_bootstrap_like_restart_does(fake, monkeypatch, capsys):
 @pytest.mark.parametrize("sid", [x for x in LAUNCHD_IDS if x != "docker"])
 @pytest.mark.parametrize("action", ["start", "restart"])
 def test_start_works_on_a_label_turned_off_in_launchd(fake, monkeypatch, capsys, sid, action):
-    """Label yang ditandai disabled (launchctl disable, atau halaman Pembersihan) menolak bootstrap dengan "5: Input/output error" tanpa sebab."""
+    """Label yang ditandai disabled (launchctl disable, atau halaman Pembersihan) menolak bootstrap dengan "5: Input/output error" tanpa sebab.
+    Restart hanya untuk yang masih berjalan; yang di-Stop dijaga test_stop_stays_off.py."""
     real, label = fake.sh, sv.BY_ID[sid]["name"]
     monkeypatch.setattr(sv, "sh", lambda cmd, **kw: _R(5, "", "Bootstrap failed: 5: Input/output error") if "bootstrap" in cmd and label in fake.disabled else real(cmd, **kw))
     fake.disabled.add(label)
-    fake.loaded, fake.up = False, False
+    fake.loaded = fake.up = action == "restart"
     act(sid, action)
     assert "OK" in capsys.readouterr().out and label not in fake.disabled
 

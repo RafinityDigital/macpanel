@@ -23,7 +23,7 @@ from labcli.core import (
     stream,
 )
 from labcli.nginx import LABEL
-from labcli.phpenv import COMPOSER, php_binary, restart_fpm
+from labcli.phpenv import COMPOSER, fpm_off, php_binary, restart_fpm
 from labcli.projects import meta_of, mise_x
 from labcli.public import dump
 
@@ -164,6 +164,9 @@ def run_step(step, d, v, run=None):
         if not v:
             print("situs ini tidak memakai FPM")
             return False
+        if fpm_off(v):
+            print(f"FPM {v} sedang dimatikan, jadi tidak dimulai ulang")  # opcache-nya ikut hilang saat FPM mati
+            return True
         ok = restart_fpm(v)
         print("FPM dimulai ulang" if ok else "FPM tidak menjawab")
         return ok

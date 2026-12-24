@@ -4,7 +4,7 @@ meloloskan "api\\n". Nama seperti itu berakhir di nama berkas plist, label launc
 import argparse
 
 import pytest
-from labcli import autoupdate, clean, cleandetect, core, pkg, updatecheck, worker
+from labcli import apache, autoupdate, clean, cleandetect, core, domain, laravel, pkg, regproxy, restore, updatecheck, worker
 
 CASES = [
     (worker.TASK_NAME_RE, "api"),
@@ -26,6 +26,15 @@ CASES = [
     (autoupdate.SECURITY, "nss"),
     (autoupdate.NETWORK, "tor"),
     (autoupdate.MANAGERS, "uv"),
+    (apache.NAME_RE, "toko"),
+    (apache.HOST_RE, "toko.lab"),
+    (apache.PHP_RE, "8.4"),
+    (domain.TLD_RE, "home.arpa"),
+    (domain.ENV_KEY_RE, "APP_URL"),
+    (laravel.VERSION_RE, "^12.0 || ^13.0"),
+    (regproxy.PATH_OK, "/@acme%2ftool/-/tool-1.0.0.tgz"),
+    (restore.DB_FORMULA, "mysql@8.4"),
+    (restore.PHP_FORMULA, "php@8.4"),
 ]
 
 

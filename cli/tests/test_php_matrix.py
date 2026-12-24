@@ -1,6 +1,7 @@
 """PHP, ekstensi, php.ini, pool, dan runtime di kotak pasir (sitebox.py): modul php, ext, ini, phpdefault, dan runtime yang ASLI; brew, php, pecl, dan
 php-fpm tiruan. Peringatan startup PHP ditiru persis seperti PHP asli: ke stdout, kecuali display_errors=stderr."""
 
+import fcntl
 import json
 import plistlib
 
@@ -143,6 +144,60 @@ def test_ini_change_is_undone_when_fpm_refuses(box):
     assert "php_admin_value[memory_limit] = 1G\n" in pool.read_text() and "pm.max_children = 12\n" in pool.read_text()
     for bad in ("memory_limit=1G\n", "memory_limit=1G; x", "max_execution_time=5\n", "pm.max_children=0", "auto_prepend_file=/tmp/x"):
         box.bad("ini", "set", "8.4", bad)
+
+
+# ---------------------------------------------------------------- di-Stop tetap mati, dan satu kunci paket
+
+
+def test_settings_extensions_and_deploy_do_not_start_a_stopped_fpm(box):
+    """`brew services restart` menyalakan yang mati, jadi menyimpan pengaturan saja dulu cukup untuk membatalkan Stop."""
+    box.ok("site", "add", "toko", box.project("toko"), "--php", "8.4")
+    box.ok("php", "install", "8.4")
+    box.fpm("8.4", up=False)
+    box.flag("brew-services", text='[{"name": "php@8.4", "status": "none"}]')
+    assert "OK: memory_limit=1G disimpan. FPM 8.4 sedang dimatikan, jadi baru berlaku saat dinyalakan" in box.ok("ini", "set", "8.4", "memory_limit=1G")
+    assert "php_admin_value[memory_limit] = 1G\n" in (box.brew / "etc/php/8.4/php-fpm.d/dev.conf").read_text()
+    for act in ("install", "disable", "enable", "remove"):
+        assert "FPM-nya sedang dimatikan dan tetap mati" in box.ok("ext", act, "8.4", "redis")
+    box.flag("ext-broken")
+    assert "dibatalkan" in box.bad("ext", "install", "8.4", "redis") and not (confd(box) / "ext-lab-redis.ini").exists()
+    assert "tidak dimulai ulang" in box.ok("deploy", "run", "toko", "fpm_restart")
+    assert not fpm_up(box)
+    box.ok("php", "install", "8.4")
+    assert fpm_up(box), "memasang PHP memang menyalakannya"
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    [
+        "php install 8.5",
+        "php remove 8.3",
+        "php rotate",
+        "ext install 8.4 redis",
+        "ext enable 8.4 redis",
+        "ext disable 8.4 redis",
+        "ext remove 8.4 redis",
+        "composer install",
+        "composer update",
+        "setup db mariadb",
+    ],
+)
+def test_php_commands_share_the_package_lock(box, cmd):
+    """`brew` yang berjalan dua sekaligus saling menunggu kunci lalu gagal di tengah, dan pembaruan paket memulai ulang FPM yang sama."""
+    if cmd == "composer install":
+        (box.brew / "bin/composer").unlink()
+    lock = box.home / ".config/macminiops/update.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    box.calls(clear=True)
+    with open(lock, "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        f.write('{"pid": 1, "what": "update brew:php"}')
+        f.flush()
+        out = box.bad(*cmd.split())
+        assert "pekerjaan paket lain sedang berjalan (update brew:php); coba lagi setelah selesai" in out
+        assert not [c for c in box.calls() if c.startswith(("brew install", "brew upgrade", "brew uninstall", "brew services", "pecl"))]
+        box.ok("ext", "list", "8.4")
+        box.ok("php", "list")
 
 
 # ---------------------------------------------------------------- runtime

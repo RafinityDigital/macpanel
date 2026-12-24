@@ -14,6 +14,7 @@ import { activeOf, canMove, INTERNAL, locLabel } from "../features/backup/model"
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 import { errMsg, failReason } from "../serverText";
+import { PartialNote } from "../features/backup/PartialNote";
 
 interface Row {
   name: string;
@@ -25,6 +26,8 @@ interface Row {
   available: boolean;
   /** Folder backup ini, jalur lengkap. */
   path?: string;
+  /** Mesin database yang tidak ikut (backup sebagian); tidak ada = lengkap. */
+  skipped?: string[];
 }
 
 /** Sebab job gagal: baris terakhir dari `lab`, bukan seluruh log (log lengkapnya ada di Aktivitas). */
@@ -54,7 +57,7 @@ export default function Backups() {
   const [browse, setBrowse] = useState<string | null>(null);
   const [picked, setSel] = useState<string[]>([]);
   const [delAsk, setDelAsk] = useState(false);
-  const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  const [note, setNote] = useState<{ tone: "ok" | "warn" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
   const [cfgTick, setCfgTick] = useState(0);
   const run = async () => {
@@ -65,7 +68,8 @@ export default function Backups() {
       const r = await post<{ job: number }>("/api/backups/run", {});
       trackJob(r.job, t("ops.bk.job"), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bk.finished") } : { tone: "bad", text: jobReason(j.output) || t("ops.bk.failed") });
+        if (j.status === "sebagian") setNote({ tone: "warn", text: lastLineText(j.output) });
+        else setNote(j.status === "ok" ? { tone: "ok", text: t("ops.bk.finished") } : { tone: "bad", text: jobReason(j.output) || t("ops.bk.failed") });
         q.reload();
       });
     } catch (x) {
@@ -159,6 +163,7 @@ export default function Backups() {
                         {!r.available && <Chip tone="mute">{t("ops.bkl.notFound")}</Chip>}
                       </span>
                       {r.path && <span className="mono small muted row-path" title={r.path}>{r.path}</span>}
+                      <PartialNote skipped={r.skipped} />
                     </td>
                     <td data-label={t("ops.col.contents")} className="mono small cell-trunc" title={r.files.join(", ")}>
                       {r.files.join(", ")}

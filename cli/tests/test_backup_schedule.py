@@ -180,7 +180,7 @@ def test_scheduled_run_skips_with_a_warning_when_the_location_disk_is_gone(tmp_p
 
 def test_manual_run_fails_loudly_when_the_location_disk_is_gone(tmp_path):
     r = run_script(tmp_path, None, force=True, dest=GONE)
-    assert r.returncode == 3 and "tidak ditemukan" in r.stdout, "manual tidak boleh tampak sukses"
+    assert r.returncode == 6 and "tidak ditemukan" in r.stdout, "manual tidak boleh tampak sukses, dan bukan 3: tidak ada backup sebagian di sini"
 
 
 def test_mount_trigger_stays_silent_when_the_location_disk_is_not_the_one_plugged_in(tmp_path):

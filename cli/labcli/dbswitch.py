@@ -376,7 +376,7 @@ def _my_users_sql(src):
         u, _, h = ln.partition("\t")
         if u in SYS_USERS or not u:
             continue
-        if not IDENT.match(u) or not re.match(r"^[A-Za-z0-9_.%:-]{1,60}$", h):
+        if not IDENT.match(u) or not re.fullmatch(r"[A-Za-z0-9_.%:-]{1,60}", h):
             raise SwitchError("nama pengguna tidak biasa; migrasi otomatis ditolak")
         q = f"'{u}'@'{h}'"
         if src.eng == "mysql":

@@ -226,6 +226,8 @@ class LiveDriver(dbcut.Driver):
     def _bootstrap(self, plist, label=None):
         if label:  # baru saja di-bootout: tunggu job lama benar-benar hilang (balapan launchd "Bootstrap failed: 5")
             launchd.wait_gone(self._launchctl, f"gui/{self.uid}/{label}")
+        # Label yang pernah di-Stop ditandai disabled: ia menolak bootstrap, dan database yang baru dipindah tidak naik lagi sesudah Mac dimulai ulang.
+        self._launchctl("enable", f"gui/{self.uid}/{Path(plist).stem}")
         r = launchd.bootstrap(self._launchctl, f"gui/{self.uid}", plist)
         if r.returncode:
             raise sw.SwitchError("launchctl bootstrap gagal: " + (r.stderr or r.stdout).strip()[-200:])

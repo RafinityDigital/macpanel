@@ -5,7 +5,7 @@ import pwd
 import time
 from pathlib import Path
 
-from labcli import phpdefault, phpenv, worker
+from labcli import phpdefault, phpenv, pkglock, worker
 from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
@@ -74,8 +74,14 @@ def stale_series(cellar=None, opt=None):
     return sorted(out, key=_series_key)
 
 
+def _service_state(name):
+    """Status layanan menurut Homebrew: "started", "none" (dimatikan), "error", ...; "" bila tidak terdaftar."""
+    rows = (ln.split() for ln in sh([BREW, "services", "list"]).stdout.splitlines())
+    return next((p[1] for p in rows if len(p) > 1 and p[0] == name), "")
+
+
 def _started(name):
-    return any(ln.split()[:2] == [name, "started"] for ln in sh([BREW, "services", "list"]).stdout.splitlines())
+    return _service_state(name) == "started"
 
 
 def rotate(a):
@@ -91,7 +97,8 @@ def rotate(a):
     print(f"php sekarang {cur}; dilepas ke formula berversi: {', '.join('php@' + o for o in olds)}")
     if a.dry_run:
         return
-    was = _started("php")
+    state = _service_state("php")
+    was, off = state == "started", state == "none"  # yang dimatikan lewat Stop tetap mati: pembaruan paket tidak boleh menyalakannya
     for o in olds:
         f = f"php@{o}"
         if not Path(f"/opt/homebrew/opt/{f}").exists():
@@ -108,9 +115,13 @@ def rotate(a):
         f = f"php@{o}"
         for step in prepare_fpm(o):
             print(f"  FPM {o}: {step}")
-        sh([BREW, "services", "restart", f], check=True)
+        if not off:
+            sh([BREW, "services", "restart", f], check=True)
     for step in prepare_fpm(cur):
         print(f"  FPM {cur}: {step}")
+    if off:
+        print(f"OK: PHP {', '.join([*olds, cur])} terpasang berdampingan; FPM-nya tetap mati seperti semula")
+        return
     if was:
         sh([BREW, "services", "restart", "php"], check=True)
     time.sleep(3)
@@ -174,6 +185,21 @@ def remove(v, f):
             phpdefault.DEFAULT_FILE.unlink(missing_ok=True)
 
 
+def install(v, f):
+    if not Path(php_prefix(v)).exists():
+        for i in range(3):
+            if stream([BREW, "install", f]) == 0:
+                break
+            print("percobaan", i + 1, "gagal, ulangi...")
+            time.sleep(8)
+        else:
+            die("brew install gagal")
+    prepare_fpm(v)
+    if not phpenv.restart_fpm(v):  # berkas socket saja tidak cukup: bisa sisa proses yang sudah mati
+        die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
+    print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php {v}")
+
+
 def php(a):
     if a.act == "list":
         for v in PHPS:
@@ -181,24 +207,15 @@ def php(a):
             ver = phpenv.php_out(v, "-r", "echo PHP_VERSION;") if ok else "-"
             print(f"{v}  terpasang={'ya' if ok else 'tidak':5} versi={ver or '?':8} fpm_socket={'ada' if phpenv.sock(v).exists() else '-'}")
         return
+    # Satu kunci dengan pembaruan otomatis, `lab update apply`, dan `lab pkg`. Dipegang di sini, bukan di rotate(): `lab update` memanggilnya selagi
+    # memegang kunci yang sama.
     if a.act == "rotate":
-        return rotate(a)
+        if a.dry_run:
+            return rotate(a)
+        with pkglock.hold("php rotate"):
+            return rotate(a)
     v = a.version
     if v not in PHPS:
         die(f"versi didukung: {', '.join(PHPS)} (8.1 dan lebih lama dinyatakan deprecated di Homebrew)")
-    f = formula(v)
-    if a.act == "install":
-        if not Path(php_prefix(v)).exists():
-            for i in range(3):
-                if stream([BREW, "install", f]) == 0:
-                    break
-                print("percobaan", i + 1, "gagal, ulangi...")
-                time.sleep(8)
-            else:
-                die("brew install gagal")
-        prepare_fpm(v)
-        if not phpenv.restart_fpm(v):  # berkas socket saja tidak cukup: bisa sisa proses yang sudah mati
-            die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
-        print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php {v}")
-    elif a.act == "remove":
-        remove(v, f)
+    with pkglock.hold(f"php {a.act} {v}"):
+        install(v, formula(v)) if a.act == "install" else remove(v, formula(v))

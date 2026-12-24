@@ -171,6 +171,12 @@ class LiveProbes(Probes):
         except Exception:
             return False
 
+    def switched_off(self):
+        """Dimatikan lewat Stop, bukan tertinggal mati oleh pindah versi. `lab db recover` tanpa nama mesin tidak menyalakannya."""
+        from labcli import services
+
+        return services.switched_off(services.BY_ID[dbver.SERVICE_ID[self.eng]])
+
     def served(self):
         return sw.served(self.live)
 
@@ -352,7 +358,11 @@ def cmd_recover(a):
             bad = True
             continue
         issues = [f for f in found if f[0] != "leftover"]
-        if not found:
+        if not a.engine and [c for c, _ in issues] == ["down"] and p.switched_off():  # tanpa kunci atau konfigurasi yang tertinggal: bukan sisa pindah versi
+            found = [f for f in found if f[0] == "leftover"]
+            issues = []
+            print(f"{dbver.label(eng)}: dimatikan, dibiarkan mati. Menyalakannya: lab service start {dbver.SERVICE_ID[eng]}")
+        elif not found:
             print(f"{dbver.label(eng)}: sehat")
             continue
         for _, text in found:

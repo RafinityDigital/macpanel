@@ -3,7 +3,8 @@
 Prinsip (fail-closed: tidak yakin = tidak ditawarkan):
 - Hanya `*.app` tingkat atas di /Applications dan ~/Applications. Bundle id dibaca dari Info.plist; plist rusak = "unknown", terkunci.
 - Terkunci: bukan milik pengguna atau folder induk tak bisa ditulis ("root", butuh sudo), `com.apple.*`, aplikasi yang dipakai mesin ini
-  (Hermes, RustDesk, Tailscale, Cloudflare), aplikasi yang sedang berjalan, atau daftar proses tak terbaca.
+  (Hermes, RustDesk, Tailscale, Cloudflare), aplikasi yang dipasang lewat Homebrew ("cask": dihapus lewat Sistem > Paket), aplikasi yang sedang
+  berjalan, atau daftar proses tak terbaca.
 - Dipindah ke Tempat Sampah (rename, tanpa hapus permanen): aplikasinya dan sisa yang bisa dibuat ulang (Caches, Saved Application State,
   HTTPStorages, WebKit) milik bundle id itu. Dipertahankan dan hanya dilaporkan: Application Support, Preferences, Containers, LaunchAgent
   berlabel sama (data/pengaturan pribadi).
@@ -24,7 +25,9 @@ from labcli.core import HOME
 
 APPS_FILE = HOME / ".config/macminiops/clean-apps.json"
 # Kode alasan-dilewati bila status bukan ok (dijaga tes terhadap SKIP_CODES di UI).
-APP_SKIP = {"unknown": "app_unknown", "protected": "app_protected", "root": "app_root", "procs": "app_procs", "running": "app_running"}
+APP_SKIP = {"unknown": "app_unknown", "protected": "app_protected", "cask": "app_cask", "root": "app_root", "procs": "app_procs", "running": "app_running"}
+CASK_WHY = "dipasang lewat Homebrew; hapus di Sistem > Paket"
+CASKROOM = Path("/opt/homebrew/Caskroom")
 ID_RE = re.compile(r"^ap:[0-9a-f]{12}\Z")
 BID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,149}\Z")
 PROTECTED_PREFIXES = ("com.apple.", "com.nousresearch.hermes", "com.carriez.rustdesk", "io.tailscale.", "com.cloudflare.")
@@ -89,8 +92,32 @@ def _du(p):
     return clean.du_bytes(p, timeout=60)
 
 
-def _state(app, bid, uid, comms, procs_ok):
-    if bid is None:
+def cask_apps(room=None):
+    """{(perangkat, inode): cask} aplikasi yang dipasang Homebrew; None bila Caskroom ada tetapi tidak terbaca.
+
+    Homebrew memindahkan aplikasinya ke /Applications dan meninggalkan symlink di Caskroom/<cask>/<versi>/, yang dicarinya lagi saat upgrade dan uninstall.
+    Aplikasi yang dibuang tanpa sepengetahuannya tetap tercatat terpasang, dan `brew upgrade` berhenti di sana."""
+    room, out = Path(room or CASKROOM), {}
+    try:
+        casks = os.listdir(room)
+    except FileNotFoundError:
+        return out
+    except OSError:
+        return None
+    for cask in casks:
+        for depth in ("*/*.app", "*/*/*.app", "*/*/*/*.app"):  # arsip cask kadang menaruh aplikasinya di dalam folder
+            for link in (room / cask).glob(depth):
+                try:
+                    st = os.stat(link) if link.is_symlink() else None
+                except OSError:  # aplikasinya sudah tidak ada
+                    continue
+                if st:
+                    out[(st.st_dev, st.st_ino)] = cask
+    return out
+
+
+def _state(app, bid, uid, comms, procs_ok, casks):
+    if bid is None or casks is None:
         return "unknown"
     if bid.startswith(PROTECTED_PREFIXES):
         return "protected"
@@ -98,6 +125,8 @@ def _state(app, bid, uid, comms, procs_ok):
         st = os.stat(app, follow_symlinks=False)
     except OSError:
         return "unknown"
+    if (st.st_dev, st.st_ino) in casks:
+        return "cask"
     if st.st_uid != uid or not os.access(Path(app).parent, os.W_OK):
         return "root"
     if not procs_ok:
@@ -143,11 +172,12 @@ def scan(home=None, now=None, dirs=None, procs_fn=running_apps, du_fn=_du, uid=N
     home = Path(home or HOME)
     uid = os.getuid() if uid is None else uid
     comms, procs_ok = procs_fn()
+    casks = cask_apps()
     rows = []
     for app in _apps(home, dirs):
         info = _info(app)
         bid, name, ver = info if info else (None, app.stem[:100], "")
-        state = _state(app, bid, uid, comms, procs_ok)
+        state = _state(app, bid, uid, comms, procs_ok, casks)
         size, readable = du_fn(app)
         left = _leftovers(home, bid, name, du_fn) if bid and state != "protected" else []
         rows.append(
@@ -197,7 +227,8 @@ def remove(ids, apply, home=None, now=None, dirs=None, procs_fn=running_apps, du
             skipped.append(clean.skip(i, "aplikasi sudah tidak ada atau berubah; cari ulang", "gone"))
             continue
         if r["state"] != "ok":
-            skipped.append(clean.skip(i, "aplikasi tidak bisa dihapus (" + r["state"] + ")", APP_SKIP.get(r["state"], "changed")))
+            why = CASK_WHY if r["state"] == "cask" else "aplikasi tidak bisa dihapus (" + r["state"] + ")"
+            skipped.append(clean.skip(i, why, APP_SKIP.get(r["state"], "changed")))
             continue
         app = Path(str(r["path"]).replace("~", str(home), 1))
         comms, procs_ok = procs_fn()

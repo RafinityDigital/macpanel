@@ -75,6 +75,20 @@ def test_every_log_the_code_writes_is_covered(tmp_path):
 
 
 @pytest.mark.macos
+def test_logs_of_other_programs_are_left_alone(tmp_path):
+    """Skrip ini dipasang di Mac siapa pun: memotong atau menghapus log program yang bukan milik MacPanel bukan urusannya."""
+    logs = tmp_path / "Library/Logs"
+    (logs / "RustDesk").mkdir(parents=True)
+    other = [logs / n for n in ("RustDesk/RustDesk_r2026-01-01_00-00-00.log", "hermes-dashboard.log", "portal-build.log")]
+    for f in other:
+        f.write_text(lines(1000))
+        os.utime(f, (1_000_000, 1_000_000))  # jauh lebih tua dari 14 hari
+    out = rotate(tmp_path)
+    assert all(f.exists() and f.read_text() == lines(1000) for f in other) and not list(logs.rglob("*.gz"))
+    assert "RustDesk" not in out
+
+
+@pytest.mark.macos
 def test_only_the_newest_copies_are_kept(tmp_path):
     f = tmp_path / "Library/Logs/lab/api.log"
     f.parent.mkdir(parents=True)

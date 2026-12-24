@@ -35,6 +35,8 @@ const ops: Record<string, string> = {
   "ops.bkl.internalIn": "the internal disk",
   "ops.bkl.active": "In use",
   "ops.bkl.notFound": "Not found",
+  "ops.bk.partial": "Partial",
+  "ops.bk.partialWhat": "Does not include {names}",
   "ops.bkl.free": "{free} free of {total}",
   "ops.bkl.found": "{n} backups found on this disk",
   "ops.bkl.found.one": "{n} backup found on this disk",

@@ -20,7 +20,7 @@ SKIP_DIRS = {"vendor", "node_modules", ".git", "storage", "public", "bootstrap",
 SCHED_RE = re.compile(r"(?:\$schedule\s*->|Schedule\s*::)\s*(?:command|call|job|exec)\s*\(")
 QUEUE_USE_RE = re.compile(r"ShouldQueue|::dispatch(?:Sync|AfterResponse)?\s*\(|\bdispatch\s*\(\s*new\b|Bus\s*::\s*dispatch|->onQueue\s*\(")
 CONN_RE = re.compile(r"^QUEUE_CONNECTION\s*=\s*[\"']?([A-Za-z0-9_-]{1,20})[\"']?\s*(?:#.*)?$", re.M)
-VERSION_RE = re.compile(r"^[\^~<>=!|,\s0-9.*xX-]{1,30}$")
+VERSION_RE = re.compile(r"^[\^~<>=!|, 0-9.*xX-]{1,30}\Z")
 SOCK_RE = re.compile(r"php-fpm-dev-([0-9]+\.[0-9]+)\.sock")
 ROOT_RE = re.compile(r"^\s*root\s+([^;\s]+)\s*;", re.M)
 

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-type St = "ok" | "root" | "protected" | "unknown" | "procs" | "running";
+type St = "ok" | "root" | "protected" | "unknown" | "procs" | "running" | "cask";
 type Lf = { kind: string; path: string; bytes: number; readable: boolean; action: "trash" | "keep" };
 const row = (i: number, state: St = "ok", over: object = {}) => ({
   id: `ap:${String(i).padStart(12, "0")}`,
@@ -68,6 +68,19 @@ describe("AppsSection", () => {
     expect(boxes().map((b) => b.checked)).toEqual([false, false, false, false, false, false]);
     const txt = document.querySelector(".fold")!.textContent ?? "";
     for (const w of ["Can be removed|Bisa dihapus", "Needs admin|Butuh admin", "Protected|Dilindungi", "Cannot read app|Aplikasi tidak terbaca", "Processes unchecked|Proses belum diperiksa", "Running now|Sedang berjalan"]) expect(txt).toMatch(new RegExp(w));
+  });
+
+  it("aplikasi yang dipasang lewat Homebrew terkunci dengan sebab dan tautan ke halaman Paket", async () => {
+    reply = scanOf([row(0, "cask"), row(1)]);
+    render(<AppsSection onDone={() => {}} />);
+    await waitFor(() => expect(names().length).toBe(2));
+    expect(boxes().map((b) => b.disabled)).toEqual([true, false]);
+    const why = document.querySelectorAll(".crow-why");
+    expect(why.length).toBe(1);
+    expect(why[0].textContent).toMatch(ui("Installed with Homebrew; remove it in System › Packages", "Dipasang lewat Homebrew; hapus di Sistem › Paket"));
+    expect(why[0].querySelector("a")!.getAttribute("href")).toBe("#/sistem/terpasang");
+    expect(why[0].closest("label")).toBeNull(); // tautan di dalam label ikut mencentang kotaknya
+    expect(why[0].closest(".crow")!.textContent).toContain("App0");
   });
 
   it("tanpa aplikasi layak tidak ada bar hapus", async () => {

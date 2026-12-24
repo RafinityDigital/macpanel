@@ -275,11 +275,15 @@ def password_disable(conf=None, envp=None, restart=None):
 
 
 def password_cmd(a):
+    from labcli import services
+
     if a.mode == "status":
         print(json.dumps(password_status(), indent=2))
         return
     if not REDIS_CONF.exists():
         die("Redis belum terpasang di Mac ini: brew install redis")
+    if services.switched_off(services.BY_ID["redis"]):  # kata sandinya diuji pada Redis yang berjalan, dan yang di-Stop tidak dinyalakan dari sini
+        die("Redis sedang dimatikan; nyalakan dulu: lab service start redis")
     try:
         msg = password_enable() if a.mode == "enable" else password_disable()
     except (ValueError, OSError) as e:

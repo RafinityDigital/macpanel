@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from labcli.core import die, sh
-from labcli.phpenv import conf_dir, need_php, php_binary, php_home, restart_fpm
+from labcli.phpenv import conf_dir, fpm_off, need_php, php_binary, php_home, restart_fpm
 
 SIZE = re.compile(r"\d{1,5}[KMG]")
 
@@ -126,6 +126,9 @@ def ini_set(a):
     if t.returncode:
         p.write_text(old)
         die("php-fpm -t gagal, dikembalikan: " + (t.stderr or t.stdout).strip()[-200:])
+    if fpm_off(v):
+        print(f"OK: {', '.join(f'{k}={x}' for k, x in pairs.items())} disimpan. FPM {v} sedang dimatikan, jadi baru berlaku saat dinyalakan")
+        return
     if not restart_fpm(v):
         p.write_text(old)
         restart_fpm(v)

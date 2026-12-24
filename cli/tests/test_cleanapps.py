@@ -7,12 +7,20 @@ from labcli import clean, cleanapps
 
 
 @pytest.fixture
-def env(tmp_path):
+def env(tmp_path, monkeypatch):
     home = tmp_path / "home"
     (home / "Library").mkdir(parents=True)
     apps = tmp_path / "Applications"
     apps.mkdir()
+    monkeypatch.setattr(cleanapps, "CASKROOM", tmp_path / "Caskroom")
     return home, apps
+
+
+def cask(tmp_path, token, app, sub="1.0"):
+    """Bekas pemasangan cask: symlink di Caskroom/<cask>/<versi>/ yang menunjuk ke aplikasinya."""
+    d = tmp_path / "Caskroom" / token / sub
+    d.mkdir(parents=True)
+    (d / app.name).symlink_to(app)
 
 
 def mkapp(apps, name, bid, ver="1.0", plist=True, size=2000):
@@ -162,6 +170,34 @@ def test_preview_changes_nothing_and_apply_moves_app_and_safe_leftovers_only(env
     assert not app.exists() and not cache.exists() and not state.exists() and (trash / "Good.app").exists() and (trash / "com.example.good").exists()
     assert support.exists() and pref.exists() and cont.exists() and other.exists() and other_cache.exists()
     assert (tmp_path / "h.jsonl").exists()
+
+
+def test_apps_installed_by_homebrew_are_locked_with_the_way_to_remove_them(env, tmp_path):
+    """Dibuang dari sini, Homebrew tetap mencatatnya terpasang dan `brew upgrade` berhenti: "It seems the App source ... is not there"."""
+    home, apps = env
+    made = {n: mkapp(apps, n, f"com.example.{n.lower()}") for n in ("iTerm", "Nested", "Own", "Gone")}
+    cask(tmp_path, "iterm2", made["iTerm"])
+    cask(tmp_path, "nested", made["Nested"], "2.0/Nested 2.0")
+    cask(tmp_path, "old", tmp_path / "elsewhere/Own.app")  # dipindah atau dihapus orang: bukan aplikasi di daftar ini
+    staged = tmp_path / "Caskroom/staged/1.0/Gone.app"  # folder sungguhan, bukan jejak pemasangan
+    staged.mkdir(parents=True)
+    busy = procs(str(apps / "iTerm.app/Contents/MacOS/iTerm"))
+    r = rows(sc(home, apps, procs_fn=busy))
+    assert {n: r[n]["state"] for n in made} == {"iTerm": "cask", "Nested": "cask", "Own": "ok", "Gone": "ok"}, "menutup aplikasinya tidak membuka kuncinya"
+    for name in ("iTerm", "Nested"):
+        res = rm([r[name]["id"]], True, home, apps, tmp_path)
+        assert res["items"] == [] and made[name].exists()
+        assert res["skipped"][0]["code"] == "app_cask" and res["skipped"][0]["reason"] == "dipasang lewat Homebrew; hapus di Sistem > Paket"
+
+
+def test_an_unreadable_caskroom_offers_nothing(env, tmp_path):
+    home, apps = env
+    mkapp(apps, "Good", "com.example.good")
+    (tmp_path / "Caskroom").mkdir(mode=0)
+    try:
+        assert rows(sc(home, apps))["Good"]["state"] == "unknown"
+    finally:
+        os.chmod(tmp_path / "Caskroom", 0o700)
 
 
 def test_every_guard_blocks_apply(env, tmp_path):

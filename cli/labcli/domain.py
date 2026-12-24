@@ -45,7 +45,7 @@ PUBLIC = set(
 COLLISION = {"home", "corp", "lan", "intranet", "private", "localdomain", "internal-lab"}
 
 LABEL = r"[a-z]([a-z0-9-]{0,18}[a-z0-9])?"
-TLD_RE = re.compile(rf"^{LABEL}(\.{LABEL}){{0,2}}$")
+TLD_RE = re.compile(rf"^{LABEL}(\.{LABEL}){{0,2}}\Z")
 HOST_LABEL = r"[A-Za-z0-9*][A-Za-z0-9-]*"
 FILE_EXT = r"(?:-key)?\.(?:pem|conf|log|key|crt|sock)"
 
@@ -266,7 +266,7 @@ def compose_files(wwwroot=None):
     return out
 
 
-ENV_KEY_RE = re.compile(r"^(APP_URL|[A-Z0-9_]*(URL|HOST|DOMAIN|ORIGIN)[A-Z0-9_]*)$")
+ENV_KEY_RE = re.compile(r"^(APP_URL|[A-Z0-9_]*(URL|HOST|DOMAIN|ORIGIN)[A-Z0-9_]*)\Z")
 
 
 def env_hits(tlds, wwwroot=None):

@@ -11,7 +11,7 @@ import json
 import types
 
 import pytest
-from labcli import apache, clean, cli, deploy, laravel, php, phpenv, site, worker
+from labcli import apache, clean, cli, deploy, laravel, php, phpenv, services, site, worker
 from labcli import phpdefault as pd
 
 VERS = ["8.2", "8.3", "8.4", "8.5", "8.6"]
@@ -82,6 +82,7 @@ def env(monkeypatch, tmp_path):
         monkeypatch.setattr(deploy, k, v)
     monkeypatch.setattr(phpenv, "formula", formula)
     monkeypatch.setattr(phpenv, "sh", rec.sh)
+    monkeypatch.setattr(services, "sh", rec.sh)  # `brew services list`: apakah FPM-nya di-Stop
     monkeypatch.setattr(phpenv, "sock_ok", lambda v: True)
     monkeypatch.setattr(phpenv.time, "sleep", lambda s: None)
     for k, v in dict(SITES=sites, WWW=www, AGENTS=tmp_path / "agents").items():

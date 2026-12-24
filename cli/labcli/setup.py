@@ -22,7 +22,7 @@ import socket
 import time
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd
+from labcli import backup, backupcatch, dbver, launchd, pkglock
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, ROOT, SITES, UID, sh, stream, tld
 from labcli.dbcore import CRED, write_env_file
@@ -404,6 +404,7 @@ def start_db(eng, ver, data):
         base = f"{dbver.BREW_OPT}/{dbver.formula(eng, ver)}"
         label = dbver.LAUNCHD_LABEL["mariadb"]
         log = str(LOGS / "mariadb.log")
+        lc("enable", f"gui/{UID}/{label}")  # perintah ini menyalakan database; tanda Stop yang tertinggal membuat ensure_agent membiarkannya mati
         ensure_agent(
             label,
             {
@@ -423,6 +424,7 @@ def start_db(eng, ver, data):
         from labcli.dbcutdrv import mysql_plist
 
         label = dbver.LAUNCHD_LABEL["mysql"]
+        lc("enable", f"gui/{UID}/{label}")
         ensure_agent(label, plistlib.loads(mysql_plist(label, dbver.formula(eng, ver), data, LOGS / "mysql.log")))
         return
     r = sh([BREW, "services", "start", dbver.formula(eng, ver)])
@@ -644,7 +646,8 @@ def setup_cmd(a):
         if a.act == "stack":
             return stack(a)
         if a.act == "db":
-            return setup_db(a.engine)
+            with pkglock.hold(f"setup db {a.engine}"):  # memasang formula: satu kunci dengan `lab update` dan pembaruan otomatis
+                return setup_db(a.engine)
         {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
     except (SetupError, sw.SwitchError, OSError) as e:
         import sys

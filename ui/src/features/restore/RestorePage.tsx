@@ -11,6 +11,7 @@ import {
   backupTime, buildSites, countChoice, extractKey, initialChoice, missingTools, noteText, outcomes, prune, rowId, runBody, unpaired, verdict,
   type BackupRow, type Choice, type Outcome, type Plan, type RestoreList,
 } from "./model";
+import { PartialNote } from "../backup/PartialNote";
 
 // Ikon: DatabaseBackup = backup (sama dengan menunya), HardDrive/Usb = disk internal/eksternal (sama dengan kartu Lokasi backup), ArrowLeft = kembali.
 
@@ -205,6 +206,7 @@ function BackupOption({ r, on, ok, onPick, t }: { r: BackupRow; on: boolean; ok:
         </span>
         <span className="small muted loc-head"><Icon size={16} aria-hidden="true" />{r.disk || t("ops.bkl.internal")} · {fmtBytes(r.size)}</span>
         {r.available && !r.complete && <span className="small">{t(r.making ? "rst.makingWhy" : "rst.incompleteWhy")}</span>}
+        {r.complete && <PartialNote skipped={r.skipped} />}
       </span>
     </label>
   );

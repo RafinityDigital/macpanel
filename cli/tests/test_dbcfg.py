@@ -76,6 +76,7 @@ def redis(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "sh", sh)
     monkeypatch.setattr(G.time, "sleep", lambda s: None)
     monkeypatch.setattr(G.socket, "create_connection", connect)
+    monkeypatch.setattr(G, "switched_off", lambda eng: False)
     monkeypatch.setattr(G, "HOME", tmp_path)
     return r
 
@@ -211,6 +212,7 @@ def maria(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "MARIADB_DIR", d)
     monkeypatch.setattr(G, "MARIADB_FILE", f)
     monkeypatch.setattr(G, "restart_db", restart)
+    monkeypatch.setattr(G, "switched_off", lambda eng: False)
     monkeypatch.setattr(G.time, "sleep", lambda s: None)
     monkeypatch.setattr(G.socket, "create_connection", connect)
     monkeypatch.setattr(G, "my_live", lambda eng, k: "1" if s.up else None)

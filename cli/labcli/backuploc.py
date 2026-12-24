@@ -19,7 +19,7 @@ import subprocess
 from pathlib import Path
 
 from labcli import backupdest as bd
-from labcli import launchd
+from labcli import dbver, launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, sh
 
 INTERNAL = "internal"
@@ -145,7 +145,8 @@ def _clean_item(i):
         if not valid_loc(loc) or not NAME_RE.match(name):
             return None
         files = [f for f in i.get("files", []) if isinstance(f, str)][:40]
-        return {"loc": loc, "name": name, "at": int(i["at"]), "size": int(i["size"]), "files": files}
+        row = {"loc": loc, "name": name, "at": int(i["at"]), "size": int(i["size"]), "files": files}
+        return dict(row, skipped=_engines(i["skipped"])) if isinstance(i.get("skipped"), list) else row
     except (KeyError, TypeError, ValueError):
         return None
 
@@ -181,17 +182,35 @@ def incomplete(folder):
     return not want or not want <= have
 
 
-def scan_root(loc):
+def _engines(names):
+    return [e for e in dbver.DUMPS if e in names]
+
+
+def skipped(folder):
+    """Mesin database yang tidak ikut backup ini (backup sebagian), menurut manifest-nya. Kosong untuk backup lengkap dan backup lama, yang selalu
+    memuat semua mesin atau batal."""
+    try:
+        got = json.loads((folder / "manifest.json").read_text())["skipped"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    return _engines(got) if isinstance(got, list) else []
+
+
+def scan_root(loc, known=()):
+    """known = baris katalog lama: manifest backup yang tidak berubah tidak dibaca ulang (sampai 60 berkas di disk USB)."""
     root = root_of(loc)
     if not root.is_dir() or root.is_symlink():
         return []
+    seen = {(i["loc"], i["name"], i["at"], i["size"]): i["skipped"] for i in known if "skipped" in i}
     rows = []
     # iterdir, bukan glob: glob menelan OSError dan mengembalikan daftar kosong, sehingga folder yang tak terbaca terlihat "kosong"
     for d in sorted((p for p in root.iterdir() if p.name.startswith("20")), reverse=True)[:MAX_PER_LOC]:
         if not NAME_RE.match(d.name) or d.is_symlink() or not d.is_dir():
             continue
         fs = [f for f in d.iterdir() if f.is_file()]
-        rows.append({"loc": loc, "name": d.name, "at": int(d.stat().st_mtime), "size": sum(f.stat().st_size for f in fs), "files": sorted(f.name for f in fs)})
+        at, size = int(d.stat().st_mtime), sum(f.stat().st_size for f in fs)
+        lost = seen.get((loc, d.name, at, size))
+        rows.append({"loc": loc, "name": d.name, "at": at, "size": size, "files": sorted(f.name for f in fs), "skipped": skipped(d) if lost is None else lost})
     return rows
 
 
@@ -202,7 +221,7 @@ def refresh():
     for loc in {INTERNAL, active()} | {i["loc"] for i in items}:
         if is_mounted(loc):
             try:
-                rows = scan_root(loc)
+                rows = scan_root(loc, items)
             except OSError:  # izin ditolak / disk lambat (EINTR) / I/O: baris katalog lama lokasi ini dipertahankan
                 continue
             items = [i for i in items if i["loc"] != loc] + rows

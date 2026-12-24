@@ -20,6 +20,15 @@ func TestBackupListAndLocationsCarryLocationFields(t *testing.T) {
 	}
 }
 
+// Daftar backup menyebut mesin yang tidak ikut; backup lengkap tidak membawa keterangannya.
+func TestBackupListSaysWhichDatabasesAreMissing(t *testing.T) {
+	o := testenv.NewOpsEnv(t, `printf '{"backups":[{"name":"20261116-180701","at":2,"size":1,"files":["a"],"loc":"internal","available":true,"path":"~/x","skipped":["mariadb"]},{"name":"20261115-180701","at":1,"size":1,"files":["a"],"loc":"internal","available":true,"path":"~/y","skipped":[]}],"active":"internal"}'`)
+	code, body := o.As(o.Cookie, o.Csrf, "GET", "/api/backups", "")
+	if code != 200 || strings.Count(body, `"skipped"`) != 1 || !strings.Contains(body, `"path":"~/x","skipped":["mariadb"]`) {
+		t.Fatalf("GET /api/backups: %d %s", code, body)
+	}
+}
+
 func TestBackupLocationSetValidatesAndNeedsStepUp(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeDev)
 	for _, bad := range []string{`{"loc":""}`, `{"loc":"/tmp/x"}`, `{"loc":"/Volumes/../etc"}`, `{"loc":"/Volumes/a/../b"}`, `{"loc":"internal; rm -rf /"}`, `{"loc":"internal\n"}`, `{"loc":"/Volumes/a/b/c/d/e"}`, `{"loc":"/Volumes/"}`, `{}`} {

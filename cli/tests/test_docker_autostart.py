@@ -78,6 +78,7 @@ def test_autostart_off_stop_keeps_it_disabled(ld):
 
 
 def test_restart_respects_autostart_both_ways(ld):
+    sv.service(A("start"))
     sv.service(A("restart"))
     assert ld.loaded and ld.disabled
     ld.disabled = False
@@ -156,5 +157,6 @@ def test_brew_service_actions_do_not_touch_docker_autostart_logic(monkeypatch, a
     monkeypatch.setattr(sv.time, "sleep", lambda s: None)
     brew = next(c for c in sv.CATALOG if c["kind"] == "brew" and c["id"].startswith("mysql"))
     sv.service(A(act, id=brew["id"]))
+    calls = [c for c in calls if c[2] != "list"]  # restart membaca keadaannya dulu: yang di-Stop tidak dinyalakan
     assert calls and calls[0][1:3] == ["services", act]
     assert not any("launchctl" in c[0] for c in calls)

@@ -19,6 +19,13 @@ const APP_FACETS: Facet<ServiceInfo>[] = [
   { id: "_opsional", label: "apps.filter.optional", test: (s: ServiceInfo) => s.optional },
 ];
 
+/** Situs atau aplikasi lain ikut terganggu selama layanan ini mati. */
+const hasDependents = (s: ServiceInfo) => s.group === "Database" || s.id === "nginx" || s.group === "PHP";
+
+/** Hentikan = tetap mati, juga setelah Mac dimulai ulang. Hanya Docker yang bisa naik lagi sendiri, bila sakelar nyala otomatisnya aktif. */
+const stopText = (t: ReturnType<typeof useT>, s: ServiceInfo) =>
+  [hasDependents(s) && t("apps.confirm.stopDeps"), t(s.autostart ? "apps.confirm.staysAuto" : "apps.confirm.stays", { name: s.label })].filter(Boolean).join(" ");
+
 /** `sub` = id layanan dari alamat (#/aplikasi/nginx): barisnya digulir ke tengah dan diberi fokus. */
 export default function Apps({ sub = "" }: { sub?: string }) {
   const t = useT();
@@ -150,9 +157,11 @@ export default function Apps({ sub = "" }: { sub?: string }) {
             <p>
               {confirm.act === "remove"
                 ? t("apps.confirm.removeBody")
-                : confirm.s.group === "Database" || confirm.s.id === "nginx" || confirm.s.group === "PHP"
-                  ? t("apps.confirm.dependents")
-                  : t("apps.confirm.brief")}{" "}
+                : confirm.act === "stop"
+                  ? stopText(t, confirm.s)
+                  : hasDependents(confirm.s)
+                    ? t("apps.confirm.dependents")
+                    : t("apps.confirm.brief")}{" "}
               {t("common.reauth")}
             </p>
             {confirm.s.id === "docker" && confirm.act !== "remove" && <DockerDependents />}

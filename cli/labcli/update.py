@@ -14,7 +14,7 @@ import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
 
-from labcli import backupdest, backuploc, launchd, pkglock
+from labcli import backupdest, backuploc, dbver, launchd, pkglock
 from labcli import php as phpmod
 from labcli import pkg as pkgmod
 from labcli import services as svcmod
@@ -174,12 +174,18 @@ def check(a):
 
 def backup_state():
     """Bisakah backup dibuat sekarang, dan kapan yang berhasil terakhir? Hanya baca.
-    {ok, loc, last}: ok=False bila lokasi backup (disk eksternal) tidak terpasang; last = detik unix backup berhasil terakhir, 0 = tidak diketahui."""
+    {ok, loc, last, skipped}: ok=False bila lokasi backup (disk eksternal) tidak terpasang; last = detik unix backup berhasil terakhir (juga yang
+    sebagian), 0 = tidak diketahui; skipped = mesin database yang tidak ikut backup itu."""
     loc = backuploc.active()
     ok = loc == backuploc.INTERNAL or (backuploc.is_mounted(loc) and Path(loc).is_dir())
     d = backupdest.read_json(HOME / ".config/macminiops/backup-last.json")
-    at = d.get("at")
-    return dict(ok=bool(ok), loc="" if loc == backuploc.INTERNAL else backuploc.display_name(loc), last=at if d.get("ok") is True and type(at) is int else 0)
+    at, lost = d.get("at"), d.get("skipped")
+    return dict(
+        ok=bool(ok),
+        loc="" if loc == backuploc.INTERNAL else backuploc.display_name(loc),
+        last=at if d.get("ok") is True and type(at) is int else 0,
+        skipped=[e for e in dbver.DUMPS if e in lost] if isinstance(lost, list) else [],
+    )
 
 
 def _backup_or_die(databases=(), no_backup=False):
@@ -196,8 +202,14 @@ def _backup_or_die(databases=(), no_backup=False):
         return
     t0 = int(time.time())
     rc = stream(["/bin/bash", str(OPS / "scripts/backup.sh")], env={**ENV, "BACKUP_FORCE": "1"})
-    if rc != 0 or backup_state()["last"] < t0:
+    st = backup_state()
+    if rc not in (0, EXIT_PARTIAL) or st["last"] < t0:
         die("backup gagal, update dibatalkan")
+    # Backup sebagian cukup untuk paket lain, tetapi tidak untuk database yang justru dilewatinya.
+    lost = {dbver.FORMULA[e]: dbver.LABEL[e] for e in st.get("skipped", ())}
+    hit = sorted({lost[n.split("@")[0]] for n in databases if n.split("@")[0] in lost})
+    if hit:
+        die(f"pembaruan ini menyentuh database yang tidak ikut backup barusan: {', '.join(hit)}. Nyalakan dulu dari halaman Aplikasi, lalu ulangi")
 
 
 def _log(line):
@@ -240,6 +252,7 @@ def apply_npm(a, name):
         die(f"{cur} -> {new} berganti versi mayor (atau minor di seri 0.x): baca catatan rilis, lalu ulangi dengan --allow-major")
     data = NPM_DATA.get(name)
     was_up = svcmod.launchd_loaded(label)  # yang dimatikan pemilik dinyalakan sebentar untuk uji sehat, lalu dimatikan lagi
+    held = svcmod.launchd_disabled(label)  # di-Stop: tetap mati juga sesudah Mac dimulai ulang
     plan = "simpan package*.json" + (f" dan data {data}" if data else "")
     how = f"restart {label}" if was_up else f"nyalakan {label} sebentar"
     print(f"rencana: {plan} -> npm install {name}@{new} (tanpa skrip) -> {how} -> uji sehat -> rollback bila gagal" + ("" if was_up else " -> matikan lagi"))
@@ -267,6 +280,17 @@ def apply_npm(a, name):
     lc = lambda *a: sh(["/bin/launchctl", *a])  # noqa: E731
     target, plist = f"gui/{UID}/{label}", HOME / "Library/LaunchAgents" / f"{label}.plist"
 
+    def boot():
+        """Muat layanannya. Label yang di-Stop menolak bootstrap, jadi dibuka lalu LANGSUNG ditandai lagi: job yang sudah berjalan tidak terpengaruh, dan
+        pembaruan yang terputus di tengah uji sehat tidak membuatnya menyala sendiri sesudah Mac dimulai ulang."""
+        if held:
+            lc("enable", target)
+        try:
+            launchd.bootstrap(lc, f"gui/{UID}", plist)
+        finally:
+            if held:
+                lc("disable", target)
+
     def leave():
         """Kembalikan keadaan semula: layanan yang tadinya mati dimatikan lagi."""
         if not was_up:
@@ -278,7 +302,7 @@ def apply_npm(a, name):
     if was_up:
         lc("kickstart", "-k", target)
     else:
-        launchd.bootstrap(lc, f"gui/{UID}", plist)
+        boot()
     if not _alive(port):
         print(f"{name} tidak menjawab setelah upgrade; mengembalikan {cur} ...")
         install(cur)
@@ -288,7 +312,7 @@ def apply_npm(a, name):
             lc("bootout", target)
             restore_data(bk / "data", data)
             launchd.wait_gone(lc, target)
-            launchd.bootstrap(lc, f"gui/{UID}", plist)
+            boot()
         else:
             lc("kickstart", "-k", target)
         what, ok = "paket dan data" if data else "paket", _alive(port, 30)

@@ -1,8 +1,10 @@
 package system
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -34,21 +36,45 @@ func TestBackupLocationFromConf(t *testing.T) {
 
 func TestCatalogNewestOnlyCountsThatLocation(t *testing.T) {
 	h := t.TempDir()
-	if _, _, n := catalogNewest(h, "/Volumes/X"); n != 0 {
+	if _, _, n, _ := catalogNewest(h, "/Volumes/X"); n != 0 {
 		t.Fatal("tanpa katalog: nol")
 	}
 	writeCfg(t, h, "backup-catalog.json", `{"items":[
-	 {"loc":"/Volumes/X","name":"20260101-020000","at":100},
-	 {"loc":"/Volumes/X","name":"20260105-020000","at":500},
+	 {"loc":"/Volumes/X","name":"20260101-020000","at":100,"skipped":["pgsql"]},
+	 {"loc":"/Volumes/X","name":"20260105-020000","at":500,"skipped":["mariadb","mysql","aneh"]},
 	 {"loc":"internal","name":"20260110-020000","at":900},
 	 {"loc":"/Volumes/Y","name":"20260111-020000","at":950}]}`)
-	at, name, n := catalogNewest(h, "/Volumes/X")
-	if n != 2 || name != "20260105-020000" || at != 500 {
-		t.Fatalf("dapat %d %s %d", at, name, n)
+	at, name, n, skipped := catalogNewest(h, "/Volumes/X")
+	if n != 2 || name != "20260105-020000" || at != 500 || strings.Join(skipped, ",") != "MySQL,MariaDB" {
+		t.Fatalf("dapat %d %s %d %v", at, name, n, skipped)
 	}
 	writeCfg(t, h, "backup-catalog.json", "{rusak")
-	if _, _, n := catalogNewest(h, "/Volumes/X"); n != 0 {
+	if _, _, n, _ := catalogNewest(h, "/Volumes/X"); n != 0 {
 		t.Fatal("katalog rusak: nol, bukan panik")
+	}
+}
+
+// Yang tidak ikut backup dibaca dari manifest backup TERBARU: sesudah backup lengkap, peringatannya hilang.
+func TestBackupInfoReadsTheMissingDatabasesFromTheNewestManifest(t *testing.T) {
+	h, root := t.TempDir(), t.TempDir()
+	a, dir := newApp(t, h, root), filepath.Join(root, "backup/staging")
+	for i, c := range []struct{ manifest, want string }{
+		{"", ""}, // backup lama: tidak punya manifest
+		{`{"manifest":1,"skipped":["mariadb","pgsql"]}`, "PostgreSQL,MariaDB"},
+		{`{"manifest":1,"skipped":[]}`, ""},
+		{`{"manifest":1,"skipped":"mariadb"}`, ""},
+		{`{rusak`, ""},
+	} {
+		name := fmt.Sprintf("2026010%d-020000", i+1)
+		mkBackup(t, dir, name)
+		if c.manifest != "" {
+			if err := os.WriteFile(filepath.Join(dir, name, "manifest.json"), []byte(c.manifest), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if b := backupInfo(a); b == nil || b.Name != name || strings.Join(b.Skipped, ",") != c.want {
+			t.Errorf("%s: %+v, harus %q", c.manifest, b, c.want)
+		}
 	}
 }
 

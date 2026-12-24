@@ -10,7 +10,7 @@ import time
 from labcli import backupdest as bd
 from labcli import backupidx as idx
 from labcli import backuploc as loc
-from labcli import launchd
+from labcli import dbver, launchd
 from labcli.core import ENV, HOME, OPS, ROOT, die, du_kb, sh, stream
 
 STAGING = loc.INTERNAL_ROOT  # lokasi internal; lokasi aktif bisa disk eksternal (lihat backuploc)
@@ -119,17 +119,29 @@ def dir_kb(p):
     return du_kb(p) or 0
 
 
+def bk_last_dump(names, folder):
+    """{nama backup: [mesin]}: backup utuh terbaru yang memuat dump tiap mesin (names terurut terbaru dulu). Selama mesinnya mati, backup yang lebih baru
+    tidak memuatnya, jadi yang ini satu-satunya salinan datanya dan tidak boleh hilang."""
+    out = {}
+    for e, f in dbver.DUMPS.items():
+        n = next((n for n in names if folder(n) and (folder(n) / f).is_file() and not loc.incomplete(folder(n))), None)
+        if n:
+            out.setdefault(n, []).append(e)
+    return out
+
+
 def bk_plan(keep, days):
-    """Daftar backup yang akan dihapus (terbaru -> lama). Backup UTUH yang terbaru tidak pernah dihapus, dan salinan yang terputus tidak ikut dihitung:
-    kalau dihitung, ia menggeser backup yang utuh."""
-    root, plan, good = loc.root_of(loc.active()), [], 0
-    for n in bk_names():
+    """Daftar backup yang akan dihapus (terbaru -> lama). Backup UTUH yang terbaru dan backup terakhir yang memuat suatu mesin database tidak pernah
+    dihapus, dan salinan yang terputus tidak ikut dihitung: kalau dihitung, ia menggeser backup yang utuh."""
+    root, plan, good, names = loc.root_of(loc.active()), [], 0, bk_names()
+    only = bk_last_dump(names, lambda n: root / n)
+    for n in names:
         if loc.incomplete(root / n):
             if good:  # sudah ada backup utuh yang lebih baru; sisa ini tidak berguna lagi
                 plan.append((n, "salinan yang terputus"))
             continue
         good += 1
-        if good == 1:
+        if good == 1 or n in only:
             continue
         if good > keep:
             plan.append((n, f"melebihi {keep} backup terakhir"))
@@ -215,12 +227,21 @@ def bk_prune(a):
     print(f"OK: {len(plan)} backup dihapus, {len(bk_names())} tersisa")
 
 
+def registered(eng):
+    """Mesin ini masih ada di Mac ini, dengan syarat yang sama seperti have_db di backup.sh. Yang sudah dicopot beserta datanya tidak akan pernah ikut backup
+    lagi, jadi orang boleh menghapus salinan terakhirnya; pembersihan otomatis tetap tidak."""
+    from labcli import setup
+
+    return bool(setup.root_keys().get(setup.sw.ROOT_KEY[eng])) and (os.path.isdir(dbver.bindir(eng)) or setup.data_dir(eng, dbver.active(eng)).is_dir())
+
+
 def bk_delete(a):
     names = loc.available_names()  # semua lokasi yang terpasang, bukan hanya yang aktif
     if not names:
         die("tidak ada backup")
     folder = lambda n: (loc.find(n) or (None, None))[1]
     newest = next((n for n in names if folder(n) and not loc.incomplete(folder(n))), names[0])  # salinan yang terputus bukan backup yang bisa diandalkan
+    only = bk_last_dump(names, folder)
     for n in a.names:
         if not BK_NAME.match(n):
             die(f"nama backup tidak valid: {n!r}")
@@ -228,6 +249,9 @@ def bk_delete(a):
             die(f"{n} adalah backup terbaru; tidak bisa dihapus agar selalu ada satu backup")
         if n not in names:
             die(f"backup {n} tidak ada atau disk lokasinya sedang tidak terpasang")
+        lone = [dbver.LABEL[e] for e in only.get(n, []) if registered(e)]
+        if lone:
+            die(f"{n} adalah backup terakhir yang memuat {', '.join(lone)}, jadi tidak dihapus. Nyalakan databasenya dan jalankan backup dulu; sesudah itu backup ini bisa dihapus")
     kb, bad = 0, []
     for n in dict.fromkeys(a.names):
         size = dir_kb(folder(n))

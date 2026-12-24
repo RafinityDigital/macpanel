@@ -27,7 +27,7 @@ if [ -n "$BACKUP_DIR" ]; then
     printf '{"ok":false,"loc":"%s","at":%s,"error":"lokasi tidak ditemukan"}\n' "$BACKUP_DIR" "$(date +%s)" > "$LASTJSON"; chmod 600 "$LASTJSON"
     if [ "$WHY" = lepas ]; then echo "PERINGATAN: lokasi backup $BACKUP_DIR tidak ditemukan (disk dicabut?). Backup dilewati; berjalan otomatis saat disk dicolok."
     else echo "PERINGATAN: lokasi backup $BACKUP_DIR bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup."; fi
-    [ -n "${BACKUP_FORCE:-}" ] && exit 3
+    [ -n "${BACKUP_FORCE:-}" ] && exit 6   # bukan 3: 3 berarti backup-nya ada tetapi sebagian (ExitPartial)
     exit 0
   fi
 else
@@ -97,22 +97,34 @@ fi
 
 LAB="$(cd "$(dirname "$0")" && pwd)/lab"
 lab_bin() { "$LAB" db active "$1" bin; }
-# db.env dari backup lama bisa menyebut mesin yang belum dipasang lagi di Mac ini. Dilewati hanya bila program DAN datanya tidak ada; selain itu wajib di-dump.
-have_db() { [ -n "$1" ] || return 1; [ -x "$(lab_bin "$2")$3" ] || [ -d "$("$LAB" db active "$2" datadir)" ]; }
-# Mesin database yang belum pernah dipasang (tidak ada kata sandinya di db.env) dilewati dengan pesan. Yang terdaftar WAJIB berhasil di-dump.
+# db.env dari backup lama bisa menyebut mesin yang belum dipasang lagi di Mac ini. Dilewati hanya bila program DAN datanya tidak ada; selain itu wajib dicoba,
+# juga bila `lab` tidak bisa menjawab: "tidak tahu" bukan "tidak dipasang".
+have_db() {
+  [ -n "$1" ] || return 1
+  local bin data
+  bin=$(lab_bin "$2") && data=$("$LAB" db active "$2" datadir) || return 0
+  [ -x "$bin$3" ] || [ -d "$data" ]
+}
+# Mesin database yang belum pernah dipasang (tidak ada kata sandinya di db.env) dilewati dengan pesan. Yang terdaftar tetapi tidak bisa di-dump (di-Stop, rusak,
+# programnya hilang) tidak membatalkan situs dan database lain: ia dicatat di manifest dan backup ini menjadi sebagian (kode keluar 3).
 if [ -f "$HOME/.config/macminiops/db.env" ]; then set -a; . "$HOME/.config/macminiops/db.env"; set +a; fi
-dump_failed() { echo "GAGAL: $1 tidak bisa di-dump, jadi backup ini dibatalkan. Nyalakan $1 dari halaman Aplikasi, lalu ulangi"; exit 1; }
+SKIPPED=""; SKIPJSON=""; NAMES=""
+skip_db() {   # id, nama, berkas dump
+  rm -f "$OUT/$3"   # dump setengah jadi tampak seperti salinan yang bisa dipulihkan
+  SKIPPED="${SKIPPED:+$SKIPPED,}$1"; SKIPJSON="${SKIPJSON:+$SKIPJSON,}\"$1\""; NAMES="${NAMES:+$NAMES, }$2"
+  echo "PERINGATAN: $2 tidak bisa di-dump, jadi tidak ikut backup ini. Backup terakhir yang memuatnya tidak akan dihapus"
+}
 echo "[1/7] PostgreSQL dump"
 if have_db "${POSTGRES_PASSWORD:-}" pgsql pg_dumpall; then
-PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz" || dump_failed PostgreSQL
+PGPASSWORD="$POSTGRES_PASSWORD" "$(lab_bin pgsql)"pg_dumpall --no-role-passwords -h 127.0.0.1 -U dev | gzip > "$OUT/postgres-all.sql.gz" || skip_db pgsql PostgreSQL postgres-all.sql.gz
 else echo "  PostgreSQL belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[2/7] MySQL dan MariaDB dump"
 if have_db "${MYSQL_ROOT_PASSWORD:-}" mysql mysqldump; then
-MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz" || dump_failed MySQL
+MYSQL_PWD="$MYSQL_ROOT_PASSWORD" "$(lab_bin mysql)"mysqldump -h127.0.0.1 -P3307 -uroot --all-databases --single-transaction --no-tablespaces --routines --events | gzip > "$OUT/mysql-all.sql.gz" || skip_db mysql MySQL mysql-all.sql.gz
 else echo "  MySQL belum dipasang; tidak ada yang di-dump"; fi
 if have_db "${MARIADB_ROOT_PASSWORD:-}" mariadb mariadb-dump; then
-  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz" || dump_failed MariaDB
+  MYSQL_PWD="$MARIADB_ROOT_PASSWORD" "$(lab_bin mariadb)"mariadb-dump -h127.0.0.1 -P3306 -uroot --all-databases --single-transaction --routines --events | gzip > "$OUT/mariadb-all.sql.gz" || skip_db mariadb MariaDB mariadb-all.sql.gz
 else echo "  MariaDB belum dipasang; tidak ada yang di-dump"; fi
 
 echo "[3/7] ~/MacPanel/wwwroot (tanpa node_modules/.venv/build cache, tanpa .env)"
@@ -152,7 +164,8 @@ for f in .zshrc .zprofile .gitconfig .gitignore_global .ssh/config .config/mise/
 ls "$HOME"/.ssh/*.pub >/dev/null 2>&1 && tar -czf "$OUT/ssh-public-keys.tar.gz" .ssh/*.pub .ssh/authorized_keys 2>/dev/null || true
 
 echo "      Daftar paket, konfigurasi (php.ini, my.cnf, LaunchAgent, worker, cron)"
-if "$LAB" restore manifest > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
+MANIFEST=(restore manifest); [ -n "$SKIPPED" ] && MANIFEST+=(--skipped "$SKIPPED")   # daftar backup, pemulihan, dan peringatan membacanya dari sana
+if "$LAB" "${MANIFEST[@]}" > "$OUT/manifest.json"; then chmod 600 "$OUT/manifest.json"
 else rm -f "$OUT/manifest.json"; echo "peringatan: manifest gagal dibuat; daftar paket TIDAK ada di backup ini"; fi
 CFGLIST=$(mktemp "${TMPDIR:-/tmp}/bk-config.XXXXXX")
 if "$LAB" restore files plain > "$CFGLIST" && [ -s "$CFGLIST" ]; then
@@ -243,7 +256,7 @@ if [ -n "$BACKUP_DIR" ]; then
   rm -rf "$OUT"
   echo "OK lokasi: $ROOTDIR/$TS (checksum terverifikasi)"
 fi
-printf '{"ok":true,"loc":"%s","name":"%s","at":%s,"unread":%s}\n' "${BACKUP_DIR:-internal}" "$TS" "$(date +%s)" "$UNREAD" > "$LASTJSON"; chmod 600 "$LASTJSON"
+printf '{"ok":true,"loc":"%s","name":"%s","at":%s,"unread":%s,"skipped":[%s]}\n' "${BACKUP_DIR:-internal}" "$TS" "$(date +%s)" "$UNREAD" "$SKIPJSON" > "$LASTJSON"; chmod 600 "$LASTJSON"
 
 # Retensi di lokasi aktif
 "$MP/server/scripts/lab" backup prune --auto || echo "peringatan: pembersihan otomatis gagal"
@@ -260,8 +273,15 @@ if [ -n "$OFFSITE_DIR" ] && [ -z "$BACKUP_DIR" ]; then   # salinan offsite lama 
   else
     printf '{"ok":true,"name":"%s","dir":"%s","at":%s}\n' "$TS" "$OFFSITE_DIR" "$(date +%s)" > "$LAST"; chmod 600 "$LAST"
     echo "OK offsite: $OFFSITE_DIR/macmini-backup/$TS (checksum terverifikasi)"
-    # retensi offsite: sama dengan KEEP lokal
-    ls -1d "$OFFSITE_DIR"/macmini-backup/20??????-?????? 2>/dev/null | sort -r | awk -v k="$KEEP" 'NR>k' | while read -r old; do rm -rf -- "$old"; done
+    # retensi offsite: sama dengan KEEP lokal, dan salinan terakhir yang masih memuat dump suatu mesin tidak ikut dihapus
+    SEEN=" "; NTH=0
+    while read -r old; do
+      NTH=$((NTH + 1)); ONLY=""
+      for f in postgres-all mysql-all mariadb-all; do
+        case "$SEEN" in *" $f "*) ;; *) if [ -f "$old/$f.sql.gz" ]; then SEEN="$SEEN$f "; ONLY=1; fi;; esac
+      done
+      if [ "$NTH" -gt "$KEEP" ] && [ -z "$ONLY" ]; then rm -rf -- "$old"; fi
+    done < <(ls -1d "$OFFSITE_DIR"/macmini-backup/20??????-?????? 2>/dev/null | sort -r)
   fi
 elif [ -z "$BACKUP_DIR" ]; then
   echo "lokasi backup = disk internal; salinan hanya di disk ini (pilih disk eksternal di Backup > Lokasi backup)."
@@ -272,3 +292,7 @@ fi
 #   cloud (restic) : restic -r <repo> backup "$OUT"
 
 rm -rf "$LOCK"
+if [ -n "$SKIPPED" ]; then
+  echo "SEBAGIAN BERHASIL. Backup ini tidak memuat $NAMES. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi"
+  exit 3
+fi

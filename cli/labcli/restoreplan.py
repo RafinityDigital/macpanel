@@ -363,6 +363,7 @@ def read(folder, key=None):
         path=str(folder),
         checked=int(time.time()),
         manifest=bool(m),
+        skipped=[dict(engine=e, last=restore.last_with(folder, e)) for e in (m or {}).get("skipped", [])],
         config="config.tar.gz" in files,
         secrets="secrets.tar.gz.age" in files,
         unlocked=bool(key),
@@ -487,7 +488,9 @@ def task_block(k):
 
 def missing(info):
     """Yang tidak ada di backup ini, dalam kalimat."""
-    out = []
+    from labcli import restore
+
+    out = [restore.skipped_text(x["engine"], x["last"]) for x in info.get("skipped", [])]  # .get: pemeriksaan yang disimpan sebelum pembaruan
     if not info["manifest"]:
         out.append(t("Daftar paket tidak ada: backup ini dibuat MacPanel versi lama.", "No package list: this backup was made by an older MacPanel."))
     if not info["config"]:
@@ -571,6 +574,7 @@ def listing():
                 making=making and not complete and r["available"] and not out,  # yang sedang ditulis selalu yang terbaru
                 old="manifest.json" not in f,
                 secrets="secrets.tar.gz.age" in f,
+                skipped=r.get("skipped", []),
             )
         )
     act = loc.active()
