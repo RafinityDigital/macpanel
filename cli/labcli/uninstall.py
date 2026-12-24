@@ -42,6 +42,7 @@ PANEL_AGENTS = [
     "com.macminiops.backup-catchup",
     "com.macminiops.auto-update",
     "com.macminiops.warp-guard",
+    "com.macminiops.warp-full",
     "com.macminiops.doh-guard",
     "com.macminiops.doh",
     "com.macminiops.mihomo",
@@ -61,7 +62,7 @@ APP_AGENTS = [
 ]
 KEEP_AGENTS = ["com.macminiops.hermes-dashboard"]
 # Agen yang menjadi jalur internet Mac ini saat proxy atau DNS terenkripsi menyala: tidak boleh dilepas sebelum pengaturannya dikembalikan.
-NET_AGENTS = {"com.macminiops.warp-guard", "com.macminiops.doh-guard", "com.macminiops.doh", "com.macminiops.mihomo"}
+NET_AGENTS = {"com.macminiops.warp-guard", "com.macminiops.warp-full", "com.macminiops.doh-guard", "com.macminiops.doh", "com.macminiops.mihomo"}
 
 DAEMONS = "/Library/LaunchDaemons"
 FW_HELPER_FILES = [
@@ -373,6 +374,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
         P.append(step(1, "L1 persiapan", "check_tun", f"lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {TUN_REMOVE}"))
     if env.fw_helper:
         P.append(step(1, "L1 persiapan", "check_fw", "pastikan tidak ada perubahan firewall yang masih menunggu konfirmasi"))
+    if "com.macminiops.warp-full" in env.agents:
+        lab(1, "L1 persiapan", "kembalikan WARP dari terowongan penuh ke mode Proxy", "tun", "off")
     if env.net:
         lab(1, "L1 persiapan", "kembalikan proxy sistem macOS ke pengaturan sebelum MacPanel", "warp", "sysproxy", "off")
         lab(1, "L1 persiapan", "kembalikan DNS sistem ke pengaturan sebelum MacPanel", "doh", "off")

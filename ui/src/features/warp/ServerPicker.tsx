@@ -9,6 +9,7 @@ import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/L
 import { AddServer, EditServer } from "./ServerDialogs";
 import { Fact } from "./SourceFacts";
 import type { EgressSource } from "./egressModel";
+import { hasPick, moving } from "./moving";
 import { bySpeed, LONG_LIST, typeLabel, type ProxyServer, type ServerList } from "./serverModel";
 
 // Ikon: Gauge = uji jeda, RefreshCw = perbarui langganan, Plus = tambah server, Pencil = ubah server.
@@ -18,13 +19,15 @@ const FACETS = ["trojan", "vless", "vmess", "ss", "hysteria2"].map((id) => ({ id
 
 interface Props {
   s: EgressSource;
+  /** Semua aplikasi sedang lewat koneksi ini, jadi ganti server bisa memindahkan jaringan. */
+  covered?: boolean;
   busy: string;
   reload: () => Promise<unknown>;
   run: (key: string, call: () => Promise<unknown>, ok?: string) => Promise<boolean>;
 }
 
 /** Server di dalam satu koneksi. Satu server: fakta saja. Beberapa server: satu dipakai pada satu waktu, dipilih otomatis atau dikunci. */
-export default function ServerPicker({ s, busy, run, reload }: Props) {
+export default function ServerPicker({ s, covered = false, busy, run, reload }: Props) {
   const t = useT();
   const [data, setData] = useState<ServerList | null>(null);
   const [err, setErr] = useState("");
@@ -46,7 +49,7 @@ export default function ServerPicker({ s, busy, run, reload }: Props) {
   const saved = () => Promise.all([load(), reload()]);
   const auto = (data?.pick ?? s.pick) === "auto";
   const u = s.usage ?? {};
-  const choose = (key: string, name: string) => run("pick", () => post(`/api/egress/${s.id}/pick`, { server: key }), key === "auto" ? t("proxy.sv.pickedAuto") : t("proxy.sv.picked", { name }));
+  const choose = (key: string, name: string) => run("pick", () => moving(() => post(`/api/egress/${s.id}/pick`, { server: key }), hasPick(s.id, key, covered)), key === "auto" ? t("proxy.sv.pickedAuto") : t("proxy.sv.picked", { name }));
   const delay = () => run("delay", async () => setData(await post<ServerList>(`/api/egress/${s.id}/delay`, {})));
   const skipped = Object.entries(s.skipped ?? {});
   const one = rows.length === 1 ? rows[0] : null;

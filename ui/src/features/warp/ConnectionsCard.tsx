@@ -10,9 +10,10 @@ import SourceFacts from "./SourceFacts";
 import WarpDetail from "./WarpDetail";
 import { liveState, sameIp, type EgressSource, type EgressStatus, type EgressTest } from "./egressModel";
 import { fullTunnel, phase, PHASE_TONE, type WarpStatus } from "./model";
+import { isUsing, moving } from "./moving";
 import { carriesProxy, isReady, needsAttention, proxyView, rowState, sourceName } from "./proxyModel";
 import { typeList } from "./serverModel";
-import type { TunStatus } from "./tunModel";
+import { tunEngaged, type TunStatus } from "./tunModel";
 import { turnOff } from "./turnOff";
 import { useTurningOn } from "./turnOnAll";
 import { useAct } from "./useAct";
@@ -113,7 +114,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
           </div>
           <div className="row px-conn-act">
             {!chosen && !old && (
-              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} aria-describedby={lock ? `px-l-${s.id}` : undefined} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => post(`/api/egress/${s.id}/use`, {}), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
+              <button type="button" className="btn btn-sm" aria-label={t("proxy.pickAria", { name })} aria-describedby={lock ? `px-l-${s.id}` : undefined} disabled={!!busy || !ready} onClick={() => void act(`use-${s.id}`, () => moving(() => post(`/api/egress/${s.id}/use`, {}), isUsing(s.id, tunEngaged(tun))), t(v.on ? "proxy.pickedOn" : "proxy.picked", { name }))}>
                 {t("proxy.pick")}
               </button>
             )}
@@ -176,7 +177,7 @@ export default function ConnectionsCard({ w, e, tun, onAllApps, reload }: { w: W
               </Alert>
             )}
             <SourceFacts s={s} />
-            {s.kind === "proxy" && <ServerPicker s={s} busy={busy} reload={reload} run={(key, call, ok) => run(s, key, call, ok)} />}
+            {s.kind === "proxy" && <ServerPicker s={s} covered={chosen && tunEngaged(tun)} busy={busy} reload={reload} run={(key, call, ok) => run(s, key, call, ok)} />}
             {warp && <WarpDetail w={w} busy={busy} chosen={chosen} onAllApps={onAllApps} onMode={(mode) => void run(s, "mode", () => post("/api/warp/mode", { mode }), t("warp.modeSet", { mode: t(`warp.modeName.${mode}`) }))} />}
           </div>
         )}

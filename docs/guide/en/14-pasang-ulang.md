@@ -11,7 +11,8 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 | Other Homebrew packages | | `lab restore packages` | from third-party taps | package list |
 | Sites | | **Restore from backup** in the panel | | files (without `node_modules`, `dist`, `.env`) |
 | Database passwords, `.env` | | restored together with your `age` key | keep the key safe | only if an `age` public key is set |
-| Proxy connections | | | open with your `age` key | same as above |
+| VPN accounts in the Proxy tab | | | paste again, or open with the `age` key | only when an `age` public key is set |
+| Cloudflare WARP, All apps | | | from the Proxy tab, see "Proxy tab" below | no |
 | Workers and cron jobs | | **Restore from backup**, or `lab setup workers` after uninstall level 2 | turn on after checking | definitions and scripts |
 | Panel accounts | | | create new, or new 2FA | `panel.db`, without the 2FA key |
 | `.lab` DNS, certificate trust | files are prepared | | the printed `sudo` commands | |
@@ -48,6 +49,15 @@ lab setup workers               # workers and cron jobs saved by the uninstall
 This level removes port blocks: add them again under System, Firewall and ports. Uptime Kuma and Adminer have no installer in the panel; the Uptime Kuma LaunchAgent is in `config.tar.gz` in the backup.
 
 **Level 3** (everything removed): treat it as a new Mac with a backup. The final backup is in the `macpanel-final-...` folder you chose during the uninstall.
+
+## Proxy tab
+The code comes with the panel, but the proxy does **not** turn on by itself: installing a network app and an administrator service needs your password and approval. Do this once in System, Proxy tab:
+1. **Cloudflare WARP:** **Add connection**, choose Cloudflare WARP, enter the Mac password. Approve the network extension if macOS asks, then press **Connect WARP**. A new Mac gets a new WARP registration.
+2. **VPN accounts** (Trojan, VLESS, and others): **Add connection**, then paste the link or subscription URL. After uninstall levels 1 and 2 the list is still there; just press **Start**.
+3. **All apps:** choose the connection, choose **All apps**, enter the Mac password, press **Set up**, then turn on the **Proxy** switch.
+4. **Strict mode** and **encrypted DNS** start turned off on a new Mac. Turn them on if you need them.
+
+The panel takes care of excluding the Tailscale servers, testing UDP, and returning WARP to Proxy mode; there is nothing to configure. On a macOS version this MacPanel release does not know yet, **Set up** is refused with the reason: update MacPanel first.
 
 ## New Mac with an old backup
 The panel brings back sites, databases, workers and cron jobs. You prepare the panel itself, the database engines and the PHP versions the old sites use.

@@ -25,6 +25,8 @@ let apps: Record<string, unknown>[];
 let ip: Record<string, unknown>;
 let browsers: Record<string, unknown>[];
 let fail: Record<string, string>;
+/** Jawaban putus karena jaringan berpindah; efeknya (bila ada) tetap terjadi di server. */
+let cut: Record<string, () => void>;
 const gets: string[] = [];
 const posts: { path: string; body: unknown }[] = [];
 vi.mock("../../api", () => ({
@@ -45,6 +47,7 @@ vi.mock("../../api", () => ({
   post: async (path: string, body: unknown) => {
     posts.push({ path, body });
     if (fail[path]) throw new Error(fail[path]);
+    if (cut[path]) { cut[path](); throw new NetError("putus"); }
     if (path === "/api/warp/sysproxy") sys((body as { enabled: boolean }).enabled);
     if (path === "/api/tun/trial") tun = { ...tun, state: "trial", reason: "", left: 161, answers: answersInTrial, source: eg.active };
     if (path === "/api/tun/keep") tun = { ...tun, state: "on", left: 0 };
@@ -56,6 +59,8 @@ vi.mock("../../api", () => ({
 }));
 
 import ProxyTab from "./ProxyTab";
+import { NetError } from "../../netError";
+import { movePace } from "./moving";
 import { pace } from "./turnOnAll";
 
 /** Proxy sistem menyala lewat koneksi terpilih, atau mati. */
@@ -81,6 +86,8 @@ const type = (word: string) => fireEvent.change(within(screen.getByRole("dialog"
 beforeEach(() => {
   setLang("id");
   pace.ms = 0;
+  movePace.ms = 0;
+  cut = {};
   answersInTrial = true;
   tunDown = false;
   tunReads = 0;
@@ -751,6 +758,36 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     expect(within(row("Cloudflare WARP")).getByText("Dipakai")).toBeTruthy();
     openRow("Cloudflare WARP");
     expect(screen.queryByLabelText("Mode WARP")).toBeNull();
+  });
+
+  it("pindah koneksi: jawaban yang putus karena jaringan berganti bukan kegagalan", async () => {
+    ready();
+    tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
+    await show();
+    cut["/api/egress/warp/use"] = () => { eg = { ...eg, active: "warp" }; tun = { ...tun, state: "starting" }; setTimeout(() => { tun = { ...tun, state: "on", source: "warp" }; }, 30); };
+    click("Pilih Cloudflare WARP");
+    await screen.findByText("Proxy kini lewat Cloudflare WARP.");
+    expect(screen.queryByText("putus")).toBeNull();
+    expect(posts).toEqual([{ path: "/api/egress/warp/use", body: {} }]);
+  });
+
+  it("pindah koneksi yang benar-benar tidak terjadi tetap dilaporkan gagal", async () => {
+    ready();
+    tun = { ...tun, state: "on", source: "vps", answers: true, udp: true };
+    await show();
+    cut["/api/egress/warp/use"] = () => undefined;
+    click("Pilih Cloudflare WARP");
+    await screen.findByText("putus");
+  });
+
+  it("menyalakan Semua aplikasi dari browser di Mac ini: putusnya jawaban tidak membatalkan penyalaan", async () => {
+    ready();
+    await show();
+    allApps();
+    cut["/api/tun/trial"] = () => { tun = { ...tun, state: "trial", reason: "", left: 161, answers: true, source: eg.active }; };
+    fireEvent.click(sw());
+    await waitFor(() => expect(posts.at(-1)?.path).toBe("/api/tun/keep"));
+    expect(screen.queryByText("putus")).toBeNull();
   });
 
   it("Cek IP selama Semua aplikasi menyala tidak mengaku mengukur IP tanpa proxy", async () => {

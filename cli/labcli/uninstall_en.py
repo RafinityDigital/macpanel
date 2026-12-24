@@ -29,6 +29,7 @@ EN = {
     # langkah
     "lepas mode semua aplikasi (TUN) lebih dulu, di Terminal: {cmd}": "remove all-apps mode (TUN) first, in Terminal: {cmd}",
     "pastikan tidak ada perubahan firewall yang masih menunggu konfirmasi": "make sure no firewall change is still waiting to be confirmed",
+    "kembalikan WARP dari terowongan penuh ke mode Proxy": "return WARP from its full tunnel to Proxy mode",
     "kembalikan proxy sistem macOS ke pengaturan sebelum MacPanel": "restore the macOS system proxy to its settings before MacPanel",
     "kembalikan DNS sistem ke pengaturan sebelum MacPanel": "restore the system DNS to its settings before MacPanel",
     "pastikan proxy dan DNS sistem tidak lagi menunjuk ke layanan yang akan dilepas": "make sure the system proxy and DNS no longer point to services about to be removed",

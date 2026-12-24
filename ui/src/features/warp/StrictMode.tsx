@@ -3,7 +3,8 @@ import { post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Modal } from "../../ui";
 import type { WarpStatus } from "./model";
-import type { TunStatus } from "./tunModel";
+import { isStrict, moving } from "./moving";
+import { tunEngaged, type TunStatus } from "./tunModel";
 import { useAct } from "./useAct";
 
 /** Mode ketat: koneksi yang mati menahan lalu lintas yang tercakup, bukan membiarkannya keluar tanpa proxy. */
@@ -12,7 +13,7 @@ export default function StrictMode({ w, tun, reload }: { w: WarpStatus; tun: Tun
   const { busy, note, act } = useAct(reload);
   const [ask, setAsk] = useState(false);
   const on = !!w.sysproxy.strict;
-  const set = (enabled: boolean) => act("strict", () => post("/api/warp/strict", { enabled }), t(enabled ? "proxy.strict.on" : "proxy.strict.off"));
+  const set = (enabled: boolean) => act("strict", () => moving(() => post("/api/warp/strict", { enabled }), isStrict(enabled, tunEngaged(tun))), t(enabled ? "proxy.strict.on" : "proxy.strict.off"));
   return (
     <section className="stack" aria-labelledby="px-strict">
       <div className="px-protect-head">

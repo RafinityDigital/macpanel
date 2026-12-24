@@ -1,5 +1,6 @@
 import type { GetUrl, PostUrl } from "./api.gen";
 import { localeTag, t } from "./i18n";
+import { NetError } from "./netError";
 import { errFromBody, jobStatusText, labOutput } from "./serverText";
 
 export class ApiError extends Error {
@@ -36,7 +37,7 @@ async function call(path: string, init: RequestInit): Promise<{ res: Response; d
     res = await fetch(path, { credentials: "same-origin", ...init });
     text = await res.text();
   } catch {
-    throw new Error(t("net.offline"));
+    throw new NetError(t("net.offline"));
   }
   let data: any = null;
   try {

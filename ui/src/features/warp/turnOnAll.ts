@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { errText, get, post } from "../../api";
+import { hasStarted, isOff, moving } from "./moving";
 import type { TunStatus } from "./tunModel";
 
 /** Jeda antar pemeriksaan; objek supaya tes bisa menolkannya. */
@@ -54,7 +55,7 @@ export function turnOnAll(notAnswering: string): Promise<void> {
  *  browser ini, sesudah beberapa kali berhasil membaca panel LEWAT jaringan yang baru. Bila panel tidak terjangkau lagi, tidak ada yang
  *  mengonfirmasi, dan jaringan kembali sendiri. */
 async function check(notAnswering: string) {
-  await post("/api/tun/trial", {});
+  await moving(() => post("/api/tun/trial", {}), hasStarted);
   // Satu dua bacaan yang gagal wajar tepat sesudah jaringan berpindah; yang dihitung hanya yang berhasil.
   for (let seen = 0, tries = 0; seen < pace.times; tries++) {
     await new Promise((r) => setTimeout(r, pace.ms));
@@ -68,7 +69,7 @@ async function check(notAnswering: string) {
     seen++;
     if (s.state === "on") return;
     if (s.state !== "trial" || s.answers === false) {
-      if (s.state === "trial") await post("/api/tun/off", {});
+      if (s.state === "trial") await moving(() => post("/api/tun/off", {}), isOff);
       throw new Error(notAnswering);
     }
   }

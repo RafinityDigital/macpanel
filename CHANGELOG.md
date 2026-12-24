@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Switching connections from a browser on the same Mac no longer shows an error when the network change cuts the reply: the panel reads the result instead. Uninstall also returns WARP to Proxy mode and removes its guard.
 - Proxy tab is clearer: the Status card now says when WARP already carries all apps from its own app instead of claiming there is no proxy, the WARP mode list shows the real mode and offers Full (TCP and UDP), each coverage says what happens to TCP and UDP, and a set up that has to be repeated is visible right away.
 - All apps now carries UDP, so video calls and games go through the connection. The panel measures whether a VPN server really carries UDP; if it does not, UDP stays closed and the panel says so. Cloudflare WARP uses its full tunnel for this, with the Tailscale servers excluded so remote access stays up, and returns to Proxy mode afterwards. All apps has to be set up once more from the Proxy tab.
 - Fix: scheduled backups to an external disk never ran. macOS refuses scripts started by a schedule access to external disks, and the backup stopped without a message. Schedules now run through the panel, which has that permission, and a refusal is reported.

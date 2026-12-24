@@ -4,6 +4,7 @@ import { useT } from "../../i18n";
 import { Alert, Chip, Field } from "../../ui";
 import { CommandRow } from "../ui/CommandRow";
 import type { WarpStatus } from "./model";
+import { isOff, moving } from "./moving";
 import { udpWith, type Cover, type ProxyView } from "./proxyModel";
 import { turnOnAll } from "./turnOnAll";
 import { clock, lastWord, needsSetup, problem, SETUP, tunEngaged, type TunStatus } from "./tunModel";
@@ -27,9 +28,9 @@ export const warpBlocks = (w: WarpStatus, v: ProxyView) => w.cli && w.mode !== "
 /** Pindah ke "system": proxy sistem dinyalakan dulu, baru TUN dimatikan, supaya aplikasi itu tidak sempat keluar tanpa proxy. WARP sebagai
  *  terowongan penuh tidak punya port proxy, jadi untuknya urutannya terbalik. */
 async function toSystem(full: boolean) {
-  if (full) await post("/api/tun/off", {});
+  if (full) await moving(() => post("/api/tun/off", {}), isOff);
   await post("/api/warp/sysproxy", { enabled: true });
-  if (!full) await post("/api/tun/off", {});
+  if (!full) await moving(() => post("/api/tun/off", {}), isOff);
 }
 
 /** Satu pertanyaan di bawah sakelar: aplikasi mana yang lewat proxy. Bukan sakelar kedua; memilih saja tidak mengubah apa pun. */

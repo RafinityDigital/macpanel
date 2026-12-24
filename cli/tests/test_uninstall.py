@@ -806,3 +806,9 @@ def test_final_backup_cannot_be_inside_what_is_deleted_even_through_a_link(tmp_p
         with pytest.raises(U.UninstallError, match="backup-dir"):
             U.build_plan(env, 3, backup_dir=str(d))
     assert U.build_plan(env, 3, backup_dir=str(tmp_path / "aman"))
+
+
+def test_the_full_warp_tunnel_is_returned_before_its_guard_is_removed():
+    from labcli import uninstall as U
+
+    assert "com.macminiops.warp-full" in U.PANEL_AGENTS and "com.macminiops.warp-full" in U.NET_AGENTS

@@ -1621,7 +1621,8 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 | Paket Homebrew lain | | `lab restore packages` | dari tap pihak ketiga | daftar paket |
 | Situs | | **Pulihkan dari backup** di panel | | berkas (tanpa `node_modules`, `dist`, `.env`) |
 | Kata sandi database, `.env` | | ikut dipulihkan dengan kunci `age` | simpan kuncinya | hanya bila kunci publik `age` diatur |
-| Koneksi proxy | | | buka dengan kunci `age` | sama seperti di atas |
+| Akun VPN di tab Proxy | | | tempel lagi, atau buka dengan kunci `age` | hanya bila kunci publik `age` diatur |
+| Cloudflare WARP, Semua aplikasi | | | dari tab Proxy, lihat "Tab Proxy" di bawah | tidak |
 | Worker dan cron | | **Pulihkan dari backup**, atau `lab setup workers` setelah uninstall tingkat 2 | nyalakan setelah diperiksa | definisi dan skrip |
 | Akun panel | | | buat baru, atau 2FA baru | `panel.db`, tanpa kunci 2FA |
 | DNS `.lab`, kepercayaan sertifikat | berkasnya disiapkan | | perintah `sudo` yang dicetak | |
@@ -1658,6 +1659,15 @@ lab setup workers               # worker dan cron yang disimpan saat uninstall
 Blokir port dilepas di tingkat ini: pasang lagi di Sistem, tab Firewall dan port. Uptime Kuma dan Adminer tidak punya pemasang di panel; LaunchAgent Uptime Kuma ada di `config.tar.gz` pada backup.
 
 **Tingkat 3** (semua dihapus): perlakukan seperti Mac baru dengan backup. Backup akhir ada di folder `macpanel-final-...` yang Anda pilih saat uninstall.
+
+## Tab Proxy
+Kodenya ikut terpasang bersama panel, tetapi proxy **tidak** menyala sendiri: memasang aplikasi jaringan dan layanan administrator butuh kata sandi dan persetujuan Anda. Lakukan sekali di Sistem, tab Proxy:
+1. **Cloudflare WARP:** **Tambah koneksi**, pilih Cloudflare WARP, isi kata sandi Mac. Setujui ekstensi jaringan bila macOS memintanya, lalu tekan **Sambungkan WARP**. Mac baru mendapat pendaftaran WARP baru.
+2. **Akun VPN** (Trojan, VLESS, dan lainnya): **Tambah koneksi**, lalu tempel tautan atau URL langganannya. Sesudah uninstall tingkat 1 dan 2 daftarnya masih ada; cukup tekan **Jalankan**.
+3. **Semua aplikasi:** pilih koneksinya, pilih **Semua aplikasi**, isi kata sandi Mac, tekan **Siapkan**, lalu nyalakan sakelar **Proxy**.
+4. **Mode ketat** dan **DNS terenkripsi** mulai dalam keadaan mati di Mac baru. Nyalakan bila perlu.
+
+Pengecualian server Tailscale, uji UDP, dan pengembalian WARP ke mode Proxy diurus panel; tidak ada yang perlu diatur. Pada versi macOS yang belum dikenal rilis MacPanel ini, **Siapkan** ditolak dengan alasannya: perbarui MacPanel dulu.
 
 ## Mac baru dengan backup lama
 Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: panel, mesin database, dan versi PHP yang dipakai situs lama.
