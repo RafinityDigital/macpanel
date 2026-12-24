@@ -26,11 +26,15 @@ LABEL = "com.macminiops.warp-full"
 PLIST = HOME / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 LOG = HOME / "Library" / "Logs" / "macminiops-warp-full.log"
 CONTROL = ("controlplane.tailscale.com", "login.tailscale.com", "log.tailscale.com")
+# Rentang milik Tailscale untuk server pusat dan lognya (tailscale.com/kb/1082). DNS hanya memberi sebagian alamatnya, bergantian, jadi mengecualikan
+# satu per satu membuat WARP menyambung ulang setiap kali jawabannya berubah (terbukti 2026-12-24).
+CONTROL_NETS = ("192.200.0.0/24", "199.165.136.0/24", "2606:b740:49::/48", "2606:b740:1::/48")
 NEAR = 5  # wilayah relay terdekat yang ikut dikecualikan, selain wilayah yang sedang dipakai
 EVERY = 20  # detik antara dua pemeriksaan penjaga
 READY_TRIES = 20  # detik
 GONE_S = 180  # detik cakupannya boleh tidak memberi kabar sebelum WARP dikembalikan; lebih lama daripada pemulihan sendiri di tun.sh (HANG)
 REFRESH_S = 6 * 3600  # daftar server Tailscale bisa berubah
+CALM_S = 60  # detik cakupannya harus sudah tenang sebelum daftar diubah karena Tailscale terputus; saat pindah jaringan ia memang putus sebentar
 RETRY_S = 300  # Tailscale terputus: daftar disegarkan paling sering sekali dalam waktu ini
 STUN = (("stun.cloudflare.com", 3478), ("stun.l.google.com", 19302))
 
@@ -86,6 +90,12 @@ def _public(text):
     return str(a) if a.is_global and not a.is_multicast else None
 
 
+def _covered(item, nets):
+    """Alamat atau rentang ini sudah termasuk salah satu rentang di nets."""
+    a = ipaddress.ip_network(item)
+    return any(a.version == n.version and a.subnet_of(n) for n in map(ipaddress.ip_network, nets))
+
+
 def servers(nearby=True):
     """Alamat server pusat Tailscale serta relay yang dipakai, dan yang terdekat bila diminta. Kosong bila Tailscale tidak ada."""
     regions = _ask("debug", "derp-map").get("Regions") or {}
@@ -99,7 +109,7 @@ def servers(nearby=True):
     for h in CONTROL:
         with contextlib.suppress(OSError):
             found += [x[4][0] for x in socket.getaddrinfo(h, 443, type=socket.SOCK_STREAM)]
-    return [x for x in dict.fromkeys(map(_public, found)) if x]
+    return [x for x in dict.fromkeys(map(_public, found)) if x and not _covered(x, CONTROL_NETS)] + list(CONTROL_NETS)
 
 
 # ------------------------------------------------------------------ WARP
@@ -110,9 +120,7 @@ def _listed(run=None):
     out = set()
     for word in (r.stdout or "").split():
         with contextlib.suppress(ValueError):
-            n = ipaddress.ip_network(word, strict=False)
-            if n.num_addresses == 1:
-                out.add(str(n.network_address))
+            out.add(str(ipaddress.ip_network(word, strict=False)))
     return out
 
 
@@ -128,9 +136,9 @@ def exclude(run=None, renew=False):
     if not want:
         return 0
     have = _listed(run)
-    new = [x for x in want if x not in have]
+    new = [x for x in want if not _covered(x, have)]
     for x in new:
-        if warp._warp(["tunnel", "ip", "add", x], run=run).returncode == 0:
+        if warp._warp(["tunnel", "ip", "add-range" if "/" in x else "add", x], run=run).returncode == 0:
             mine.add(x)
     save({**load(), "added": sorted(mine), "listed_at": int(time.time())})
     return len(new)
@@ -247,7 +255,8 @@ def guard_once(run=None, now=None):
         d = {**d, "gone": None}
         save(d)
     age = now - (d.get("listed_at") or 0)
-    lost = age > RETRY_S and tailscale_online() is False
+    calm = st["state"] == "on" and now - st["since"] >= CALM_S
+    lost = calm and age > RETRY_S and tailscale_online() is False
     if lost or age > REFRESH_S:
         n = exclude(run, renew=lost)
         save({**load(), "listed_at": int(now)})

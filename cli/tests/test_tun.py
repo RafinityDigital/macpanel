@@ -1000,12 +1000,13 @@ def full(lab, monkeypatch, tmp_path):
         out = ""
         if args[0] == "mode":
             s.mode = args[1]
-        elif args[:3] == ["tunnel", "ip", "add"]:
+        elif args[:2] == ["tunnel", "ip"] and args[2] in ("add", "add-range"):
+            assert ("/" in args[3]) is (args[2] == "add-range")
             s.ips.add(args[3])
         elif args[:3] == ["tunnel", "ip", "remove"]:
             s.ips.discard(args[3])
         elif args[-1] == "list":
-            out = "Excluded\n  10.0.0.0/8\n" + "".join(f"  {x}/32\n" for x in s.ips)
+            out = "Excluded\n  10.0.0.0/8\n" + "".join(f"  {x}{'' if '/' in x else '/32'} (CLI exclude)\n" for x in s.ips)
         return subprocess.CompletedProcess(args, 0, out, "")
 
     monkeypatch.setattr(warp, "_warp", cli)
@@ -1154,7 +1155,7 @@ def test_only_public_tailscale_servers_are_excluded(monkeypatch):
     say = lambda *a, **k: {"debug": {"Regions": regions}, "status": {"Self": {"Relay": "sin"}}, "netcheck": {"RegionLatency": delay}}[a[0]]  # noqa: E731
     monkeypatch.setattr(warpfull, "_ask", say)
     monkeypatch.setattr(warpfull.socket, "getaddrinfo", lambda h, *a, **k: [(0, 0, 0, "", ("192.200.0.101", 443)), (0, 0, 0, "", ("100.100.100.100", 443))])
-    assert warpfull.servers() == ["172.237.66.30", "9.9.9.9", "192.200.0.101"]
+    assert warpfull.servers() == ["172.237.66.30", "9.9.9.9", *warpfull.CONTROL_NETS]
     monkeypatch.setattr(warpfull, "_ask", lambda *a, **k: {})
     assert warpfull.servers() == []
 
@@ -1308,3 +1309,26 @@ def test_switching_back_to_warp_does_not_touch_an_exclusion_list_that_is_already
     full.calls.clear()
     warpfull.exclude()
     assert asked == [True, False] and not [c for c in full.calls if c[2] in ("add", "remove")] and len(full.ips) == 2
+
+
+def test_rotating_control_addresses_do_not_change_the_list(full, monkeypatch):
+    """Regresi 2026-12-24: DNS memberi alamat server pusat bergantian, dan tiap alamat baru membuat WARP menyambung ulang."""
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", *warpfull.CONTROL_NETS])
+    warpfull.exclude()
+    assert set(warpfull.CONTROL_NETS) <= full.ips
+    full.calls.clear()
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", "192.200.0.106", "2606:b740:49::114", *warpfull.CONTROL_NETS])
+    assert warpfull.exclude() == 0 and not [c for c in full.calls if c[2].startswith("add")]
+
+
+def test_the_list_is_not_changed_while_the_network_is_moving(full):
+    warpfull.begin()
+    now = int(time.time())
+    warpfull.save({**warpfull.load(), "listed_at": now - warpfull.RETRY_S - 1})
+    full.online = False
+    write_status("held", port=40000, link=2, beat=now, since=now - 500)
+    assert warpfull.guard_once(now=now) == "ok"
+    write_status("on", port=40000, link=2, beat=now, since=now - 5)
+    assert warpfull.guard_once(now=now) == "ok"
+    write_status("on", port=40000, link=2, beat=now, since=now - 90)
+    assert warpfull.guard_once(now=now) == "refreshed"

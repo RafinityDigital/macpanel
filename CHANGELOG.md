@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- WARP for all apps no longer reconnects each time Tailscale's control server addresses rotate: their published ranges are excluded once, and the list is left alone while the network is changing.
 - Losing the network while WARP covers all apps no longer removes the Tailscale exclusions, which left Tailscale offline for minutes.
 - Mounted disk images (`.dmg`) can be ejected from System > Disk space.
 - Switching to WARP no longer hangs or takes half a minute: system commands in the All apps service have a time limit, a frozen service restarts itself, and the Tailscale exclusion list is left alone when it is already good. A stuck service can be set up again from the Proxy tab. All apps has to be set up once more.
