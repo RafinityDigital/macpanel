@@ -25,8 +25,6 @@ const server: Record<string, string> = {
   "alert.svc.down.d": "Status: {state}",
   "alert.svc.unread.t": "Service status cannot be read",
   "alert.svc.unread.d": "Failing since {time}; showing the last known status",
-  "alert.svc.unread.t": "Service status cannot be read",
-  "alert.svc.unread.d": "Failing since {time}; showing the last known status",
   "alert.site.down.t": "{host} is not responding",
   "alert.site.down.d": "The HTTP check failed",
   "alert.site.error.t": "{host} server error",

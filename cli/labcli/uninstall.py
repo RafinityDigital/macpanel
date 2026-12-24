@@ -975,7 +975,7 @@ def uninstall_cmd(a):
                 raise UninstallError("jangan jalankan sebagai root; sudo dipanggil per langkah")
             if a.apply and remote_over_tailnet() and not a.allow_remote_cut:
                 raise UninstallError(
-                    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac mini, atau tambahkan --allow-remote-cut bila memang sadar."
+                    "sesi SSH ini lewat tailnet: menghapus Tailscale akan memutus sesi ini di tengah jalan dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar/keyboard Mac ini, atau tambahkan --allow-remote-cut bila memang sadar."
                 )
             plan = build_plan(env, 4)
             if not plan:

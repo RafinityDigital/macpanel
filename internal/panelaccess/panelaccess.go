@@ -247,7 +247,7 @@ func Apply(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		return
 	}
 	if len(in.IPs) == 0 {
-		core.WriteError(w, 400, "pilih minimal satu perangkat selain Mac mini ini")
+		core.WriteError(w, 400, "pilih minimal satu perangkat selain Mac ini")
 		return
 	}
 	if len(in.IPs) > maxEntries {

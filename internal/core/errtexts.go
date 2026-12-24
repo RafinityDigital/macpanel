@@ -312,7 +312,7 @@ var ErrTexts = []ErrText{
 	{"err.panelaccess.nginx_t_failed_old", "nginx -t gagal, berkas lama dipulihkan"},
 	{"err.panelaccess.most_addresses", "paling banyak {max} alamat"},
 	{"err.panelaccess.device_you_using_not", "perangkat yang sedang Anda pakai ({name}) tidak ada di daftar; centang perangkat ini supaya Anda tidak terkunci"},
-	{"err.panelaccess.choose_least_one_device", "pilih minimal satu perangkat selain Mac mini ini"},
+	{"err.panelaccess.choose_least_one_device", "pilih minimal satu perangkat selain Mac ini"},
 	{"err.panelaccess.nginx_reload_failed_old", "reload nginx gagal, berkas lama dipulihkan"},
 	{"err.phpruntime.php_not_installed", "PHP {version} belum terpasang"},
 	{"err.phpruntime.action_install_update", "aksi harus install atau update"},

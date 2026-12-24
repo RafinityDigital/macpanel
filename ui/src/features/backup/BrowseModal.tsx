@@ -3,7 +3,7 @@ import { ChevronRight, File as FileIcon, Folder, FolderTree, HardDrive, Usb } fr
 import { errText, fmtTime, get, post } from "../../api";
 import { trackJob } from "../../jobs";
 import { fmtBytes } from "../../lib";
-import { useT } from "../../i18n";
+import { localeTag, useT } from "../../i18n";
 import { errMsg } from "../../serverText";
 import { Alert, EmptyState, Modal, State } from "../../ui";
 import { ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
@@ -78,7 +78,7 @@ export default function BrowseModal({ name, onClose }: { name: string; onClose: 
             </div>
             <div>
               <dt>{t("ops.bkb.archive")}</dt>
-              <dd className="small">{t("ops.bkb.archiveInfo", { size: fmtBytes(arch.size), files: arch.files.toLocaleString(), bytes: fmtBytes(arch.bytes), at: fmtTime(arch.at) })}</dd>
+              <dd className="small">{t("ops.bkb.archiveInfo", { size: fmtBytes(arch.size), files: arch.files.toLocaleString(localeTag()), bytes: fmtBytes(arch.bytes), at: fmtTime(arch.at) })}</dd>
             </div>
           </dl>
         )}
@@ -195,7 +195,7 @@ function Listing({ data, prefix, running, onOpen, onExtract }: { data: LsRespons
         </div>
       )}
       <Pager lv={lv} />
-      {data.truncated && <p className="small muted">{t("ops.bkb.truncated", { n: data.entries.length.toLocaleString() })}</p>}
+      {data.truncated && <p className="small muted">{t("ops.bkb.truncated", { n: data.entries.length.toLocaleString(localeTag()) })}</p>}
     </div>
   );
 }

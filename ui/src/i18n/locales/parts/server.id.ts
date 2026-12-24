@@ -25,8 +25,6 @@ const server: Record<string, string> = {
   "alert.svc.down.d": "Status: {state}",
   "alert.svc.unread.t": "Status layanan tidak terbaca",
   "alert.svc.unread.d": "Gagal sejak pukul {time}; yang tampil adalah status terakhir",
-  "alert.svc.unread.t": "Status layanan tidak terbaca",
-  "alert.svc.unread.d": "Gagal sejak pukul {time}; yang tampil adalah status terakhir",
   "alert.site.down.t": "{host} tidak menjawab",
   "alert.site.down.d": "Pemeriksaan HTTP gagal",
   "alert.site.error.t": "{host} error server",

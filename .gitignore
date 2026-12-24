@@ -8,3 +8,8 @@ ui/node_modules
 .DS_Store
 __pycache__/
 /fwhelper
+.coverage
+*.pyc
+.env
+db.env
+*.pem

@@ -80,7 +80,7 @@ export default function Overview() {
           {unknown ? t("manage.ov.unknown") : heroKind === "bad" ? t("ov.attention", { n: bad.length }) : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
         </h1>
         <p className="hero-sub">
-          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : bad.length ? t("ov.down", { names: bad.map((b) => b.label).join(", ") }) : t("ov.running", { running, total, host: si?.host ?? "Mac mini" }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
+          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : bad.length ? t("ov.down", { names: bad.map((b) => b.label).join(", ") }) : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
         </p>
       </div>
       <dl className="hero-facts">

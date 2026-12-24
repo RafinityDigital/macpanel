@@ -32,7 +32,7 @@ PROXY_PORT = 40000
 TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
 
 SAFE_MODES = ("proxy", "doh", "dot")
-UNSAFE_REASON = "mode itu membuat terowongan penuh dan memutus Tailscale (akses jarak jauh) di Mac mini ini; pakai 'proxy'"
+UNSAFE_REASON = "mode itu membuat terowongan penuh dan memutus Tailscale (akses jarak jauh) di Mac ini; pakai 'proxy'"
 
 MACOS_BYPASS = ("*.local", "169.254/16")  # bawaan macOS
 
@@ -1052,7 +1052,7 @@ def _install_cmd(a):
             print("DRY-RUN: tidak ada yang dijalankan atau diubah.")
         elif a.act == "install":
             print("OK: WARP terpasang dan terdaftar, mode proxy. Belum tersambung. Langkah berikutnya: sambungkan dari panel atau `lab warp connect`;")
-            print("    bila macOS meminta persetujuan (Pengaturan Sistem > Umum > Item Login & Ekstensi), setujui di layar Mac mini. Langkah:", ", ".join(steps))
+            print("    bila macOS meminta persetujuan (Pengaturan Sistem > Umum > Item Login & Ekstensi), setujui di layar Mac ini. Langkah:", ", ".join(steps))
         else:
             print("OK: WARP dicopot. Langkah:", ", ".join(steps))
         return 0

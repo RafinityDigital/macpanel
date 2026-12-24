@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Laptop } from "lucide-react";
 import { fmtTime, post } from "../../api";
+import { errMsg } from "../../serverText";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip } from "../../ui";
@@ -105,7 +106,7 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
               {(all ? (["proxy"] as const) : v.chosen && !outside ? (["direct", "proxy"] as const) : (["direct"] as const)).map((k) => (
                 <li key={k} className="list-row">
                   <span>{outside ? t("warp.ip.proxy", { name: exitName }) : k === "direct" ? t("warp.ip.direct") : t("warp.ip.proxy", { name })}</span>
-                  {result[k].ip ? <span className="mono">{result[k].ip}{result[k].colo && ` · ${result[k].colo}`}</span> : <span className="small">{result[k].error || t("warp.ip.failed")}</span>}
+                  {result[k].ip ? <span className="mono">{result[k].ip}{result[k].colo && ` · ${result[k].colo}`}</span> : <span className="small">{errMsg(result[k].error) || t("warp.ip.failed")}</span>}
                 </li>
               ))}
             </ul>

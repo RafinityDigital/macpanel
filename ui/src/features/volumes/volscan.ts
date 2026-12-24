@@ -53,6 +53,9 @@ export function missingScans(scans: Record<string, VolScan>, vols: readonly Volu
 export const showInternal = (sel: DiskSel) =>
   sel === "all" || sel === "internal";
 
+/** Nama baris berkas yang tidak berada di folder mana pun (cli/labcli/volscan.py ROOT_FILES). */
+export const ROOT_FILES = "(file di akar)";
+
 /** Hasil tersimpan dari server, divalidasi: entri yang bentuknya salah dibuang, bukan ditebak. */
 export function parseScans(v: unknown): Record<string, VolScan> {
   const s = (v as { scans?: unknown } | null)?.scans;

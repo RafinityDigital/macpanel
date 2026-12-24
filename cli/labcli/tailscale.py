@@ -195,7 +195,7 @@ def _service_cmd(a, env):
     cuts = a.tact in ("stop", "down")
     print(f"Rencana: {plan[0]['desc']}")
     if cuts:
-        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac mini.")
+        print("PERINGATAN: ini memutus akses jarak jauh ke panel dan SSH lewat tailnet sampai dinyalakan lagi dari layar Mac ini.")
     if not a.apply:
         print("\nINI HANYA RENCANA. Tambahkan --apply untuk menjalankan.")
         return 0
@@ -204,7 +204,7 @@ def _service_cmd(a, env):
         return 1
     if cuts and remote_over_tailnet() and not a.allow_remote_cut:
         print(
-            "lab: sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac mini, atau tambahkan --allow-remote-cut bila memang sadar.",
+            "lab: sesi SSH ini lewat tailnet; perintah ini memutus sesi ini dan Anda tidak bisa masuk lagi dari jauh. Jalankan dari layar Mac ini, atau tambahkan --allow-remote-cut bila memang sadar.",
             file=sys.stderr,
         )
         return 1

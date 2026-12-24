@@ -8,6 +8,7 @@ import { OK_MS, useExpire } from "../features/ui/useExpire";
 import { useCursorList } from "../features/list/useCursorList";
 import { auditLabel } from "../features/history/auditLabel";
 import { HistoryStorage } from "../features/history/HistoryStorage";
+import { auditDetail, auditUser } from "../serverText";
 import { AuditPrune, JobDeleteDialog, JobsCleanup } from "../features/history/HistoryDelete";
 import { Alert, Card, PageHead, State, searchEmpty } from "../ui";
 import { useT } from "../i18n";
@@ -124,13 +125,13 @@ export default function Activity() {
                 {audit.rows.map((r) => (
                   <tr key={r.id}>
                     <td data-label={t("ops.col.time")} className="nowrap">{fmtTime(r.at)}</td>
-                    <td data-label={t("ops.col.user")} className="mono">{r.user || "-"}</td>
+                    <td data-label={t("ops.col.user")} className="mono">{r.user ? auditUser(r.user) : "-"}</td>
                     <td data-label={t("ops.col.action")}>
                       <span className="job-name">{auditLabel(r.action)}</span>
                       {auditLabel(r.action) !== r.action && <span className="mono small muted job-raw">{r.action}</span>}
                     </td>
-                    <td data-label={t("ops.col.detail")} className="mono cell-trunc" title={r.detail}>
-                      {r.detail || "-"}
+                    <td data-label={t("ops.col.detail")} className="mono cell-trunc" title={auditDetail(r.detail)}>
+                      {auditDetail(r.detail) || "-"}
                     </td>
                     <td data-label={"IP"} className="mono">{r.ip}</td>
                   </tr>

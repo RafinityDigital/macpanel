@@ -52,9 +52,6 @@ ID_WORDS = re.compile(
     r"|butuh|lokasi|bisa|cukup|nama|mesin|sambungan|jawaban|sekarang|semua|pilih|menolak|menjawab|ikut|menaikkan|diketahui|pesan|harian|tiap)\b",
     re.I,
 )
-# Sengaja belum diterjemahkan: ui/src/pages/Deploy.tsx mengenali teks Indonesianya untuk menampilkan kartu penjelasan. Setelah komponen itu
-# membandingkan dengan t("lab.deploy.no_root"), daftarkan teksnya di kamus dan kosongkan daftar ini.
-WAITING = {"situs ini tidak punya root (bukan situs PHP/statis)"}
 MAX_ALTS = 48
 WORD_ARGS = {"term", "when", "state", "label"}  # sama dengan WORD_ARGS di ui/src/serverText.ts
 
@@ -275,7 +272,7 @@ def missing(texts, words):
     out = set()
     for f, ln, kind, t in texts:
         x = sample(summary_body(t) if kind == "sum" else t)
-        if t not in WAITING and re.search(r"[A-Za-z]{3}", re.sub(r"X\d+", " ", x)) and not known(x, order[kind]):
+        if re.search(r"[A-Za-z]{3}", re.sub(r"X\d+", " ", x)) and not known(x, order[kind]):
             out.add(f"{f}:{ln} [{kind}] {t}")
     return sorted(out)
 
@@ -308,9 +305,7 @@ def stale(texts, words):
 def test_every_text_the_panel_can_show_is_in_the_dictionary():
     texts = cli_texts()
     assert len(texts) > 700, "pemindai tidak lagi menemukan teksnya"
-    words = dictionary("id")
-    assert missing(texts, words) == [], "daftarkan di ui/src/i18n/locales/parts/lab.id.ts dan lab.en.ts"
-    assert WAITING & set(words.values()) == set(), "sudah ada di kamus: buang dari WAITING"
+    assert missing(texts, dictionary("id")) == [], "daftarkan di ui/src/i18n/locales/parts/lab.id.ts dan lab.en.ts"
 
 
 def test_dictionary_entries_still_exist_in_the_source():

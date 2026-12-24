@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
 import { trackJob } from "../jobs";
-import { labOutput } from "../serverText";
+import { dumpPath, labOutput } from "../serverText";
 import DbConfig from "./DbConfig";
 import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
@@ -52,8 +52,9 @@ export default function Databases() {
   const dump = (engine: Engine, name: string) => busy.run(`${engine}/${name}`, async () => {
     setNote(null);
     try {
-      await post(`/api/db/${engine}/${name}/dump`, {});
-      setNote({ tone: "ok", text: t("db.dumped", { name }) });
+      const r = await post<{ output?: string }>(`/api/db/${engine}/${name}/dump`, {});
+      const path = dumpPath(r.output ?? "");
+      setNote({ tone: "ok", text: path ? t("db.dumpedAt", { name, path }) : t("db.dumped", { name }) });
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     }

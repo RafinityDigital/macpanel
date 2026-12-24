@@ -234,7 +234,7 @@ func Users(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 		core.WriteError(w, 403, "hanya admin")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"users": a.Store.UserRows(), "howto": "Tambah atau ubah peran lewat terminal Mac mini: panel user add <nama> --role viewer; panel user role <nama> admin|viewer"})
+	core.WriteJSON(w, 200, map[string]any{"users": a.Store.UserRows(), "howto": "Tambah atau ubah peran lewat Terminal di Mac ini: panel user add <nama> --role viewer; panel user role <nama> admin|viewer"})
 }
 
 // chosenPassword: kata sandi sementara pilihan admin (12-256 karakter, bukan nama akun) atau yang dibuat panel bila kosong.

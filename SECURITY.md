@@ -3,7 +3,7 @@
 MacPanel can run privileged-looking actions on your Mac (restart services, edit nginx config, install packages). Treat it like an admin tool.
 
 ## Design (see docs/DESIGN.md)
-- Binds to `127.0.0.1` only; expose it through nginx restricted to a private network (Tailscale/VPN). Never port-forward it.
+- Binds to `127.0.0.1` only. nginx in front of it accepts this Mac and Tailscale addresses (`nginx/snippets/tailnet_only.conf`) and answers 403 to everything else, the home network included. Another VPN does not work out of the box: nginx needs its range in `~/MacPanel/server/nginx/snippets/tailnet_only.conf`, and your other devices need DNS for `.lab`. Never port-forward the panel.
 - Login = password + TOTP (Google Authenticator compatible; can be turned off per account). An optional list limits which tailnet devices can open the panel. Destructive actions need the password again (step-up, valid 15 minutes; TOTP is login-only) and retyping the target name.
 - No web terminal and no file manager. The panel calls a fixed set of `lab` subcommands with validated arguments (list args, no shell strings). The exception is the Shell task type in Workers and cron: it runs a script the admin writes, as that macOS account, after a password check.
 - Hash-chained audit log. TOTP key is stored in the macOS Keychain, not on disk.
@@ -29,10 +29,13 @@ Other programs running in the same account can send requests to the firewall hel
 Only the latest release receives fixes.
 
 ## Git history note
-Early commits contain a private Tailscale (CGNAT, `100.x`) address of the author's own machine. It is not routable from the internet and grants nothing. History was deliberately not rewritten to avoid breaking clones. Later commits use documentation addresses (`100.64.0.x`), enforced by `scripts/check-secrets.sh`.
+Early commits contain private Tailscale addresses (`100.x`), the author's macOS home folder name, and a compiled binary. Addresses in that range cannot be reached from the internet. None of it is a credential: CI scans the whole history with gitleaks. History was deliberately not rewritten, so existing clones keep working. `scripts/check-secrets.sh` keeps such values out of new commits.
 
 ## Reporting
-Open a private security advisory on GitHub (Security tab) rather than a public issue.
+Use [Report a vulnerability](https://github.com/RafinityDigital/macpanel/security/advisories/new) (Security tab) rather than a public issue. Only the maintainers can read it.
+
+## What it contacts by itself
+There is no telemetry. Once a minute the panel opens a TCP connection to `1.1.1.1:443` and `8.8.8.8:443` to measure connectivity and sends nothing over it. Homebrew, npm and GitHub are asked for new versions when you open Updates. Features you turn on, such as automatic updates, phone alerts, the proxy, WARP and public access, contact their own services.
 
 ## API tokens (agents and automation)
 - `Authorization: Bearer mpt_...`, three scopes: `read` (GET only), `operate` (writes without re-verification), `full` (also step-up actions; deletions still require the typed target name). Viewer accounts are capped at `read`.

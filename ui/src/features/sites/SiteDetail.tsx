@@ -38,7 +38,7 @@ export function SiteDetail({ name }: { name: string }) {
   const [cloning, setCloning] = useState(false);
   const host = `${name}.${currentTld()}`;
   const system = settings.data?.system ?? false;
-  const missing = settings.error.includes("tidak ada");
+  const missing = settings.error === t("err.common.site_not_found"); // galat server sudah berbahasa UI di sini
   return (
     <>
       <PageHead

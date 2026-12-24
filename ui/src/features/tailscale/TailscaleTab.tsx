@@ -41,7 +41,7 @@ function Status({ d, p }: { d: TsInfo; p: Phase }) {
   const offline = p === "running" && !!n && !n.self_online;
   return (
     <div className="stack">
-      <p className="px-line" role="status">{offline ? t("system.ts.st.offline") : t(`system.ts.st.${p}`, { name: shortName(n?.name) || "Mac mini" })}</p>
+      <p className="px-line" role="status">{offline ? t("system.ts.st.offline") : t(`system.ts.st.${p}`, { name: shortName(n?.name) || t("common.thisMac") })}</p>
       <p>{offline ? t("system.ts.next.offline") : t(`system.ts.next.${p}`)}</p>
       {p === "unknown" && d.error && <Alert tone="warn">{errMsg(d.error)}</Alert>}
       {n && n.health.length > 0 && <Alert tone="warn">{t("system.ts.health", { list: n.health.join("; ") })}</Alert>}

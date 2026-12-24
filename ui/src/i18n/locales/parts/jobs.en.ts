@@ -41,6 +41,8 @@ const jobs: Record<string, string> = {
   "job.word.mode proxy": "proxy mode",
   "job.word.registrasi": "registration",
   "job.word.copot": "uninstall",
+  "job.word.nama": "name",
+  "job.word.nama tujuan": "target name",
   "job.sum.title": "Result summary",
   "job.docker_start.with": "Start container {detail}",
   "job.docker_stop.with": "Stop container {detail}",

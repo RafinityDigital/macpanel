@@ -1,5 +1,6 @@
 import type { PowerNow } from "./PowerBreakdown";
 import { decimalSep, t } from "../../i18n";
+import { errMsg } from "../../serverText";
 
 /** Umur dalam detik -> "N detik lalu" atau "N menit lalu". */
 const agoShort = (age: number) => (age < 60 ? t("fmt.ago", { span: t("fmt.sec", { n: Math.floor(age) }) }) : t("fmt.ago", { span: t("fmt.min", { n: Math.floor(age / 60) }) }));
@@ -111,7 +112,7 @@ export function freshness(d: HwData | null, nowSec: number): { tone: Tone; text:
   if (!d || !d.now) return { tone: "mute", text: t("system.hw.fr.none") };
   const age = Math.max(0, nowSec - d.now.at);
   if (d.stale) return { tone: "warn", text: t("system.hw.fr.stale", { ago: t("fmt.ago", { span: t("fmt.min", { n: Math.floor(age / 60) }) }) }) };
-  if (d.now.source === "none") return { tone: "warn", text: d.now.errors[d.now.errors.length - 1] || t("system.hw.fr.nosrc") };
+  if (d.now.source === "none") return { tone: "warn", text: errMsg(d.now.errors[d.now.errors.length - 1] ?? "") || t("system.hw.fr.nosrc") };
   if (d.now.source === "netdata") return { tone: "warn", text: t("system.hw.fr.netdata") };
   return { tone: "ok", text: t("system.hw.fr.ok", { ago: agoShort(age) }) };
 }

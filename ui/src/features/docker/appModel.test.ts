@@ -67,7 +67,7 @@ describe("katalog toko", () => {
     expect(ramLabel(-5)).toBe("");
     expect(ramLabel(Number.NaN)).toBe("");
     expect(ramLabel(150)).toBe("~150 MB");
-    expect(ramLabel(1536)).toBe("~1.5 GB");
+    expect(ramLabel(1536)).toBe("~1,5 GB");
   });
   it("runningRam hanya menjumlah yang berjalan, bukan yang berhenti atau belum terpasang", () => {
     expect(runningRam(apps)).toBe(200);

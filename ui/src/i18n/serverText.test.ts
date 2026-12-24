@@ -171,6 +171,7 @@ describe("teks server di UI dua bahasa", () => {
 
   it("setiap entri lab.*, policy.*, dan jobsum.* menemukan terjemahannya sendiri, tidak tertutup pola lain yang lebih umum", () => {
     const { id, en } = LOCALES;
+    const shape = (k: string) => en.messages[k]?.replace(/\{\w+\}/g, "{}"); // nama isian boleh berbeda, hasilnya di layar sama
     const bad: string[] = [];
     let n = 0;
     for (const [k, v] of Object.entries(id.messages)) {
@@ -179,7 +180,7 @@ describe("teks server di UI dua bahasa", () => {
       n++;
       const hit = matchServerText(sum ? "jobsum." : ["err.", "policy.", "lab."], v.replace(/\{(\w+)\}/g, (_, a) => (a === "term" ? "jam" : `<${a}>`)));
       const want = k.replace(/\.one$/, "");
-      if (!hit || en.messages[hit.key] !== en.messages[want]) bad.push(`${k} -> ${hit?.key}`);
+      if (!hit || shape(hit.key) !== shape(want)) bad.push(`${k} -> ${hit?.key}`);
     }
     expect(n).toBeGreaterThan(600);
     expect(bad).toEqual([]);

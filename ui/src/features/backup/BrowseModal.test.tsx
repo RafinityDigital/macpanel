@@ -75,7 +75,7 @@ describe("penjelajah isi backup", () => {
     const where = document.querySelector(".bk-where")!.textContent!;
     expect(where).toMatch(/Internal disk|Disk internal/);
     expect(where).toContain("~/MacPanel/backup/staging/20261208-104507/developer.tar.gz");
-    expect(where).toContain("144,564");
+    expect(where).toContain("144.564");
     expect(where).toMatch(/1[.,]37 GB/);
     expect(crumbs()).toEqual(["ROOT"]);
     expect(names()).toEqual(["MacPanel"]);
