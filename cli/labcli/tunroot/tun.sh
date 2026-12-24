@@ -364,6 +364,18 @@ compare() { # CHANGED = apa yang berbeda dari sebelum dinyalakan: "", "route", "
 }
 
 # Menyalakan. Mencetak tidak ada; WHY = kode alasan bila gagal. Pagar dan jalan langsung lebih dulu, supaya tidak ada celah.
+# dnscrypt-proxy memegang satu sambungan panjang; sesudah rutenya pindah sambungan itu mati dan DNS diam 10-20 detik (terukur 2026-12-24).
+# Hanya dimulai ulang lewat launchd milik penggunanya; bila tidak berjalan, tidak ada yang dilakukan.
+fresh_dns() {
+  local pid uid
+  pid=$(pgrep -x dnscrypt-proxy | head -1)
+  [ -n "$pid" ] || return 0
+  uid=$(ps -o uid= -p "$pid" | tr -d ' ')
+  case $uid in '' | 0 | *[!0-9]*) return 0 ;; esac
+  lim 5 launchctl kickstart -k "gui/$uid/com.macminiops.doh" >/dev/null 2>&1
+  return 0
+}
+
 rise() {
   local i d4 t0
   WHY=untrusted
@@ -401,6 +413,7 @@ rise() {
   case $TS_IF in utun*) [ "$(via 100.100.100.100)" = "$TS_IF" ] || return 1 ;; esac
   [ "$STRICT" = 1 ] || drop_routes fence
   UP=1 BAD=0 GOOD=0 ANSWERS=true WHY=""
+  fresh_dns
 }
 
 fall() { # hanya inti; pagar mode ketat tetap berdiri
@@ -409,10 +422,12 @@ fall() { # hanya inti; pagar mode ketat tetap berdiri
 }
 
 lower() {
+  local was=$UP
   fuse_down
   fall
   drop_routes pass
   drop_routes fence
+  [ $was = 0 ] || fresh_dns
 }
 
 finish() { # finish KEADAAN ALASAN: semua dikembalikan dan tidak menyala lagi sendiri

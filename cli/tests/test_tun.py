@@ -26,6 +26,8 @@ FAKES = {
     "pkill": ":",
     "sudo": 'shift 3; exec "$@"',  # -n -u nobody <perintah>
     "stat": 'if [ "$2" = %u ]; then n=$(basename "$3"); [ -f "$F/owner-$n" ] && cat "$F/owner-$n" || echo 0; else /usr/bin/stat "$@"; fi',
+    "pgrep": '[ "$*" = "-x dnscrypt-proxy" ] && [ -f "$F/doh" ] && echo 77',
+    "ps": 'case "$*" in *"uid= -p 77"*) echo "  501" ;; *) exec /bin/ps "$@" ;; esac',
     "launchctl": 'echo "$*" >>"$F/launchctl"; [ "$1" != print ]',
     "netstat": '[ "$3" = inet ] && { echo "default 10.9.9.9 UGScIg en1"; [ -f "$F/gw" ] && echo "default $(cat "$F/gw") UGScg en1"; }; exit 0',
     "scutil": 'sed "s/^/  nameserver[0] : /" "$F/dns"',
@@ -1336,3 +1338,22 @@ def test_the_list_is_not_changed_while_the_network_is_moving(full):
     assert warpfull.guard_once(now=now) == "ok"
     write_status("on", port=40000, link=2, beat=now, since=now - 90)
     assert warpfull.guard_once(now=now) == "refreshed"
+
+
+@pytest.mark.macos
+def test_encrypted_dns_is_restarted_after_every_route_change(root):
+    """Terukur 2026-12-24: tanpa ini DNS terenkripsi diam 10-20 detik sesudah pindah koneksi."""
+    root.set(doh="1")
+    calls = lambda: (root.f / "launchctl").read_text().count("kickstart -k gui/501/com.macminiops.doh") if (root.f / "launchctl").exists() else 0  # noqa: E731
+    root.put().trial()
+    assert calls() == 1
+    root.ask("confirm")
+    root.wait("on")
+    root.ask("set", port=40301, link=0)
+    end = time.monotonic() + 20
+    while calls() < 2 and time.monotonic() < end:
+        time.sleep(0.1)
+    assert calls() == 2
+    root.ask("off")
+    root.wait("off")
+    assert calls() == 3
