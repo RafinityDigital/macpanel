@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -75,6 +76,17 @@ def err_code():
         return None, {}
 
     return code
+
+
+@pytest.fixture(autouse=True)
+def _process_state():
+    """Kode `lab` boleh mengabaikan sinyal atau pindah folder sampai prosesnya selesai. Di sini satu proses dipakai ribuan tes: tanpa dikembalikan, semua proses
+    anak sesudahnya mewarisi SIGTERM yang diabaikan, sehingga tidak bisa dihentikan."""
+    cwd, handlers = os.getcwd(), {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    yield
+    os.chdir(cwd)
+    for s, h in handlers.items():
+        signal.signal(s, h)
 
 
 @pytest.fixture(autouse=True)
