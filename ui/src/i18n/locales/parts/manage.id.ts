@@ -34,6 +34,7 @@ const manage: Record<string, string> = {
   "manage.db.missing.d": "Belum ada server {engine} di Mac ini. Statusnya ada di halaman Aplikasi.",
   "manage.db.openApps": "Buka Aplikasi",
   "manage.db.created": "Database {name} dibuat. Kata sandinya ada di tombol Akses.",
+  "manage.db.noneUp": "Belum ada server database yang berjalan. Status tiap server, dan tombol untuk menyalakannya, ada di halaman Aplikasi.",
   "manage.db.noCred": "Panel tidak menyimpan kredensial untuk database ini. Pakai Ganti kata sandi untuk membuat yang baru.",
   "manage.db.brewNote": "Daftar Homebrew tidak terbaca; hanya versi terpasang yang ditampilkan.",
   "manage.hint.mb": "64M sampai 8G, mis. 512M",
@@ -95,5 +96,6 @@ const manage: Record<string, string> = {
   "manage.av.music": "Musik",
   "manage.av.coffee": "Kopi",
   "manage.av.star": "Bintang",
+  "manage.job.fullLog": "Log lengkapnya ada di Pekerjaan.",
 };
 export default manage;

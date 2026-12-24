@@ -1,6 +1,6 @@
 import VolumeHistory from "../features/volumes/VolumeHistory";
 import { useState } from "react";
-import { Cpu, Gauge, HardDrive, Network } from "lucide-react";
+import { ArrowUpDown, Cpu, Gauge, HardDrive, ListOrdered, Network, Sigma } from "lucide-react";
 import { LineChart, RangePicker } from "../charts";
 import { useMetrics, useSystem } from "../data";
 import { byteUnit, fmtBytes, fmtMem, fmtRate, niceTop, RANGES, type RangeKey } from "../lib";
@@ -62,7 +62,7 @@ export default function Monitoring() {
 
         {m && (
           <>
-            <h2 className="card-title" style={{ marginTop: 8 }}>
+            <h2 className="card-title">
               <Network size={18} className="icon" aria-hidden="true" /> {t("system.mon.bw")}
             </h2>
             {m.nets.length === 0 ? (
@@ -73,7 +73,7 @@ export default function Monitoring() {
                   const top = Math.max(1, ...n.rx.map((p) => p[1]), ...n.tx.map((p) => p[1]));
                   const hi = niceTop(top, 4096, byteUnit(Math.max(top, 4096) / 4));
                   return (
-                    <Card key={n.iface} title={t("system.mon.ifTitle", { label: n.label })}>
+                    <Card key={n.iface} title={<><ArrowUpDown size={18} className="icon" aria-hidden="true" /> {t("system.mon.ifTitle", { label: n.label })}</>}>
                       <LineChart
                         title={t("system.mon.ifChart", { label: n.label })}
                         rangeKey={range}
@@ -87,7 +87,7 @@ export default function Monitoring() {
                     </Card>
                   );
                 })}
-                <Card title={t("system.mon.totalTitle", { label })}>
+                <Card title={<><Sigma size={18} className="icon" aria-hidden="true" /> {t("system.mon.totalTitle", { label })}</>}>
                   <div className="tbl-wrap">
                     <table className="tbl tbl-stack">
                       <thead>
@@ -122,7 +122,7 @@ export default function Monitoring() {
           </>
         )}
 
-      <Card title={t("system.mon.top")}>
+      <Card title={<><ListOrdered size={18} className="icon" aria-hidden="true" /> {t("system.mon.top")}</>}>
         <State loading={sys.loading && !sys.data} error={sys.error} stale={!!sys.data} empty={!!sys.data && !(sys.data.top ?? []).length} emptyState={{ kind: "off", compact: true, icon: Cpu, title: t("system.mon.topEmpty"), desc: t("empty.top.d"), action: { label: t("common.reload"), onClick: () => void sys.reload() } }} onRetry={sys.reload}>
           <div className="tbl-wrap">
             <table className="tbl tbl-stack">

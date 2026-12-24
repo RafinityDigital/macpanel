@@ -44,7 +44,6 @@ html[data-skin="kertas"][data-theme="dark"] {
 html[data-skin="kertas"] .page-head h1 { font-size: 38px; font-weight: 700; letter-spacing: -.025em; }
 html[data-skin="kertas"] .hero { background: var(--hero); color: var(--on-hero); border: 1px solid var(--line); border-top: 2px solid var(--rule); }
 html[data-skin="kertas"] .hero-title { font-size: 46px; line-height: 1.04; letter-spacing: -.03em; font-weight: 700; }
-html[data-skin="kertas"] .hero-title .mark { color: var(--primary); }
 html[data-skin="kertas"] .hero-facts dd { font-family: var(--font-display); font-size: 28px; font-weight: 700; }
 html[data-skin="kertas"] .hero-facts > div { border-top: 1px solid var(--rule); padding-top: var(--s2); min-width: 110px; }
 html[data-skin="kertas"] .side { background: var(--bg); border-right: 1.5px solid var(--rule); }
@@ -83,7 +82,6 @@ html[data-skin="bengkel"] .card, html[data-skin="bengkel"] .qa-item, html[data-s
 }
 html[data-skin="bengkel"] .hero { background: var(--hero); color: var(--on-hero); }
 html[data-skin="bengkel"] .hero-title { font-size: 42px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
-html[data-skin="bengkel"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="bengkel"] .page-head h1 { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; }
 html[data-skin="bengkel"] .card-title { font-weight: 800; font-size: 17px; }
 html[data-skin="bengkel"] .btn { border: 2px solid var(--edge); box-shadow: 2px 2px 0 var(--hard); font-weight: 700; }
@@ -139,7 +137,6 @@ html[data-skin="mesin"] .side { background: color-mix(in srgb, var(--bg) 80%, #0
 html[data-theme="light"][data-skin="mesin"] .side { background: var(--raised); }
 html[data-skin="mesin"] .side a.on { background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent); }
 html[data-skin="mesin"] .hero { background: radial-gradient(900px 260px at 12% -30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 62%), var(--hero); color: var(--on-hero); border: 1px solid var(--line); }
-html[data-skin="mesin"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="mesin"] .hero-facts dd { font-family: var(--mono); font-size: 22px; }
 html[data-skin="mesin"] .card-title, html[data-skin="mesin"] .kpi-h, html[data-skin="mesin"] .side-label, html[data-skin="mesin"] .tbl thead th, html[data-skin="mesin"] .hero-facts dt { font-family: var(--mono); letter-spacing: .03em; }
 html[data-skin="mesin"] .mark-ok { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--ok) 75%, transparent)); }
@@ -169,7 +166,6 @@ html[data-skin="kaca"] .card, html[data-skin="kaca"] .qa-item { border-color: tr
 html[data-skin="kaca"] .hero { position: relative; overflow: hidden; background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="kaca"] .hero::before { content: ""; position: absolute; width: 360px; height: 360px; right: -80px; bottom: -200px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--accent) 22%, transparent), transparent 66%); pointer-events: none; }
 html[data-skin="kaca"] .hero > * { position: relative; z-index: 1; }
-html[data-skin="kaca"] .hero-title .mark { color: var(--on-hero); }
 html[data-skin="kaca"] .hero-facts { background: rgba(255, 255, 255, .13); border: 1px solid rgba(255, 255, 255, .26); border-radius: 16px; padding: var(--s3) var(--s4); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 html[data-skin="kaca"] .page-head h1 { font-weight: 700; letter-spacing: -.02em; }
 
@@ -206,7 +202,6 @@ html[data-skin="studio"] .top { background: var(--bg); border-bottom: 1px solid 
 html[data-skin="studio"] .card, html[data-skin="studio"] .qa-item { border-color: var(--line); }
 html[data-skin="studio"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="studio"] .hero-title { font-weight: 600; letter-spacing: -.035em; }
-html[data-skin="studio"] .hero-title .mark { color: var(--accent); }
 html[data-skin="studio"] .hero-facts dd { font-weight: 600; font-variant-numeric: tabular-nums; }
 html[data-skin="studio"] :is(.page-head, .login-card) h1 { font-weight: 600; letter-spacing: -.035em; }
 html[data-skin="studio"] .card-title { font-weight: 600; }
@@ -249,7 +244,6 @@ html[data-skin="terakota"] .side a.on { background: var(--accent); color: var(--
 html[data-skin="terakota"] .brand-ic { background: var(--accent); color: var(--on-accent); }
 html[data-skin="terakota"] .hero { background: var(--hero); color: var(--on-hero); border: 0; }
 html[data-skin="terakota"] .hero-title { font-weight: 700; letter-spacing: -.03em; }
-html[data-skin="terakota"] .hero-title .mark { color: #f0a47f; }
 html[data-skin="terakota"] .page-head h1 { font-weight: 700; letter-spacing: -.03em; }
 html[data-skin="terakota"] .card-title { font-weight: 700; }
 html[data-skin="terakota"] .card-title .icon { color: var(--primary); }
@@ -292,7 +286,6 @@ html[data-skin="laut"] .side .brand-ic { border-color: var(--brass); color: var(
 html[data-skin="laut"] .hero { background: var(--hero); color: var(--on-hero); border: 0; border-bottom: 2px solid var(--brass); }
 html[data-skin="laut"] .hero-bad { border-bottom-color: var(--bad); } /* satu garis, bukan merah bertumpuk kuningan */
 html[data-skin="laut"] .hero-title { font-weight: 600; letter-spacing: -.02em; }
-html[data-skin="laut"] .hero-title .mark { color: var(--brass); }
 html[data-skin="laut"] .hero-facts dd, html[data-skin="laut"] .big { font-family: var(--mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 html[data-skin="laut"] .page-head h1 { font-weight: 600; letter-spacing: -.02em; }
 html[data-skin="laut"] .card-title { font-weight: 600; }

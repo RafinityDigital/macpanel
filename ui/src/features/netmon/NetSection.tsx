@@ -1,4 +1,4 @@
-import { Globe, Network } from "lucide-react";
+import { Activity, Globe, Network } from "lucide-react";
 import { LineChart } from "../../charts";
 import { useT } from "../../i18n";
 import { niceTop, RANGES, type RangeKey } from "../../lib";
@@ -25,7 +25,7 @@ export default function NetSection({ range }: { range: RangeKey }) {
 
   return (
     <>
-      <h2 className="card-title" style={{ marginTop: 8 }}>
+      <h2 className="card-title">
         <Network size={18} className="icon" aria-hidden="true" /> {t("system.net.title")}
       </h2>
       <State loading={!d} error={nm.error} stale={!!d} onRetry={nm.reload}>
@@ -82,8 +82,9 @@ export default function NetSection({ range }: { range: RangeKey }) {
                 </dl>
               </Card>
             </div>
-            <Card title={t("system.net.lat.title", { label })}>
+            <Card title={<><Activity size={18} className="icon" aria-hidden="true" /> {t("system.net.lat.title", { label })}</>}>
               <LineChart
+                every={d.interval}
                 title={t("system.net.lat.chart")}
                 rangeKey={range}
                 domain={[0, top]}

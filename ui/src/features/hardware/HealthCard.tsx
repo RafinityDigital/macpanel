@@ -2,6 +2,7 @@ import { Thermometer } from "lucide-react";
 import { get } from "../../api";
 import { useT } from "../../i18n";
 import { useSystem } from "../../data";
+import { fmtMem } from "../../lib";
 import { Card, Chip, Mark, State, usePoll } from "../../ui";
 import type { ReactNode } from "react";
 import { PowerMini, powerParts } from "./PowerBreakdown";
@@ -44,7 +45,7 @@ export default function HealthCard() {
           { key: "throttle", label: t("system.hw.h.throttle"), value: live ? (s!.thermal?.throttled ? t("system.hw.h.limited", { n: s!.thermal.speed_limit }) : t("system.hw.h.full")) : t("fmt.na"), hint: t("system.hw.h.throttleHint"), st: live ? throttleStatus(s!.thermal) : { tone: "mute", text: t("system.hw.unreadable") } },
           { key: "cpu", label: t("system.hw.h.cpu"), value: live ? fmtTemp(s!.temps.cpu) : t("fmt.na"), st: live ? tempStatus(s!.temps.cpu, th.cpu_warn, th.cpu_bad) : { tone: "mute", text: t("system.hw.unreadable") } },
           { key: "ssd", label: t("system.hw.h.ssdT"), value: live ? fmtTemp(s!.temps.ssd) : t("fmt.na"), hint: s?.temps.ssd == null && live ? t("system.hw.h.ssdHint") : undefined, st: live ? tempStatus(s!.temps.ssd, th.ssd_warn, th.ssd_bad) : { tone: "mute", text: t("system.hw.unreadable") } },
-          { key: "mem", label: t("system.hw.h.mem"), value: live && s!.mem?.pressure_pct != null ? `${num(s!.mem!.pressure_pct)}%` : t("fmt.na"), hint: live && s!.mem?.swap_used_mb != null ? t("system.hw.h.swap", { n: num(s!.mem!.swap_used_mb, 1) }) : undefined, st: live ? pressureStatus(s!.mem?.pressure_pct, th.press_warn, th.press_bad) : { tone: "mute", text: t("system.hw.unreadable") } },
+          { key: "mem", label: t("system.hw.h.mem"), value: live && s!.mem?.pressure_pct != null ? `${num(s!.mem!.pressure_pct)}%` : t("fmt.na"), hint: live && s!.mem?.swap_used_mb != null ? t("system.hw.h.swap", { n: fmtMem(s!.mem!.swap_used_mb * 1024 ** 2) }) : undefined, st: live ? pressureStatus(s!.mem?.pressure_pct, th.press_warn, th.press_bad) : { tone: "mute", text: t("system.hw.unreadable") } },
           { key: "smart", label: t("system.hw.h.smart"), value: d.ssd?.smart || t("fmt.na"), hint: d.ssd ? t("system.hw.h.smartHint", { name: d.ssd.name || "SSD" }) : undefined, st: smartStatus(d.ssd?.smart) },
           { key: "fan", label: t("system.hw.h.fan"), value: live ? fanText(s!.fan) : t("fmt.na"), st: { tone: live && s!.fan ? "ok" : "mute", text: live && s!.fan ? t("system.hw.h.spinning") : t("system.hw.unreadable") } },
         ]
@@ -93,7 +94,7 @@ export default function HealthCard() {
         </a>
       }
     >
-      <State loading={hw.loading && !d} error={hw.error} onRetry={hw.reload}>
+      <State loading={hw.loading && !d} error={hw.error} stale={!!d} onRetry={hw.reload}>
         {d && (
           <>
             <p className="small muted">

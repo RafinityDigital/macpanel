@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ExternalLink, Trash2 } from "lucide-react";
 import { CloneModal } from "../../pages/Installer";
 import { get, post } from "../../api";
 import Deploy from "../../pages/Deploy";
-import { Alert, Card, ConfirmDialog, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
+import { Card, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, useLoad } from "../../ui";
 import { Model } from "./types";
 import { SettingsForm } from "./SettingsForm";
 import { Ssl } from "./Ssl";
@@ -14,6 +14,7 @@ import { Logs } from "./Logs";
 import { AuthUsers } from "./AuthUsers";
 import { EnvEditor } from "./EnvEditor";
 import { Traffic } from "./Traffic";
+import { MissingSite } from "./MissingSite";
 import { t, useT, currentTld } from "../../i18n";
 
 export const tabs = () => [
@@ -30,7 +31,7 @@ export const tabs = () => [
   { id: "log", label: t("apps.log") },
 ];
 
-export function SiteDetail({ name }: { name: string }) {
+export function SiteDetail({ name, notice }: { name: string; notice?: ReactNode }) {
   const t = useT();
   const [tab, setTab] = useState("umum");
   const settings = useLoad(() => get<{ kind: string; model: Model | null; system: boolean }>(`/api/sites/${name}/settings`), [name]);
@@ -39,6 +40,30 @@ export function SiteDetail({ name }: { name: string }) {
   const host = `${name}.${currentTld()}`;
   const system = settings.data?.system ?? false;
   const missing = settings.error === t("err.common.site_not_found"); // galat server sudah berbahasa UI di sini
+  // Sebelum pengaturannya terbaca belum diketahui ini situs sistem atau bukan, jadi tombol gandakan dan hapus menunggu.
+  const own = !system && (!!settings.data || !!settings.error);
+  // Isian yang belum disimpan hilang bila tabnya ditinggalkan, jadi ditanyakan dulu.
+  const dirty = useRef(false);
+  const onDirty = useCallback((d: boolean) => {
+    dirty.current = d;
+  }, []);
+  const [leaving, setLeaving] = useState<string | null>(null);
+  const go = (id: string) => {
+    if (id === tab) return;
+    if (dirty.current) setLeaving(id);
+    else setTab(id);
+  };
+  const removeCard = (
+    <Card title={t("dev.sd.rmSite")} className="danger-zone">
+      <p className="muted small">{t("dev.sd.rmNote")}</p>
+      <div>
+        <button className="btn btn-danger btn-wrap wrap-any" onClick={() => setRemoving(true)}>
+          <Trash2 size={18} aria-hidden="true" />
+          {t("dev.sd.rmHost", { host })}
+        </button>
+      </div>
+    </Card>
+  );
   return (
     <>
       <PageHead
@@ -47,16 +72,19 @@ export function SiteDetail({ name }: { name: string }) {
         action={
           <>
             <a className="btn" href="#/website">{t("dev.sd.allSites")}</a>
-            {!system && !missing && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
-            <a className="btn" href={`https://${host}`} target="_blank" rel="noopener noreferrer">
-              <ExternalLink size={18} aria-hidden="true" />
-              {t("dev.sd.open")}<span className="sr"> {t("dev.sd.newTab")}</span>
-            </a>
+            {own && !missing && <button className="btn" onClick={() => setCloning(true)}>{t("dev.sd.clone")}</button>}
+            {!missing && (
+              <a className="btn" href={`https://${host}`} target="_blank" rel="noopener noreferrer">
+                <ExternalLink size={18} aria-hidden="true" />
+                {t("dev.sd.open")}<span className="sr"> {t("dev.sd.newTab")}</span>
+              </a>
+            )}
           </>
         }
       />
+      {notice}
       {cloning && <CloneModal src={name} onClose={() => setCloning(false)} onDone={(n) => { setCloning(false); location.hash = `#/website/${n}`; }} />}
-      {!missing && <Tabs tabs={system ? tabs().filter((x) => x.id !== "deploy" && x.id !== "publik") : tabs()} value={tab} onChange={setTab} label={t("dev.sd.sections")} />}
+      {!missing && <Tabs tabs={system ? tabs().filter((x) => x.id !== "deploy" && x.id !== "publik") : tabs()} value={tab} onChange={go} label={t("dev.sd.sections")} />}
       {!missing && (
         <TabPanel id={tab}>
           {tab === "umum" && <SiteSummary name={name} />}
@@ -65,7 +93,7 @@ export function SiteDetail({ name }: { name: string }) {
               {settings.data &&
                 (settings.data.model ? (
                   <>
-                    <SettingsForm key={tab} name={name} kind={settings.data.kind} initial={settings.data.model} system={system} section={tab} onSaved={settings.reload} />
+                    <SettingsForm key={tab} name={name} kind={settings.data.kind} initial={settings.data.model} system={system} section={tab} onSaved={settings.reload} onDirty={onDirty} />
                     {tab === "akses" && !system && <AuthUsers name={name} enabled={!!settings.data.model.auth} />}
                   </>
                 ) : (
@@ -75,7 +103,7 @@ export function SiteDetail({ name }: { name: string }) {
           ) : tab === "trafik" ? (
             <Traffic name={name} />
           ) : tab === "env" ? (
-            <EnvEditor name={name} />
+            <EnvEditor name={name} onDirty={onDirty} />
           ) : tab === "deploy" ? (
             <Deploy name={name} />
           ) : tab === "ssl" ? (
@@ -83,30 +111,35 @@ export function SiteDetail({ name }: { name: string }) {
           ) : tab === "publik" ? (
             <PublicAccess name={name} />
           ) : tab === "config" ? (
-            <ConfigEditor name={name} system={system} onSaved={settings.reload} />
+            <ConfigEditor name={name} system={system} onSaved={settings.reload} onDirty={onDirty} />
           ) : (
             <Logs name={name} />
           )}
         </TabPanel>
       )}
-      {missing && <Alert tone="warn">{settings.error}</Alert>}
-      {!system && !missing && tab === "umum" && (
-        <Card title={t("dev.sd.rmSite")} className="danger-zone">
-          <p className="muted small">{t("dev.sd.rmNote")}</p>
-          <div>
-            <button className="btn btn-danger btn-wrap wrap-any" onClick={() => setRemoving(true)}>
-              <Trash2 size={18} aria-hidden="true" />
-              {t("dev.sd.rmHost", { host })}
-            </button>
+      {missing && (
+        <MissingSite name={name} host={host} onResumed={settings.reload}>
+          {removeCard}
+        </MissingSite>
+      )}
+      {own && !missing && tab === "umum" && removeCard}
+      {leaving && (
+        <Modal title={t("dev.sd.unsaved")} onClose={() => setLeaving(null)}>
+          <div className="stack">
+            <p>{t("dev.sd.unsavedBody")}</p>
+            <div className="row-end">
+              <button className="btn" data-autofocus onClick={() => setLeaving(null)}>{t("dev.sd.stay")}</button>
+              <button className="btn btn-danger" onClick={() => { dirty.current = false; setTab(leaving); setLeaving(null); }}>{t("dev.sd.discard")}</button>
+            </div>
           </div>
-        </Card>
+        </Modal>
       )}
       {removing && (
         <ConfirmDialog
           title={t("dev.sd.rmHost", { host })}
           word={name}
           verb={t("dev.sd.rmSite")}
-          body={<p>{t("dev.sd.rmBody")}</p>}
+          body={<p>{t("dev.sd.rmBody", { host })}</p>}
           onConfirm={async () => {
             await post(`/api/sites/${name}/remove`, { confirm: name });
             location.hash = "#/website";

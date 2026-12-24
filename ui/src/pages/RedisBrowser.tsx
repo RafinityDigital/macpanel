@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Eye, KeyRound, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
+import { fmtMem, fmtUptime } from "../lib";
 import { useT } from "../i18n";
+import { useExpire } from "../features/ui/useExpire";
 import { Pager, useListView } from "../features/list/ListTools";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, searchEmpty, useLoad } from "../ui";
 
@@ -19,6 +21,12 @@ interface Val {
   truncated: boolean;
 }
 
+/** Redis menulis "4.10M" (basis 1024); di panel semua ukuran memakai satuan dan desimal yang sama. */
+const redisMem = (s: string) => {
+  const m = /^([\d.]+)([BKMGT])$/.exec(s);
+  return m ? fmtMem(Number(m[1]) * 1024 ** "BKMGT".indexOf(m[2])) : s;
+};
+
 export default function RedisBrowser() {
   const t = useT();
   const [db, setDb] = useState("0");
@@ -32,6 +40,7 @@ export default function RedisBrowser() {
   const [view, setView] = useState<Val | null>(null);
   const [del, setDel] = useState<string | null>(null);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const open = async (key: string) => {
     setErr("");
     try {
@@ -43,9 +52,9 @@ export default function RedisBrowser() {
   return (
     <Card title={t("db.rd.title")}>
       <p className="small muted">
-        {t("db.rd.intro", { info: info.data ? t("db.rd.info", { count: info.data.dbsize, db, mem: info.data.used_memory }) : "" })}
+        {t("db.rd.intro", { info: info.data ? t("db.rd.info", { count: info.data.dbsize, db, mem: redisMem(info.data.used_memory) }) : "" })}
       </p>
-      <form className="row-form" onSubmit={(e) => { e.preventDefault(); setApplied(pattern.trim() || "*"); }}>
+      <form className="row-form rd-form" onSubmit={(e) => { e.preventDefault(); setApplied(pattern.trim() || "*"); }}>
         <Field label={t("db.rd.pattern")} hint={t("db.rd.patternHint")}>{(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="user:*" maxLength={100} pattern="[A-Za-z0-9:_.*?\-]{1,100}" title={t("db.rd.patternTitle")} value={pattern} onChange={(e) => setPattern(e.target.value)} spellCheck={false} />}</Field>
         <Field label={t("db.rd.database")}>{(id) => <select id={id} value={db} onChange={(e) => setDb(e.target.value)}>{Array.from({ length: 16 }, (_, i) => <option key={i} value={String(i)}>db {i}</option>)}</select>}</Field>
         <button className="btn" type="submit">{t("db.rd.search")}</button>
@@ -71,7 +80,7 @@ export default function RedisBrowser() {
             <li key={k.key} className="list-row">
               <div className="grow">
                 <p className="mono ellip-wrap">{k.key}</p>
-                <p className="small muted">{k.type} · {k.ttl < 0 ? t("db.rd.noTtl") : t("db.rd.ttl", { ttl: k.ttl })}</p>
+                      <p className="small muted">{k.type} · {k.ttl < 0 ? t("db.rd.noTtl") : t("db.rd.ttl", { ttl: k.ttl < 60 ? t("fmt.sec", { n: k.ttl }) : fmtUptime(k.ttl) })}</p>
               </div>
               <button className="btn btn-sm" onClick={() => open(k.key)}><Eye size={16} aria-hidden="true" />{t("db.rd.view")}<span className="sr"> {k.key}</span></button>
               <button className="btn btn-danger-ghost btn-sm" onClick={() => setDel(k.key)}><Trash2 size={16} aria-hidden="true" />{t("db.rd.del")}<span className="sr"> {k.key}</span></button>
@@ -92,7 +101,7 @@ export default function RedisBrowser() {
           title={t("db.rd.delTitle")}
           word={del.length > 40 ? del.slice(0, 40) : del}
           verb={t("db.rd.delVerb")}
-          body={<p className="mono ellip-wrap">{del}</p>}
+          body={<><p className="mono ellip-wrap">{del}</p><p>{t("db.rd.delBody", { db })}</p></>}
           onConfirm={async () => {
             await post("/api/redis/del", { db, key: del });
             scan.reload();

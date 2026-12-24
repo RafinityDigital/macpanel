@@ -1,18 +1,21 @@
 import { useState } from "react";
 import { errText, post } from "../../api";
+import { useServices } from "../../data";
 import { Alert, Field, Modal } from "../../ui";
+import { ENGINES, engineOff, engineOption } from "../db/engines";
 import { useNoPhp, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
 import { useT } from "../../i18n";
 
 /** Nama database yang diterima server (core.DbRE). Nama situs boleh diawali angka, nama database tidak. */
 const DB_NAME = /^[a-z][a-z0-9_]{0,31}$/;
 
-export function AddSite({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
+export function AddSite({ onClose, onDone, onInstall }: { onClose: () => void; onDone: (name: string, db?: string) => void; onInstall?: () => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
   const noPhp = useNoPhp();
   const [name, setName] = useState("");
   const [dbPick, setDbEngine] = useState("");
+  const svcs = useServices().data?.services;
   const [mode, setMode] = useState("php");
   const [target, setTarget] = useState("");
   const preferred = usePhpPreferred();
@@ -42,7 +45,7 @@ export function AddSite({ onClose, onDone }: { onClose: () => void; onDone: (nam
         setCreated(true);
       }
       if (dbEngine) await post("/api/db", { name: dbName, engine: dbEngine });
-      onDone(name);
+      onDone(name, dbEngine ? dbName : "");
     } catch (x) {
       setErr(made ? t("dev.site.dbFail", { err: errText(x) }) : errText(x));
       setBusy(false);
@@ -52,7 +55,7 @@ export function AddSite({ onClose, onDone }: { onClose: () => void; onDone: (nam
     <Modal title={t("dev.site.add")} onClose={created ? () => onDone(name) : onClose}>
       <form onSubmit={submit} className="stack">
         <Field label={t("dev.col.name")} hint={t("dev.site.nameHint", { name: name || t("dev.site.nameWord") })}>
-          {(id, d) => <input id={id} aria-describedby={d} data-autofocus placeholder={t("dev.site.namePh")} maxLength={40} value={name} disabled={created} onChange={(e) => setName(e.target.value.toLowerCase())} required pattern="[a-z0-9]([a-z0-9\-]{0,38}[a-z0-9])?" />}
+          {(id, d) => <input id={id} aria-describedby={d} data-autofocus placeholder={t("dev.site.namePh")} maxLength={40} value={name} disabled={created} onChange={(e) => setName(e.target.value.toLowerCase())} required pattern="[a-z0-9]([a-z0-9\-]{0,38}[a-z0-9])?" title={t("ops.in.siteNameTitle")} />}
         </Field>
         <Field label={t("dev.site.kind")}>
           {(id) => (
@@ -86,14 +89,17 @@ export function AddSite({ onClose, onDone }: { onClose: () => void; onDone: (nam
             {(id, dd) => (
               <select id={id} aria-describedby={dd} value={dbPick} onChange={(e) => setDbEngine(e.target.value)}>
                 <option value="">{t("dev.site.noDb")}</option>
-                <option value="mariadb">MariaDB (3306)</option>
-                <option value="mysql">MySQL (3307)</option>
-                <option value="pgsql">PostgreSQL</option>
+                {ENGINES.map((en) => <option key={en} value={en} disabled={!!engineOff(svcs, en)}>{engineOption(svcs, en)}</option>)}
               </select>
             )}
           </Field>
         )}
         {mode === "php" && noPhp && <Alert tone="warn">{t("manage.site.noPhp")}</Alert>}
+        {mode !== "proxy" && onInstall && !created && (
+          <p className="small muted site-quick">
+            {t("dev.site.noFolder")} <button type="button" className="linklike" onClick={onInstall}>{t("dev.sl.quick")}</button> {t("dev.site.noFolderDesc")}
+          </p>
+        )}
         {dbBad && <Alert tone="warn">{t("manage.site.dbName")}</Alert>}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">

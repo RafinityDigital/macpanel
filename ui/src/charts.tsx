@@ -68,8 +68,21 @@ export interface ChartSeries {
 const H = 250,
   PAD = { l: 56, r: 8, t: 8, b: 22 };
 
-/** Grafik garis. Data nyata saja; kurang dari 2 titik tampil sebagai keterangan, bukan grafik palsu. */
-export function LineChart({ series, rangeKey, title, domain, tickFmt }: { series: ChartSeries[]; rangeKey: RangeKey; title: string; domain: [number, number]; tickFmt: (v: number) => string }) {
+/** Pengganti grafik selama titiknya belum cukup. `idle` dipakai bila titiknya memang tidak akan datang sendiri (sensor tidak terbaca), supaya tidak menjanjikan grafik. */
+export function ChartEmpty({ n, every = 30, idle }: { n: number; every?: number; idle?: string }) {
+  const t = useT();
+  return (
+    <div className="state" role="status">
+      <p className="state-title">{t("system.chart.notEnough")}</p>
+      <div className="state-body">
+        <p>{idle ?? t("system.chart.notEnoughBody", { n, sec: every })}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Grafik garis. Data nyata saja; kurang dari 2 titik tampil sebagai keterangan, bukan grafik palsu. `every` = jarak antar titik dari server (detik). */
+export function LineChart({ series, rangeKey, title, domain, tickFmt, every, idle }: { series: ChartSeries[]; rangeKey: RangeKey; title: string; domain: [number, number]; tickFmt: (v: number) => string; every?: number; idle?: string }) {
   const t = useT();
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[1];
   const main = series[0]?.pts ?? [];
@@ -90,16 +103,7 @@ export function LineChart({ series, rangeKey, title, domain, tickFmt }: { series
     return () => ro.disconnect();
   }, [main.length >= 2]); // figure baru ada setelah data cukup
 
-  if (main.length < 2) {
-    return (
-      <div className="state" role="status">
-        <p className="state-title">{t("system.chart.notEnough")}</p>
-        <div className="state-body">
-          <p>{t("system.chart.notEnoughBody", { n: main.length })}</p>
-        </div>
-      </div>
-    );
-  }
+  if (main.length < 2) return <ChartEmpty n={main.length} every={every} idle={idle} />;
   const span = main[main.length - 1][0] - main[0][0];
   const geos = series.map((s) => (s.pts.length >= 2 ? geometry(s.pts, W, H, domain[0], domain[1], PAD) : null));
   const idx = Math.min(cursor ?? main.length - 1, main.length - 1);

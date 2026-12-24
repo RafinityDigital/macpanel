@@ -267,6 +267,7 @@ const ops: Record<string, string> = {
   "ops.wh.last": "Last triggered: {value}.",
   "ops.wh.never": "never",
   "ops.wh.delete": "Delete webhook",
+  "ops.wh.deleted": "Webhook deleted. The next push no longer runs a deploy.",
   "ops.wh.rotate": "Generate new secret",
   "ops.wh.enable": "Enable webhook",
   "ops.wh.secretTitle": "Webhook secret (shown only once)",

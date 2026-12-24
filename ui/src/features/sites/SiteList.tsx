@@ -3,20 +3,23 @@ import { Globe, Pause, Play, Plus } from "lucide-react";
 import { InstallModal } from "../../pages/Installer";
 import { errText, get, post } from "../../api";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../list/ListTools";
-import { Alert, Card, Chip, ConfirmDialog, PageHead, State, useLoad } from "../../ui";
-import { Site, MODE_LABEL, health } from "./types";
+import { Card, Chip, ConfirmDialog, EmptyState, PageHead, State, Tag, useLoad } from "../../ui";
+import { Site, MODE_LABEL, cert, health } from "./types";
 import { SITE_FACETS } from "./facets";
 import { AddSite } from "./AddSite";
 import { useT } from "../../i18n";
 import { useBusy } from "../manage/busy";
+import { PageNote } from "../manage/PageNote";
+import { useNoteExpire } from "../ui/useExpire";
 
-export function SiteList() {
+export function SiteList({ onMade }: { onMade?: (name: string, db: string) => void } = {}) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<{ sites: Site[] }>("/api/sites"));
   const [adding, setAdding] = useState(false);
   const [installing, setInstalling] = useState(false);
   const [pause, setPause] = useState<Site | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
   const sites = data?.sites ?? [];
   const mine = sites.filter((s) => !s.system);
@@ -50,7 +53,7 @@ export function SiteList() {
           </>
         }
       />
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      <PageNote note={note} onClose={() => setNote(null)} />
       <Card>
         <State
           loading={loading && !data}
@@ -60,11 +63,16 @@ export function SiteList() {
           emptyState={{ kind: "start", icon: Globe, title: t("empty.site.t"), desc: t("empty.site.d"), action: { label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) } }}
           onRetry={reload}
         >
+          {/* Situs panel sendiri selalu ada di daftar, jadi "belum ada situs" dihitung dari situs milik pengguna. */}
+          {data && mine.length === 0 && (
+            <EmptyState kind="start" icon={Globe} title={t("empty.site.t")} desc={t("empty.site.d")} action={{ label: t("dev.site.add"), icon: Plus, onClick: () => setAdding(true) }} secondary={{ label: t("dev.sl.quick"), onClick: () => setInstalling(true) }} />
+          )}
+          {sites.length > 0 && (<>
           <FilterTabs lv={lv} label={t("dev.sl.filterKind")} />
           <ListSearch lv={lv} label={t("dev.sl.search")} hint={t("dev.sl.searchHint")} />
           {lv.filteredCount === 0 ? <ListEmpty lv={lv} /> : (
           <div className="tbl-wrap">
-            <table className="tbl tbl-stack">
+            <table className="tbl tbl-stack site-tbl">
               <thead>
                 <tr>
                   <th scope="col">{t("dev.sl.col.site")}</th>
@@ -83,13 +91,13 @@ export function SiteList() {
                     <tr key={`${s.name}:${s.enabled ? "on" : "off"}`} className={s.enabled ? "" : "row-off"}>
                       <th scope="row" className="site-cell">
                         <a className="row-link mono" href={`#/website/${s.name}`}>{s.host}</a>
-                        {s.system && <> <Chip tone="mute">{t("nav.system")}</Chip></>}
+                        {s.system && <> <Tag>{t("nav.system")}</Tag></>}
                       </th>
                       <td data-label={t("apps.col.status")}><Chip tone={h.tone}>{h.text}</Chip></td>
                       <td data-label={t("dev.sl.col.kind")}>{MODE_LABEL[s.mode] ?? s.mode}</td>
                       <td className="mono" data-label="PHP">{s.php ?? "-"}</td>
                       <td data-label={t("dev.sl.col.cert")}>
-                        {s.ssl_days == null ? <span className="muted">-</span> : <Chip tone={s.ssl_days < 0 ? "bad" : s.ssl_days < 30 ? "warn" : "ok"}>{s.ssl_days < 0 ? t("dev.ssl.expired") : t("fmt.day", { n: s.ssl_days })}</Chip>}
+                        {s.ssl_days == null ? <span className="muted">-</span> : <Chip tone={cert(s.ssl_days).tone}>{cert(s.ssl_days).text}</Chip>}
                       </td>
                       <td className="mono cell-trunc col-low" data-label={t("dev.sl.col.source")} title={s.target}>{s.mode === "proxy" ? `127.0.0.1:${s.target}` : s.target || "-"}</td>
                       <td className="cell-end">
@@ -101,7 +109,7 @@ export function SiteList() {
                             </button>
                           )}
                           {!s.system && !s.enabled && (
-                            <button className="btn btn-sm" disabled={busy.has(s.name)} onClick={() => void resume(s)}>
+                            <button className="btn btn-sm" aria-disabled={busy.has(s.name)} onClick={() => void resume(s)}>
                               <Play size={16} aria-hidden="true" /> {t("dev.sl.resume")}<span className="sr"> {s.host}</span>
                             </button>
                           )}
@@ -116,10 +124,11 @@ export function SiteList() {
           )}
           <Pager lv={lv} />
           <p className="small muted">{t("dev.sl.note")}</p>
+          </>)}
         </State>
       </Card>
       {installing && <InstallModal onClose={() => setInstalling(false)} onDone={(n) => { setInstalling(false); location.hash = `#/website/${n}`; }} />}
-      {adding && <AddSite onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); location.hash = `#/website/${n}`; }} />}
+      {adding && <AddSite onInstall={() => { setAdding(false); setInstalling(true); }} onClose={() => setAdding(false)} onDone={(n, db = "") => { setAdding(false); onMade?.(n, db); location.hash = `#/website/${n}`; }} />}
       {pause && (
         <ConfirmDialog
           title={t("dev.sl.pauseTitle", { host: pause.host })}

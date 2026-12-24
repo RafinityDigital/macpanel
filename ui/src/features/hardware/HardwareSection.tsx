@@ -1,7 +1,7 @@
-import { Cpu, Fan, HardDrive, MemoryStick, Plug, Thermometer } from "lucide-react";
-import { LineChart } from "../../charts";
+import { CircuitBoard, Cpu, Fan, HardDrive, MemoryStick, Plug, Thermometer } from "lucide-react";
+import { ChartEmpty, LineChart } from "../../charts";
 import { useT } from "../../i18n";
-import { byteUnit, fmtBytes, fmtRate, niceTop, RANGES, type RangeKey } from "../../lib";
+import { byteUnit, fmtBytes, fmtMem, fmtRate, niceTop, RANGES, type RangeKey } from "../../lib";
 import { Card, Chip, EmptyState, State } from "../../ui";
 import { extraTemps, fanText, forecastText, fmtTemp, freshness, hasPts, num, smartStatus } from "./model";
 import { useHw } from "./useHw";
@@ -30,11 +30,13 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
   const ioTop = niceTop(ioPeak, 4096, byteUnit(Math.max(ioPeak, 4096) / 4));
   const smart = smartStatus(d?.ssd?.smart);
   const fc = d ? forecastText(d.forecast) : null;
+  // Tanpa sumber sensor server tidak menyimpan titik sama sekali, jadi "grafik muncul setelah titik kedua" tidak benar.
+  const wait = { every: d?.interval, idle: d?.now?.source === "none" ? t("system.hw.idle") : undefined };
 
   return (
     <>
-      <h2 className="card-title" style={{ marginTop: 8 }}>
-        <Thermometer size={18} className="icon" aria-hidden="true" /> {t("system.hw.title")}
+      <h2 className="card-title">
+        <CircuitBoard size={18} className="icon" aria-hidden="true" /> {t("system.hw.title")}
       </h2>
       <State loading={!d} error={hw.error} stale={!!d} onRetry={hw.reload}>
         {d && (
@@ -43,8 +45,9 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
               {fresh.tone !== "ok" && <Chip tone={fresh.tone === "mute" ? "mute" : "warn"}>{fresh.tone === "mute" ? t("system.hw.waiting") : t("system.hw.attention")}</Chip>} {fresh.text}
             </p>
 
-            <Card title={t("system.hw.temp.title", { label })}>
+            <Card title={<><Thermometer size={18} className="icon" aria-hidden="true" /> {t("system.hw.temp.title", { label })}</>}>
               <LineChart
+                {...wait}
                 title={t("system.hw.temp.chart")}
                 rangeKey={range}
                 domain={[20, 100]}
@@ -56,11 +59,13 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
                   ...extraTemps(ser).map((k) => ({ key: k, label: t(`system.hw.temp.${k}`), pts: ser[k], fmt: (v: number) => `${num(v, 1)} °C` })),
                 ]}
               />
+              {hasPts(ser.cpu, ser.gpu, ser.ssd) && (
               <p className="small muted">
                 {t("system.hw.temp.peak", { cpu: fmtTemp(pk.cpu), gpu: fmtTemp(pk.gpu), ssd: fmtTemp(pk.ssd) })}
                 {extraTemps(ser).length > 0 && ` ${t("system.hw.temp.extraNote")}`}
                 {d.throttled_samples > 0 && ` ${t("system.hw.temp.throttled", { n: d.throttled_samples, samples: d.samples })}`}
               </p>
+              )}
             </Card>
 
             <div className="grid2">
@@ -79,7 +84,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
                     ]}
                   />
                 ) : (
-                  <p className="small muted">{t("system.hw.collecting")}</p>
+                  <ChartEmpty n={0} {...wait} />
                 )}
               </Card>
               <Card title={<><HardDrive size={18} className="icon" aria-hidden="true" /> {t("system.hw.io.title")}</>}>
@@ -96,7 +101,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
                     ]}
                   />
                 ) : (
-                  <p className="small muted">{t("system.hw.collecting")}</p>
+                  <ChartEmpty n={0} {...wait} />
                 )}
               </Card>
             </div>
@@ -110,7 +115,7 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
               <div className="grid2">
                 <div className="pow-chart">
                   <h3 className="pow-chart-h">{t("system.hw.pow.chart")}</h3>
-                  <LineChart title={t("system.hw.pow.chart")} rangeKey={range} domain={[0, powTop]} tickFmt={(v) => `${Math.round(v)} W`} series={[{ key: "power", label: t("system.hw.pow.series"), pts: ser.power ?? [], fmt: (v) => `${num(v, 1)} W` }]} />
+                  <LineChart {...wait} title={t("system.hw.pow.chart")} rangeKey={range} domain={[0, powTop]} tickFmt={(v) => `${Math.round(v)} W`} series={[{ key: "power", label: t("system.hw.pow.series"), pts: ser.power ?? [], fmt: (v) => `${num(v, 1)} W` }]} />
                 </div>
                 {partSeries.length > 0 && (
                   <div className="pow-chart">
@@ -124,11 +129,11 @@ export default function HardwareSection({ range }: { range: RangeKey }) {
             <div className="grid2">
               <Card title={<><Fan size={18} className="icon" aria-hidden="true" /> {t("system.hw.fan.title")}</>}>
                 <p className="small muted">{t("system.hw.now", { v: fanText(d.now?.fan ?? null) })}</p>
-                <LineChart title={t("system.hw.fan.chart")} rangeKey={range} domain={[0, fanTop]} tickFmt={(v) => `${Math.round(v)}`} series={[{ key: "fan", label: t("system.hw.fan.series"), pts: ser.fan ?? [], fmt: (v) => `${Math.round(v)} rpm` }]} />
+                <LineChart {...wait} title={t("system.hw.fan.chart")} rangeKey={range} domain={[0, fanTop]} tickFmt={(v) => `${Math.round(v)}`} series={[{ key: "fan", label: t("system.hw.fan.series"), pts: ser.fan ?? [], fmt: (v) => `${Math.round(v)} rpm` }]} />
               </Card>
               <Card title={<><MemoryStick size={18} className="icon" aria-hidden="true" /> {t("system.hw.mem.title")}</>}>
-                <p className="small muted">{t("system.hw.mem.hint")}{d.now?.mem?.swap_used_mb != null && ` ${t("system.hw.mem.swap", { used: num(d.now.mem.swap_used_mb, 1), total: num(d.now.mem.swap_total_mb) })}`}</p>
-                <LineChart title={t("system.hw.mem.chart")} rangeKey={range} domain={[0, 100]} tickFmt={(v) => `${Math.round(v)}%`} series={[{ key: "pressure", label: t("system.hw.mem.series"), pts: ser.pressure ?? [], fmt: (v) => `${num(v, 0)}%` }]} />
+                <p className="small muted">{t("system.hw.mem.hint")}{d.now?.mem?.swap_used_mb != null && ` ${t("system.hw.mem.swap", { used: fmtMem(d.now.mem.swap_used_mb * 1024 ** 2), total: d.now.mem.swap_total_mb == null ? t("fmt.na") : fmtMem(d.now.mem.swap_total_mb * 1024 ** 2) })}`}</p>
+                <LineChart {...wait} title={t("system.hw.mem.chart")} rangeKey={range} domain={[0, 100]} tickFmt={(v) => `${Math.round(v)}%`} series={[{ key: "pressure", label: t("system.hw.mem.series"), pts: ser.pressure ?? [], fmt: (v) => `${num(v, 0)}%` }]} />
               </Card>
             </div>
 

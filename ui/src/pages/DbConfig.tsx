@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { errText, get, post } from "../api";
+import { useServices } from "../data";
 import { trackJob } from "../jobs";
-import { labOutput } from "../serverText";
-import { cfgHint } from "../features/manage/text";
+import { cfgHint, jobFail } from "../features/manage/text";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 import { Alert, Card, Field, Modal, State, TabPanel, Tabs, useLoad } from "../ui";
 
@@ -21,10 +22,15 @@ const ENGINES = [
 
 export default function DbConfig() {
   const t = useT();
-  const [eng, setEng] = useState("mariadb");
+  const [picked, setEng] = useState("mariadb");
+  // Server yang belum terpasang tidak punya berkas pengaturan; tanpa saringan ini tabnya hanya berisi "Gagal memuat".
+  const svcs = useServices().data?.services;
+  const tabs = ENGINES.filter((e) => svcs?.find((s) => s.id === e.id)?.state !== "not_installed");
+  const eng = tabs.some((e) => e.id === picked) ? picked : tabs[0]?.id;
+  if (!eng) return null;
   return (
     <Card title={t("db.cfg.title")}>
-      <Tabs tabs={ENGINES} value={eng} onChange={setEng} label={t("db.cfg.servers")} />
+      <Tabs tabs={tabs} value={eng} onChange={setEng} label={t("db.cfg.servers")} />
       <TabPanel id={eng}>
         <Form key={eng} engine={eng} />
       </TabPanel>
@@ -38,6 +44,7 @@ function Form({ engine }: { engine: string }) {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const [slow, setSlow] = useState<string | null>(null);
   const isMy = engine === "mysql" || engine === "mariadb";
   const changed = (q.data?.keys ?? []).filter((k) => (edit[k.key] ?? "").trim() !== "" && edit[k.key].trim() !== k.value);
@@ -51,7 +58,7 @@ function Form({ engine }: { engine: string }) {
       const r = await post<{ job: number }>(`/api/dbcfg/${engine}`, { values });
       trackJob(r.job, t("db.cfg.job", { engine }), (j) => {
         setBusy(false);
-        setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: labOutput(j.output) || t("db.cfg.fail") });
+        setNote(j.status === "ok" ? { tone: "ok", text: t("db.cfg.ok") } : { tone: "bad", text: jobFail(j.output, t("db.cfg.fail")) });
         // Gagal: isian tetap ada supaya bisa diperbaiki, tidak diketik ulang.
         if (j.status === "ok") setEdit({});
         q.reload();
@@ -73,7 +80,6 @@ function Form({ engine }: { engine: string }) {
       <p className="small muted">
         {t("db.cfg.intro", { file: isMy ? "my.cnf" : "redis.conf", engine: { mariadb: "MariaDB", mysql: "MySQL" }[engine] ?? "Redis" })}
       </p>
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="grid-form">
           {q.data?.keys.map((k) => (
@@ -82,6 +88,7 @@ function Form({ engine }: { engine: string }) {
             </Field>
           ))}
         </div>
+        {note && <Alert tone={note.tone}>{note.text}</Alert>}
         <div className="row-end">
           {isMy && (
             <button type="button" className="btn" onClick={openSlow}>

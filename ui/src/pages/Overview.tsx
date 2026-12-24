@@ -1,17 +1,21 @@
-import { heroOf } from "../features/overview/hero";
+import { heroOf, todoOf } from "../features/overview/hero";
 import ExtraVolumes from "../features/volumes/ExtraVolumes";
-import { Activity, Boxes, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Network, Server, Timer } from "lucide-react";
+import { Activity, Boxes, ChevronRight, Cpu, Database, Download, Globe, HardDrive, MemoryStick, Monitor, Network, Server, Timer } from "lucide-react";
 import { get } from "../api";
 import { CountUp, LineChart, RangePicker, Ring, Sparkline, toneOf } from "../charts";
-import { serviceView, useMetrics, useServices, useSystem } from "../data";
+import { serviceView, useAlerts, useMetrics, useServices, useSystem } from "../data";
 import { fmtAgo, fmtBytes, fmtMem, fmtRate, fmtUptime, type RangeKey } from "../lib";
 import { Card, Chip, Mark, State, usePoll } from "../ui";
+import { alertDetail, alertTitle } from "../serverText";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
 import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
+
+/** Yang ditulis di hero; sisanya ada di menu Peringatan. */
+const TODO_MAX = 4;
 
 /** null = belum terbaca. Nol yang sebenarnya dan gagal dibaca tidak boleh terlihat sama. */
 interface Counts {
@@ -60,7 +64,12 @@ export default function Overview() {
 
   // Tanpa daftar layanan tidak ada yang bisa dinyatakan "berjalan semua".
   const unknown = !svc.data;
-  const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data);
+  const alerts = useAlerts();
+  // Judul menjawab "apakah server saya sehat": layanan saja tidak cukup, disk penuh atau situs mati juga harus terbaca di sini.
+  const todo = todoOf(bad, alerts.data?.alerts ?? []);
+  const none = heroKind === "none";
+  const tone = unknown ? "warn" : todo.length ? todo[0].tone : none ? "warn" : "ok";
+  const heroLoading = (svc.loading && !svc.data) || (sys.loading && !sys.data) || (alerts.loading && !alerts.data);
   const hero = heroLoading ? (
     <section className="hero" aria-label={t("ov.hero.aria")} role="status" aria-busy="true">
       <span className="sr">{t("state.loading")}</span>
@@ -73,15 +82,32 @@ export default function Overview() {
       </div>
     </section>
   ) : (
-    <section className={`hero ${bad.length ? "hero-bad" : ""}`} aria-label={t("ov.hero.aria")}>
+    <section className={`hero ${tone === "bad" ? "hero-bad" : ""}`} aria-label={t("ov.hero.aria")}>
       <div>
         <h1 className="hero-title">
-          <Mark tone={unknown ? "warn" : bad.length ? "bad" : "ok"} />
-          {unknown ? t("manage.ov.unknown") : heroKind === "bad" ? t("ov.attention", { n: bad.length }) : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
+          <Mark tone={tone} />
+          {unknown ? t("manage.ov.unknown") : todo.length ? t("ov.todo", { n: todo.length }) : none ? t("ov.nosvc") : heroKind === "core" ? t("ov.coreok") : t("ov.allok")}
         </h1>
         <p className="hero-sub">
-          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : bad.length ? t("ov.down", { names: bad.map((b) => b.label).join(", ") }) : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
+          {unknown ? t("manage.ov.unknownBody", { err: svc.error }) : none ? t("ov.nosvc.d") : t("ov.running", { running, total, host: si?.host ?? t("common.thisMac") }) + (offOptional.length ? " " + t("ov.optOff", { names: offOptional.map((b) => b.label).join(", ") }) : "")}
         </p>
+        {todo.length > 0 && (
+          <ul className="hero-todo" aria-label={t("ov.todo.aria")}>
+            {todo.slice(0, TODO_MAX).map((x) => {
+              const detail = x.alert ? alertDetail(x.alert) : t("ov.todo.start");
+              return (
+                <li key={x.id}>
+                  <a href={x.href}>
+                    <Mark tone={x.tone} />
+                    <span><b>{x.alert ? alertTitle(x.alert) : t("ov.todo.svc", { name: x.name ?? "" })}</b>{detail && <> <span className="hero-det">{detail}</span></>}</span>
+                    <ChevronRight size={16} aria-hidden="true" />
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {todo.length > TODO_MAX && <p className="hero-more">{t("ov.todo.more", { n: todo.length - TODO_MAX })}</p>}
       </div>
       <dl className="hero-facts">
         <div>
@@ -174,7 +200,7 @@ export default function Overview() {
                   )}
                 </div>
               </div>
-              {si.disk >= 85 && <p className="callout">{t("system.ov.diskFull")}</p>}
+              {si.disk >= 85 && <p className="callout"><span>{t("system.ov.diskFull")} <a href="#/sistem/disk">{t("system.ov.diskOpen")}</a></span></p>}
               <ExtraVolumes volumes={si.volumes} />
             </li>
             <li className="card kpi">
@@ -224,7 +250,7 @@ export default function Overview() {
           </State>
           </Card>
           {si && (
-            <Card title={t("ov.sys")}>
+            <Card title={<><Monitor size={18} className="icon" aria-hidden="true" /> {t("ov.sys")}</>}>
               <dl className="sysinfo">
                 <div><dt>{t("ov.sys.host")}</dt><dd>{si.host}</dd></div>
                 <div><dt>{t("ov.sys.os")}</dt><dd>{si.os}</dd></div>
@@ -236,12 +262,12 @@ export default function Overview() {
                   <dd>{si.backup ? `${fmtAgo(now - si.backup.at)}${si.backup.local_only ? t("ov.sys.local") : ""}` : si.backup_unknown ? t("ov.sys.bkReading") : t("ov.sys.nobackup")}</dd>
                 </div>
               </dl>
-              {si.backup?.local_only && <p className="callout">{t("system.ov.bkLocal")}</p>}
+              {si.backup?.local_only && <p className="callout"><span>{t("system.ov.bkLocal")} <a href="#/backup">{t("system.ov.bkOpen")}</a></span></p>}
             </Card>
           )}
         </div>
         <div className="stackc">
-          <Card title={t("ov.svc")} action={<a className="btn btn-sm" href="#/aplikasi">{t("ov.svc.manage")}</a>}>
+          <Card title={<><Server size={18} className="icon" aria-hidden="true" /> {t("ov.svc")}</>} action={<a className="btn btn-sm" href="#/aplikasi">{t("ov.svc.manage")}</a>}>
             <State loading={svc.loading && !svc.data} error={svc.error} stale={!!svc.data} onRetry={svc.reload}>
               <ul className="svc-list">
                 {services.filter((s) => s.installed).map((s) => (

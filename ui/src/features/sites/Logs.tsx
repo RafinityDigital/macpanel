@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollText } from "lucide-react";
 import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
@@ -11,6 +11,11 @@ export function Logs({ name }: { name: string }) {
   const { error, loading, reload } = q;
   // Selama jenis lain dimuat (atau jawabannya datang terlambat), baris log lama tidak boleh tampil di bawah nama jenis yang baru.
   const data = q.data?.kind === kind ? q.data : null;
+  // Baris terbaru ada di bawah; itulah yang dicari saat membuka log.
+  const box = useRef<HTMLPreElement>(null);
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [data]);
   return (
     <Card
       title={t("apps.log")}
@@ -25,7 +30,7 @@ export function Logs({ name }: { name: string }) {
       }
     >
       <State loading={!data} error={error} stale={!!data} empty={!!data && data.lines.length === 0} emptyState={kind === "access" ? { kind: "start", compact: true, icon: ScrollText, title: t("empty.slog.access.t"), desc: t("empty.slog.access.d") } : { kind: "ok", compact: true, title: t("dev.log.noError") }} onRetry={reload}>
-        <pre className="logbox mono">{data?.lines.join("\n")}</pre>
+        <pre ref={box} className="logbox mono" tabIndex={0} aria-label={t(kind === "access" ? "dev.log.access" : "dev.log.error")}>{data?.lines.join("\n")}</pre>
       </State>
     </Card>
   );

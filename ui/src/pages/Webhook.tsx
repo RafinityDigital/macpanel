@@ -3,6 +3,7 @@ import { Copy } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import { stepLabel } from "../features/manage/text";
 import { jobStatusText } from "../serverText";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { Alert, Card, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
 import { useT } from "../i18n";
 
@@ -28,6 +29,7 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const [secret, setSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState<"" | "ok" | "bad">("");
   const [rotate, setRotate] = useState(false);
@@ -78,7 +80,6 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
           <p className="small muted">
             {t("ops.wh.A")} <span className="mono">127.0.0.1:9101</span> {t("ops.wh.B")}
           </p>
-          {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <div className="checks">
             <label className="check"><input type="checkbox" checked={en} onChange={(e) => setEnabled(e.target.checked)} />{t("ops.enabled")}</label>
           </div>
@@ -89,13 +90,13 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
               {steps.map((s) => (
                 <li key={s.id} className="list-row">
                   <label className="check"><input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />{stepLabel(s)}</label>
-                  <span className="mono small muted">{s.id}</span>
                 </li>
               ))}
             </ul>
           </fieldset>
           {picked.length > MAX_STEPS && <Alert tone="warn">{t("manage.dp.max")}</Alert>}
           {h?.configured && <p className="small muted">{t("ops.wh.last", { value: h.last_at ? `${fmtTime(h.last_at)} (${jobStatusText(h.last_result ?? "")})` : t("ops.wh.never") })}</p>}
+          {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
           <div className="row-end">
             {h?.configured && <button type="button" className="btn btn-danger-ghost" disabled={busy} onClick={() => setDel(true)}>{t("ops.wh.delete")}</button>}
             {h?.configured && <button type="button" className="btn" disabled={busy || !brOk || picked.length === 0 || picked.length > MAX_STEPS} onClick={() => setRotate(true)}>{t("ops.wh.rotate")}</button>}
@@ -126,7 +127,7 @@ export default function Webhook({ name, steps }: { name: string; steps: { id: st
         <ConfirmDialog title={t("ops.wh.rotate")} word={name} verb={t("ops.wh.rotate")} body={<p>{t("ops.wh.rotateBody")}</p>} onConfirm={async () => { await save(true); }} onClose={() => setRotate(false)} />
       )}
       {del && (
-        <ConfirmDialog title={t("ops.wh.delete")} word={name} verb={t("ops.wh.delete")} body={<p>{t("ops.wh.deleteBody")}</p>} onConfirm={async () => { await post(`/api/sites/${name}/hook/remove`, {}); setMsg(null); q.reload(); }} onClose={() => setDel(false)} />
+        <ConfirmDialog title={t("ops.wh.delete")} word={name} verb={t("ops.wh.delete")} body={<p>{t("ops.wh.deleteBody")}</p>} onConfirm={async () => { await post(`/api/sites/${name}/hook/remove`, {}); setMsg({ tone: "ok", text: t("ops.wh.deleted") }); q.reload(); }} onClose={() => setDel(false)} />
       )}
     </Card>
   );
