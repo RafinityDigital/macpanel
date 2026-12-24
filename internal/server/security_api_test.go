@@ -224,7 +224,7 @@ func TestSessionsOtherUserAndTokenCannotTouch(t *testing.T) {
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(rowid, 10)+`}`, ck, cs, "100.64.0.20", ""); w.Code != 404 {
 		t.Fatalf("sesi akun lain tidak boleh disentuh: %d", w.Code)
 	}
-	if st.GetSession("x", (*s.now)) != nil {
+	if st.GetSession("x", (*s.now), 0) != nil {
 		t.Fatal("tak terduga")
 	}
 	var n int

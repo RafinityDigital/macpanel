@@ -98,6 +98,7 @@ func main() {
 	for {
 		c, err := ln.Accept()
 		if err != nil {
+			time.Sleep(200 * time.Millisecond) // galat yang menetap (mis. berkas terbuka habis) tidak boleh memutar CPU
 			continue
 		}
 		go s.Handle(c, fwhelper.PeerUID)

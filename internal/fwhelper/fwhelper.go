@@ -1,8 +1,8 @@
 // Package fwhelper adalah inti helper root kecil untuk firewall (pf): menerima perintah blokir/izinkan port lewat socket Unix.
 //
 // Model keamanan (sengaja sempit):
-//   - Hanya tiga operasi: status, set (satu port), confirm. Tidak ada shell, tidak ada argumen dari klien ke proses lain;
-//     perintah yang dijalankan (loader dan pfctl) berjalur tetap dan berargumen tetap.
+//   - Hanya empat operasi: status, set (satu port), confirm, uninstall (hapus helper dan semua aturan). Tidak ada shell, tidak ada
+//     argumen dari klien ke proses lain; perintah yang dijalankan (loader, pfctl, launchctl) berjalur tetap dan berargumen tetap.
 //   - Klien hanya sah bila socket-nya milik user yang diizinkan (cek LOCAL_PEERCRED) dan berkas socket bermode 0600.
 //   - Port diverifikasi ketat; port yang bisa mengunci pemilik dilindungi; maksimal 50 aturan.
 //   - Perubahan berisiko dapat diberi pengembalian otomatis (revert_after): bila tidak dikonfirmasi, aturan lama dipulihkan.
@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -390,7 +391,7 @@ func (s *Server) Handle(c net.Conn, peerUID func(net.Conn) (int, error)) {
 			return
 		}
 	}
-	line, err := bufio.NewReaderSize(c, maxRequest+1).ReadBytes('\n')
+	line, err := bufio.NewReader(io.LimitReader(c, maxRequest+1)).ReadBytes('\n') // tanpa batas, klien bisa mengisi memori proses root ini
 	if len(line) > maxRequest || (err != nil && len(line) == 0) {
 		write(Response{Version: Version, Error: "permintaan tidak valid"})
 		return

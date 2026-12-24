@@ -54,10 +54,12 @@ func Enable2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		return
 	}
 	ip := a.ClientIP(r)
-	if a.Locked(ss.User, ip) {
+	at, ok := a.BeginAttempt(core.SessionLimits(ss.User))
+	if !ok {
 		core.TooMany(w)
 		return
 	}
+	defer at.Done()
 	u := a.Store.GetUser(ss.User)
 	if u == nil || u.TOTPOn {
 		core.WriteError(w, 409, "2FA sudah aktif atau akun tidak ada")
@@ -75,7 +77,7 @@ func Enable2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	}
 	step, ok := crypto.VerifyTOTP(secret, strings.TrimSpace(in.Code), a.Now(), 0)
 	if !ok {
-		a.Fail(ss.User, ip)
+		at.Fail()
 		a.Store.Audit(ss.User, "2fa_enable_fail", "", ip, a.Now())
 		core.WriteError(w, 400, "kode salah")
 		return
@@ -102,17 +104,19 @@ func Disable2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	ip := a.ClientIP(r)
-	if a.Locked(ss.User, ip) {
+	at, ok := a.BeginAttempt(core.SessionLimits(ss.User))
+	if !ok {
 		core.TooMany(w)
 		return
 	}
+	defer at.Done()
 	u := a.Store.GetUser(ss.User)
 	if u == nil || !u.TOTPOn {
 		core.WriteError(w, 409, "2FA tidak aktif")
 		return
 	}
 	if len(in.Password) > 256 || !crypto.VerifyPassword(u.PassHash, in.Password) || !verifyCode(a, ss, in.Code, ip) {
-		a.Fail(ss.User, ip)
+		at.Fail()
 		a.Store.Audit(ss.User, "2fa_disable_fail", "", ip, a.Now())
 		core.WriteError(w, 400, "kata sandi atau kode salah") // 400 agar UI tidak mengeluarkan sesi
 		return

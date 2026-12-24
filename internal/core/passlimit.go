@@ -12,12 +12,13 @@ import (
 type PassLimiter struct {
 	mu  sync.Mutex
 	bad map[string][]time.Time
+	run map[string]int // sedang diuji sudo, hasilnya belum diketahui
 	Max int
 	Win time.Duration
 }
 
 // SudoPass: pembatas bersama untuk semua endpoint yang menerima password sudo.
-var SudoPass = &PassLimiter{bad: map[string][]time.Time{}, Max: 5, Win: 10 * time.Minute}
+var SudoPass = &PassLimiter{bad: map[string][]time.Time{}, run: map[string]int{}, Max: 5, Win: 10 * time.Minute}
 
 func (l *PassLimiter) recent(user string, now time.Time) []time.Time {
 	var keep []time.Time
@@ -30,11 +31,35 @@ func (l *PassLimiter) recent(user string, now time.Time) []time.Time {
 	return keep
 }
 
+// Begin mengambil satu jatah SEBELUM password diteruskan ke sudo; percobaan yang masih berjalan ikut dihitung. Dengan Locked lalu Fail,
+// permintaan serentak sama-sama lolos pemeriksaan sebelum kegagalan pertama tercatat. false = terkunci; bila true, akhiri dengan End.
+func (l *PassLimiter) Begin(user string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if len(l.recent(user, now))+l.run[user] >= l.Max {
+		return false
+	}
+	l.run[user]++
+	return true
+}
+
+// End mengembalikan jatah dari Begin. bad = sudo menolak password itu.
+func (l *PassLimiter) End(user string, now time.Time, bad bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.run[user]--; l.run[user] <= 0 {
+		delete(l.run, user)
+	}
+	if bad {
+		l.bad[user] = append(l.recent(user, now), now)
+	}
+}
+
 // Locked: true bila pengguna sudah mencapai batas dalam jendela waktu.
 func (l *PassLimiter) Locked(user string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return len(l.recent(user, now)) >= l.Max
+	return len(l.recent(user, now))+l.run[user] >= l.Max
 }
 
 // Fail mencatat satu percobaan salah.
@@ -55,7 +80,7 @@ func (l *PassLimiter) Reset(user string) {
 func (l *PassLimiter) ResetAll() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	l.bad = map[string][]time.Time{}
+	l.bad, l.run = map[string][]time.Time{}, map[string]int{}
 }
 
 // ValidPassword: bukan validasi isi password, hanya batas aman sebelum dikirim ke sudo (satu baris, tanpa NUL, tidak kosong, maks 256).

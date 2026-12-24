@@ -1,6 +1,7 @@
 package store
 
 import (
+	"database/sql"
 	"time"
 )
 
@@ -62,7 +63,23 @@ func (s *Store) SetTempPassword(uid int64, hash string) error {
 			return err
 		}
 	}
+	if err := unlock(tx, uid); err != nil {
+		return err
+	}
 	return tx.Commit()
+}
+
+// unlock menghapus hitungan percobaan salah satu akun; dipanggil saat kata sandinya diganti, supaya pemilik yang terkunci (juga oleh
+// tebakan orang lain) langsung bisa masuk. Hitungan per IP ikut dikosongkan karena tidak diketahui IP mana milik pemiliknya.
+func unlock(tx *sql.Tx, uid int64) error {
+	var name string
+	if err := tx.QueryRow("SELECT name FROM users WHERE id=?", uid).Scan(&name); err != nil {
+		return err
+	}
+	perIP := "u:" + name + "|"
+	_, err := tx.Exec("DELETE FROM attempts WHERE k IN (?,?,?) OR substr(k,1,?)=? OR substr(k,1,3)='ip:'",
+		"ua:"+name, "t:"+name, "s:"+name, len(perIP), perIP)
+	return err
 }
 
 func (s *Store) SetDisabled(name string, off bool) bool {
@@ -204,6 +221,9 @@ func (s *Store) SetPassword(uid int64, hash, keepSession string) error {
 		return err
 	}
 	if _, err := tx.Exec("DELETE FROM trusted WHERE user_id=?", uid); err != nil {
+		return err
+	}
+	if err := unlock(tx, uid); err != nil {
 		return err
 	}
 	return tx.Commit()

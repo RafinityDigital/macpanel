@@ -26,6 +26,16 @@ const (
 	argonP = 2
 )
 
+// argonSlots: paling banyak 2 perhitungan sekaligus (2 x 64 MiB). Login datang dari klien yang belum dikenal; tanpa batas ini ledakan login
+// memakan 64 MiB per koneksi. Yang lain menunggu giliran, sekitar 0,1 detik per perhitungan.
+var argonSlots = make(chan struct{}, 2)
+
+func argonKey(pw string, salt []byte, t, m uint32, p uint8, n uint32) []byte {
+	argonSlots <- struct{}{}
+	defer func() { <-argonSlots }()
+	return argon2.IDKey([]byte(pw), salt, t, m, p, n)
+}
+
 func RandBytes(n int) []byte {
 	b := make([]byte, n)
 	if _, err := rand.Read(b); err != nil {
@@ -40,7 +50,7 @@ func Sha256hex(s string) string { h := sha256.Sum256([]byte(s)); return hex.Enco
 
 func HashPassword(pw string) string {
 	salt := RandBytes(16)
-	h := argon2.IDKey([]byte(pw), salt, argonT, argonM, argonP, 32)
+	h := argonKey(pw, salt, argonT, argonM, argonP, 32)
 	return fmt.Sprintf("$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s", argonM, argonT, argonP,
 		base64.RawStdEncoding.EncodeToString(salt), base64.RawStdEncoding.EncodeToString(h))
 }
@@ -60,7 +70,7 @@ func VerifyPassword(enc, pw string) bool {
 	if err1 != nil || err2 != nil {
 		return false
 	}
-	got := argon2.IDKey([]byte(pw), salt, t, m, par, uint32(len(want)))
+	got := argonKey(pw, salt, t, m, par, uint32(len(want)))
 	return subtle.ConstantTimeCompare(got, want) == 1
 }
 

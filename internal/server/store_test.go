@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -407,6 +408,52 @@ func TestNineRouterIsOptionalAppWithSafeGuards(t *testing.T) {
 	// aplikasi lain yang tak ada di katalog tetap ditolak
 	if c, _ := o.Post("/api/apps/9router-evil/install", `{}`); c != 400 && c != 404 {
 		t.Fatalf("id asing: %d", c)
+	}
+}
+
+// UI menyegarkan datanya sendiri tiap beberapa detik. Itu bukan pemakaian: tab yang ditinggal terbuka harus tetap berakhir setelah IdleTTL.
+func TestPollingDoesNotKeepAnAbandonedSessionAlive(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		touch time.Duration // jeda antara dua sentuhan pemiliknya; 0 = tidak pernah menyentuh lagi
+		alive bool
+	}{{"ditinggal terbuka", 0, false}, {"disentuh tiap 20 menit", 20 * time.Minute, true}} {
+		e := testenv.NewEnv(t)
+		ck, _, _ := e.Login(e.Code(0))
+		start, last, code := e.Now, e.Now, 200
+		for e.Now.Sub(start) < 2*store.IdleTTL && code == 200 {
+			e.Now = e.Now.Add(time.Minute)
+			if c.touch > 0 && e.Now.Sub(last) >= c.touch {
+				last = e.Now
+			}
+			code = e.Do("GET", "/api/jobs/active", "", ck, "", map[string]string{"X-Idle": strconv.Itoa(int(e.Now.Sub(last).Seconds()))}).Code
+		}
+		if (code == 200) != c.alive {
+			t.Errorf("%s: %d setelah %s", c.name, code, e.Now.Sub(start))
+		}
+		if !c.alive && e.Now.Sub(start) != store.IdleTTL {
+			t.Errorf("%s: berakhir setelah %s, harus %s", c.name, e.Now.Sub(start), store.IdleTTL)
+		}
+	}
+	// Tab kedua yang ditinggal tidak boleh mengakhiri sesi yang masih dipakai di tab pertama.
+	two := testenv.NewEnv(t)
+	tabs, _, _ := two.Login(two.Code(0))
+	for m := 1; m <= 60; m++ {
+		two.Now = two.Now.Add(time.Minute)
+		for _, idle := range []int{0, m * 60} {
+			if w := two.Do("GET", "/api/jobs/active", "", tabs, "", map[string]string{"X-Idle": strconv.Itoa(idle)}); w.Code != 200 {
+				t.Fatalf("menit %d, tab dengan diam %d detik: %d", m, idle, w.Code)
+			}
+		}
+	}
+	// Tanpa header (curl, UI lama) atau dengan isi yang tidak masuk akal: berlaku seperti pemakaian biasa.
+	e := testenv.NewEnv(t)
+	ck, _, _ := e.Login(e.Code(0))
+	for _, h := range []string{"", "x", "-5"} {
+		e.Now = e.Now.Add(store.IdleTTL - time.Minute)
+		if w := e.Do("GET", "/api/jobs/active", "", ck, "", map[string]string{"X-Idle": h}); w.Code != 200 {
+			t.Fatalf("X-Idle %q: %d", h, w.Code)
+		}
 	}
 }
 

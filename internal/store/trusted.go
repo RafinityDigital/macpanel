@@ -40,6 +40,15 @@ func (s *Store) AddTrusted(uid int64, label string, now time.Time) string {
 	return tok
 }
 
+// TrustedID: id perangkat tepercaya milik user itu (0 = bukan). Hanya memeriksa, tidak merotasi token.
+func (s *Store) TrustedID(tok string, uid int64, now time.Time) (id int64) {
+	if tok == "" || len(tok) > 100 {
+		return 0
+	}
+	_ = s.DB.QueryRow("SELECT id FROM trusted WHERE hash=? AND user_id=? AND expires>?", crypto.Sha256hex(tok), uid, now.Unix()).Scan(&id)
+	return id
+}
+
 // UseTrusted memeriksa token milik user itu dan menggantinya dengan token baru (rotasi); masa berlaku tetap.
 func (s *Store) UseTrusted(tok string, uid int64, now time.Time) (string, bool) {
 	if tok == "" || len(tok) > 100 {
