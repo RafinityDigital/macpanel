@@ -1,25 +1,37 @@
 # Satu-satunya bukti pemasangan NYATA dari nol: runner macOS bersih, Homebrew, launchd, Keychain, dan nginx asli.
 name: install
 on:
-  workflow_dispatch:  # HANYA manual: menit macOS repo privat terbatas. gh workflow run install -f profile=recommended
+  workflow_dispatch:  # gh workflow run install -f profile=recommended
     inputs:
       profile:
         description: Yang dipasang
         type: choice
         options: [minimal, recommended]
         default: minimal
+  push:
+    branches: [main]
+    paths: [install.sh, cli/labcli/setup.py, "nginx/**", go.mod, ui/package.json, ui/pnpm-lock.yaml, .github/workflows/install.yml]
 
 permissions:
   contents: read
 
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   install:
+    # Runner Mac gratis untuk repo publik dan mahal untuk repo privat: otomatis begitu repo ini publik, manual selama privat.
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
     timeout-minutes: 45
+    env:
+      PROFILE: ${{ inputs.profile || 'recommended' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with: { persist-credentials: false }
       - name: Pasang dari nol
-        run: ./install.sh --yes --with ${{ inputs.profile }} --php 8.4 --db mariadb
+        run: ./install.sh --yes --with "$PROFILE" --php 8.4 --db mariadb
       - name: Panel menjawab, langsung dan lewat nginx
         run: |
           curl -fsS http://127.0.0.1:9100/healthz
@@ -40,7 +52,7 @@ jobs:
           ./install.sh --yes
           snap | diff "$RUNNER_TEMP/before" -
       - name: Tumpukan umum berjalan
-        if: inputs.profile == 'recommended'
+        if: env.PROFILE == 'recommended'
         run: |
           lab db create citest --engine mariadb
           lab service list
@@ -60,7 +72,7 @@ jobs:
           lab site add citoko "$W"
           echo 'date >> catatan' | lab job add citoko --type shell --dir "$W" --every 5m --script-stdin
           DBS=()
-          if [ '${{ inputs.profile }}' = recommended ]; then
+          if [ "$PROFILE" = recommended ]; then
             lab db create citoko --engine mariadb --env "$W/.env"
             DBS=(--dbs mariadb:citoko)
           else
