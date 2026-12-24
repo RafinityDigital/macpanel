@@ -4,6 +4,7 @@ import { errText, get, post } from "../../api";
 import { useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, EmptyState, Field, State, usePoll } from "../../ui";
 import { errMsg } from "../../serverText";
+import { useNoteExpire } from "../ui/useExpire";
 import { validSourceUrl, type CatalogSource } from "./appModel";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -18,6 +19,7 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState("");
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
   const [del, setDel] = useState<CatalogSource | null>(null);
   const sources = q.data?.sources ?? [];
   const problem = url.trim() !== "" && !validSourceUrl(url.trim());
@@ -38,7 +40,7 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
   };
 
   return (
-    <Card title={<span className="with-icon"><GitBranch size={18} aria-hidden="true" /> {t("dev.docker.src.title")}</span>}>
+    <Card title={t("dev.docker.src.title")}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload} skeleton="cards">
         <div className="stack">
           <p className="small muted">{t("dev.docker.src.intro")}</p>
@@ -72,11 +74,11 @@ export function CatalogSources({ onChanged }: { onChanged: () => void }) {
             }}
           >
             <Field label={t("dev.docker.src.url")} hint={t("dev.docker.src.urlHint")}>
-              {(id, h) => <input id={id} aria-describedby={h} type="url" inputMode="url" autoComplete="off" spellCheck={false} placeholder={t("dev.docker.src.urlPh")} value={url} disabled={!!busy} onChange={(e) => { setDirty(true); setUrl(e.target.value); }} />}
+              {(id, h) => <input id={id} aria-describedby={h} type="url" required inputMode="url" autoComplete="off" spellCheck={false} placeholder={t("dev.docker.src.urlPh")} value={url} disabled={!!busy} onChange={(e) => { setDirty(true); setUrl(e.target.value); }} />}
             </Field>
             {problem && dirty && <Alert tone="bad">{t("dev.docker.src.urlBad")}</Alert>}
             <div className="row">
-              <button className="btn btn-primary" disabled={!!busy || !url.trim() || problem}>
+              <button className="btn btn-primary" disabled={!!busy}>
                 <Plus size={18} aria-hidden="true" /> {busy === "add" ? t("dev.docker.src.adding") : t("dev.docker.src.add")}
               </button>
             </div>

@@ -1,20 +1,20 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, Cog, Plus, RotateCw, ScrollText, Trash2 } from "lucide-react";
+import { CalendarClock, Cog, Play, Plus, RotateCw, ScrollText, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { useBusy } from "../features/manage/busy";
-import { taskStatus } from "../features/manage/text";
 import AddTask, { TypeIcon } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
 import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
-import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, statusTone, useLoad } from "../ui";
+import { lastResult, taskState, type Kind } from "../features/tasks/state";
+import { useNoteExpire } from "../features/ui/useExpire";
+import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, useLoad, usePoll } from "../ui";
 import { useT } from "../i18n";
 
 /** Status dari `lab worker|job list` untuk hasil pemulihan yang belum dinyalakan. */
 const OFF = "nonaktif";
 
-type Kind = "worker" | "job";
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
 interface Task {
@@ -29,9 +29,11 @@ interface Task {
 export default function Tasks({ sub = "" }: { sub?: string }) {
   const t = useT();
   const [kind, setKind] = useState<Kind>(sub === "job" ? "job" : "worker");
-  useEffect(() => { if (sub === "job" || sub === "worker") setKind(sub); }, [sub]);
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<Note>(null);
+  useNoteExpire(note, () => setNote(null));
+  // Pindah tab lewat alamat atau tombol Kembali: pesan tentang worker tidak ikut ke tab cron.
+  useEffect(() => { if (sub === "job" || sub === "worker") { setKind(sub); setNote(null); } }, [sub]);
   // Naik tiap kali tugas dibuat di luar daftar (dialog Tambah, saran Laravel), supaya daftarnya dimuat ulang.
   const [rev, setRev] = useState(0);
   const noun = t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job");
@@ -82,10 +84,13 @@ export default function Tasks({ sub = "" }: { sub?: string }) {
 
 function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number; noun: string; setNote: (n: Note) => void; onAdd: () => void }) {
   const t = useT();
-  const { data, error, loading, reload } = useLoad(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), [kind, rev]);
+  // Status, PID, dan kode keluar berubah sendiri (worker mati, cron jalan), jadi daftarnya dimuat ulang berkala selama tab terlihat.
+  const { data, error, loading, reload } = usePoll(() => get<{ tasks: Task[] }>(`/api/tasks/${kind}`), 15000, [kind, rev]);
   const tasks = data?.tasks ?? [];
-  const statusFacets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: taskStatus(st), test: (x: Task) => x.status === st }));
-  const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskStatus(x.status)} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, statusFacets);
+  const failed = (x: Task) => lastResult(x.exit).tone === "bad";
+  const facets = [...new Set(tasks.map((x) => x.status).filter(Boolean))].sort().map((st) => ({ id: st, label: taskState(kind, st).label, test: (x: Task) => x.status === st }));
+  if (kind === "job" && tasks.some(failed)) facets.push({ id: "failed", label: t("dev.task.f.failed"), test: failed });
+  const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskState(kind, x.status).label} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, facets);
   const [rm, setRm] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
   const busy = useBusy();
@@ -95,7 +100,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
       setNote(null);
       try {
         await post(what === "enable" ? `/api/tasks/${kind}/${n}/enable` : `/api/tasks/${kind}/${n}/restart`, {});
-        setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : "dev.task.restarted", { name: n }) });
+        setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : kind === "job" ? "dev.task.ranNow" : "dev.task.restarted", { name: n }) });
         setTimeout(reload, 600);
       } catch (x) {
         setNote({ tone: "bad", text: errText(x) });
@@ -137,20 +142,28 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                 </tr>
               </thead>
               <tbody>
-                {lv.view.rows.map((x) => (
+                {lv.view.rows.map((x) => {
+                  const st = taskState(kind, x.status);
+                  const last = lastResult(x.exit);
+                  const cmd = parseTaskCommand(x.cmd ?? "");
+                  return (
                   <tr key={x.name}>
-                    <th scope="row" className="mono wrap-any">{x.name}</th>
+                    <th scope="row" className="mono wrap-any">
+                      {x.name}
+                      <span className="small muted task-cmd" title={x.cmd ?? ""}><TypeIcon t={cmd.type} size={14} /> {cmd.text}</span>
+                    </th>
                     <td data-label={t("apps.col.status")}>
-                      <Chip tone={statusTone(x.status)}>{taskStatus(x.status)}</Chip>
+                      <Chip tone={st.tone}>{st.label}</Chip>
+                      {st.why && <span className="small muted block">{t(st.why)}</span>}
                     </td>
                     <td className="mono" data-label="PID">{x.pid}</td>
-                    <td className="mono" data-label={t("dev.task.lastExit")}>{x.exit}</td>
+                    <td data-label={t("dev.task.lastExit")}>{last.tone === "bad" ? <Chip tone="bad">{last.label}</Chip> : <span className={last.tone === "mute" ? "muted" : undefined}>{last.label}</span>}</td>
                     <td title={x.schedule} data-label={kind === "job" ? t("dev.task.schedule") : t("dev.task.mode")}>
                       {kind === "job" ? describe(x.schedule) : t("dev.task.always")}
-                      {kind === "job" && <span className="small muted mono block">{x.schedule}</span>}
+                      {kind === "job" && !/^every /.test(x.schedule) && <span className="small muted mono block">{x.schedule}</span>}
                     </td>
                     <td className="mono cell-trunc col-low" title={x.cmd ?? ""} data-label={t("dev.task.typeCmd")}>
-                      <TypeIcon t={parseTaskCommand(x.cmd ?? "").type} /> {parseTaskCommand(x.cmd ?? "").text}
+                      <TypeIcon t={cmd.type} /> {cmd.text}
                     </td>
                     <td className="cell-end">
                       <div className="row">
@@ -163,9 +176,16 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                             <button className="btn" onClick={() => setLog(x.name)}>
                               {t("apps.log")}<span className="sr"> {x.name}</span>
                             </button>
-                            <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.docker.restartAria", { name: x.name })} title={t("apps.restart")}>
-                              <RotateCw size={18} aria-hidden="true" />
-                            </button>
+                            {/* Untuk cron, "restart" di launchd berarti menjalankannya sekarang juga di luar jadwal. */}
+                            {kind === "job" ? (
+                              <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.task.runNowAria", { name: x.name })} title={t("dev.task.runNow")}>
+                                <Play size={18} aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.docker.restartAria", { name: x.name })} title={t("apps.restart")}>
+                                <RotateCw size={18} aria-hidden="true" />
+                              </button>
+                            )}
                           </>
                         )}
                         <button className="btn btn-danger-ghost btn-icon" disabled={busy.has(x.name)} onClick={() => setRm(x.name)} aria-label={t("dev.docker.rmAria", { name: x.name })} title={t("apps.remove")}>
@@ -174,7 +194,8 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                       </div>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>

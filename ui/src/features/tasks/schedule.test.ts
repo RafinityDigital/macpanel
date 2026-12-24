@@ -39,7 +39,15 @@ d("parseCron: sama dengan cronspec.py", () => {
 d("describe", () => {
   it.each([
     ["every 5m", "Setiap 5 menit"],
+    ["every 1m", "Setiap menit"],
+    ["every 60s", "Setiap menit"],
+    ["every 300s", "Setiap 5 menit"],
+    ["every 7200s", "Setiap 2 jam"],
+    ["every 90s", "Setiap 90 detik"],
     ["every 2h", "Setiap 2 jam"],
+    ["0,15 * * * *", "Setiap jam pada menit 0, 15"],
+    ["*/15 8-17 * * 1-5", "Setiap 15 menit pada jam 08–17, hari Senin–Jumat"],
+    ["0,10 8 * * *", "Menit 0, 10 pada jam 08"],
     ["* * * * *", "Setiap menit"],
     ["*/5 * * * *", "Setiap 5 menit"],
     ["0 * * * *", "Setiap jam tepat"],

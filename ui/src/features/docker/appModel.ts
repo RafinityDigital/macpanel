@@ -49,10 +49,9 @@ export function installable(a: AppInfo, dockerRunning: boolean): boolean {
   return dockerRunning && (a.state === "not_installed" || a.state === "removed");
 }
 
-/** Hapus pada aplikasi yang masih punya container butuh Docker; yang sudah dihapus (data disimpan) tinggal membersihkan sisa. */
+/** Hapus selalu butuh Docker: juga pada aplikasi yang containernya sudah dihapus, karena volume dan image-nya hanya bisa dibuang lewat Compose. */
 export function removable(a: AppInfo, dockerRunning: boolean): boolean {
-  if (a.state === "removed") return true;
-  return (a.state === "running" || a.state === "stopped") && dockerRunning;
+  return dockerRunning && a.state !== "not_installed";
 }
 
 /** Menghapus data tidak bisa dibatalkan: wajib mengetik ulang id aplikasi. Tanpa data, tidak perlu mengetik. */

@@ -1,9 +1,12 @@
 import { useState } from "react";
-import { errText, get, post } from "../../api";
-import { Alert, Card, Chip, Field, State, useLoad } from "../../ui";
+import { Boxes } from "lucide-react";
+import { errText, post } from "../../api";
+import { Alert, Card, EmptyState, Field, State, Tag, type useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { CommandRow } from "../ui/CommandRow";
+import { useNoteExpire } from "../ui/useExpire";
 
-type Info = {
+export type PhpDefault = {
   default: string;
   installed: string[];
   shims_ready: boolean;
@@ -23,14 +26,15 @@ export function webSummary(sites: { site: string; version: string | null }[]): {
   return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([version, n]) => ({ version, n }));
 }
 
-/** `rev`: naikkan untuk memuat ulang setelah versi PHP dipasang atau dihapus di kartu lain. */
-export function PhpVersions({ onChanged, rev = 0 }: { onChanged?: () => void; rev?: number }) {
+/** `q`: /api/php/default, dimuat halaman Runtime karena daftar situs per versinya juga dipakai saat menghapus PHP. */
+export function PhpVersions({ q }: { q: ReturnType<typeof useLoad<PhpDefault>> }) {
   const t = useT();
-  const { data, error, loading, reload } = useLoad(() => get<Info>("/api/php/default"), [rev]);
+  const { data, error, loading, reload } = q;
   // Pilihan pengguna disimpan terpisah dari data: muat ulang tidak boleh mengembalikannya ke versi aktif.
   const [own, setOwn] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const pick = data?.installed.includes(own) ? own : data?.default || data?.brew_linked || data?.installed[0] || "";
   const save = async () => {
     setBusy(true);
@@ -39,8 +43,7 @@ export function PhpVersions({ onChanged, rev = 0 }: { onChanged?: () => void; re
       await post("/api/php/default", { version: pick });
       setOwn("");
       setMsg({ tone: "ok", text: t("phpv.saved", { v: pick }) });
-      reload();
-      onChanged?.();
+      void reload();
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
     } finally {
@@ -52,22 +55,23 @@ export function PhpVersions({ onChanged, rev = 0 }: { onChanged?: () => void; re
   return (
     <Card title={t("phpv.title")}>
       <State loading={loading && !data} error={error} stale={!!data} onRetry={reload}>
-        {data && (
+        {data && data.installed.length === 0 && <EmptyState compact kind="start" icon={Boxes} title={t("phpv.none.t")} desc={t("phpv.none.d")} />}
+        {data && data.installed.length > 0 && (
           <>
             <p className="small muted">{t("phpv.intro")}</p>
             <dl className="kv pub-kv">
               <div>
                 <dt>{t("phpv.cli")}</dt>
                 <dd className="row">
-                  <Chip tone="info">PHP {effective || "-"}</Chip>
+                  <Tag>PHP {effective || "-"}</Tag>
                   {!data.default && <span className="small muted">{t("phpv.cliBrew")}</span>}
                 </dd>
               </div>
               <div>
                 <dt>{t("phpv.web")}</dt>
                 <dd className="row">
-                  {web.length === 0 ? <span className="muted">-</span> : web.map((w) => <Chip key={w.version} tone="mute">{t("phpv.sites", { v: w.version, n: w.n })}</Chip>)}
-                  <a className="small" href="#/website">{t("phpv.seeSites")}</a>
+                  {web.length === 0 ? <span className="muted">{t("phpv.webNone")}</span> : web.map((w) => <Tag key={w.version}>{t("phpv.sites", { v: w.version, n: w.n })}</Tag>)}
+                  <a className="small phpv-more" href="#/website">{t("phpv.seeSites")}</a>
                 </dd>
               </div>
             </dl>
@@ -82,10 +86,11 @@ export function PhpVersions({ onChanged, rev = 0 }: { onChanged?: () => void; re
               <button type="button" className="btn btn-primary" disabled={busy || !pick || pick === data.default} onClick={save}>
                 {busy ? t("common.processing") : t("phpv.save")}
               </button>
+              {!busy && pick === data.default && <span className="small muted">{t("phpv.same", { v: pick })}</span>}
             </div>
             {!data.shims_ready || !data.shell_ready ? (
               <div className="alert alert-warn" role="status">
-                {t("phpv.noShim")} <code className="mono">lab php shims</code>
+                <CommandRow label={t("phpv.noShim")} cmd="lab php shims" />
               </div>
             ) : (
               <p className="small muted">{t("phpv.order")}</p>

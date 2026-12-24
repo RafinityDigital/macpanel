@@ -30,8 +30,78 @@ export interface LocsResponse {
   locations: BackupLoc[];
 }
 
+/** Backup utuh selalu punya SHA256SUMS (ditulis paling akhir). Tanpanya: salinan yang terputus karena disk dicabut atau Mac mati di tengah menyalin. Cermin `incomplete()` di backuploc.py. */
+export const isWhole = (r: { files: string[] }): boolean => r.files.includes("SHA256SUMS");
+
+/** Arsip .env dan kata sandi, terenkripsi. Hanya ada bila kunci publik age sudah diatur. */
+export const SECRETS = "secrets.tar.gz.age";
+/** Berkas yang ditulis cli/backup.sh -> isinya dalam kata yang dikenal pengguna. Berawalan "ops." = kunci i18n, selain itu nama produk. */
+const MAIN: Record<string, string> = {
+  "postgres-all.sql.gz": "PostgreSQL",
+  "mysql-all.sql.gz": "MySQL",
+  "mariadb-all.sql.gz": "MariaDB",
+  "developer.tar.gz": "ops.bk.part.sites",
+  [SECRETS]: "ops.bk.part.secrets",
+};
+const MORE: Record<string, string> = {
+  "config.tar.gz": "ops.bk.part.config",
+  "panel.db": "ops.bk.part.panel",
+  "dotfiles.tar.gz": "ops.bk.part.dot",
+  "ssh-public-keys.tar.gz": "ops.bk.part.ssh",
+};
+/** Berkas pemeriksa dan daftar isi: bukan sesuatu yang dipulihkan pengguna. */
+const META = new Set(["SHA256SUMS", "manifest.json"]);
+const DOCKER_DUMP = /^docker-.+\.sql\.gz$/;
+type Tr = (k: string, v?: Record<string, string | number>) => string;
+
+/** Isi satu backup untuk dibaca orang: `main` yang dicari saat butuh backup, `more` sisanya. Berkas yang tidak dikenal masuk `main` dengan namanya, tidak disembunyikan. */
+export function backupParts(files: readonly string[], t: Tr): { main: string[]; more: string[] } {
+  const pick = (m: Record<string, string>) => Object.entries(m).filter(([f]) => files.includes(f)).map(([, v]) => (v.startsWith("ops.") ? t(v) : v));
+  const docker = files.filter((f) => DOCKER_DUMP.test(f)).length;
+  const rest = files.filter((f) => !(f in MAIN) && !(f in MORE) && !META.has(f) && !DOCKER_DUMP.test(f));
+  return { main: [...pick(MAIN), ...(docker ? [t("ops.bk.part.docker", { n: docker })] : []), ...rest], more: pick(MORE) };
+}
+
+/** Satu kalimat untuk kolom Isi; `full` untuk tooltip dan pencarian. */
+export function partsText(files: readonly string[], t: Tr): { short: string; full: string } {
+  const { main, more } = backupParts(files, t);
+  const full = [...main, ...more].join(", ");
+  return { short: main.length && more.length > 1 ? [...main, t("ops.bk.part.more", { n: more.length })].join(", ") : full, full };
+}
+
+/**
+ * Salinan bernama sama di disk lain yang akan dikenai server bila `r` dihapus atau dipindah. Server mencari backup menurut namanya saja: lokasi aktif dulu,
+ * lalu disk internal, lalu disk lain (`find` di backuploc.py). Baris yang punya kembaran seperti itu tidak boleh dipilih: yang terhapus salinan yang lain.
+ */
+export function twinOf<R extends { name: string; loc: string; available: boolean }>(rows: readonly R[], r: R, activeId: string): R | undefined {
+  const rank = (loc: string) => (loc === activeId ? 0 : loc === INTERNAL ? 1 : 2);
+  const mine = rank(r.loc);
+  return rows.find((x) => x.available && x.name === r.name && x.loc !== r.loc && (rank(x.loc) < mine || (mine === 2 && rank(x.loc) === 2)));
+}
+
+export interface HealthRow {
+  name: string;
+  at: number;
+  loc: string;
+  files: string[];
+  available: boolean;
+  /** Mesin database yang tidak ikut (pgsql, mysql, mariadb); kosong atau tidak ada = lengkap. */
+  skipped?: string[];
+}
+
+/**
+ * Kapan backup terakhir? Hanya yang utuh dihitung. `last` boleh di disk yang sedang dicabut; `readable` yang bisa dibaca sekarang.
+ * `late`: lewat lebih dari sehari dari jadwalnya. Kelonggaran sehari karena Mac yang tidur menunda backup sampai bangun.
+ */
+export function backupHealth<R extends HealthRow>(rows: readonly R[], cfg: { enabled: boolean; every_days: number } | null, now = Date.now() / 1000): { last: R | null; readable: R | null; late: boolean } {
+  const whole = rows.filter(isWhole).sort((a, b) => b.at - a.at);
+  const last = whole[0] ?? null;
+  return { last, readable: whole.find((r) => r.available) ?? null, late: !!cfg?.enabled && !!last && now - last.at > (cfg.every_days + 1) * 86400 };
+}
+
 /** Alasan satu backup masuk daftar hapus (teks dari `lab backup prune --dry-run`) -> kunci i18n; null = teks tak dikenal, tampil apa adanya. */
-export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.days"; n: number } | null {
+export function pruneReason(raw: string): { key: "ops.bc.r.keep" | "ops.bc.r.days" | "ops.bc.r.partial"; n: number } | null {
+  if (raw === "salinan yang terputus") return { key: "ops.bc.r.partial", n: 0 };
   const keep = /^melebihi (\d+) backup terakhir$/.exec(raw);
   if (keep) return { key: "ops.bc.r.keep", n: Number(keep[1]) };
   const days = /^lebih tua dari (\d+) hari$/.exec(raw);

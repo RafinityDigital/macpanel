@@ -18,11 +18,12 @@ describe("katalog aplikasi Docker", () => {
     expect(installable(app({ state: "running" }), true)).toBe(false);
     expect(installable(app({ state: "stopped" }), true)).toBe(false);
   });
-  it("hapus: butuh Docker bila masih ada container; sisa data bisa dibersihkan tanpa Docker", () => {
+  it("hapus selalu butuh Docker: server menolak pembersihan sisa data tanpa Docker", () => {
     expect(removable(app({ state: "running" }), true)).toBe(true);
     expect(removable(app({ state: "running" }), false)).toBe(false);
     expect(removable(app({ state: "stopped" }), true)).toBe(true);
-    expect(removable(app({ state: "removed" }), false)).toBe(true);
+    expect(removable(app({ state: "removed" }), true)).toBe(true);
+    expect(removable(app({ state: "removed" }), false)).toBe(false);
     expect(removable(app({ state: "not_installed" }), true)).toBe(false);
   });
   it("hapus data wajib ketik ulang id, tepat sama", () => {

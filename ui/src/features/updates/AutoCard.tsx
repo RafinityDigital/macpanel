@@ -177,7 +177,7 @@ function ScheduleForm({ s, busy, onSave, onCancel }: { s: AutoStatus; busy: bool
         </Field>
       </div>
       <div className="row">
-        <button className="btn btn-primary" disabled={busy || !/^\d\d:\d\d$/.test(time)}>{busy ? t("common.processing") : t("ops.au.save")}</button>
+        <button className="btn btn-primary" disabled={busy}>{busy ? t("common.processing") : t("ops.au.save")}</button>
         <button type="button" className="btn" disabled={busy} onClick={onCancel}>{t("common.cancel")}</button>
       </div>
     </form>

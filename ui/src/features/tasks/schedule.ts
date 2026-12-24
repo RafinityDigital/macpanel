@@ -118,6 +118,8 @@ export function parseCron(expr: string): Parsed | { error: string } {
   const e = expr.trim().replace(/\s+/g, " ");
   if (e === "@reboot") return { boot: true };
   const parts = (ALIAS[e] ?? e).split(" ");
+  // Satu baris crontab utuh yang ditempel (jadwal + perintah): sebut apa yang harus dibuang, bukan hanya "harus 5 kolom".
+  if (parts.length > 5 && !("error" in parseCron(parts.slice(0, 5).join(" ")))) return { error: t("dev.sch.err.fullLine", { cron: parts.slice(0, 5).join(" ") }) };
   if (parts.length !== 5) return { error: t("dev.sch.err.cols") };
   const sets: number[][] = [];
   for (let i = 0; i < 5; i++) {
@@ -150,11 +152,20 @@ function ranges(v: number[], fmt: (n: number) => string): string {
   return out.join(", ");
 }
 
+/** Menit yang berjarak sama sepanjang jam dan mulai dari 0 (mis. 0, 15, 30, 45): jaraknya. 0 bila bukan pola itu, termasuk daftar sebagian seperti "0,15". */
+const evenStep = (mi: number[]): number => (mi.length > 1 && mi[0] === 0 && mi.every((m, i) => i === 0 || m - mi[i - 1] === mi[1]) && 60 % mi[1] === 0 && mi.length === 60 / mi[1] ? mi[1] : 0);
+
 /** Uraian singkat untuk ekspresi cron, "every Nm" dari lab, atau "@reboot". Tidak pernah melempar. */
 export function describe(spec: string): string {
   const s = spec.trim();
-  const ev = /^every (\d+)([mh])$/.exec(s);
-  if (ev) return t(ev[2] === "m" ? "dev.sch.everyMin" : "dev.sch.everyHour", { n: Number(ev[1]) });
+  // Detik muncul pada LaunchAgent yang tidak dibuat lewat panel (StartInterval).
+  const ev = /^every (\d+)([smh])$/.exec(s);
+  if (ev) {
+    const sec = Number(ev[1]) * { s: 1, m: 60, h: 3600 }[ev[2] as "s" | "m" | "h"];
+    if (sec === 60) return t("dev.sch.everyMinute");
+    if (ev[2] === "h" || (ev[2] === "s" && sec % 3600 === 0)) return t("dev.sch.everyHour", { n: sec / 3600 });
+    return sec % 60 === 0 ? t("dev.sch.everyMin", { n: sec / 60 }) : t("dev.sch.everySec", { n: sec });
+  }
   const r = parseCron(s);
   if ("error" in r) return s;
   if (r.boot) return t("dev.sch.mode.boot");
@@ -165,11 +176,11 @@ export function describe(spec: string): string {
   let clock = "";
   if (f[0] && f[1]) when = t("dev.sch.everyMinute");
   else if (!f[0] && f[1] && mi.length === 1) when = mi[0] === 0 ? t("dev.sch.hourSharp") : t("dev.sch.hourAtMin", { m: mi[0] });
-  else if (!f[0] && f[1]) when = mi.length > 1 && mi.every((m, i) => i === 0 || m - mi[i - 1] === mi[1] - mi[0]) && mi[0] === 0 && 60 % mi[1] === 0 ? t("dev.sch.everyMin", { n: mi[1] }) : t("dev.sch.hourAtMin", { m: list(mi, String) });
+  else if (!f[0] && f[1]) when = evenStep(mi) ? t("dev.sch.everyMin", { n: evenStep(mi) }) : t("dev.sch.hourAtMin", { m: list(mi, String) });
   else if (f[0] && !f[1]) when = t("dev.sch.minAtHours", { h: ranges(ho, (n) => pad(n)) });
   else if (mi.length === 1 && ho.length === 1) clock = `${pad(ho[0])}:${pad(mi[0])}`, when = t("dev.sch.at", { time: clock });
   else if (mi.length === 1) clock = list(ho, (h) => `${pad(h)}:${pad(mi[0])}`), when = t("dev.sch.at", { time: clock });
-  else when = t("dev.sch.minutesAtHours", { m: list(mi, String), h: ranges(ho, pad) });
+  else when = evenStep(mi) ? t("dev.sch.everyMinAtHours", { n: evenStep(mi), h: ranges(ho, pad) }) : t("dev.sch.minutesAtHours", { m: list(mi, String), h: ranges(ho, pad) });
   const parts = [when];
   if (!f[4]) parts.push(t("dev.sch.onDays", { days: ranges(dw, dayLong) }));
   else if (!f[2]) parts.push(t("dev.sch.onDom", { d: ranges(dom, String) }));

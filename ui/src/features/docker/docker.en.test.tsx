@@ -19,7 +19,7 @@ vi.mock("../../api", () => ({
   post: async (url: string, body: unknown) => { posts.push({ url, body }); return { job: 1 }; },
   errText: (e: unknown) => String(e),
 }));
-vi.mock("../../jobs", () => ({ trackJob: () => {} }));
+vi.mock("../../jobs", () => ({ trackJob: () => {}, useTrackedJobs: () => [], isActive: () => false }));
 import { DataLocation } from "./DataLocation";
 import { CatalogSources } from "./CatalogSources";
 

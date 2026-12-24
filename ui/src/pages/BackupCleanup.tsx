@@ -13,8 +13,8 @@ interface Plan {
   kept: number;
 }
 
-/** `tick` naik saat jadwal disimpan: angka awalnya mengikuti jadwal yang baru. */
-export function CleanupCard({ tick = 0, onChanged }: { tick?: number; onChanged: () => void }) {
+/** `tick` naik saat jadwal disimpan: angka awalnya mengikuti jadwal yang baru. `disk`: lokasi aktif; `lab backup prune` hanya menyentuh backup di sana. */
+export function CleanupCard({ tick = 0, disk, onChanged }: { tick?: number; disk: string; onChanged: () => void }) {
   const t = useT();
   const cfg = useLoad(() => get<{ keep: number; days: number }>("/api/backups/config"), [tick]);
   const [keep, setKeep] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export function CleanupCard({ tick = 0, onChanged }: { tick?: number; onChanged:
   return (
     <Card title={t("ops.bc.title")}>
       <State loading={cfg.loading && !cfg.data} error={cfg.error} stale={!!cfg.data} onRetry={cfg.reload}>
-        <p className="small muted">{t("ops.bc.desc")}</p>
+        <p className="small muted">{t("ops.bc.desc", { disk })}</p>
         <div className="grid2">
           <Field label={t("ops.bk.keep")} hint="1-60">{(id, h) => <input id={id} aria-describedby={h} type="number" min={1} max={60} placeholder="10" required value={k} onChange={(e) => { setKeep(e.target.value); setPlan(null); }} />}</Field>
           <Field label={t("ops.bc.olderThan")} hint={t("ops.bc.noAgeLimit")}>{(id, h) => <input id={id} aria-describedby={h} type="number" min={0} max={3650} placeholder="30" required value={dd} onChange={(e) => { setDays(e.target.value); setPlan(null); }} />}</Field>
@@ -79,7 +79,7 @@ export function CleanupCard({ tick = 0, onChanged }: { tick?: number; onChanged:
           title={t("ops.bc.confirmTitle")}
           word={t("ops.del.word")}
           verb={t("ops.bk.delN", { n: plan.remove.length })}
-          body={<p>{t("ops.bc.confirmBody", { n: plan.remove.length, size: fmtBytes(total) })}</p>}
+          body={<p>{t("ops.bc.confirmBody", { n: plan.remove.length, size: fmtBytes(total), disk })}</p>}
           onConfirm={async () => {
             await post("/api/backups/prune", { keep: Number(k), days: Number(dd) });
             setPlan(null);
