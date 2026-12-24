@@ -1131,10 +1131,20 @@ def test_the_guard_follows_new_tailscale_servers_and_keeps_the_owners_own_entrie
     assert warpfull.guard_once(now=now) == "ok"
     full.online = False
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.2", "203.0.113.3"])
-    assert warpfull.guard_once(now=now) == "refreshed" and full.ips == {"203.0.113.2", "203.0.113.3", "198.51.100.7"}
+    assert warpfull.guard_once(now=now) == "refreshed" and full.ips == {"203.0.113.1", "203.0.113.2", "203.0.113.3", "198.51.100.7"}
     monkeypatch.setattr(warpfull, "servers", lambda nearby=True: [])
     warpfull.exclude()
     assert "203.0.113.2" in full.ips, "daftar yang tidak terbaca tidak menghapus apa pun"
+
+
+def test_losing_the_network_never_shortens_the_exclusion_list(full, monkeypatch):
+    """Regresi 2026-12-24: Wi-Fi hilang, nama server pusat tidak terjawab, 60 alamat terhapus, dan Tailscale terputus lima menit."""
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1", "203.0.113.2"])
+    warpfull.exclude()
+    before = set(full.ips)
+    monkeypatch.setattr(warpfull, "servers", lambda nearby=True: ["203.0.113.1"])
+    warpfull.exclude(renew=True)
+    assert full.ips == before and not [c for c in full.calls if c[:3] == ["tunnel", "ip", "remove"]]
 
 
 def test_only_public_tailscale_servers_are_excluded(monkeypatch):

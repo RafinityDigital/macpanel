@@ -117,10 +117,11 @@ def _listed(run=None):
 
 
 def exclude(run=None, renew=False):
-    """Kecualikan server Tailscale dari WARP. Hanya alamat yang pernah ditambahkan di sini yang boleh dihapus lagi.
+    """Kecualikan server Tailscale dari WARP. Daftarnya hanya bertambah, tidak pernah dihapus di sini: saat jaringan hilang, nama server pusat tidak
+    terjawab dan daftar barunya tampak pendek (terbukti 2026-12-24: 60 alamat terhapus dan Tailscale terputus lima menit).
 
-    Tiap alamat yang ditambah atau dihapus membuat WARP menyambung ulang (terbukti 2026-12-24: 30 perubahan setiap kali pindah koneksi), dan urutan
-    relay terdekat selalu sedikit berubah. Jadi yang terdekat hanya dicari sekali, dan daftarnya baru dirapikan bila Tailscale terputus (renew)."""
+    Tiap alamat yang ditambah membuat WARP menyambung ulang (terbukti 2026-12-24: 30 perubahan setiap kali pindah koneksi), dan urutan
+    relay terdekat selalu sedikit berubah. Jadi yang terdekat hanya dicari sekali, lalu dicari lagi bila Tailscale terputus (renew)."""
     d = load()
     mine = set(d.get("added") or [])
     want = servers(nearby=renew or not mine)
@@ -131,9 +132,6 @@ def exclude(run=None, renew=False):
     for x in new:
         if warp._warp(["tunnel", "ip", "add", x], run=run).returncode == 0:
             mine.add(x)
-    for x in sorted((mine & have) - set(want)) if renew else ():
-        if warp._warp(["tunnel", "ip", "remove", x], run=run).returncode == 0:
-            mine.discard(x)
     save({**load(), "added": sorted(mine), "listed_at": int(time.time())})
     return len(new)
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Losing the network while WARP covers all apps no longer removes the Tailscale exclusions, which left Tailscale offline for minutes.
 - Mounted disk images (`.dmg`) can be ejected from System > Disk space.
 - Switching to WARP no longer hangs or takes half a minute: system commands in the All apps service have a time limit, a frozen service restarts itself, and the Tailscale exclusion list is left alone when it is already good. A stuck service can be set up again from the Proxy tab. All apps has to be set up once more.
 - Switching connections from a browser on the same Mac no longer shows an error when the network change cuts the reply: the panel reads the result instead. Uninstall also returns WARP to Proxy mode and removes its guard.
