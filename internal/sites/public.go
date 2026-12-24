@@ -100,8 +100,9 @@ func PublicOn(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 }
 
 func PublicOff(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	name, ok := a.SiteParam(w, r, false)
-	if !ok {
+	name := r.PathValue("name")
+	if !core.SiteRE.MatchString(name) { // bukan SiteParam: akses situs yang dijeda atau sudah dihapus justru harus bisa ditutup
+		core.WriteError(w, 400, "nama situs tidak valid")
 		return
 	}
 	var in struct{}

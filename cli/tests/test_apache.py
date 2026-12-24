@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 import pytest
@@ -61,3 +62,24 @@ def test_site_remove_is_idempotent_and_validates(tmp_path, monkeypatch):
     assert not (tmp_path / "blog.conf").exists()
     with pytest.raises(SystemExit):
         apache.site_remove("../etc")
+
+
+def test_stale_pid_file_never_signals_another_program(monkeypatch, tmp_path):
+    """Dulu cukup "ada proses bernomor itu": sesudah mati listrik, menambah situs Apache bisa mematikan program lain."""
+    run = tmp_path / "var/run/httpd"
+    run.mkdir(parents=True)
+    monkeypatch.setattr(apache, "BREW_PREFIX", str(tmp_path))
+    monkeypatch.setattr(apache, "HTTPD", str(tmp_path / "httpd-tidak-boleh-dipanggil"))
+    assert not apache.running()
+    (run / "httpd.pid").write_text(f"{os.getpid()}\n")
+    assert not apache.running()
+    apache.graceful()  # memanggil HTTPD akan melempar FileNotFoundError
+    fake = tmp_path / "httpd"
+    fake.symlink_to("/bin/sleep")
+    p = subprocess.Popen([str(fake), "20"])
+    try:
+        (run / "httpd.pid").write_text(f"{p.pid}\n")
+        assert apache.running()
+    finally:
+        p.kill()
+        p.wait()

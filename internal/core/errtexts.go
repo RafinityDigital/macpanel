@@ -676,4 +676,5 @@ var ErrTexts = []ErrText{
 	{"err.px.fetch_redirect", "server langganan mengalihkan terlalu banyak atau ke alamat yang tidak valid"},
 	{"err.px.fetch_size", "isi langganan terlalu besar"},
 	{"err.px.fetch_status", "server langganan menjawab HTTP {code}"},
+	{"err.sites.stay_inside_root", "alamat harus tetap di dalam root (tanpa '..'; variabel hanya $uri atau $1-$9)"},
 }

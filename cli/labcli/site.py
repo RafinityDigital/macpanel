@@ -3,13 +3,21 @@
 import re
 import sys
 
-from labcli.core import OPS, PROTECTED, ROOT, die, sh, stream, tld
-from labcli.nginx import cert, nginx_test
+from labcli.core import LABBIN, OPS, PROTECTED, ROOT, die, sh, stream, tld
+from labcli.nginx import LABEL, cert, nginx_test, reload_error
+from labcli.projects import has_worker
 
-SITE_NAME_PAT = r"[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?"  # sama dengan panel (1-40); label DNS maksimal 63
+SITE_NAME_PAT = LABEL
 
 
 SITES_DIR = OPS / "nginx/sites"
+
+
+def close_public(name):
+    """Listener `lab public` adalah salinan blok server situs: tanpa ini situs yang dihapus atau dijeda tetap terbuka ke internet sampai batas waktunya."""
+    r = sh([LABBIN, "public", "off", name])
+    if r.returncode:
+        print(f"PERINGATAN: akses publik {name} tidak bisa dipastikan tertutup (lab public status): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
 
 
 def site_toggle(name, enable):
@@ -24,16 +32,18 @@ def site_toggle(name, enable):
         die(f"situs '{name}' tidak ada" if not dst.exists() else f"situs '{name}' sudah {'aktif' if enable else 'nonaktif'}")
     if dst.exists():
         die(f"{dst.name} sudah ada")
+    if not enable:
+        close_public(name)
     src.rename(dst)
     t = nginx_test()
     if t.returncode:
         dst.rename(src)
         die("nginx -t gagal, dikembalikan: " + (t.stdout + t.stderr).strip()[-300:])
-    r = sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
-    if r.returncode:
+    why = reload_error()
+    if why:
         dst.rename(src)
-        sh(["/opt/homebrew/bin/nginx", "-s", "reload"])
-        die("reload gagal, dikembalikan: " + (r.stdout + r.stderr).strip()[-200:])
+        reload_error()
+        die("reload gagal, dikembalikan: " + why)
     print(f"OK: {name}.{tld()} {'diaktifkan' if enable else 'dijeda'}")
 
 
@@ -42,10 +52,13 @@ def site(a):
     if a.act == "list":
         sys.exit(stream([s, "--list"]))
     if a.act == "remove":
-        if re.fullmatch(SITE_NAME_PAT, a.name or ""):
-            (SITES_DIR / f"{a.name}.conf.disabled").unlink(missing_ok=True)
-            if (ROOT / "wwwroot" / a.name / ".macpanel.json").exists():
-                sh([str(OPS / "scripts/lab"), "worker", "remove", a.name])  # proyek Go/Python/Next.js: hentikan prosesnya juga
+        if not re.fullmatch(SITE_NAME_PAT, a.name or ""):
+            die("nama situs tidak valid")
+        close_public(a.name)
+        if (ROOT / "wwwroot" / a.name / ".macpanel.json").exists() and has_worker(a.name):  # proyek Go/Python/Next.js: hentikan prosesnya juga
+            r = sh([LABBIN, "worker", "remove", a.name])
+            if r.returncode:
+                print(f"PERINGATAN: worker {a.name} belum berhenti (lab worker remove {a.name}): " + (r.stderr or r.stdout).strip()[-200:], file=sys.stderr)
         sys.exit(stream([s, "--remove", a.name]))
     if a.act in ("enable", "disable"):
         site_toggle(a.name, a.act == "enable")
