@@ -217,6 +217,29 @@ def test_second_run_changes_nothing(mac):
     assert not [c for c in mac.calls()[len(mac.calls()) // 2 :] if c.startswith("brew install")]
 
 
+@pytest.mark.parametrize("clash", [False, True])
+def test_a_release_file_nginx_refuses_is_put_back(mac, clash):
+    """Snippet panel yang tidak pernah diubah ikut rilis baru. Bila bentrok dengan panel.conf yang diubah pemilik, nginx tidak mau start setelah reboot."""
+    mac.ok()
+    rel = "nginx/snippets/panel_proxy.conf"
+    snip, conf, new = mac.root / "server" / rel, mac.root / "server/nginx/sites/panel.conf", (mac.src / rel).read_text()
+    old = new.split("client_max_body_size")[0]
+    git = lambda *a: subprocess.run(["/usr/bin/git", "-C", str(mac.src), "-c", "user.name=u", "-c", "user.email=u@example.com", *a], check=True, capture_output=True)
+    git("init", "-q")
+    for body in (old, new):
+        (mac.src / rel).write_text(body)
+        git("add", rel)
+        git("commit", "-qm", "rilis")
+    snip.write_text(old)
+    if clash:
+        conf.write_text(conf.read_text().replace("panel_proxy.conf;", "panel_proxy.conf;\n        client_max_body_size 512m;"))
+    script(mac.prefix / "bin/nginx", f'[ "$1" = -s ] && exit 0\n[ "$(cat "{snip}" "{conf}" | grep -c "^ *client_max_body_size")" -lt 2 ] || {{ echo "nginx: [emerg] duplicate" >&2; exit 1; }}')
+    out = mac.ok()
+    assert snip.read_text() == (old if clash else new), out
+    assert ("the previous ones are back" in out) == clash
+    assert (snip.with_name(snip.name + ".new").read_text() == new) if clash else list(snip.parent.glob("panel_proxy.conf.bak.*"))
+
+
 def test_second_run_keeps_your_changes(mac):
     mac.ok()
     snip = mac.root / "server/nginx/snippets/proxy.conf"

@@ -383,6 +383,7 @@ const lab: Record<string, string> = {
   "lab.install.clone_note_env_unknown": "PERINGATAN: pengaturan database di .env ini tidak dikenali, jadi salinan masih memakai database SUMBER. Ubah dulu sebelum dipakai.",
   "lab.install.clone_note_sqlite": "Database SQLite ikut tersalin sebagai berkas terpisah.",
   "lab.install.clone_note_env": "Database kloning terpisah dari sumber (.env sudah diarahkan ke database baru).",
+  "lab.install.clone_note_env_others": "PERINGATAN: database utama sudah dipisah, tetapi {a} di .env masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai.",
   "lab.install.clone_note_wp": "Database kloning terpisah dari sumber (wp-config.php sudah diarahkan ke database baru). Tautan di dalam isi tulisan masih memakai alamat {a}.",
   "lab.install.clone_note_wp_empty": "Database kloning terpisah dari sumber (wp-config.php sudah diarahkan ke database baru). Database itu kosong: buka situsnya untuk memulai wizard WordPress.",
   "lab.install.clone_note_no_config": "Tidak ada .env atau wp-config.php: bila kredensial database tertulis di kode, salinan masih memakai database sumber.",

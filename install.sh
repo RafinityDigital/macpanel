@@ -124,11 +124,12 @@ from_older_release() { # $1 = sumber di repo, $2 = berkas terpasang
   done
   return 1
 }
+SWAPPED=()   # berkas yang diganti; dikembalikan di bawah bila nginx menolaknya
 place() { # $1 = sumber di repo, $2 = tujuan
   sed "s#__ROOT__#$MP#g" "$1" > "$2.new"
   if [ ! -f "$2" ]; then mv "$2.new" "$2"
   elif cmp -s "$2" "$2.new"; then rm -f "$2.new"
-  elif from_older_release "$1" "$2"; then cp -p "$2" "$2.bak.$STAMP"; mv "$2.new" "$2"; echo "  updated $2 (the previous one: $2.bak.$STAMP)"
+  elif from_older_release "$1" "$2"; then cp -p "$2" "$2.bak.$STAMP"; mv "$2.new" "$2"; SWAPPED+=("$2"); echo "  updated $2 (the previous one: $2.bak.$STAMP)"
   else echo "  kept your $2; the version from this release is in $2.new"; NEXT+=("You changed $2, so it was kept. Compare it with this release: diff $2 $2.new"); fi
 }
 for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename "$f")"; done
@@ -219,6 +220,15 @@ say "https://panel.$TLD in nginx"
 "$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: lab setup certs")
 if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: lab setup upgrade")
 else "$OPS/scripts/addsite.sh" panel 9100 || NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
+# Berkas rilis ini bisa bentrok dengan yang Anda ubah sendiri (mis. client_max_body_size di panel.conf). nginx yang sedang berjalan tidak terganggu, tetapi
+# tidak mau start lagi setelah reboot: semua situs dan panel mati. Jadi yang lama dikembalikan, kecuali penyebabnya memang bukan berkas ini.
+if [ ${#SWAPPED[@]} -gt 0 ] && ! nginx -t >/dev/null 2>&1; then
+  for f in "${SWAPPED[@]}"; do mv "$f" "$f.new"; cp -p "$f.bak.$STAMP" "$f"; done
+  if nginx -t >/dev/null 2>&1; then
+    echo "  nginx refused this release's version of these files together with your own changes; the previous ones are back: ${SWAPPED[*]}"
+    NEXT+=("Your nginx changes clash with this release. Compare each file with its .new version, then run install.sh again: ${SWAPPED[*]}")
+  else for f in "${SWAPPED[@]}"; do mv "$f.new" "$f"; done; fi
+fi
 if ERR="$(nginx -t 2>&1)"; then
   if pgrep -f 'nginx: master' >/dev/null; then nginx -s reload || NEXT+=("nginx is running but did not reload: brew services restart nginx")
   else "$BREWP/bin/brew" services start nginx || NEXT+=("Start nginx: brew services start nginx"); fi

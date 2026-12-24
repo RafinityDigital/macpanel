@@ -202,6 +202,27 @@ def test_clone_never_claims_a_separate_database_it_did_not_make(box, line):
     assert "masih memakai database SUMBER" in out and "terpisah" not in out
 
 
+@pytest.mark.parametrize("line", ["LOG_DB_DATABASE=toko_log", "ARSIP_DATABASE_URL=mysql://toko@127.0.0.1/toko_arsip", "DB_DATABASE_TENANT=toko_tenant"])
+def test_clone_names_the_other_connections_that_still_use_the_source(box, line):
+    """Hanya database utama yang dibuatkan salinannya. Dulu pesannya "terpisah", padahal koneksi kedua tetap menulis ke database sumber."""
+    d = laravel(box)
+    with (d / ".env").open("a") as f:
+        f.write(line + '\nREDIS_DB=2\nREDIS_DATABASE=2\nKOSONG_DB_DATABASE=""\n# LAIN_DB_DATABASE=contoh\n')
+    out = box.ok("siteclone", "toko", "salinan")
+    assert f"tetapi {line.split('=')[0]} di .env masih menunjuk ke database SUMBER" in out and "terpisah" not in out
+
+
+def test_wordpress_clone_has_its_own_object_cache(box):
+    """Redis dipakai bersama semua situs. Dengan awalan yang sama, salinan membaca dan menimpa pengaturan sumber yang tersimpan di cache."""
+    box.ok("appinstall", "wordpress", "blog", "--db", "mariadb")
+    wc = box.www / "blog/wp-config.php"
+    wc.write_text(wc.read_text().replace("<?php", "<?php\ndefine( 'WP_CACHE_KEY_SALT', 'blog.lab' );", 1))
+    box.ok("siteclone", "blog", "jurnal")
+    new = (box.www / "jurnal/wp-config.php").read_text()
+    for key in ("WP_CACHE_KEY_SALT", "WP_REDIS_PREFIX"):
+        assert re.findall(rf"define\(\s*'{key}',\s*'([^']*)'", new) == ["jurnal_"], new
+
+
 def test_clone_env_values_that_name_the_source_follow_the_clone(box):
     d = laravel(box)
     with (d / ".env").open("a") as f:

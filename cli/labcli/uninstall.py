@@ -207,6 +207,7 @@ class Env:
         db_dirs=(),
         undumped=(),
         strangers=(),
+        own_tunnel=False,
     ):
         self.home, self.mp, self.uid, self.brew = Path(home), Path(mp), uid, Path(brew)
         self.agents, self.formulas, self.services = set(agents), set(formulas), set(services)
@@ -223,6 +224,7 @@ class Env:
         self.daemons, self.leftovers = list(daemons), list(leftovers)
         self.db_dirs, self.undumped = list(db_dirs), list(undumped)  # folder data database yang ada; di antaranya yang tidak pernah ikut backup
         self.strangers = list(strangers)  # isi ~/MacPanel yang bukan buatan panel
+        self.own_tunnel = own_tunnel  # cloudflared juga dipakai tunnel buatan Anda sendiri
 
 
 def _json(path):
@@ -280,8 +282,15 @@ def undumped_dirs(var, folders, db_env, pg):
         known = {k.strip() for k, _, v in (ln.partition("=") for ln in Path(db_env).read_text().splitlines()) if v.strip().strip("'\"")}
     except OSError:
         known = set()
-    other = lambda d: re.fullmatch(r"postgresql@\d+", d) and d not in (*DATA_DIRS, f"postgresql@{pg}")
+    other = lambda d: re.fullmatch(r"postgresql(@\d+)?", d) and d not in (*DATA_DIRS, f"postgresql@{pg}")
     return [d for d in folders if (DB_DUMP[engine_of(d)][0] not in known or other(d)) and any((var / d).iterdir())]
+
+
+def own_tunnel(home, daemons):
+    """Tunnel Cloudflare buatan Anda sendiri (mis. SSH dari jauh). `lab public` tidak pernah menulis ke tempat-tempat ini."""
+    la, cf = home / "Library/LaunchAgents", home / ".cloudflared"
+    jobs = [daemons / "com.cloudflare.cloudflared.plist", la / "com.cloudflare.cloudflared.plist", la / "sh.brew.cloudflared.plist", daemons / "sh.brew.cloudflared.plist"]
+    return any(p.exists() for p in jobs) or any(next(cf.glob(x), None) for x in ("*.json", "*.yml", "*.yaml", "cert.pem"))
 
 
 def panel_conf(mp):
@@ -299,6 +308,7 @@ def detect_extra(home, mp, brew, agents, etc=Path("/etc"), daemons=Path(DAEMONS)
     db_dirs = sorted(p.name for p in var.iterdir() if p.is_dir() and engine_of(p.name)) if var.is_dir() else []
     return {
         "strangers": strangers(mp),
+        "own_tunnel": own_tunnel(home, daemons),
         "db_dirs": db_dirs,
         "undumped": undumped_dirs(var, db_dirs, cfg / "db.env", dbver.load(cfg / "db-versions.json")["pgsql"]),
         "fw_helper": (daemons / "com.macminiops.fw-helper.plist").exists() or (libexec / "macminiops-fwhelper").exists(),
@@ -518,6 +528,8 @@ def build_plan(env, level, backup_dir=None, with_docker=False):
     bd = Path(os.path.abspath(backup_dir))
     P.append(step(3, "L3 backup", "backup", f"backup akhir ke {bd} (backup DB, situs tanpa node_modules, backup lama, konfigurasi, catatan) lalu verifikasi", dest=str(bd)))
     for f in ours(env.formulas - set(env.undumped), FORMULAS + (DOCKER_FORMULAS if with_docker else [])):
+        if f == "cloudflared" and env.own_tunnel:  # jalur jarak jauh Anda; seperti Tailscale, tidak diputus di tingkat ini
+            continue
         P.append(step(3, "L3 hapus", "exec", f"brew uninstall {f}", argv=[str(env.brew / "bin/brew"), "uninstall", "--formula", f], tolerate=True))
     for d in data_dirs(env):
         P.append(step(3, "L3 hapus", "rm", f"hapus data {d}", path=str(env.brew / "var" / d), missing_ok=True))

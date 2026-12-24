@@ -213,6 +213,14 @@ def carrying():
     return bool(st) and st["state"] in ("on", "held", "waiting")
 
 
+def in_the_way():
+    """Koneksi lama yang mati ikut menahan uji koneksi lain: pagar mode ketat berdiri tanpa inti, atau WARP mode penuh macet selagi memegang rutenya."""
+    st = raw_status()
+    if not st or (st["link"] != 2 and st["state"] != "held"):
+        return False
+    return P.outside() is False if st["state"] != "held" else st["link"] == 2 or st["reason"] not in ("", "dead")  # "dead" selain WARP: intinya masih jalan
+
+
 def uses(port):
     """Koneksi di port ini sedang dipakai cakupan Semua aplikasi, atau sedang ditunggu pulih."""
     st = raw_status()
@@ -493,11 +501,19 @@ def sync(run=None, udp=False):
     return True
 
 
-def follow():
+LATE_S = 30  # uji berkala sisi root yang dimulai lewat koneksi lama (sampai 12 detik), lalu satu putaran uji berikutnya (15 detik)
+
+
+def follow(sleep=time.sleep):
     """sync() sesudah koneksi lain dipilih. Galat bila tidak sampai menyala di sana, supaya yang memanggil kembali ke koneksi lama."""
     if not sync():
         return False
     st = raw_status()
+    for _ in range(LATE_S * 2):  # mode ketat: hasil "mati" milik koneksi LAMA bisa baru dibaca sesudah pindah, dan hilang pada uji berikutnya
+        if not st or (st["state"], st["reason"]) != ("held", "dead"):
+            break
+        sleep(0.5)
+        st = raw_status()
     if not st or st["state"] != "on":
         raise fail(st["reason"] if st and st["reason"] in WHY_TEXT else "no_answer")
     return True

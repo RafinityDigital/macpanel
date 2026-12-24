@@ -630,13 +630,17 @@ def switch_to(sid):
     reg = load()
     before, s = reg["active"], reg["sources"].get(sid)
     on, full = warp.sysproxy_info()["enabled"], _tun().carrying()
-    if s and sid != before and (on or full) and ready(sid, reg, s["port"]):  # yang belum siap dijelaskan use_source
+    # Uji yang ikut tertahan koneksi lama bukan bukti: koneksi yang sehat pun pasti gagal. Yang ini diuji sesudah servernya diberi jalan.
+    late = bool(s) and sid != before and full and _tun().in_the_way()
+    if s and sid != before and (on or full) and not late and ready(sid, reg, s["port"]):  # yang belum siap dijelaskan use_source
         _prove(sid, s, full)
     use_source(sid)
     try:
         if on:
             warp.sysproxy_on()
-        on = _tun().follow() or on
+        moved = _tun().follow() or on
+        if late:
+            _prove(sid, s, full)
     except WarpError:
         reg = load()
         reg["active"] = before
@@ -647,7 +651,7 @@ def switch_to(sid):
         with contextlib.suppress(WarpError):
             _tun().sync()
         raise
-    return on
+    return moved
 
 
 def upstream_up(s, timeout=4.0):
@@ -668,6 +672,15 @@ def reaches(port, run=None):
     """Satu permintaan kecil sampai ke internet lewat port ini: syarat yang sama dengan layanan root (tun.sh, reach)."""
     for url in _mihomo().TEST_URLS:
         r = (run or _run)(["/usr/bin/curl", "-q", "-s", "-o", "/dev/null", "-m", "8", "-w", "%{http_code}", "--socks5-hostname", f"{HOST}:{int(port)}", url], timeout=12)
+        if r.returncode == 0 and r.stdout.strip() == "204":
+            return True
+    return False
+
+
+def outside(run=None):
+    """Mac ini sendiri, tanpa proxy, sampai ke internet lewat rutenya sekarang?"""
+    for url in _mihomo().TEST_URLS:
+        r = (run or _run)(["/usr/bin/curl", "-q", "-s", "-o", "/dev/null", "-m", "5", "-w", "%{http_code}", "--noproxy", "*", url], timeout=8)
         if r.returncode == 0 and r.stdout.strip() == "204":
             return True
     return False

@@ -105,12 +105,12 @@ def test_a_database_macpanel_never_managed_is_left_alone(tmp_path):
 def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
     """postgresql@14 milik pengguna di samping 17 milik panel. pg_dumpall hanya memuat 17, jadi berkas dumpnya ada tetapi bukan salinan klaster 14."""
     env = tu.make_env(tmp_path)
-    for v in ("14", "17"):
-        (env.brew / f"var/postgresql@{v}").mkdir(parents=True, exist_ok=True)
-        (env.brew / f"var/postgresql@{v}/PG_VERSION").write_text(v)
+    for n in ("postgresql", "postgresql@14", "postgresql@17"):
+        (env.brew / "var" / n).mkdir(parents=True, exist_ok=True)
+        (env.brew / "var" / n / "PG_VERSION").write_text(n[-2:])
     (env.home / ".config/macminiops/db.env").write_text("POSTGRES_PASSWORD=x\nMYSQL_ROOT_PASSWORD=x\nMARIADB_ROOT_PASSWORD=x\n")
     d = extra(env, tmp_path)
-    assert d["undumped"] == ["postgresql@14"]
+    assert d["undumped"] == ["postgresql", "postgresql@14"]
     env.undumped, env.db_dirs = d["undumped"], d["db_dirs"]
     env.formulas.add("postgresql@14")
     env.services.add("postgresql@14")
@@ -125,7 +125,20 @@ def test_your_own_postgresql_cluster_of_another_version_is_left_alone(tmp_path):
     (env.home / ".config/macminiops").mkdir(parents=True, exist_ok=True)
     (env.home / ".config/macminiops/db.env").write_text("POSTGRES_PASSWORD=x\n")
     (env.home / ".config/macminiops/db-versions.json").write_text('{"pgsql": "18"}')
-    assert [x for x in extra(env, tmp_path)["undumped"] if x.startswith("postgresql")] == ["postgresql@14"]
+    assert [x for x in extra(env, tmp_path)["undumped"] if x.startswith("postgresql")] == ["postgresql", "postgresql@14"]
+
+
+def test_cloudflared_stays_while_your_own_tunnel_uses_it(tmp_path):
+    """`cloudflared service install` untuk SSH dari jauh memakai paket yang sama dengan `lab public`. Mencopotnya memutus akses itu sesudah reboot."""
+    env = tu.make_env(tmp_path)
+    env.formulas.add("cloudflared")
+    gone = lambda: any(s["op"] == "exec" and s["argv"][-1] == "cloudflared" for s in U.build_plan(env, 3, str(tmp_path / "o")))
+    assert not extra(env, tmp_path)["own_tunnel"] and gone(), "hanya dipakai lab public: ikut dicopot"
+    (env.home / ".cloudflared").mkdir()
+    (env.home / ".cloudflared/config.yml").write_text("tunnel: rumah\n")
+    env.own_tunnel = extra(env, tmp_path)["own_tunnel"]
+    assert env.own_tunnel and not gone()
+    assert "cloudflared" in tu.show(env, 3, U.build_plan(env, 3, str(tmp_path / "o"))).split("Tetap ada")[1]
 
 
 # ---------------------------------------------------------------- versi lain

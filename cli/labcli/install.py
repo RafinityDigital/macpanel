@@ -195,6 +195,12 @@ def wp_db(text, kv):
 SKIP = (".git", "node_modules", "storage/logs/*", ".env.bak.*", "*.log", "/bootstrap/cache/*.php", "/public/hot")
 
 
+# Koneksi lain di .env (log, arsip, tenant). Hanya database utama yang dibuatkan salinannya.
+OTHER_DB = re.compile(
+    r"^[ \t]*(?:export[ \t]+)?((?!DB_DATABASE[ \t]*=|\w*REDIS)(?:\w+_(?:DATABASE|DATABASE_URL|DB_NAME|DB_URL)|(?:DB_DATABASE|DATABASE_URL)_\w+))[ \t]*=[ \t]*[\"']?[^\s#\"']", re.MULTILINE
+)
+
+
 def env_get(text, key):
     m = re.findall(rf"^[ \t]*(?:export[ \t]+)?{key}[ \t]*=[ \t]*(.*?)[ \t]*$", text, re.MULTILINE)
     return m[-1].strip("\"'") if m else ""
@@ -255,6 +261,9 @@ def clone_env(envf, d, out, src, dst, with_db, made):
         note = "Database kloning terpisah dari sumber (.env sudah diarahkan ke database baru)."
         # URL koneksi mengalahkan DB_* di Laravel, jadi harus dimatikan
         text = re.sub(r"^([ \t]*(?:export[ \t]+)?(?:DB_URL|DATABASE_URL)[ \t]*=.*)$", lambda m: "# dimatikan saat kloning: menunjuk ke database sumber", text, flags=re.MULTILINE)
+        others = ", ".join(dict.fromkeys(OTHER_DB.findall(text)))
+        if others:
+            note = f"PERINGATAN: database utama sudah dipisah, tetapi {others} di .env masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai."
     if re.search(r"^[ \t]*[A-Z_]+[ \t]*=[ \t]*[\"']?redis[\"']?[ \t]*$", text, re.MULTILINE):  # tanpa awalan sendiri, antrean dan cache tercampur dengan sumber
         kv |= {"REDIS_PREFIX": f"{db_name(dst)}_", "CACHE_PREFIX": f"{db_name(dst)}_cache_"}
     write_secret(envf, set_env_kv(text, kv))
@@ -273,6 +282,8 @@ def clone_wp(wc, src, dst, with_db, made):
         die("wp-config.php situs sumber tidak dikenali")
     for key in ("WP_HOME", "WP_SITEURL"):
         text = wp_set(text, key, f"https://{dst}.{tld()}")
+    for key in ("WP_CACHE_KEY_SALT", "WP_REDIS_PREFIX"):  # cache objek di Redis: dengan awalan sumber (atau tanpa awalan), salinan membaca dan menimpa cache sumbernya
+        text = wp_set(text, key, f"{db_name(dst)}_")
     write_secret(wc, text)
     return "Database kloning terpisah dari sumber (wp-config.php sudah diarahkan ke database baru)." + (
         f" Tautan di dalam isi tulisan masih memakai alamat {src}.{tld()}." if with_db else " Database itu kosong: buka situsnya untuk memulai wizard WordPress."

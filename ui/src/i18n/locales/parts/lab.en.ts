@@ -381,6 +381,7 @@ const lab: Record<string, string> = {
   "lab.install.clone_note_env_unknown": "WARNING: the database settings in this .env are not recognized, so the copy still uses the SOURCE database. Change them before using it.",
   "lab.install.clone_note_sqlite": "The SQLite database was copied as a separate file.",
   "lab.install.clone_note_env": "The clone has its own database (.env already points to the new one).",
+  "lab.install.clone_note_env_others": "WARNING: the main database is separate, but {a} in .env still points to the SOURCE database. Change it before using the copy.",
   "lab.install.clone_note_wp": "The clone has its own database (wp-config.php already points to the new one). Links inside posts still use the address {a}.",
   "lab.install.clone_note_wp_empty": "The clone has its own database (wp-config.php already points to the new one). It is empty: open the site to start the WordPress setup.",
   "lab.install.clone_note_no_config": "There is no .env or wp-config.php: if database credentials are written in the code, the copy still uses the source database.",
