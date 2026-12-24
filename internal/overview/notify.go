@@ -35,6 +35,7 @@ const (
 	kMin     = "notify_min"
 	kTopic   = "notify_topic_enc"
 	kState   = "notify_state"
+	kLang    = "notify_lang"
 
 	DefaultServer = "https://ntfy.sh"
 	debounceTicks = 2             // peringatan harus terlihat 2 tick berturut-turut (sekitar 2 menit)
@@ -52,6 +53,9 @@ type activeAlert struct {
 	Seen   int    `json:"seen"`
 	SentAt int64  `json:"sent_at"`          // 0 = belum terkirim
 	Silent bool   `json:"silent,omitempty"` // dicatat saat penyalaan pertama tanpa pesan; pulih tanpa pesan juga
+	// Code + Args: pesan pulih disusun dalam bahasa yang berlaku saat itu, bukan saat peringatannya dikirim.
+	Code string         `json:"code,omitempty"`
+	Args map[string]any `json:"args,omitempty"`
 }
 
 type lastResult struct {
@@ -167,10 +171,14 @@ type config struct {
 	Server  string
 	Min     string
 	Topic   string
+	Lang    string // bahasa pesan; selalu salah satu yang ada di pushTexts
 }
 
 func loadConfig(a *core.App) config {
-	c := config{Enabled: a.Store.Setting(kEnabled, "") == "1", Server: a.Store.Setting(kServer, DefaultServer), Min: a.Store.Setting(kMin, "bad")}
+	c := config{Enabled: a.Store.Setting(kEnabled, "") == "1", Server: a.Store.Setting(kServer, DefaultServer), Min: a.Store.Setting(kMin, "bad"), Lang: a.Store.Setting(kLang, defaultLang)}
+	if pushTexts[c.Lang] == nil {
+		c.Lang = defaultLang
+	}
 	if enc := a.Store.Setting(kTopic, ""); enc != "" {
 		if b, err := hex.DecodeString(enc); err == nil {
 			if p, err := crypto.Open(a.Key, b); err == nil {
@@ -339,7 +347,7 @@ func NotifyTick(a *core.App, now time.Time) {
 			changed = true
 		}
 		st.Seen++
-		st.Title = al.Title
+		st.Title, st.Code, st.Args = al.Title, al.Code, al.Args
 		if st.SentAt == 0 { // tingkat yang sudah dikirim hanya berubah bila pesan yang lebih buruk terkirim: naik-turun di sekitar batas bukan kejadian baru
 			st.Level = al.Level
 		}
@@ -349,7 +357,8 @@ func NotifyTick(a *core.App, now time.Time) {
 		if !(due || escalated || remind) || down || !x.rateOK(now) { // yang tertahan dicoba lagi di tick berikutnya
 			continue
 		}
-		if x.deliver(c, now, "MacPanel: "+al.Title, al.Detail, al.Level) != nil {
+		title, detail := alertText(c.Lang, al.Code, al.Args, al.Title, al.Detail)
+		if x.deliver(c, now, "MacPanel: "+title, detail, al.Level) != nil {
 			down = true
 			continue
 		}
@@ -364,7 +373,8 @@ func NotifyTick(a *core.App, now time.Time) {
 			if down || !x.rateOK(now) {
 				continue // tetap tercatat aktif, dicoba lagi
 			}
-			if x.deliver(c, now, "MacPanel pulih: "+st.Title, "Peringatan ini sudah tidak aktif.", "ok") != nil {
+			title, _ := alertText(c.Lang, st.Code, st.Args, st.Title, "")
+			if x.deliver(c, now, mustText(c.Lang, "push.recovered.t", map[string]any{"title": title}), mustText(c.Lang, "push.recovered.d", nil), "ok") != nil {
 				down = true
 				continue
 			}
@@ -425,7 +435,11 @@ func NotifyGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	x.mu.Lock()
 	last := x.last
 	x.mu.Unlock()
-	core.WriteJSON(w, 200, map[string]any{"enabled": c.Enabled, "server": c.Server, "min": c.Min, "topic_set": c.Topic != "", "last": last, "default_server": DefaultServer})
+	lang := c.Lang
+	if c.Topic == "" && a.Store.Setting(kLang, "") == "" {
+		lang = "" // belum pernah diatur: kartunya menawarkan bahasa yang sedang dipakai
+	}
+	core.WriteJSON(w, 200, map[string]any{"enabled": c.Enabled, "server": c.Server, "min": c.Min, "lang": lang, "topic_set": c.Topic != "", "last": last, "default_server": DefaultServer})
 }
 
 func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -437,6 +451,7 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		Server     *string
 		Min        *string
 		Topic      *string
+		Lang       *string
 		ClearTopic bool `json:"clear_topic"`
 	}
 	if !core.DecodeJSON(w, r, &in) {
@@ -456,6 +471,10 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	}
 	if in.Min != nil && *in.Min != "bad" && *in.Min != "warn" {
 		core.WriteError(w, 400, "tingkat: bad atau warn")
+		return
+	}
+	if in.Lang != nil && pushTexts[*in.Lang] == nil {
+		core.WriteError(w, 400, "kode bahasa tidak valid")
 		return
 	}
 	if in.Topic != nil && !topicRE.MatchString(*in.Topic) {
@@ -480,6 +499,10 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if in.Min != nil {
 		a.Store.SetSetting(kMin, *in.Min)
 		ch = append(ch, "tingkat="+*in.Min)
+	}
+	if in.Lang != nil {
+		a.Store.SetSetting(kLang, *in.Lang)
+		ch = append(ch, "bahasa="+*in.Lang)
 	}
 	if in.ClearTopic {
 		a.Store.SetSetting(kTopic, "")
@@ -530,7 +553,7 @@ func NotifyTest(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		core.WriteError(w, 429, "terlalu banyak pesan dalam satu jam")
 		return
 	}
-	err := x.deliver(c, a.Now(), "MacPanel: uji notifikasi", "Jika pesan ini sampai di ponsel, notifikasi berfungsi.", "test")
+	err := x.deliver(c, a.Now(), mustText(c.Lang, "push.test.t", nil), mustText(c.Lang, "push.test.d", nil), "test")
 	a.Store.Audit(ss.User, "notify_test", map[bool]string{true: "ok", false: "gagal"}[err == nil], a.ClientIP(r), a.Now())
 	if err != nil {
 		core.WriteJSON(w, 200, map[string]any{"ok": false, "error": scrub(err.Error(), c.Topic)})

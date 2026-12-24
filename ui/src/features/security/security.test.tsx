@@ -5,13 +5,14 @@ import { refreshAll } from "../../refresh";
 
 const posts: { path: string; body: unknown }[] = [];
 let data: Record<string, unknown> = {};
+let role = "admin";
 vi.mock("../../api", () => ({
   get: async (p: string) => data[p.split("?")[0]],
   post: async (path: string, body: unknown) => {
     posts.push({ path, body });
     return { revoked: 2 };
   },
-  getRole: () => "admin",
+  getRole: () => role,
   errText: String,
   fmtTime: (n: number) => `T${n}`,
 }));
@@ -21,6 +22,7 @@ import PanelAccessCard from "./PanelAccessCard";
 afterEach(() => {
   cleanup();
   posts.length = 0;
+  role = "admin";
 });
 
 const sess = (o: Record<string, unknown>) => ({ id: 1, browser: "Chrome", os: "Linux", ip: "100.64.0.20", device: "laptop", created: 1, last_seen: 2, expires: 3, current: false, ...o });
@@ -45,6 +47,56 @@ describe("kartu Sesi aktif", () => {
     render(<SessionsCard />);
     await waitFor(() => expect(document.querySelectorAll("tbody tr").length).toBe(1));
     expect(document.querySelector(".card-head button")).toBeNull();
+  });
+});
+
+describe("lama sebelum panel keluar sendiri", () => {
+  const sessions = (idle: number, extra: Record<string, unknown> = { idle_choices: [15, 30, 60, 240, 720] }) => ({ "/api/me/sessions": { sessions: [sess({ current: true })], tailnet_error: null, idle_minutes: idle, ...extra } });
+  const pick = () => screen.queryByLabelText<HTMLSelectElement>("Keluar sendiri setelah");
+  const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "Simpan" });
+
+  it("admin memilih lamanya; yang tersimpan langsung terbaca di keterangan kartunya", async () => {
+    data = sessions(30);
+    render(<SessionsCard />);
+    await waitFor(() => expect(pick()).toBeTruthy());
+    expect([...pick()!.options].map((o) => o.textContent)).toEqual(["15 menit", "30 menit", "1 jam", "4 jam", "12 jam"]);
+    expect(pick()!.value).toBe("30");
+    expect(save().disabled).toBe(true);
+    fireEvent.change(pick()!, { target: { value: "60" } });
+    data = sessions(60);
+    fireEvent.click(save());
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/security/session-idle", body: { minutes: 60 } }]));
+    await waitFor(() => expect(document.body.textContent).toMatch(/setelah 1 jam tidak disentuh/));
+    expect(pick()!.value).toBe("60");
+    expect(save().disabled).toBe(true);
+  });
+  it("pilihan yang belum disimpan bertahan saat daftar sesi disegarkan", async () => {
+    data = sessions(30);
+    render(<SessionsCard />);
+    await waitFor(() => expect(pick()).toBeTruthy());
+    fireEvent.change(pick()!, { target: { value: "240" } });
+    await act(async () => { await refreshAll(); });
+    expect(pick()!.value).toBe("240");
+    expect(save().disabled).toBe(false);
+  });
+  it("12 jam: keterangannya tidak menyebut dua batas yang sama", async () => {
+    data = sessions(720);
+    render(<SessionsCard />);
+    await waitFor(() => expect(document.body.textContent).toMatch(/berakhir sendiri 12 jam sejak masuk/));
+    expect(document.body.textContent).not.toMatch(/tidak disentuh atau/);
+  });
+  it("akun hanya-baca dan server tanpa pilihan: tidak ada kontrolnya, lamanya tetap disebut", async () => {
+    role = "viewer";
+    data = sessions(60);
+    render(<SessionsCard />);
+    await waitFor(() => expect(document.body.textContent).toMatch(/setelah 1 jam tidak disentuh/));
+    expect(pick()).toBeNull();
+    cleanup();
+    role = "admin";
+    data = sessions(30, {});
+    render(<SessionsCard />);
+    await waitFor(() => expect(document.body.textContent).toMatch(/setelah 30 menit tidak disentuh/));
+    expect(pick()).toBeNull();
   });
 });
 

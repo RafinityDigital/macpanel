@@ -40,6 +40,7 @@ const err: Record<string, string> = {
   "err.auth.you_using_session_use": "sesi ini sedang Anda pakai; gunakan Keluar",
   "err.auth.session_not_found_already": "sesi tidak ditemukan atau sudah berakhir",
   "err.auth.invalid_session": "sesi tidak valid",
+  "err.auth.idle_choice": "lama sesi: 15, 30, 60, 240, atau 720 menit",
   "err.auth.level_read_operate_full": "tingkat: read, operate, atau full",
   "err.auth.token_not_found": "token tidak ada",
   "err.backup.backup_archive_not_available": "arsip tidak ada (disk lokasinya mungkin sedang tidak terpasang)",

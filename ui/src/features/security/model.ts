@@ -65,6 +65,9 @@ export interface PanelAccess {
   backups: number;
 }
 
+/** Lama tanpa sentuhan sebagai kata: 15 menit, 1 jam. */
+export const idleSpan = (minutes: number): string => (minutes % 60 === 0 ? t("idle.hours", { n: minutes / 60 }) : t("idle.minutes", { n: Math.round(minutes) }));
+
 /** "Chrome di macOS"; bagian yang tidak dikenali tidak ditebak. Keduanya kosong: "-". */
 export function uaText(browser: string, os: string): string {
   if (browser && os) return t("sec.ua.both", { browser, os });

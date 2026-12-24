@@ -7,6 +7,8 @@ export interface NotifyCfg {
   enabled: boolean;
   server: string;
   min: "bad" | "warn";
+  /** Bahasa pesan. "" = belum pernah diatur; tidak ada di server lama. */
+  lang?: string;
   topic_set: boolean;
   last: { at: number; ok: boolean; error?: string };
   default_server: string;

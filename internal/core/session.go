@@ -61,13 +61,21 @@ func (a *App) Session(r *http.Request) *store.Session {
 }
 
 // idleOf membaca X-Idle: detik sejak masukan terakhir di halaman, dikirim UI pada tiap permintaan. UI menyegarkan datanya sendiri tiap beberapa detik;
-// tanpa keterangan ini tab yang ditinggal terbuka tampak dipakai terus dan batas 30 menit tidak pernah berlaku.
+// tanpa keterangan ini tab yang ditinggal terbuka tampak dipakai terus dan batasnya (Store.IdleTTL) tidak pernah berlaku.
 func idleOf(r *http.Request) time.Duration {
 	n, err := strconv.Atoi(r.Header.Get("X-Idle"))
 	if err != nil || n < 0 {
 		return 0
 	}
 	return time.Duration(min(n, 86400)) * time.Second
+}
+
+// sessionHeaders memberi tahu UI kapan sesi ini berakhir, di tiap jawaban: X-Idle-Limit = batas tanpa sentuhan yang berlaku sekarang (detik), dan
+// X-Session-Left = sisa sampai batas mutlak. UI memakainya untuk memberi peringatan sebelum keluar; batas yang baru diubah admin ikut terbaca di
+// semua tab dan perangkat tanpa memuat ulang halaman.
+func sessionHeaders(w http.ResponseWriter, ss *store.Session, now time.Time) {
+	w.Header().Set("X-Idle-Limit", strconv.Itoa(int(ss.Idle.Seconds())))
+	w.Header().Set("X-Session-Left", strconv.FormatInt(ss.Expires-now.Unix(), 10))
 }
 
 func (a *App) Wrap(rt Route) http.HandlerFunc {
@@ -87,6 +95,9 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 				WriteError(w, 401, "unauthenticated")
 				return
 			}
+		}
+		if ss != nil && ss.Via != "token" && ss.Stage == "full" {
+			sessionHeaders(w, ss, a.Now())
 		}
 		if ss != nil && ss.MustChange && ss.Via != "token" && ss.Stage == "full" && !mustChangeOK(r.URL.Path) {
 			WriteError(w, 403, "ganti kata sandi sementara dulu")

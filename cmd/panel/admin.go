@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,7 +27,7 @@ type cliOpts struct {
 //	panel user 2fa on|off <nama>
 //	panel token create <user> --name N --scope read|operate|full [--days 90]
 //	panel token list | revoke <id>
-//	panel settings get | set name|theme <nilai>
+//	panel settings get | set name|theme|session-idle <nilai>
 func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 	switch {
 	case cmd == "user" && sub == "passwd":
@@ -155,9 +156,10 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 	case cmd == "settings" && sub == "get":
 		fmt.Println("name =", st.Setting("panel_name", store.DefaultName))
 		fmt.Println("theme =", st.Setting("theme", "system"))
+		fmt.Println("session-idle =", int(st.IdleTTL().Minutes()))
 	case cmd == "settings" && sub == "set":
 		if len(pos) < 2 {
-			fatal("pakai: panel settings set name|theme <nilai>")
+			fatal("pakai: panel settings set name|theme|session-idle <nilai>")
 		}
 		v := strings.TrimSpace(strings.Join(pos[1:], " "))
 		switch pos[0] {
@@ -171,8 +173,17 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 				fatal("tema: system, light, atau dark")
 			}
 			st.SetSetting("theme", v)
+		case "session-idle":
+			n, _ := strconv.Atoi(v)
+			old := int(st.IdleTTL().Minutes())
+			if err := st.SetIdleTTL(n, time.Now()); err != nil {
+				fatal(err.Error())
+			}
+			st.Audit("cli", "session_idle", fmt.Sprintf("%d -> %d menit", old, n), "local", time.Now())
+			fmt.Println("OK: panel keluar sendiri setelah", n, "menit tidak disentuh")
+			return true
 		default:
-			fatal("kunci: name atau theme")
+			fatal("kunci: name, theme, atau session-idle")
 		}
 		st.Audit("cli", "settings_change", pos[0]+"="+v, "local", time.Now())
 		fmt.Println("OK:", pos[0], "=", v)

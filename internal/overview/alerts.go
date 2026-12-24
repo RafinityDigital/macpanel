@@ -27,7 +27,7 @@ type Alert struct {
 	Title  string `json:"title"`
 	Detail string `json:"detail"`
 	Link   string `json:"link"`
-	// Code + Args: kunci terjemahan stabil untuk UI (Title/Detail tetap berbahasa Indonesia sebagai cadangan dan untuk notifikasi).
+	// Code + Args: kunci terjemahan stabil untuk UI dan pesan ke ponsel (Title/Detail tetap berbahasa Indonesia sebagai cadangan).
 	Code string         `json:"code,omitempty"`
 	Args map[string]any `json:"args,omitempty"`
 	// Local: hanya tampil di panel, tidak dikirim sebagai pesan (pengirimnya punya jalur sendiri).

@@ -40,6 +40,7 @@ const err: Record<string, string> = {
   "err.auth.you_using_session_use": "you are using this session; use Log out",
   "err.auth.session_not_found_already": "session not found or already ended",
   "err.auth.invalid_session": "invalid session",
+  "err.auth.idle_choice": "session time: 15, 30, 60, 240 or 720 minutes",
   "err.auth.level_read_operate_full": "level: read, operate or full",
   "err.auth.token_not_found": "token not found",
   "err.backup.backup_archive_not_available": "the backup archive is not available (its disk may be unplugged)",

@@ -236,6 +236,7 @@ export type PostPath =
   | `/api/runtime/${string}/${string}/use`
   | "/api/security/new-logins/ack"
   | "/api/security/panel-access"
+  | "/api/security/session-idle"
   | `/api/services/${string}/autostart`
   | `/api/services/${string}/${string}`
   | "/api/settings"
@@ -345,6 +346,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/security/new-logins/ack",
   "GET /api/security/panel-access",
   "POST /api/security/panel-access",
+  "POST /api/security/session-idle",
   "GET /api/sites/{name}/env",
   "POST /api/sites/{name}/env",
 ];

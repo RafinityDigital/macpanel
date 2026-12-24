@@ -31,10 +31,11 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY, at INTEGER NOT NULL, us
 ` + hooksSchema + trustSchema + settingsSchema + loginSchema + alertSchema
 
 const (
-	IdleTTL   = 30 * time.Minute
-	AbsTTL    = 12 * time.Hour
-	PwdTTL    = 5 * time.Minute
-	StepupTTL = 15 * time.Minute
+	// DefaultIdle: lama tanpa sentuhan sebelum sesi berakhir bila belum diatur. Nilai yang berlaku selalu dari Store.IdleTTL.
+	DefaultIdle = 30 * time.Minute
+	AbsTTL      = 12 * time.Hour
+	PwdTTL      = 5 * time.Minute
+	StepupTTL   = 15 * time.Minute
 )
 
 type Store struct{ DB *sql.DB }
@@ -49,6 +50,7 @@ type Session struct {
 	Expires  int64
 	StepUp   int64
 	Role     string
+	Idle     time.Duration // batas tanpa sentuhan yang berlaku saat sesi ini dibaca (lihat IdleTTL)
 	// sesi token API (tanpa cookie): Via="token", Scope read|operate|full
 	MustChange bool
 	Via        string
@@ -127,7 +129,7 @@ func (s *Store) NewSession(uid int64, stage string, now time.Time) (string, *Ses
 		ttl = PwdTTL
 	}
 	// Sesi ditinggalkan tidak pernah diperiksa lagi (hanya dihapus saat tokennya dipakai), jadi dipangkas tiap login baru.
-	_, _ = s.DB.Exec("DELETE FROM sessions WHERE expires<=? OR (stage='full' AND last_seen<=?)", now.Unix(), now.Add(-IdleTTL).Unix())
+	_, _ = s.DB.Exec("DELETE FROM sessions WHERE expires<=? OR (stage='full' AND last_seen<=?)", now.Unix(), now.Add(-s.IdleTTL()).Unix())
 	ss := &Session{ID: crypto.Sha256hex(tok), UserID: uid, Stage: stage, CSRF: crypto.RandToken(), LastSeen: now.Unix(), Expires: now.Add(ttl).Unix()}
 	_, _ = s.DB.Exec("INSERT INTO sessions(id,user_id,stage,csrf,created,last_seen,expires) VALUES(?,?,?,?,?,?,?)",
 		ss.ID, uid, stage, ss.CSRF, now.Unix(), now.Unix(), ss.Expires)
@@ -140,14 +142,14 @@ func (s *Store) GetSession(tok string, now time.Time, idle time.Duration) *Sessi
 		return nil
 	}
 	id := crypto.Sha256hex(tok)
-	ss := &Session{ID: id}
+	ss := &Session{ID: id, Idle: s.IdleTTL()}
 	err := s.DB.QueryRow(`SELECT s.user_id,u.name,s.stage,s.csrf,s.last_seen,s.expires,s.stepup,u.role,u.must_change FROM sessions s JOIN users u ON u.id=s.user_id
 	  WHERE s.id=? AND u.disabled=0`, id).Scan(&ss.UserID, &ss.User, &ss.Stage, &ss.CSRF, &ss.LastSeen, &ss.Expires, &ss.StepUp, &ss.Role, &ss.MustChange)
 	if err != nil {
 		return nil
 	}
 	n := now.Unix()
-	if n >= ss.Expires || (ss.Stage == "full" && n-ss.LastSeen >= int64(IdleTTL.Seconds())) {
+	if n >= ss.Expires || (ss.Stage == "full" && n-ss.LastSeen >= int64(ss.Idle.Seconds())) {
 		s.DelSession(id)
 		return nil
 	}

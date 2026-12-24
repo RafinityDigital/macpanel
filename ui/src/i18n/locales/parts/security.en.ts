@@ -16,7 +16,11 @@ const en: Record<string, string> = {
   "sec.col.account": "Account",
 
   "sec.sess.title": "Active sessions",
-  "sec.sess.help": "Browsers signed in to your account. A session ends on its own after {idle} minutes unused or 12 hours after sign-in.",
+  "sec.sess.help": "Browsers signed in to your account. A session ends on its own after {idle} without use or 12 hours after sign-in.",
+  "sec.sess.helpMax": "Browsers signed in to your account. A session ends on its own {idle} after sign-in.",
+  "sec.idle.label": "Sign out automatically after",
+  "sec.idle.hint": "When the panel is not used for this long, it signs out. Applies to every account and right away to sessions that are already open. A longer time also gives other people longer to use a panel you left open.",
+  "sec.idle.saved": "Saved. The panel signs out after {span} without use.",
   "sec.sess.none": "No other active sessions.",
   "sec.sess.now": "Now",
   "sec.sess.useLogout": "Sign out from the profile menu",

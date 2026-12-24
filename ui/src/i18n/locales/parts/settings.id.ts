@@ -102,6 +102,8 @@ const id: Record<string, string> = {
   "settings.notify.enabledDone": "Notifikasi diaktifkan. Peringatan yang sudah ada saat ini tidak dikirim; hanya yang baru.",
   "settings.notify.genTopic": "Buat topik acak",
   "settings.notify.help": "Saat aktif, peringatan penting dikirim ke ponsel lewat ntfy, termasuk pesan \"pulih\" saat masalah selesai. Pesan hanya berisi judul dan detail peringatan, tanpa kata sandi atau jalur berkas. Pesan melewati server ntfy yang Anda pilih; di ntfy.sh publik, siapa pun yang tahu topik dapat membaca pesannya, jadi topik harus sulit ditebak.",
+  "settings.notify.lang": "Bahasa pesan",
+  "settings.notify.langHint": "Berlaku untuk semua pesan ke ponsel. Boleh berbeda dari bahasa panel.",
   "settings.notify.lastFail": "Pengiriman terakhir gagal, {when}: {reason}",
   "settings.notify.lastOk": "Pengiriman terakhir berhasil, {when}.",
   "settings.notify.level": "Kirim peringatan",

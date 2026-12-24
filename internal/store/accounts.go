@@ -26,7 +26,7 @@ func (s *Store) AccountRows(self string) []AccountRow {
 	rows, err := s.DB.Query(`SELECT u.name,u.role,u.disabled,u.totp_on,u.must_change,u.created,u.display_name,u.avatar,
 	  (SELECT COALESCE(MAX(a.at),0) FROM audit a WHERE a.usr=u.name AND a.action IN ('login_ok','login_trusted','login_ok_no2fa')),
 	  (SELECT COUNT(*) FROM sessions x WHERE x.user_id=u.id AND x.stage='full' AND x.expires>? AND x.last_seen>?)
-	  FROM users u ORDER BY u.name`, now, now-int64(IdleTTL.Seconds()))
+	  FROM users u ORDER BY u.name`, now, now-int64(s.IdleTTL().Seconds()))
 	if err != nil {
 		return out
 	}

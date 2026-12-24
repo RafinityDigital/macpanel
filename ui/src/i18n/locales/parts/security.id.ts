@@ -16,7 +16,11 @@ const id: Record<string, string> = {
   "sec.col.account": "Akun",
 
   "sec.sess.title": "Sesi aktif",
-  "sec.sess.help": "Browser yang sedang masuk ke akun Anda. Sesi berakhir sendiri setelah {idle} menit tidak dipakai atau 12 jam sejak masuk.",
+  "sec.sess.help": "Browser yang sedang masuk ke akun Anda. Sesi berakhir sendiri setelah {idle} tidak disentuh atau 12 jam sejak masuk.",
+  "sec.sess.helpMax": "Browser yang sedang masuk ke akun Anda. Sesi berakhir sendiri {idle} sejak masuk.",
+  "sec.idle.label": "Keluar sendiri setelah",
+  "sec.idle.hint": "Bila panel tidak disentuh selama ini, sesinya berakhir dan Anda perlu masuk lagi. Berlaku untuk semua akun, termasuk sesi yang sedang berjalan. Makin panjang waktunya, makin lama juga panel yang ditinggal terbuka bisa dipakai orang lain.",
+  "sec.idle.saved": "Tersimpan. Panel keluar sendiri setelah {span} tidak disentuh.",
   "sec.sess.none": "Tidak ada sesi aktif lain.",
   "sec.sess.now": "Sekarang",
   "sec.sess.useLogout": "Keluar lewat menu profil",
