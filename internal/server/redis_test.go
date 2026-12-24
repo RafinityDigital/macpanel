@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Sebab yang sebenarnya (kata sandi tidak cocok, Redis masih memuat data, belum terpasang) harus sampai ke pengguna. Dulu semuanya menjadi

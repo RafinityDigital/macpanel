@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestBackupListAndLocationsCarryLocationFields(t *testing.T) {

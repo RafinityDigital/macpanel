@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // errDictPath: kamus id pesan galat server, diturunkan dari katalog Go supaya teks id selalu sama persis dengan pesan

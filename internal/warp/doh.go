@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // DohProviders dijaga tes agar sama dengan cli/labcli/securedns.py PROVIDERS. Hanya nama ini yang boleh sampai ke lab.

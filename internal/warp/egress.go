@@ -9,8 +9,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Sumber proxy keluar (WARP, Tor, proxy kustom, akun atau langganan lewat mihomo). Semua tindakan lewat `lab egress` (tanpa sudo, tanpa shell dari string).

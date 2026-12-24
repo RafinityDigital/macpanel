@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func BackupPrunePreview(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

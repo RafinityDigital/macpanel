@@ -5,9 +5,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 var NameRE = regexp.MustCompile(`^[a-z][a-z0-9_-]{2,31}$`)

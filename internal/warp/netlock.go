@@ -3,7 +3,7 @@ package warp
 import (
 	"sync"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // netMu: satu perubahan proxy sistem pada satu waktu. dohMu: begitu juga untuk DNS terenkripsi.

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/databases"
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/databases"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestMariaDBEngine(t *testing.T) {

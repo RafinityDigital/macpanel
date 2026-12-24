@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Batas waktu habis: lab diberi kesempatan membatalkan pekerjaannya sendiri; yang tidak mau berhenti (dan anak prosesnya) tetap dimatikan.

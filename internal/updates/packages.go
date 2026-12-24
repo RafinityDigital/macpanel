@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Hapus paket Homebrew (tab Sistem > Paket) dan bersihkan pustaka yatim. Panel hanya memvalidasi bentuk dan meneruskan ke

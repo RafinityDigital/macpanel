@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Dua aksi panjang berbagi satu kunci: yang kedua harus tampil "antre" selama yang pertama jalan,

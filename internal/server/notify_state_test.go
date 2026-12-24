@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/overview"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Peringatan yang turun dari "penting" ke "peringatan" masih aktif: jangan kirim "pulih, sudah tidak aktif".

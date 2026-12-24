@@ -7,11 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/exposure"
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/netmon"
-	"github.com/roqianjas/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/exposure"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/netmon"
+	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
 // Sumber yang sedang tidak terbaca (perintah gagal, sampel basi, panel baru dimulai) tidak berkata apa-apa tentang keadaannya. Peringatan

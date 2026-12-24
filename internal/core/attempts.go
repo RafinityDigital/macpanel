@@ -3,7 +3,7 @@ package core
 import (
 	"strconv"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Penghitung percobaan dipisah menurut siapa yang menebak, supaya penguncian tidak menjadi alat untuk mengunci pemiliknya:

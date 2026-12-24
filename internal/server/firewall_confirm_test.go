@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Konfirmasi berpacu dengan pengembalian otomatis (10 menit paling lama). Bila antre di belakang pemulihan atau pembaruan, batas waktunya

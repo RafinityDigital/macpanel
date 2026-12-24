@@ -7,17 +7,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/auth"
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/exposure"
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/netmon"
-	"github.com/roqianjas/macpanel/internal/services"
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/system"
-	"github.com/roqianjas/macpanel/internal/updates"
-	"github.com/roqianjas/macpanel/internal/warp"
+	"github.com/RafinityDigital/macpanel/internal/auth"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/exposure"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/netmon"
+	"github.com/RafinityDigital/macpanel/internal/services"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/warp"
 )
 
 type Alert struct {

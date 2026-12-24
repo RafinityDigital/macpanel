@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/deploy"
-	"github.com/roqianjas/macpanel/internal/server"
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/deploy"
+	"github.com/RafinityDigital/macpanel/internal/server"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // restarted: aplikasi panel baru di atas database, kunci, dan folder yang sama, seperti setelah panel dimulai ulang (deploy panel, reboot, crash).

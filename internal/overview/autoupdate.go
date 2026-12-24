@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
 // Hasil pembaruan otomatis -> audit dan notifikasi. Jalannya sendiri terjadi di LaunchAgent lab di luar panel, jadi panel membaca

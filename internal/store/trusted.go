@@ -3,7 +3,7 @@ package store
 import (
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 // Perangkat tepercaya: setelah login lengkap (kata sandi + 2FA) dengan centang "percayai perangkat",

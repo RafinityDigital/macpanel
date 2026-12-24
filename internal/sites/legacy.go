@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Situs dari `lab site add` belum memuat baris panel-model. Nilai formulirnya dibaca dari config yang berlaku, bukan ditebak: dulu situs WordPress tampil

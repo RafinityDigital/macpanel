@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/firewall"
-	"github.com/roqianjas/macpanel/internal/fwhelper"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/firewall"
+	"github.com/RafinityDigital/macpanel/internal/fwhelper"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func keys(m map[int]string) []int {

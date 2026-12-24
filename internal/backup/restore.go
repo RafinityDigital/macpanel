@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Pemulihan dari backup. Kunci privat age hanya lewat badan permintaan lalu stdin `lab`: tidak pernah menjadi argumen, isi job, atau audit.

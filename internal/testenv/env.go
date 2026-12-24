@@ -28,12 +28,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/deploy"
-	"github.com/roqianjas/macpanel/internal/server"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/deploy"
+	"github.com/RafinityDigital/macpanel/internal/server"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
 const fakeApps = `case "$1 $2" in

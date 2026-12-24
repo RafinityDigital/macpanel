@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // tokenAllowed: rute yang tidak pernah boleh dipanggil dengan token.

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // stuck membuat `lab <cmd>` menggantung sampai release() dipanggil, menjalankannya lewat panel, dan menunggu sampai benar-benar berjalan.

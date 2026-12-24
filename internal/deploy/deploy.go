@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // deploySteps: semua langkah yang bisa ditawarkan available() di cli/labcli/deploy.py; lab memeriksa lagi mana yang cocok untuk proyeknya.

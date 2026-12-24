@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/exposure"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/exposure"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func tr() *bool { b := true; return &b }

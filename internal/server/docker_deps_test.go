@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestDockerDependentsListsRunningProjectsAndTheirSites(t *testing.T) {

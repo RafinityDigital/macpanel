@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Aksi cepat yang datang selagi aksi panjang berjalan dulu menunggu sampai selesai (bisa 30 menit) tanpa penjelasan, lalu tetap dijalankan walau halamannya

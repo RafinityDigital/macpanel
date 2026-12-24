@@ -7,9 +7,9 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func SettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {

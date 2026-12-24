@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func jobStatuses(t *testing.T, st *store.Store) map[string]int {

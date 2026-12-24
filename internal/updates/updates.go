@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // UpdateRow: satu pembaruan tersedia. Kind memisahkan tab di panel (runtime, service, app, tool, lib, panel).

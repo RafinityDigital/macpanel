@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Status: akhiran sekarang, situs yang akan ikut berubah, DNS, sertifikat, dan rujukan yang perlu perhatian (hanya membaca).

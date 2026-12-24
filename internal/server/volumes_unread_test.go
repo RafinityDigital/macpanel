@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/system"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Satu disk yang macet membuat `lab sys volumes` gagal terus. Daftar lama tetap tampil, tetapi bukan pengukuran baru dan tidak boleh diam-diam.

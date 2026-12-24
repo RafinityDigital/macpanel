@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/docs"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/docs"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestDocsListSafe(t *testing.T) {

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Matriks situs di sisi panel: tiap jenis situs persis seperti yang ditulis addsite.sh. Contohnya dijaga sama oleh cli/tests/test_site_matrix.py.

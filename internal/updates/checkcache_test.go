@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
-	"github.com/roqianjas/macpanel/internal/updates"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/updates"
 )
 
 // Cek pembaruan yang sudah membaca daftar lama lalu selesai SETELAH sebuah pembaruan rampung tidak boleh menyimpan daftar lama itu:

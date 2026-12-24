@@ -4,7 +4,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
 )
 
 func (s *Store) SetTOTPPending(uid int64, enc []byte) {

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Dependent: sesuatu yang ikut berhenti saat Docker dimatikan. Sites berisi situs nginx yang meneruskan ke port proyek itu.

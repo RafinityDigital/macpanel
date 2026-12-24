@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Volume: satu disk/volume terpasang, bentuk sama dengan keluaran `lab sys volumes` (satu sumber untuk kartu Disk terpasang,

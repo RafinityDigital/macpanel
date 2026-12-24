@@ -3,8 +3,8 @@ package server_test
 import (
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/system"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Panel baru dimulai (mis. sesudah deploy) dan aksi pertamanya mengeluarkan disk: daftar disk belum pernah dibaca, jadi dulu tidak ada yang dicatat

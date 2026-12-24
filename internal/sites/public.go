@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Akses publik sementara per situs (Cloudflare Quick Tunnel lewat `lab public`). Semua logika keamanan inti ada di lab

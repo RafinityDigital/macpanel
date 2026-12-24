@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/overview"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 const topic = "TopikRahasiaPanjang12345"

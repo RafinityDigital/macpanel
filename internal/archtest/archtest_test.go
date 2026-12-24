@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const mod = "github.com/roqianjas/macpanel/"
+const mod = "github.com/RafinityDigital/macpanel/"
 
 // Aturan ketergantungan (lihat docs/architecture): lapisan bawah tidak boleh mengimpor lapisan atas,
 // dan paket domain tidak saling mengimpor. Tes ini gagal bila aturan dilanggar.

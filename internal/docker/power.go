@@ -3,8 +3,8 @@ package docker
 import (
 	"net/http"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // DockerPower: POST /api/docker/power {action:start|stop}. Menyalakan/mematikan VM Colima sebagai job di latar:

@@ -17,9 +17,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/crypto"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Notifikasi ponsel lewat ntfy (https://ntfy.sh atau server sendiri). Pesan keluar dari mesin ini, jadi:

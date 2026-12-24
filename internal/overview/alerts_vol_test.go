@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/system"
 )
 
 func volAlerts(vs ...system.Volume) map[string]Alert {

@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Aturan retensi riwayat. Audit disimpan lama (jejak keamanan); keluaran job tidak perlu selama itu.

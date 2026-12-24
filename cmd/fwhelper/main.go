@@ -15,7 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/fwhelper"
+	"github.com/RafinityDigital/macpanel/internal/fwhelper"
 )
 
 func runFixed(ctx context.Context, name string, args ...string) ([]byte, error) {

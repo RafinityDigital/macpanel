@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // RunSudo: bagian bersama semua aksi yang butuh password sudo (WARP, DNS terenkripsi, domain lokal):

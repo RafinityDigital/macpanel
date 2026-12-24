@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/exposure"
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/overview"
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/exposure"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/overview"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Redis mati; selama berkas `rusak` ada, `lab service list` sendiri yang gagal.

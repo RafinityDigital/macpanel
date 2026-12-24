@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 var NameRE19 = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.&'-]{0,39}$`)

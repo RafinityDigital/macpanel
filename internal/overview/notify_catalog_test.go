@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 type downTransport struct{}

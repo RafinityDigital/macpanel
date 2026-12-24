@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Daftar port terlindungi untuk ditampilkan UI (helper tetap penentu akhir). Dijaga tes agar sama dengan internal/fwhelper.

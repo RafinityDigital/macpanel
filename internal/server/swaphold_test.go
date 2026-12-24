@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/hardware"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/hardware"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Swap > 1 GB dengan RAM longgar selama 30 menit: lonceng Peringatan menyebut pemegang terbesar dan menautkan ke kartu Memori.

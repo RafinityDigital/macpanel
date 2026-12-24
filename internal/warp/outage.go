@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // Outage: proxy sistem dimatikan penjaga dan belum menyala lagi, atau (Held) mode ketat sedang menahan lalu lintasnya. Dibaca dari berkas status milik `lab warp`

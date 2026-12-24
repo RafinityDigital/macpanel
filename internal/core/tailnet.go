@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Perangkat di tailnet, dari `lab tailscale devices`. Dipakai untuk memberi nama pada IP sesi/login dan untuk

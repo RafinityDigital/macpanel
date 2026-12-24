@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/core"
 )
 
 // nginx menolak direktif skalar yang muncul dua kali di satu blok, termasuk yang datang dari include. Situs proxy yang disimpan lewat panel

@@ -3,8 +3,8 @@ package server_test
 import (
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // `lab clean ... --apply`, `lab pkg autoremove`, `lab update apply`, dan `lab restore apply` keluar dengan kode 3 bila sebagian item gagal.

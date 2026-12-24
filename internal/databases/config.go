@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 var mySize = regexp.MustCompile(`^([0-9]{1,5})([MG])$`)

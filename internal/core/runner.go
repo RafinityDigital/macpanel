@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const MaxOutput = 256 << 10

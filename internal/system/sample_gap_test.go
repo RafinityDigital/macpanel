@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 const vmOK = "Mach Virtual Memory Statistics: (page size of 16384 bytes)\nAnonymous pages:   100000.\nPages purgeable:   0.\nPages wired down:   50000.\nPages occupied by compressor:   0.\n"

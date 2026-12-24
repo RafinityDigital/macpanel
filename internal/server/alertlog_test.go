@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/store"
-	"github.com/roqianjas/macpanel/internal/system"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestAlertsCanBeReadAndTheirHistoryCleared(t *testing.T) {

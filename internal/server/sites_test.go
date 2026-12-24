@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/sites"
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/sites"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 func TestSiteExtrasGenerateAndRoundTrip(t *testing.T) {

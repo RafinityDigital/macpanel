@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // lab palsu: daftar disk, cek pemakaian (disk9s9 ditolak seperti CLI menolak volume yang bukan disk eksternal), aksi = ok.

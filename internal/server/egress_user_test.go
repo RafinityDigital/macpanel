@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/roqianjas/macpanel/internal/testenv"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
 )
 
 // Nama pengguna proxy boleh diawali tanda minus; sebagai argumen terpisah argparse mengiranya pilihan lain dan menolaknya.

@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 func setTrust(a *core.App, w http.ResponseWriter, tok string, maxAge int) {

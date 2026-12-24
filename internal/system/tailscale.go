@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/roqianjas/macpanel/internal/core"
-	"github.com/roqianjas/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/core"
+	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
 // Tailnet: ringkasan dari `lab tailscale status`. Hanya baca; perubahan (start/stop/uninstall) butuh sudo dan
