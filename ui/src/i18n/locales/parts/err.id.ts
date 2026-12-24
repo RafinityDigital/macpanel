@@ -665,6 +665,8 @@ const err: Record<string, string> = {
   "err.px.fetch_redirect": "server langganan mengalihkan terlalu banyak atau ke alamat yang tidak valid",
   "err.px.fetch_size": "isi langganan terlalu besar",
   "err.px.fetch_status": "server langganan menjawab HTTP {code}",
+  "err.updates.outdated_unreadable": "brew outdated gagal, daftar pembaruan tidak terbaca (jaringan atau Homebrew); tidak ada yang diubah. Cek: brew doctor",
+  "err.updates.brew_unreadable": "Homebrew tidak terbaca, jadi tidak ada yang dihapus: {reason}",
 };
 
 export default err;

@@ -31,6 +31,7 @@ const volumesTTL = 60 * time.Second
 type volCache struct {
 	mu   sync.Mutex
 	at   time.Time
+	ok   time.Time // kapan daftar ini benar-benar terbaca
 	vols []Volume
 }
 
@@ -42,7 +43,7 @@ func (c *volCache) get(now time.Time, fetch func() ([]Volume, bool)) []Volume {
 		return c.vols
 	}
 	if v, ok := fetch(); ok {
-		c.vols, c.at = v, now
+		c.vols, c.at, c.ok = v, now, now
 	} else if c.vols != nil {
 		c.at = now.Add(-volumesTTL + 10*time.Second) // coba lagi 10 detik lagi, bukan tiap permintaan
 	}
@@ -84,7 +85,16 @@ func (c *volCache) peek() []Volume {
 	return c.vols
 }
 
+func (c *volCache) read() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.ok
+}
+
 type volHolder struct{ c volCache }
+
+// VolumesRead: kapan daftar disk terakhir benar-benar terbaca (nol = belum pernah sejak panel dimulai).
+func VolumesRead(a *core.App) time.Time { return core.Local[volHolder](a, "volumes").c.read() }
 
 func forgetVolumes(a *core.App) { core.Local[volHolder](a, "volumes").c.reset() }
 

@@ -1,9 +1,13 @@
-"""Kode keluar lab: kegagalan harus terlihat oleh skrip dan panel. Handler hanya boleh mengembalikan None atau int."""
+"""Kode keluar lab: kegagalan harus terlihat oleh skrip dan panel. Handler hanya boleh mengembalikan None atau int.
+
+Penjaga statis (AST) di sini menelusuri SEMUA entri HANDLERS, termasuk yang berupa lambda, sampai ke fungsi yang dipanggilnya
+(`return f(a)`), dan menolak percabangan mati `if gagal: return X` yang langsung diikuti `return X` yang sama. Penjaga perilaku
+memastikan `main()` meneruskan nilai itu ke `sys.exit`.
+"""
 
 import ast
 import glob
 import os
-import re
 import subprocess
 import sys
 
@@ -14,29 +18,219 @@ LAB = os.path.join(HERE, "..", "lab")
 PKG = os.path.join(HERE, "..", "labcli")
 
 
-def handlers():
-    src = open(os.path.join(PKG, "cli.py")).read()
-    m = re.search(r"HANDLERS\s*=\s*\{(.*?)\n\}", src, re.S)
-    return dict(re.findall(r'"(\w+)":\s*(\w+)', m.group(1)))
+def _index(tree):
+    """(def tingkat modul, {nama: (modul, nama)} dari `from labcli.x import y`, {alias: modul} dari `from labcli import x`, konstanta int)."""
+    defs, names, mods, consts = {}, {}, {}, {}
+    for n in tree.body:
+        if isinstance(n, ast.FunctionDef):
+            defs[n.name] = n
+        if isinstance(n, ast.Assign) and len(n.targets) == 1 and isinstance(n.targets[0], ast.Name) and isinstance(n.value, ast.Constant):
+            consts[n.targets[0].id] = n.value.value
+    for n in ast.walk(tree):
+        if isinstance(n, ast.ImportFrom) and n.module and n.module.split(".")[0] == "labcli":
+            for a in n.names:
+                if n.module == "labcli":
+                    mods[a.asname or a.name] = a.name
+                else:
+                    names[a.asname or a.name] = (n.module.split(".", 1)[1], a.name)
+    return defs, names, mods, consts
+
+
+def load(pkg=PKG):
+    return {os.path.basename(f)[:-3]: _index(ast.parse(open(f).read())) for f in glob.glob(os.path.join(pkg, "*.py"))}
+
+
+def _is_int(v):
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _own_returns(fn):
+    """Return milik fungsi ini saja (bukan milik fungsi/lambda di dalamnya)."""
+    out, stack = [], list(fn.body)
+    while stack:
+        n = stack.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if isinstance(n, ast.Return):
+            out.append(n)
+        stack.extend(ast.iter_child_nodes(n))
+    return out
+
+
+def _callee(idx, mod, func):
+    """(modul, nama) fungsi labcli di balik sebuah ekspresi pemanggil, atau None bila bukan fungsi labcli yang terlacak."""
+    defs, names, mods, _ = idx[mod]
+    if isinstance(func, ast.Name):
+        if func.id in defs:
+            return mod, func.id
+        return names.get(func.id)
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and func.value.id in mods:
+        return mods[func.value.id], func.attr
+    return None
+
+
+def _local_modules(fn):
+    """Alias modul dari `from labcli import x [as y]` di dalam badan fungsi (impor malas)."""
+    out = {}
+    for n in ast.walk(fn):
+        if isinstance(n, ast.ImportFrom) and n.module == "labcli":
+            out.update({a.asname or a.name: a.name for a in n.names})
+        if isinstance(n, ast.ImportFrom) and n.module and n.module.startswith("labcli."):
+            out.update({a.asname or a.name: (n.module.split(".", 1)[1], a.name) for a in n.names})
+    return out
+
+
+def bad_returns(idx, mod, name, seen=None):
+    """Daftar `return` yang bukan None/int pada fungsi mod.name dan semua fungsi labcli yang hasilnya ia teruskan."""
+    seen = set() if seen is None else seen
+    if (mod, name) in seen:
+        return []
+    seen.add((mod, name))
+    if mod not in idx or name not in idx[mod][0]:
+        return [f"{mod}.{name}: fungsi tidak ditemukan"]
+    fn = idx[mod][0][name]
+    consts, local = idx[mod][3], _local_modules(fn)
+
+    def value(v, line):
+        if v is None or (isinstance(v, ast.Constant) and (v.value is None or _is_int(v.value))):
+            return []
+        if isinstance(v, ast.IfExp):
+            return value(v.body, line) + value(v.orelse, line)
+        if isinstance(v, ast.Name):
+            if v.id in consts:
+                return [] if _is_int(consts[v.id]) or consts[v.id] is None else [f"{mod}.{name}:{line}: return {v.id} (= {consts[v.id]!r})"]
+            if v.id in idx[mod][1]:  # konstanta yang diimpor dari modul labcli lain
+                m2, n2 = idx[mod][1][v.id]
+                c = idx.get(m2, ({}, {}, {}, {}))[3].get(n2, "?")
+                return [] if _is_int(c) else [f"{mod}.{name}:{line}: return {v.id} (= {c!r})"]
+            return []  # variabel lokal (mis. rc): tidak terlacak statis; main() mengabaikan yang bukan int
+        if isinstance(v, ast.Call):
+            f = v.func
+            if isinstance(f, ast.Subscript) and isinstance(f.value, ast.Dict):  # dispatch {"x": fn, ...}[kunci](a)
+                out = []
+                for item in f.value.values:
+                    out += call(item, line)
+                return out
+            return call(f, line)
+        return [f"{mod}.{name}:{line}: return {ast.unparse(v)[:60]}"]
+
+    def call(func, line):
+        t = _callee(idx, mod, func)
+        if t is None and isinstance(func, ast.Name) and isinstance(local.get(func.id), tuple):
+            t = local[func.id]
+        if t is None and isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name) and isinstance(local.get(func.value.id), str):
+            t = local[func.value.id], func.attr
+        if t is None:
+            return [f"{mod}.{name}:{line}: return {ast.unparse(func)[:60]}(...) tidak terlacak ke fungsi labcli"]
+        return bad_returns(idx, t[0], t[1], seen)
+
+    out = []
+    for r in _own_returns(fn):
+        out += value(r.value, r.lineno)
+    return out
+
+
+def handler_targets(idx):
+    """{kunci HANDLERS: [(modul, fungsi), ...]} untuk SEMUA entri; lambda diurai menjadi fungsi-fungsi yang dipanggilnya."""
+    tree = ast.parse(open(os.path.join(PKG, "cli.py")).read())
+    table = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "HANDLERS")
+    defs, names, _, _ = idx["cli"]
+    out = {}
+    for k, v in zip(table.keys, table.values):
+        if isinstance(v, ast.Name):
+            ids = [v.id]
+        else:
+            args = {a.arg for a in v.args.args}
+            ids = [n.id for n in ast.walk(v.body) if isinstance(n, ast.Name) and n.id not in args]
+            if not ids:  # `lambda a: a.f(a)`: fungsi dipasang lewat set_defaults(f=cmd_*) di reg_<kunci>
+                ids = sorted({n.id for n in ast.walk(defs[f"reg_{k.value}"]) if isinstance(n, ast.Name) and n.id in names and n.id.startswith("cmd_")})
+        out[k.value] = [("cli", i) if i in defs else names[i] for i in ids if i in defs or i in names]
+    return out
+
+
+def test_every_handler_is_traced():
+    """Tidak ada entri HANDLERS yang lolos dari analisis (dulu semua lambda dilewati diam-diam)."""
+    from labcli.cli import HANDLERS
+
+    targets = handler_targets(load())
+    assert set(targets) == set(HANDLERS)
+    kosong = [k for k, v in targets.items() if not v]
+    assert kosong == [], f"handler tanpa fungsi yang bisa ditelusuri: {kosong}"
+    assert len(targets["db"]) > 10 and ("worker", "run") in targets["worker"] and ("update", "apply") in targets["update"]
 
 
 def test_handlers_return_none_or_int_only():
-    defs = {}
-    for f in glob.glob(os.path.join(PKG, "*.py")):
-        for n in ast.parse(open(f).read()).body:
-            if isinstance(n, ast.FunctionDef):
-                defs[n.name] = n
+    idx = load()
     bad = []
-    for key, fn in handlers().items():
-        node = defs.get(fn)
-        if node is None:  # lambda atau fungsi bawaan: tidak bisa dianalisis, dibatasi di handler lain
-            continue
-        for r in ast.walk(node):
-            if isinstance(r, ast.Return) and isinstance(r.value, ast.Constant) and r.value.value is not None and not isinstance(r.value.value, int):
-                bad.append(f"{key}:{fn}:{ast.unparse(r.value)}")
-            if isinstance(r, ast.Return) and isinstance(r.value, (ast.Dict, ast.List, ast.JoinedStr, ast.Tuple)):
-                bad.append(f"{key}:{fn}:{ast.unparse(r.value)[:30]}")
+    for key, fns in handler_targets(idx).items():
+        for mod, fn in fns:
+            bad += [f"{key}: {b}" for b in bad_returns(idx, mod, fn)]
     assert bad == []
+
+
+def _dead_branches(tree):
+    """`if kondisi: return X` tanpa else yang langsung diikuti `return X` yang sama: kondisinya tidak mengubah apa pun."""
+
+    def norm(v):
+        return "None" if v is None or (isinstance(v, ast.Constant) and v.value is None) else ast.dump(v)
+
+    out = []
+    for n in ast.walk(tree):
+        blocks = [getattr(n, f, None) for f in ("body", "orelse", "finalbody")] + [h.body for h in getattr(n, "handlers", None) or []]
+        for b in blocks:
+            if not isinstance(b, list):
+                continue
+            for x, y in zip(b, b[1:]):
+                if isinstance(x, ast.If) and not x.orelse and len(x.body) == 1 and isinstance(x.body[0], ast.Return) and isinstance(y, ast.Return):
+                    if norm(x.body[0].value) == norm(y.value):
+                        out.append(x.lineno)
+    return out
+
+
+def test_no_dead_return_branches():
+    """Asal temuan: `lab clean run --apply` memeriksa item yang gagal lalu tetap `return None` (kode 0)."""
+    bad = []
+    for f in sorted(glob.glob(os.path.join(PKG, "**", "*.py"), recursive=True)):
+        bad += [f"{os.path.relpath(f, PKG)}:{ln}" for ln in _dead_branches(ast.parse(open(f).read()))]
+    assert bad == []
+
+
+def test_guards_can_fail():
+    """Penjaga di atas harus benar-benar menangkap bentuk yang dijaga (bukan lulus karena tidak melihat apa-apa)."""
+    old = "def f(a, res):\n    print(res)\n    if a.apply and any(i.get('error') for i in res['items']):\n        return None\n    return None\n"
+    assert _dead_branches(ast.parse(old)) == [3]
+    assert _dead_branches(ast.parse(old.replace("        return None", "        return 1"))) == []
+    idx = {
+        "m": _index(
+            ast.parse(
+                "from labcli.n import g, K\nfrom labcli import n\nOK = 3\nBAD = 'x'\ndef h(a):\n    if a.x:\n        return g(a)\n    if a.y:\n        return n.s(a)\n    return OK if a.z else K\n"
+            )
+        ),
+        "n": _index(ast.parse("K = 4\ndef g(a):\n    return {'rows': []}\ndef s(a):\n    def inner():\n        return 'bukan milik s'\n    return True\n")),
+    }
+    bad = sorted(bad_returns(idx, "m", "h"))
+    assert len(bad) == 2 and "n.g:3" in bad[0] and "n.s:7" in bad[1], bad
+    idx["m"] = _index(ast.parse("BAD = 'x'\ndef h(a):\n    return BAD\n"))
+    assert "return BAD" in bad_returns(idx, "m", "h")[0]
+    idx["m"] = _index(ast.parse("def h(a):\n    return asing(a)\n"))
+    assert "tidak terlacak" in bad_returns(idx, "m", "h")[0]
+
+
+def test_main_forwards_handler_result_to_exit(monkeypatch):
+    from labcli import cli
+
+    def run_with(rc):
+        monkeypatch.setattr(cli, "HANDLERS", dict(cli.HANDLERS, nginx=lambda a: rc))
+        monkeypatch.setattr(sys, "argv", ["lab", "nginx", "test"])
+        try:
+            cli.main()
+        except SystemExit as e:
+            return e.code
+        return 0
+
+    assert run_with(None) == 0 and run_with(0) == 0
+    assert run_with(1) == 1 and run_with(3) == 3 and run_with(4) == 4
+    assert run_with(True) == 0, "bool bukan kode keluar: handler harus mengembalikan int"
 
 
 def run(*a):

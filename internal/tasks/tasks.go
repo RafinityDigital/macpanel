@@ -67,6 +67,9 @@ func ValidCmd(a *core.App, cmd string) error {
 		return errors.New("perintah hanya boleh huruf, angka, dan _ . / : = @ % + , ~ - (tanpa kutip, $, ;, |, &)")
 	}
 	f := strings.Fields(cmd)
+	if len(f) == 0 { // hanya spasi
+		return errors.New("program harus salah satu: php, node, python3, python, npm, pnpm, composer")
+	}
 	allowed, ok := cmdPrograms[f[0]]
 	if !ok {
 		return errors.New("program harus salah satu: php, node, python3, python, npm, pnpm, composer")

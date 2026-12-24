@@ -5,11 +5,12 @@ import json
 import os
 import shutil
 import socket
+import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver, launchd
-from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tld
+from labcli import dbver, launchd, pkglock
+from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tail_file, tld
 from labcli.site import SITES_DIR
 
 LAUNCH = HOME / "Library/LaunchAgents"
@@ -186,12 +187,22 @@ def launchd_loaded(label):
     return sh(["/bin/launchctl", "print", f"gui/{UID}/{label}"]).returncode == 0
 
 
+def wait_unloaded(label):
+    """Tunggu job benar-benar lepas sesudah bootout (paling lama 90 detik). bootout selesai di latar: MariaDB menutup port dulu lalu menulis
+    sisa datanya, dan start yang datang selagi job masih dimuat tidak akan mengirim apa pun."""
+    for _ in range(180):
+        if not launchd_loaded(label):
+            return
+        time.sleep(0.5)
+
+
 def launchd_disabled(label):
-    """True bila job ditandai disabled di launchd (bertahan melewati reboot). Tidak ada di daftar = enabled."""
+    """True bila job ditandai disabled di launchd (bertahan melewati reboot). Tidak ada di daftar = enabled.
+    macOS 13+ menulis `=> disabled|enabled`, yang lebih lama `=> true|false` (true = disabled)."""
     r = sh(["/bin/launchctl", "print-disabled", f"gui/{UID}"])
     for ln in (r.stdout or "").splitlines():
         if f'"{label}"' in ln:
-            return ln.split("=>")[-1].strip().rstrip(",") == "disabled"
+            return ln.split("=>")[-1].strip().rstrip(",") in ("disabled", "true")
     return False
 
 
@@ -284,7 +295,7 @@ def service(a):
             die("log belum ada")
         n = max(1, min(int(a.n), 500))
         print(f"== {fs[-1]}")
-        print("\n".join(Path(fs[-1]).read_text(errors="replace").splitlines()[-n:]))
+        print(tail_file(fs[-1], n))
         return
     if a.act == "autostart":
         return set_autostart(c, a.value)
@@ -319,31 +330,34 @@ def service(a):
         r = sh(brew_service_argv(a.act, c["name"]))
     else:
         plist = str(LAUNCH / f"{c['name']}.plist")
-        if manual and a.act in ("start", "restart"):
-            sh(["/bin/launchctl", "enable", tgt])
+        lc = lambda *args: sh(["/bin/launchctl", *args])  # noqa: E731
+        if a.act in ("start", "restart"):
+            sh(["/bin/launchctl", "enable", tgt])  # label yang ditandai disabled menolak bootstrap
         if a.act == "restart":
             # bootout (SIGTERM, shutdown bersih) lalu bootstrap; kickstart -k memakai SIGKILL dan membahayakan database
             if launchd_loaded(c["name"]):
                 sh(["/bin/launchctl", "bootout", tgt])
-                for _ in range(180):
-                    if not launchd_loaded(c["name"]):
-                        break
-                    time.sleep(0.5)
+                wait_unloaded(c["name"])
             if manual:
                 dk_reap_usernet()
-            r = launchd.bootstrap(lambda *a: sh(["/bin/launchctl", *a]), f"gui/{UID}", plist)
+            r = launchd.bootstrap(lc, f"gui/{UID}", plist)
         elif a.act == "stop":
             r = sh(["/bin/launchctl", "bootout", tgt])
             if manual:
                 if not was_auto:
                     sh(["/bin/launchctl", "disable", tgt])
                 # bootout hanya melepas job `colima start --foreground`; VM (limactl/Virtualization) bisa tetap hidup dan memakai 4 GB
-                sh(["/opt/homebrew/bin/colima", "stop"], timeout=150)
+                try:
+                    sh([str(DK_COLIMA), "stop"], timeout=150)
+                except subprocess.TimeoutExpired:
+                    die("VM Docker belum berhenti setelah 150 detik; coba lagi, atau matikan paksa di terminal: colima stop --force")
                 dk_reap_usernet()
+            if not r.returncode:
+                wait_unloaded(c["name"])
         elif not launchd_loaded(c["name"]):
             if manual:
                 dk_reap_usernet()
-            r = sh(["/bin/launchctl", "bootstrap", f"gui/{UID}", plist])
+            r = launchd.bootstrap(lc, f"gui/{UID}", plist)
         else:
             r = sh(["/usr/bin/true"])
     if manual and a.act in ("start", "restart") and not was_auto:
@@ -466,34 +480,39 @@ def nr_plist():
     }
 
 
+def nr_site():
+    return any((SITES_DIR / f"9router.conf{x}").exists() for x in ("", ".disabled"))
+
+
 def nr_install():
+    """Plist ditulis PALING AKHIR: keberadaannya berarti "terpasang" di panel, jadi langkah yang gagal sebelumnya bisa diulang."""
     import plistlib
 
-    plist = LAUNCH / f"{NR_LABEL}.plist"
-    if plist.exists() and (NR_DIR / "node_modules/9router/cli.js").exists():
+    plist, cli = LAUNCH / f"{NR_LABEL}.plist", NR_DIR / "node_modules/9router/cli.js"
+    if plist.exists() and cli.exists() and nr_site():
         print("sudah terpasang: 9Router")
         return
     if not NR_NODE.exists() or not NR_NPM.exists():
         die("node/npm (mise) tidak ditemukan; pasang Node lewat 'lab runtime' dulu")
     NR_DIR.mkdir(parents=True, exist_ok=True)
-    print("[1/4] npm install 9router (tanpa skrip instalasi)")
-    if stream([str(NR_NPM), "install", "--prefix", str(NR_DIR), "9router", "--ignore-scripts", "--no-audit", "--no-fund"]):
+    print("[1/4] npm install 9router (tanpa skrip instalasi)" + (": sudah ada" if cli.exists() else ""))
+    if not cli.exists() and stream([str(NR_NPM), "install", "--prefix", str(NR_DIR), "9router", "--ignore-scripts", "--no-audit", "--no-fund"]):
         die("npm install 9router gagal")
-    if not (NR_DIR / "node_modules/9router/cli.js").exists():
+    if not cli.exists():
         die("paket 9router tidak lengkap setelah npm install")
     print("[2/4] folder data ~/.9router (izin 0700: berisi token akun AI)")
     d = HOME / ".9router"
     d.mkdir(exist_ok=True)
     d.chmod(0o700)
-    print("[3/4] LaunchAgent (bind 127.0.0.1:20128)")
+    print(f"[3/4] situs https://9router.{tld()} (khusus tailnet)")
+    if not nr_site() and stream([str(OPS / "scripts/addsite.sh"), "9router", str(NR_PORT)]):
+        die(f"pembuatan situs 9router.{tld()} gagal")
+    print("[4/4] LaunchAgent (bind 127.0.0.1:20128)")
     LAUNCH.mkdir(parents=True, exist_ok=True)
     plist.write_bytes(plistlib.dumps(nr_plist()))
     plist.chmod(0o644)
-    print(f"[4/4] situs https://9router.{tld()} (khusus tailnet)")
-    if not (SITES_DIR / "9router.conf").exists() and stream([str(OPS / "scripts/addsite.sh"), "9router", str(NR_PORT)]):
-        die(f"pembuatan situs 9router.{tld()} gagal")
     print(
-        "OK: 9Router terpasang. Jalankan dari halaman Aplikasi. Login jarak jauh DITOLAK sampai password bawaan diganti: ganti dari Mac ini di http://127.0.0.1:20128 (dari laptop: ssh -L 20128:127.0.0.1:20128 <mac> lalu buka http://localhost:20128), baru pakai https://9router.lab."
+        f"OK: 9Router terpasang. Jalankan dari halaman Aplikasi. Login jarak jauh DITOLAK sampai password bawaan diganti: ganti dari Mac ini di http://127.0.0.1:20128 (dari laptop: ssh -L 20128:127.0.0.1:20128 <mac> lalu buka http://localhost:20128), baru pakai https://9router.{tld()}."
     )
 
 
@@ -501,11 +520,11 @@ def nr_remove():
     plist = LAUNCH / f"{NR_LABEL}.plist"
     sh(["/bin/launchctl", "bootout", f"gui/{UID}/{NR_LABEL}"])
     plist.unlink(missing_ok=True)
-    if (SITES_DIR / "9router.conf").exists() or (SITES_DIR / "9router.conf.disabled").exists():
-        (SITES_DIR / "9router.conf.disabled").unlink(missing_ok=True)
-        stream([str(OPS / "scripts/addsite.sh"), "--remove", "9router"])
+    bad = nr_site() and stream([str(OPS / "scripts/addsite.sh"), "--remove", "9router"])
     if NR_DIR.exists() and NR_DIR.resolve() == (ROOT / "server/apps/9router").resolve() and not NR_DIR.is_symlink():
         shutil.rmtree(NR_DIR)
+    if bad:
+        die(f"9Router dihapus, tetapi situs 9router.{tld()} gagal dihapus dari nginx (pesannya di atas); periksa: lab nginx test")
     print("OK: 9Router dihapus. Data akun di ~/.9router TIDAK dihapus (hapus sendiri bila tidak dipakai lagi).")
 
 
@@ -519,6 +538,12 @@ DK_BREW = ("colima", "docker", "docker-compose")
 
 
 DK_NETS = HOME / ".colima/_lima/_networks"
+
+
+DK_COLIMA = Path("/opt/homebrew/bin/colima")
+
+
+DK_VM = HOME / ".colima/_lima/colima"  # folder VM; hilang setelah `colima delete` berhasil
 
 
 # Pembungkus LaunchAgent: autostart saat login (atau KeepAlive) tidak boleh menyalakan Colima tanpa disk datanya.
@@ -660,16 +685,28 @@ def dk_install():
 
 
 def dk_remove():
+    from labcli import dockerloc
+
     plist = LAUNCH / f"{DK_LABEL}.plist"
     sh(["/bin/launchctl", "bootout", f"gui/{UID}/{DK_LABEL}"])
-    if Path("/opt/homebrew/bin/colima").exists():
-        sh(["/opt/homebrew/bin/colima", "stop"])
-        sh(["/opt/homebrew/bin/colima", "delete", "--force"])
+    if DK_COLIMA.exists():
+        sh([str(DK_COLIMA), "stop"])
+        r = sh([str(DK_COLIMA), "delete", "--force"])
+        if DK_VM.exists():  # tanpa biner colima VM ini tidak bisa dihapus lagi, jadi paketnya jangan dicopot dulu
+            die(f"VM Docker gagal dihapus, paketnya belum dicopot: {(r.stderr or r.stdout or '').strip()[-200:] or 'tanpa pesan'}. Coba lagi, atau: colima delete --force")
     plist.unlink(missing_ok=True)
     have = brew_versions()
     present = [f for f in DK_BREW if f in have]
     if present and stream([BREW, "uninstall", *present]):
         die("brew uninstall gagal")
+    # colima 0.9+ tidak menghapus disk datanya tanpa --data; pasang ulang akan memakainya lagi.
+    data = dockerloc.LINK
+    if data.is_symlink() or data.exists():
+        where = os.path.realpath(data)
+        print(
+            f"OK: Docker (Colima) dihapus beserta VM-nya. Data container, image, dan volume TIDAK dihapus: {where} (dipakai lagi bila Docker dipasang ulang; hapus folder itu sendiri bila tidak perlu)."
+        )
+        return
     print("OK: Docker (Colima) dihapus, termasuk VM dan semua container/image di dalamnya.")
 
 
@@ -686,9 +723,13 @@ def app(a):
     if c["id"] == "9router":
         nr_install() if a.act == "install" else nr_remove()
         return
-    if c["id"] == "docker":
-        dk_install() if a.act == "install" else dk_remove()
-        return
+    with pkglock.hold(f"app {a.act} {c['id']}"):  # satu kunci dengan pembaruan otomatis, `lab update apply`, dan `lab pkg`
+        if c["id"] == "docker":
+            return dk_install() if a.act == "install" else dk_remove()
+        return brew_app(a, c)
+
+
+def brew_app(a, c):
     installed = c["name"] in brew_versions()
     if a.act == "install":
         if installed:

@@ -1,0 +1,54 @@
+"""install.sh pada Mac yang sudah berisi: rilis lama MacPanel, atau program lain di port yang sama. Kotak pasirnya dari test_install_sh.py."""
+
+import subprocess
+
+import pytest
+from test_install_sh import Mac, script
+
+pytestmark = pytest.mark.macos
+
+
+@pytest.fixture
+def mac(tmp_path):
+    return Mac(tmp_path)
+
+
+def git(src, *a):
+    subprocess.run(["git", "-C", str(src), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null", *a], capture_output=True, check=True)
+
+
+def test_an_untouched_nginx_file_from_an_older_release_is_updated(mac):
+    """Berkas yang persis sama dengan rilis lama tidak pernah diubah pengguna: diganti. Yang diubah pengguna: dibiarkan dan disebut di akhir."""
+    repo_conf, repo_proxy = mac.src / "nginx/nginx.conf", mac.src / "nginx/snippets/proxy.conf"
+    new, snip = repo_conf.read_text(), repo_proxy.read_text()
+    repo_conf.write_text(new.replace("__ROOT__/server", "__HOME__/MacPanel/server") + "# rilis lama\n")
+    repo_proxy.write_text(snip + "# rilis lama\n")
+    git(mac.src, "init", "-q")
+    git(mac.src, "add", "nginx")
+    git(mac.src, "commit", "-qm", "rilis lama")
+    mac.ok()
+    conf, proxy = mac.root / "server/nginx/nginx.conf", mac.root / "server/nginx/snippets/proxy.conf"
+    conf.write_text(repo_conf.read_text().replace("__HOME__", str(mac.home)))  # yang ditinggalkan pemasang v0.1.0
+    proxy.write_text(proxy.read_text() + "proxy_read_timeout 5s;\n")  # diubah pengguna
+    repo_conf.write_text(new)
+    repo_proxy.write_text(snip)
+    git(mac.src, "commit", "-qam", "rilis baru")
+    out = mac.ok()
+    assert conf.read_text() == new.replace("__ROOT__", str(mac.root)) and f"updated {conf}" in out
+    assert [p.read_text() for p in conf.parent.glob("nginx.conf.bak.*")][0].endswith("# rilis lama\n"), "berkas lama harus tersimpan"
+    assert "proxy_read_timeout 5s;" in proxy.read_text() and f"You changed {proxy}" in out.split("Steps left for you")[1]
+
+
+@pytest.mark.parametrize("port", ["80", "443", "9100"])
+def test_a_port_held_by_another_program_stops_before_anything_is_installed(mac, port):
+    script(mac.prefix / "bin/nc", f'[ "${{@: -1}}" = {port} ]')
+    assert mac.run("--yes") == 1
+    assert f"port {port} already in use by another program" in mac.out and not mac.root.exists()
+    assert not any(c.startswith("brew install") for c in mac.calls())
+    assert mac.run("--dry-run") == 0 and f"Ports in use : {port} " in mac.out
+
+
+def test_ports_held_by_macpanel_itself_do_not_stop_a_rerun(mac):
+    mac.ok()
+    script(mac.prefix / "bin/nc", "exit 0")
+    assert "already in use" not in mac.ok()

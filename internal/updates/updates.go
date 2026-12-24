@@ -132,6 +132,9 @@ var formulaRE = regexp.MustCompile(`^[a-z0-9][a-z0-9@._+-]{0,59}$`)
 // padahal daftar pembaruan jarang berubah dalam hitungan menit. ?fresh=1 (tombol Cek sekarang) selalu memeriksa ulang.
 const CheckTTL = 30 * time.Minute
 
+// failedCheckTTL: hasil yang sebagian sumbernya gagal dibaca hanya dipakai ulang sebentar.
+const failedCheckTTL = 2 * time.Minute
+
 type checkCache struct {
 	mu   sync.Mutex
 	body map[string]any
@@ -182,7 +185,11 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		return
 	}
 	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "checked": a.Now().Unix()}
-	cc.put(gen, body, a.Now())
+	at := a.Now()
+	if len(c.Errors) > 0 { // sebagian sumber gagal (jaringan putus sebentar): jangan ditampilkan setengah jam
+		at = at.Add(failedCheckTTL - CheckTTL)
+	}
+	cc.put(gen, body, at)
 	core.WriteJSON(w, 200, body)
 }
 

@@ -25,9 +25,9 @@ from labcli import updatecheck as uc
 from labcli.core import BREW, ENV, OPS, die, du_kb, sh, stream
 
 PREFIX = "/opt/homebrew"
-NAME_RE = re.compile(r"^[a-z0-9][a-z0-9@._+-]{0,59}$")
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9@._+-]{0,59}\Z")
 # Nama lengkap dari tap pihak ketiga: pemilik/tap/nama.
-FULL_RE = re.compile(r"^(?:[a-z0-9][a-z0-9_.-]{0,38}/[a-z0-9][a-z0-9_.-]{0,38}/)?[a-z0-9][a-z0-9@._+-]{0,59}$")
+FULL_RE = re.compile(r"^(?:[a-z0-9][a-z0-9_.-]{0,38}/[a-z0-9][a-z0-9_.-]{0,38}/)?[a-z0-9][a-z0-9@._+-]{0,59}\Z")
 
 LABCLI = Path(__file__).resolve().parent
 REPO = LABCLI.parents[1]
@@ -40,8 +40,8 @@ OPT_FSTR_RE = re.compile(r"\{(?:\w+\.)?BREW_OPT\}/([a-z0-9][a-z0-9@._+-]*)")
 WHICH_RE = re.compile(r"""which\(\s*["']([a-z0-9][a-z0-9@._+-]*)["']""")
 # Alat yang hanya terlindungi bila kode benar-benar memanggilnya sebagai argv (mis. ["gh", ...]).
 ARGV_TOOLS = ("gh",)
-DB_RE = re.compile(r"^(mysql|mariadb|postgresql)(@[\d.]+)?$")
-PHP_RE = re.compile(r"^php(@\d+\.\d+)?$")
+DB_RE = re.compile(r"^(mysql|mariadb|postgresql)(@[\d.]+)?\Z")
+PHP_RE = re.compile(r"^php(@\d+\.\d+)?\Z")
 STATIC = {
     "mise": "runtime",
     "uv": "tools",
@@ -361,8 +361,7 @@ def parse_autoremove(text):
     return out
 
 
-def short(n):
-    return n.rsplit("/", 1)[-1]
+short = uc.short
 
 
 def plan_hash(names):
@@ -372,11 +371,27 @@ def plan_hash(names):
 # ---- pembacaan Homebrew (dipakai bersama oleh plan/remove/autoremove/inventory)
 
 
+def unreadable(r):
+    die(f"Homebrew tidak terbaca, jadi tidak ada yang dihapus: {((r.stderr or r.stdout or '').strip().splitlines() or ['tanpa pesan'])[-1][:200]}")
+
+
+def brew_read(*args):
+    """Keluaran satu perintah baca Homebrew. Gagal = berhenti: keluaran kosongnya akan terbaca sebagai "tidak ada layanan berjalan" atau "tidak ada
+    pustaka yang tidak terpakai"."""
+    r = sh([BREW, *args])
+    if r.returncode:
+        unreadable(r)
+    return r.stdout or ""
+
+
 def read_state():
-    info = uc.json_from(sh([BREW, "info", "--json=v2", "--installed"]).stdout)
-    leaves = set(sh([BREW, "leaves"]).stdout.split())
-    sl = sh([BREW, "services", "list"]).stdout
-    pins = set(sh([BREW, "list", "--pinned"]).stdout.split())
+    r = sh([BREW, "info", "--json=v2", "--installed"])
+    info = uc.json_from(r.stdout)
+    if "formulae" not in info:  # satu formula rusak bisa membuat kodenya bukan nol walau daftarnya utuh
+        unreadable(r)
+    leaves = uc.short_names(brew_read("leaves"))
+    sl = brew_read("services", "list")
+    pins = uc.short_names(brew_read("list", "--pinned"))
     return info, facts(info, leaves, services_names(sl), services_started(sl), pins)
 
 
@@ -455,6 +470,7 @@ PROTECT_TEXT = {
     "ext": "build ekstensi PHP",
     "bundle": "paket bawaan MacPanel",
     "code": "dipanggil kode MacPanel",
+    "git": "helper git global",
 }
 
 
@@ -518,12 +534,17 @@ def remove(a):
     if installed(name, cask):
         die(f"brew uninstall gagal (kode {rc}); {name} masih terpasang, Brewfile tidak diubah")
     print(f"OK: {name} dihapus (~{human_kb(res['size_kb'])} kembali)")
-    gone, bak = brewfile_remove(name, cask)
-    if gone:
-        print(f"Brewfile: {len(gone)} baris dihapus ({' | '.join(gone)}); cadangan {bak.name}")
+    rc = 0
+    try:
+        gone, bak = brewfile_remove(name, cask)
+        if gone:
+            print(f"Brewfile: {len(gone)} baris dihapus ({' | '.join(gone)}); cadangan {bak.name}")
+    except OSError as e:
+        print(f"Brewfile tidak bisa diubah ({e.strerror}); hapus sendiri baris {name} di {brewfile_path()} supaya tidak terpasang lagi")
+        rc = 3
     if res["orphans"]:
         print(f"Pustaka yatim yang tersisa: {', '.join(o['name'] for o in res['orphans'])}. Bersihkan: lab pkg autoremove")
-    return 0
+    return rc
 
 
 def plan_autoremove(state=None, protected=None):
@@ -532,6 +553,8 @@ def plan_autoremove(state=None, protected=None):
     _info, fx = state or read_state()
     protected = protected_formulas(names=[k[0] for k in fx]) if protected is None else protected
     r = sh([BREW, "autoremove", "--dry-run"])
+    if r.returncode:
+        unreadable(r)
     names = parse_autoremove((r.stdout or "") + "\n" + (r.stderr or ""))
     items = [dict(name=n, size_kb=keg_kb(n) or 0, protected_reason=protected.get(short(n), ""), brewfile=bool(brewfile_lines(short(n), False))) for n in names]
     gone = {short(n) for n in names}
@@ -542,7 +565,7 @@ def plan_autoremove(state=None, protected=None):
         blocked=[i["name"] for i in items if i["protected_reason"]],
         affected=affected,
         expect=plan_hash(names),
-        ok=r.returncode == 0,
+        ok=True,
     )
 
 

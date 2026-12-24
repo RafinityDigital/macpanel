@@ -41,6 +41,15 @@ BREW = "/opt/homebrew/bin/brew"
 MISE = "/opt/homebrew/bin/mise"
 
 
+# Angka dari ps, sysctl, dan top dibaca sebagai teks, sedangkan locale Jerman, Prancis, atau Brasil menulis "0,3". Berlaku untuk semua proses anak,
+# juga yang dijalankan tanpa ENV. LC_ALL mengalahkan semua LC_* yang lain, jadi nilainya dipindah ke LANG dan LC_* yang tadinya kalah dibuang.
+if os.environ.get("LC_ALL"):
+    os.environ["LANG"] = os.environ["LC_ALL"]
+    for _k in [k for k in os.environ if k.startswith("LC_")]:
+        del os.environ[_k]
+os.environ["LC_NUMERIC"] = "C"
+
+
 ENV = dict(os.environ, PATH="/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", HOMEBREW_NO_AUTO_UPDATE="1", HOMEBREW_CURL_RETRIES="5")
 
 
@@ -116,7 +125,7 @@ APPS_DIR = ROOT / "wwwroot"
 LABBIN = str(OPS / "scripts/lab")
 
 
-SITE_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$")
+SITE_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?\Z")
 
 
 def lab(*args, inp=None, timeout=900):
@@ -135,6 +144,18 @@ def site_exists(n):
 
 
 UID = os.getuid()
+
+
+def tail_file(path, n, limit=1 << 20):
+    """n baris terakhir sebuah log sebagai teks. Hanya ekornya yang dibaca (paling banyak `limit` byte): log yang membengkak sampai gigabyte
+    tidak boleh ikut dimuat ke memori hanya untuk menampilkan 60 baris."""
+    with open(path, "rb") as fh:
+        size = fh.seek(0, os.SEEK_END)
+        fh.seek(max(0, size - limit))
+        lines = fh.read().decode(errors="replace").splitlines()
+    if size > limit and len(lines) > 1:
+        lines = lines[1:]  # potongan baris di awal jendela
+    return "\n".join(lines[-max(1, n) :])
 
 
 def die(m, code=1) -> NoReturn:

@@ -43,3 +43,34 @@ func TestCheckStartedBeforeAnUpdateIsNotCached(t *testing.T) {
 		t.Fatalf("daftar lama tersimpan setelah pembaruan selesai: %s", b)
 	}
 }
+
+// Jaringan putus sebentar saat halaman dibuka: hasil "brew gagal dibaca" tidak boleh bertahan setengah jam.
+func TestAPartlyFailedCheckIsRetriedSoon(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	list := filepath.Join(o.Home, "list")
+	put := func(s string) {
+		if err := os.WriteFile(list, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(o.App.LabBin, []byte("#!/bin/sh\ncat "+list+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	put(`{"items":[],"pins":[],"errors":["homebrew"]}`)
+	if _, b := o.GetJSON("/api/updates"); !strings.Contains(b, `"homebrew"`) {
+		t.Fatalf("persiapan: %s", b)
+	}
+	put(`{"items":[],"pins":[],"errors":[]}`)
+	if _, b := o.GetJSON("/api/updates"); !strings.Contains(b, `"homebrew"`) {
+		t.Fatalf("dalam 2 menit hasilnya dipakai ulang, tidak memeriksa jaringan tiap klik: %s", b)
+	}
+	o.Now = o.Now.Add(3 * time.Minute)
+	if _, b := o.GetJSON("/api/updates"); strings.Contains(b, `"homebrew"`) {
+		t.Fatalf("setelah jaringan kembali: %s", b)
+	}
+	put(`{"items":[],"pins":[],"errors":["mise"]}`)
+	o.Now = o.Now.Add(20 * time.Minute)
+	if _, b := o.GetJSON("/api/updates"); strings.Contains(b, `"mise"`) {
+		t.Fatalf("hasil utuh tetap dipakai 30 menit: %s", b)
+	}
+}

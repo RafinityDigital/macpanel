@@ -6,7 +6,7 @@ Satu daftar datar dengan `kind`, supaya panel bisa memisahkannya menjadi tab:
   app     : aplikasi npm di server/apps/* (mis. 9Router)
   tool    : alat CLI yang Anda pasang sendiri (gh, composer, ...)
   lib     : pustaka dependensi yang dipasang Homebrew otomatis (bukan pasangan langsung)
-  panel   : MacPanel sendiri (commit baru di origin/main)
+  panel   : MacPanel sendiri (commit baru di cabang yang diklona)
 
 Fungsi di sini tidak menyentuh disk atau jaringan, kecuali yang namanya diawali `fetch_` atau `read_`.
 """
@@ -16,10 +16,10 @@ import re
 import subprocess
 from pathlib import Path
 
-RUNTIME_BREW = re.compile(r"^(php(@\d+\.\d+)?|python@[\d.]+|node(@\d+)?|go|openjdk(@\d+)?)$")
-SERVICE_BREW = re.compile(r"^(nginx|httpd|redis|dnsmasq|cloudflared|mailpit|netdata|tailscale|postgresql(@\d+)?|mysql(@[\d.]+)?|mariadb(@[\d.]+)?)$")
+RUNTIME_BREW = re.compile(r"^(php(@\d+\.\d+)?|python@[\d.]+|node(@\d+)?|go|openjdk(@\d+)?)\Z")
+SERVICE_BREW = re.compile(r"^(nginx|httpd|redis|dnsmasq|cloudflared|mailpit|netdata|tailscale|postgresql(@\d+)?|mysql(@[\d.]+)?|mariadb(@[\d.]+)?)\Z")
 KINDS = ("runtime", "service", "app", "tool", "lib", "panel", "newver")
-NPM_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}$")
+NPM_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}\Z")
 
 
 def json_from(text):
@@ -48,12 +48,23 @@ def series(v):
 
 # Kedalaman "seri" per alat mise: node/pnpm berganti seri di angka mayor (22, 24, 26); python/go di mayor.minor (3.13, 1.27).
 SERIES_DEPTH = {"node": 1, "pnpm": 1, "python": 2, "go": 2}
-MISE_SERIES = re.compile(r"^\d+(\.\d+){0,2}$")
+MISE_SERIES = re.compile(r"^\d+(\.\d+){0,2}\Z")
 
 
 def series_of(tool, version, depth=None):
     d = depth or SERIES_DEPTH.get(tool, 1)
     return ".".join(str(version).split(".")[:d])
+
+
+def short(name):
+    """Nama pendek formula. `brew leaves`, `brew outdated`, `brew list --pinned`, dan dependensi menulis formula tap pihak ketiga sebagai
+    `pemilik/tap/nama`, sedangkan `brew info` dan `brew list --versions` memakai nama pendek. Satu rak Cellar = satu nama pendek."""
+    return str(name).rsplit("/", 1)[-1]
+
+
+def short_names(text):
+    """Himpunan nama pendek dari keluaran brew satu nama per baris."""
+    return {short(n) for n in (text or "").split()}
 
 
 def classify_brew(name, services, leaves):
@@ -64,8 +75,8 @@ def classify_brew(name, services, leaves):
     return "tool" if name in leaves else "lib"
 
 
-DB_BREW = re.compile(r"^(postgresql(@\d+)?|mysql(@[\d.]+)?|mariadb(@[\d.]+)?|redis|valkey)$")
-HOMEPAGE = re.compile(r"^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()*,;=?#-]{0,200})?$")
+DB_BREW = re.compile(r"^(postgresql(@\d+)?|mysql(@[\d.]+)?|mariadb(@[\d.]+)?|redis|valkey)\Z")
+HOMEPAGE = re.compile(r"^https?://[A-Za-z0-9.-]{1,100}(/[A-Za-z0-9._~%/+:@!$&'()*,;=?#-]{0,200})?\Z")
 
 
 def action_page(kind, name):
@@ -85,7 +96,7 @@ def active_version(f, active=None):
     """Versi AKTIF dari satu baris `brew outdated`. `installed_versions` memuat semua keg terurut naik (tailscale: 1.104.7 lama dan
     1.106.6 aktif), jadi elemen pertama bukan yang dipakai. active = {formula: versi tujuan symlink opt/<formula>}."""
     vs = f.get("installed_versions") or [""]
-    cur = (active or {}).get(f.get("name"))
+    cur = (active or {}).get(short(f.get("name")))
     return cur if cur in vs else vs[-1]
 
 
@@ -95,7 +106,7 @@ def brew_items(outdated, pins, services, leaves, graph=None, active=None):
     used, home = g.get("used_by", {}), g.get("homepage", {})
     out = []
     for f in outdated.get("formulae", []):
-        n = f["name"]
+        n = short(f["name"])
         cur, new = active_version(f, active), f["current_version"]
         kind = classify_brew(n, services, leaves)
         if n == "php" and series(cur) != series(new):
@@ -142,14 +153,14 @@ def brew_graph(info):
         kegs = f.get("installed") or [{}]
         # Beberapa keg bisa menumpuk; yang ter-link adalah yang dipakai. Formula keg-only tidak punya linked_keg: ambil yang terakhir.
         inst = next((k for k in kegs if k and k.get("version") == f.get("linked_keg")), kegs[-1]) or {}
-        direct = {d for d in f.get("dependencies") or [] if d in names}
-        rt = {d.get("full_name") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
+        direct = {short(d) for d in f.get("dependencies") or []} & names
+        rt = {short(d.get("full_name")) for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
         deps_all[n] = (direct | rt) & names
         for d in direct:
             used.setdefault(d, set()).add(n)
         # Versi kompatibilitas ABI yang dicatat Homebrew: milik formula terbaru, dan milik pustaka saat dependent ini dipasang.
         compat[n] = f.get("compatibility_version")
-        built[n] = {d.get("full_name"): d.get("compatibility_version") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
+        built[n] = {short(d.get("full_name")): d.get("compatibility_version") for d in inst.get("runtime_dependencies") or [] if isinstance(d, dict)}
         tap[n] = f.get("tap") or ""
         if f.get("service"):
             has_svc.add(n)
@@ -605,8 +616,10 @@ def fetch_panel(repo, timeout=25):
         if git("fetch", "-q", "origin").returncode != 0:
             return None
         head = git("rev-parse", "--short", "HEAD").stdout.strip()
-        remote = git("rev-parse", "--short", "origin/main").stdout.strip()
-        behind = int(git("rev-list", "--count", "HEAD..origin/main").stdout.strip() or 0)
+        up = git("rev-parse", "--abbrev-ref", "@{upstream}").stdout.strip()
+        up = up if up.startswith("origin/") else "origin/main"  # cabang yang diklona: `stable` bagi pengguna, `main` bagi pengembang
+        remote = git("rev-parse", "--short", up).stdout.strip()
+        behind = int(git("rev-list", "--count", f"HEAD..{up}").stdout.strip() or 0)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return None
     return head, remote, behind

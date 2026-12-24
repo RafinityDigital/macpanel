@@ -201,3 +201,16 @@ def test_file_swapped_for_symlink_between_listing_and_move_is_refused(home, monk
     res = cleaninst.trash([ids["a.dmg"]], True, home, NOW, home / "h.jsonl")
     assert [s["code"] for s in res["skipped"]] == ["changed"] and res["items"] == []
     assert keep.exists() and f.is_symlink() and not (home / ".Trash").exists()
+
+
+def test_one_unreadable_subfolder_does_not_hide_the_other_installers(home):
+    put(home / "Downloads/app.dmg", 300)
+    put(home / "Downloads/b/lain.iso", 100)
+    locked = home / "Downloads/a-terkunci"
+    locked.mkdir()
+    locked.chmod(0)
+    try:
+        res = cleaninst.scan(home, NOW)
+    finally:
+        locked.chmod(0o700)
+    assert names(res) == ["app.dmg", "lain.iso"] and res["unreadable"] == ["Downloads/a-terkunci"]

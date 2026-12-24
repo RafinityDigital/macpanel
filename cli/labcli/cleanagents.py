@@ -3,7 +3,7 @@
 Prinsip (fail-closed: tidak yakin = bukan yatim):
 - Hanya ~/Library/LaunchAgents/*.plist milik pengguna. Tanpa sudo. LaunchDaemons dan folder sistem tidak disentuh.
 - Yatim hanya bila program tujuan berupa jalur ABSOLUT yang tidak ada di disk. Plist tanpa Program/ProgramArguments, jalur relatif,
-  atau plist tak terbaca = "unknown", tidak pernah ditawarkan.
+  program di disk eksternal yang sedang dilepas, atau plist tak terbaca = "unknown", tidak pernah ditawarkan.
 - Label com.macminiops.* (infrastruktur sendiri) dan com.apple.* dilindungi walau tampak yatim.
 - Klien hanya mengirim id (`la:<12 hex>`, hash label). Aksi memindai ulang dan mengecek ulang tepat sebelum bertindak.
 - `disable`: launchctl bootout lalu ganti nama menjadi .plist.disabled (launchd mengabaikannya; kembalikan nama untuk mengaktifkan lagi).
@@ -43,6 +43,18 @@ def _program(d):
     return p if isinstance(p, str) and p else None
 
 
+def _missing(prog):
+    """True bila programnya pasti tidak ada. Disk eksternal yang sedang dilepas dan folder yang tidak boleh dilihat = tidak pasti (None)."""
+    try:
+        os.lstat(prog)
+        return False
+    except (FileNotFoundError, NotADirectoryError):
+        parts = Path(prog).parts
+        return None if parts[1:2] == ("Volumes",) and not os.path.ismount(os.path.join(*parts[:3])) else True
+    except OSError:
+        return None
+
+
 def classify(path):
     """(label, program, state). state: ok | orphan | protected | unknown."""
     try:
@@ -57,7 +69,7 @@ def classify(path):
         return label, prog, "protected"
     if prog is None or not prog.startswith("/"):
         return label, prog, "unknown"
-    return label, prog, ("ok" if os.path.lexists(prog) else "orphan")
+    return label, prog, {False: "ok", True: "orphan", None: "unknown"}[_missing(prog)]
 
 
 def scan(home=None, now=None):

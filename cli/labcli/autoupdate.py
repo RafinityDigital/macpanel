@@ -36,12 +36,12 @@ SU_PLIST = Path("/Library/Preferences/com.apple.SoftwareUpdate.plist")
 # Tidak pernah otomatis walau tampak seperti alat biasa. Daftar ini sabuk tambahan: layanan, runtime, dan yang tidak dikenal sudah
 # ditolak lewat klasifikasi. mihomo dipatok sidik jarinya oleh mode Semua aplikasi, jadi menaikkannya mematikan mode itu.
 NETWORK = re.compile(
-    r"^(mihomo|clash.*|sing-box|xray|v2ray.*|tor|torsocks|gost|privoxy|squid|shadowsocks.*|hysteria|wireguard.*|openvpn|openconnect|tailscale|zerotier.*|headscale|cloudflared|cloudflare-.*|warp.*|dnsmasq|dnscrypt-.*|unbound|bind|stubby|coredns|proxychains.*|haproxy|caddy|traefik|nginx.*|httpd|autossh|openssh)$"
+    r"^(mihomo|clash.*|sing-box|xray|v2ray.*|tor|torsocks|gost|privoxy|squid|shadowsocks.*|hysteria|wireguard.*|openvpn|openconnect|tailscale|zerotier.*|headscale|cloudflared|cloudflare-.*|warp.*|dnsmasq|dnscrypt-.*|unbound|bind|stubby|coredns|proxychains.*|haproxy|caddy|traefik|nginx.*|httpd|autossh|openssh)\Z"
 )
-CONTAINER = re.compile(r"^(docker.*|colima|lima.*|podman.*|qemu|containerd|nerdctl|buildkit|kubernetes-cli|kubectl|helm|minikube|k3d|kind)$")
-SECURITY = re.compile(r"^(openssl.*|libressl|boringssl|ca-certificates|gnutls|gnupg|libgcrypt|krb5|age|mkcert|libsodium|nss|p11-kit|sudo)$")
+CONTAINER = re.compile(r"^(docker.*|colima|lima.*|podman.*|qemu|containerd|nerdctl|buildkit|kubernetes-cli|kubectl|helm|minikube|k3d|kind)\Z")
+SECURITY = re.compile(r"^(openssl.*|libressl|boringssl|ca-certificates|gnutls|gnupg|libgcrypt|krb5|age|mkcert|libsodium|nss|p11-kit|sudo)\Z")
 MANAGERS = re.compile(
-    r"^(mise|uv|pyenv.*|rbenv.*|nvm|fnm|volta|asdf|rustup.*|rust|ruby.*|perl|lua.*|deno|bun|node.*|npm|pnpm.*|yarn|corepack|php.*|composer|python.*|pypy.*|go(@.*)?|openjdk.*|java|kotlin|scala|erlang|elixir|dotnet.*|hermes.*)$"
+    r"^(mise|uv|pyenv.*|rbenv.*|nvm|fnm|volta|asdf|rustup.*|rust|ruby.*|perl|lua.*|deno|bun|node.*|npm|pnpm.*|yarn|corepack|php.*|composer|python.*|pypy.*|go(@.*)?|openjdk.*|java|kotlin|scala|erlang|elixir|dotnet.*|hermes.*)\Z"
 )
 VERSION = re.compile(r"^\d+(\.\d+)*[a-z]?(_\d+)?\Z", re.ASCII)
 
@@ -269,12 +269,10 @@ def outside_items():
     for c in uc.json_from(sh([BREW, "outdated", "--cask", "--json=v2"], env=update.CHECK_ENV).stdout).get("casks", []) or []:
         have = c.get("installed_versions") or [""]
         out.append(dict(kind="cask", source="homebrew", name=str(c.get("name"))[:60], **{"from": str(have[-1] if isinstance(have, list) else have)[:40], "to": str(c.get("current_version"))[:40]}))
-    try:
-        for u in plistlib.loads(SU_PLIST.read_bytes()).get("RecommendedUpdates", []) or []:
+    for u in launchd.read_plist(SU_PLIST).get("RecommendedUpdates") or []:
+        if isinstance(u, dict):
             to = str(u.get("Display Version") or "")[:40]
             out.append(dict(kind="macos", source="macos", name=str(u.get("Display Name") or "macOS").removesuffix(to).strip()[:60] or "macOS", **{"from": "", "to": to}))
-    except (OSError, ValueError, AttributeError, plistlib.InvalidFileException):
-        pass
     return out
 
 
@@ -291,7 +289,7 @@ def survey():
     update._GRAPH.clear()
     items, _pins, errors = update.collect()
     g = update.brew_graph()
-    if not g.get("deps_all"):
+    if not g.get("deps_all") and "homebrew" not in errors:
         errors.append("homebrew")
     items += outside_items()
     annotate(items, g, service_names(g))

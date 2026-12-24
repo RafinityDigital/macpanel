@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"sort"
 	"strings"
 	"sync"
 	"syscall"
@@ -60,11 +61,14 @@ type lastResult struct {
 }
 
 type notifyState struct {
-	mu         sync.Mutex
+	run    sync.Mutex // satu evaluasi pada satu waktu; menjaga active dan loaded
+	active map[string]*activeAlert
+	loaded bool
+
+	mu         sync.Mutex // menjaga yang di bawah; TIDAK dipegang selama mengirim, supaya halaman Notifikasi tidak menunggu server yang diam
 	client     *http.Client
 	allowLocal bool // hanya tes: izinkan server loopback http
-	active     map[string]*activeAlert
-	loaded     bool
+	fresh      bool // baru dinyalakan: mulai lagi dari penyalaan pertama
 	sent       []time.Time
 	last       lastResult
 }
@@ -186,8 +190,7 @@ func scrub(msg, topic string) string {
 
 func levelOK(min, lv string) bool { return lv == "bad" || (min == "warn" && lv == "warn") }
 
-// send mengirim satu pesan. Galat tidak pernah memuat topik. Pemanggil yang memegang x.mu meneruskan klien
-// dari x (mutex tidak reentrant: membaca x di sini akan deadlock).
+// send mengirim satu pesan. Galat tidak pernah memuat topik.
 func send(cl *http.Client, allow bool, c config, title, body, level string) error {
 	if cl == nil {
 		cl = guardedClient()
@@ -227,7 +230,25 @@ func (x *notifyState) record(now time.Time, err error, topic string) {
 	}
 }
 
+// deliver mengirim satu pesan dan mencatat hasilnya. Hanya yang terkirim yang mengurangi jatah per jam: internet yang putus sebentar tidak
+// boleh menahan peringatan sampai satu jam sesudahnya.
+func (x *notifyState) deliver(c config, now time.Time, title, body, level string) error {
+	x.mu.Lock()
+	cl, allow := x.client, x.allowLocal
+	x.mu.Unlock()
+	err := send(cl, allow, c, title, body, level)
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	x.record(now, err, c.Topic)
+	if err == nil {
+		x.sent = append(x.sent, now)
+	}
+	return err
+}
+
 func (x *notifyState) rateOK(now time.Time) bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
 	cut := now.Add(-time.Hour)
 	k := x.sent[:0]
 	for _, t := range x.sent {
@@ -246,29 +267,58 @@ func saveState(a *core.App, x *notifyState) {
 	}
 }
 
+// load menyiapkan keadaan tersimpan. Dipanggil dengan x.run terkunci.
+func (x *notifyState) load(a *core.App) {
+	x.mu.Lock()
+	fresh := x.fresh
+	x.fresh = false
+	x.mu.Unlock()
+	if x.loaded && !fresh {
+		return
+	}
+	x.loaded = true
+	x.active = map[string]*activeAlert{}
+	if raw := a.Store.Setting(kState, ""); raw != "" {
+		_ = json.Unmarshal([]byte(raw), &x.active)
+	}
+	if x.active == nil {
+		x.active = map[string]*activeAlert{}
+	}
+}
+
+// byUrgency: yang penting lebih dulu, supaya jatah per jam tidak habis oleh peringatan biasa.
+func byUrgency(cur map[string]Alert) []Alert {
+	out := make([]Alert, 0, len(cur))
+	for _, al := range cur {
+		out = append(out, al)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Level != out[j].Level {
+			return out[i].Level == "bad"
+		}
+		return out[i].ID < out[j].ID
+	})
+	return out
+}
+
 // NotifyTick mengevaluasi peringatan dan mengirim yang perlu. Dipanggil tiap menit oleh RunNotify.
 func NotifyTick(a *core.App, now time.Time) {
 	c := loadConfig(a)
 	x := ns(a)
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	if !x.loaded {
-		x.loaded = true
-		x.active = map[string]*activeAlert{}
-		if raw := a.Store.Setting(kState, ""); raw != "" {
-			_ = json.Unmarshal([]byte(raw), &x.active)
-		}
-		if x.active == nil {
-			x.active = map[string]*activeAlert{}
-		}
-	}
+	x.run.Lock()
+	defer x.run.Unlock()
+	x.load(a)
 	if !c.Enabled || c.Topic == "" {
 		return
 	}
 	list, _ := CurrentAlerts(a)
-	cur := map[string]Alert{}
+	all, cur := map[string]bool{}, map[string]Alert{} // semua yang aktif, dan yang mencapai tingkat minimum
 	for _, al := range list {
-		if levelOK(c.Min, al.Level) && !al.Local {
+		if al.Local {
+			continue
+		}
+		all[al.ID] = true
+		if levelOK(c.Min, al.Level) {
 			cur[al.ID] = al
 		}
 	}
@@ -280,49 +330,44 @@ func NotifyTick(a *core.App, now time.Time) {
 		saveState(a, x)
 		return
 	}
-	changed := false
-	for id, al := range cur {
-		st := x.active[id]
+	changed, down := false, false // down: server gagal menjawab di tick ini; sisanya menunggu tick berikutnya
+	for _, al := range byUrgency(cur) {
+		st := x.active[al.ID]
 		if st == nil {
 			st = &activeAlert{}
-			x.active[id] = st
+			x.active[al.ID] = st
 			changed = true
 		}
 		st.Seen++
-		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
 		st.Title = al.Title
-		if !escalated { // kenaikan ke "bad" baru dicatat setelah pesannya terkirim; kalau tidak, pesan yang tertahan atau gagal hilang
+		if st.SentAt == 0 { // tingkat yang sudah dikirim hanya berubah bila pesan yang lebih buruk terkirim: naik-turun di sekitar batas bukan kejadian baru
 			st.Level = al.Level
 		}
 		due := st.SentAt == 0 && st.Seen >= debounceTicks
+		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
 		remind := st.SentAt != 0 && al.Level == "bad" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
-		if !(due || escalated || remind) {
+		if !(due || escalated || remind) || down || !x.rateOK(now) { // yang tertahan dicoba lagi di tick berikutnya
 			continue
 		}
-		if !x.rateOK(now) {
-			continue // ditahan: dicoba lagi di tick berikutnya
+		if x.deliver(c, now, "MacPanel: "+al.Title, al.Detail, al.Level) != nil {
+			down = true
+			continue
 		}
-		err := send(x.client, x.allowLocal, c, "MacPanel: "+al.Title, al.Detail, al.Level)
-		x.record(now, err, c.Topic)
-		x.sent = append(x.sent, now)
-		if err == nil {
-			st.Level, st.SentAt, st.Silent = al.Level, now.Unix(), false
-			changed = true
-		}
+		st.Level, st.SentAt, st.Silent = al.Level, now.Unix(), false
+		changed = true
 	}
 	for id, st := range x.active {
-		if _, still := cur[id]; still {
-			continue
+		if _, still := cur[id]; still || (all[id] && st.SentAt != 0) {
+			continue // turun di bawah tingkat minimum bukan pulih
 		}
-		if st.SentAt != 0 && !st.Silent && x.rateOK(now) {
-			err := send(x.client, x.allowLocal, c, "MacPanel pulih: "+st.Title, "Peringatan ini sudah tidak aktif.", "ok")
-			x.record(now, err, c.Topic)
-			x.sent = append(x.sent, now)
-			if err != nil {
-				continue // coba lagi tick berikutnya; tetap tercatat aktif
+		if st.SentAt != 0 && !st.Silent {
+			if down || !x.rateOK(now) {
+				continue // tetap tercatat aktif, dicoba lagi
 			}
-		} else if st.SentAt != 0 && !st.Silent {
-			continue // pesan "pulih" ditahan batas laju: tetap aktif, dicoba lagi
+			if x.deliver(c, now, "MacPanel pulih: "+st.Title, "Peringatan ini sudah tidak aktif.", "ok") != nil {
+				down = true
+				continue
+			}
 		}
 		delete(x.active, id)
 		changed = true
@@ -453,6 +498,12 @@ func NotifySet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 		v := ""
 		if *in.Enabled {
 			v = "1"
+			if a.Store.Setting(kEnabled, "") != "1" { // keadaan dari sebelum dimatikan sudah basi: jangan kirim "pulih" lama atau membanjiri yang sudah ada
+				a.Store.SetSetting(kState, "")
+				x.mu.Lock()
+				x.fresh = true
+				x.mu.Unlock()
+			}
 		}
 		a.Store.SetSetting(kEnabled, v)
 		ch = append(ch, map[bool]string{true: "aktif", false: "nonaktif"}[*in.Enabled])
@@ -475,15 +526,11 @@ func NotifyTest(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	x := ns(a)
-	x.mu.Lock()
-	defer x.mu.Unlock()
 	if !x.rateOK(a.Now()) {
 		core.WriteError(w, 429, "terlalu banyak pesan dalam satu jam")
 		return
 	}
-	err := send(x.client, x.allowLocal, c, "MacPanel: uji notifikasi", "Jika pesan ini sampai di ponsel, notifikasi berfungsi.", "test")
-	x.record(a.Now(), err, c.Topic)
-	x.sent = append(x.sent, a.Now())
+	err := x.deliver(c, a.Now(), "MacPanel: uji notifikasi", "Jika pesan ini sampai di ponsel, notifikasi berfungsi.", "test")
 	a.Store.Audit(ss.User, "notify_test", map[bool]string{true: "ok", false: "gagal"}[err == nil], a.ClientIP(r), a.Now())
 	if err != nil {
 		core.WriteJSON(w, 200, map[string]any{"ok": false, "error": scrub(err.Error(), c.Topic)})

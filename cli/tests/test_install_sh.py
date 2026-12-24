@@ -9,6 +9,7 @@ yang asli. Itu hanya terbukti di Mac bersih atau job CI .github/workflows/instal
 import hashlib
 import os
 import plistlib
+import pty
 import re
 import shutil
 import subprocess
@@ -73,6 +74,8 @@ case "$1 ${2:-}" in
   "init-key ") [ "${FAIL:-}" = keychain ] && { echo "panel: Keychain terkunci untuk sesi ini (SSH)." >&2; exit 1; }
     [ -f "$STUB/key" ] && { echo "panel: kunci sudah ada, tidak ditimpa" >&2; exit 1; }; touch "$STUB/key"; echo "OK: kunci dibuat";;
   "user list") cat "$STUB/users" 2>/dev/null; exit 0;;
+  "user add") n=$(cat "$STUB/pwfail" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n-1)) > "$STUB/pwfail"; echo "panel: password minimal 12 karakter dan tidak boleh sama dengan nama" >&2; exit 1; }
+    echo "$3 admin" > "$STUB/users"; echo "User dibuat: $3";;
 esac
 E
 chmod +x "$3\"""",
@@ -115,7 +118,7 @@ class Mac:
 (allow process-exec (subpath "{os.path.realpath(sys.base_prefix)}") {" ".join(f'(literal "{p}")' for p in py)})
 """
 
-    def run(self, *args, fail="", stdin=""):
+    def run(self, *args, fail="", stdin="", tty=False):
         env = {
             "HOME": str(self.home),
             "PATH": f"{self.prefix}/bin:/usr/bin:/bin:/usr/sbin:/sbin",
@@ -131,7 +134,15 @@ class Mac:
         }
         if self.custom_root:
             env["MACPANEL_HOME"] = str(self.root)
-        r = subprocess.run([SANDBOX, "-p", self.profile(), "/bin/bash", str(self.src / "install.sh"), *args], env=env, input=stdin, capture_output=True, text=True, timeout=120, cwd=self.tmp)
+        cmd = [SANDBOX, "-p", self.profile(), "/bin/bash", str(self.src / "install.sh"), *args]
+        if tty:  # pertanyaan akun admin hanya muncul di terminal sungguhan
+            master, slave = pty.openpty()
+            os.write(master, stdin.encode())
+            r = subprocess.run(cmd, env=env, stdin=slave, capture_output=True, text=True, timeout=120, cwd=self.tmp)
+            os.close(master)
+            os.close(slave)
+        else:
+            r = subprocess.run(cmd, env=env, input=stdin, capture_output=True, text=True, timeout=120, cwd=self.tmp)
         self.out = r.stdout + r.stderr
         return r.returncode
 
@@ -252,6 +263,27 @@ def test_missing_prerequisites_stop_before_anything_is_written(mac, break_, mess
         (mac.prefix / "bin/brew").unlink()
     assert mac.run("--yes", fail=break_) == 1 and message in mac.out
     assert not mac.root.exists() and not (mac.home / "Library").exists()
+
+
+@pytest.mark.parametrize(("arm", "message"), [("0", "needs a Mac with Apple Silicon"), ("1", "Rosetta")])
+def test_an_intel_mac_or_a_rosetta_terminal_is_told_the_real_reason(mac, arm, message):
+    """Homebrew di Mac Intel ada di /usr/local: "install Homebrew" menyuruh pengguna memasang yang sudah ia punya."""
+    script(mac.prefix / "bin/uname", '[ "$1" = -m ] && echo x86_64 || echo Darwin')
+    script(mac.prefix / "bin/sysctl", f"echo {arm}")
+    if arm == "0":
+        (mac.prefix / "bin/brew").unlink()
+    assert mac.run("--yes") == 1
+    assert message in mac.out and "https://brew.sh" not in mac.out and not mac.root.exists()
+
+
+def test_admin_account_is_retried_and_a_failure_is_not_swallowed(mac):
+    (mac.stub / "pwfail").write_text("1")
+    assert mac.run("--yes", stdin="y\npemilik\n", tty=True) == 0, mac.out
+    assert "at least 12 characters" in mac.out and "User dibuat: pemilik" in mac.out and "NOT created" not in mac.out
+    (mac.stub / "users").unlink()
+    (mac.stub / "pwfail").write_text("9")
+    assert mac.run("--yes", stdin="y\npemilik\n", tty=True) == 0, mac.out
+    assert "The admin account was NOT created" in mac.out and "panel user add pemilik" in mac.out.split("Steps left for you")[1]
 
 
 def test_dry_run_and_no_terminal_change_nothing(mac):
