@@ -6,12 +6,14 @@ Yang dibuktikan: urutan, pengulangan, kegagalan tiap langkah, dan pesan. Yang TI
 yang asli. Itu hanya terbukti di Mac bersih atau job CI .github/workflows/install.yml.
 """
 
+import contextlib
 import hashlib
 import os
 import plistlib
 import pty
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -130,6 +132,7 @@ class Mac:
             "MACPANEL_RESOLVER_DIR": str(self.tmp / "resolver"),
             "MACPANEL_RETRY_DELAY": "0",
             "MACPANEL_CHECK_WAIT": "0",
+            "DEPLOY_WAIT": "0",
             "PYTHONDONTWRITEBYTECODE": "1",
         }
         if self.custom_root:
@@ -206,6 +209,27 @@ def test_printed_dns_commands_do_not_feed_text_to_sudo_as_a_password(mac):
     (mac.tmp / "resolver/lab").write_text("nameserver 127.0.0.1\n")
     out = mac.ok()
     assert "sudo tee /etc/resolver" not in out and "lab sys dns" in out
+
+
+def test_a_lab_command_of_another_program_is_left_alone(mac):
+    """Homebrew punya formula `lab` (untuk GitLab): tautannya tidak diambil alih, pemasangan tetap selesai, dan pengguna diberi tahu."""
+    other = mac.prefix / "Cellar/lab/0.25.1/bin/lab"
+    other.parent.mkdir(parents=True)
+    script(other, "exit 9")
+    link = mac.prefix / "bin/lab"
+    link.symlink_to("../Cellar/lab/0.25.1/bin/lab")
+    out = mac.ok()
+    assert os.readlink(link) == "../Cellar/lab/0.25.1/bin/lab"
+    assert "belongs to another program" in out and f"{mac.root}/server/scripts/lab" in out
+    assert (mac.prefix / "bin/panelctl").resolve() == mac.src / "cli/panelctl"
+
+
+def test_links_of_a_moved_panel_folder_are_renewed(mac):
+    for n in ("lab", "panelctl"):
+        (mac.prefix / "bin" / n).symlink_to(mac.tmp / "lama/server/scripts" / n)
+    mac.ok()
+    for n in ("lab", "panelctl"):
+        assert (mac.prefix / "bin" / n).resolve() == mac.src / "cli" / n
 
 
 def test_second_run_changes_nothing(mac):
@@ -403,3 +427,22 @@ def test_every_lab_command_the_installer_prints_exists():
     extra = {"setup stack": [], "setup check": [], "restore plan": [], "domain set": ["test"]}
     for c in cmds:
         build_parser().parse_args([*c.split(), *extra.get(c, [])])
+
+
+def test_running_again_does_not_cut_a_panel_job(mac):
+    """Panel yang diganti selagi job berjalan memutus job itu (backup, ganti versi database). Panel lama dibiarkan dan pengguna diberi tahu."""
+    mac.ok()
+    db = mac.home / ".config/macminiops/panel/panel.db"
+    db.parent.mkdir(parents=True, exist_ok=True)
+    with contextlib.closing(sqlite3.connect(db)) as c, c:
+        c.execute("CREATE TABLE jobs(id INTEGER PRIMARY KEY, action TEXT, status TEXT)")
+        c.execute("INSERT INTO jobs(action,status) VALUES('backup_run lokal','berjalan')")
+    before = len(mac.calls())
+    out = mac.ok()
+    assert "waiting for running panel jobs to finish" in out and "backup_run lokal" in out
+    assert "The old panel is still running because it was busy" in out.split("Steps left for you")[1]
+    assert not [c for c in mac.calls()[before:] if "bootout" in c and c.endswith("com.macminiops.panel")]
+    with contextlib.closing(sqlite3.connect(db)) as c, c:
+        c.execute("UPDATE jobs SET status='ok'")
+    assert "it was busy" not in mac.ok()
+    assert [c for c in mac.calls()[before:] if "bootout" in c and c.endswith("com.macminiops.panel")]

@@ -213,6 +213,11 @@ func (a *App) ValidEnvFile(p string) (string, error) {
 
 // Record menyimpan hasil aksi ke tabel job dan audit, lalu menjawab klien.
 func (a *App) Record(w http.ResponseWriter, ss *store.Session, ip, action, detail string, res Result) {
+	if res.Code == codeBusy { // tidak ada yang dijalankan: bukan pekerjaan yang gagal, dan klien boleh mengulanginya
+		a.Store.Audit(ss.User, action, detail+" -> sibuk, tidak dijalankan", ip, a.Now())
+		WriteError(w, 409, errBusy.Error())
+		return
+	}
 	status := "ok"
 	switch {
 	case res.TimedOut:
@@ -235,6 +240,9 @@ var QuickWait = 20 * time.Second
 
 var errBusy = errors.New("aksi panjang lain masih berjalan, jadi tidak ada yang diubah; ulangi setelah selesai")
 
+// codeBusy tidak pernah dipakai lab sebagai kode keluar, jadi hasil Busy bisa dikenali.
+const codeBusy = 75
+
 // LockQuick mengambil Mu untuk satu aksi cepat. false = masih dipakai setelah QuickWait; jangan jalankan apa pun.
 func (a *App) LockQuick() bool {
 	for end := time.Now().Add(QuickWait); !a.Mu.TryLock(); time.Sleep(50 * time.Millisecond) {
@@ -255,7 +263,7 @@ func (a *App) LockOr409(w http.ResponseWriter) bool {
 }
 
 // Busy: hasil aksi yang tidak dijalankan karena LockQuick gagal.
-func Busy() Result { return Result{Code: 75, Out: errBusy.Error()} }
+func Busy() Result { return Result{Code: codeBusy, Out: errBusy.Error()} }
 
 func (a *App) Mutate(args []string, stdin string) Result {
 	if !a.LockQuick() { // satu aksi mutasi pada satu waktu
@@ -343,6 +351,10 @@ func (a *App) LabSecret(w http.ResponseWriter, args []string, pw string) (map[st
 		stdin = pw + "\n"
 	}
 	res := a.Mutate(args, stdin)
+	if res.Code == codeBusy {
+		WriteError(w, 409, errBusy.Error())
+		return nil, false
+	}
 	var out map[string]any
 	if res.Code != 0 || !ParseLabJSON(res.Out, &out) {
 		msg := strings.TrimSpace(Scrub(res.Out))

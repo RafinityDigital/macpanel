@@ -197,7 +197,6 @@ var ErrTexts = []ErrText{
 	{"err.docker.could_not_read_container", "gagal membaca log container"},
 	{"err.docker.could_not_read_project", "gagal membaca log proyek"},
 	{"err.docker.could_not_read_docker_data", "gagal membaca lokasi data Docker"},
-	{"err.docker.could_not_read_compose", "gagal membaca proyek compose"},
 	{"err.docker.could_not_read_catalog", "gagal membaca sumber katalog"},
 	{"err.docker.could_not_review_app", "gagal meninjau aplikasi"},
 	{"err.docker.type_hapus_delete_backup", "ketik hapus untuk menghapus cadangan"},

@@ -23,11 +23,13 @@ func TestQuickActionGivesUpInsteadOfRunningLongAfterItWasAsked(t *testing.T) {
 	for !strings.Contains(o.Calls(), "[update][apply]") {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if c, b := o.Post("/api/sites/demo/remove", `{"confirm":"demo"}`); c != 422 || !strings.Contains(b, "tidak ada yang diubah") {
-		t.Errorf("hapus: %d %s", c, b)
+	for _, r := range [][2]string{{"/api/sites/demo/remove", `{"confirm":"demo"}`}, {"/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`}, {"/api/db/mysql/proj/passwd", `{"confirm":"proj","password":"kata-sandi-panjang-123"}`}} {
+		if c, b := o.Post(r[0], r[1]); c != 409 || !strings.Contains(b, "err.core.busy") {
+			t.Errorf("%s: %d %s", r[0], c, b)
+		}
 	}
-	if c, b := o.Post("/api/sites/demo/auth/users", `{"user":"tim","password":"kata-sandi-1"}`); c != 409 || !strings.Contains(b, "err.core.busy") {
-		t.Errorf("kata sandi dasar: %d %s", c, b)
+	if _, b := o.GetJSON("/api/jobs"); strings.Contains(b, "site_remove") {
+		t.Errorf("aksi yang tidak dijalankan tercatat sebagai pekerjaan: %s", b)
 	}
 	o.App.BG.Wait()
 	if strings.Contains(o.Calls(), "[remove]") {

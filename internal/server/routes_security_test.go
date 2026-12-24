@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -32,7 +33,7 @@ func routePath(rt core.Route) string { return pathParamRE.ReplaceAllString(rt.Pa
 var viewerMay = map[string]bool{
 	"/api/auth/logout": true, "/api/auth/stepup": true, "/api/me/password": true, "/api/me/2fa/setup": true, "/api/me/2fa/enable": true,
 	"/api/me/2fa/disable": true, "/api/me/devices/revoke": true, "/api/me/sessions/revoke": true, "/api/me/sessions/revoke-others": true,
-	"/api/security/new-logins/ack": true, "/api/alerts/read": true,
+	"/api/security/new-logins/ack": true, "/api/alerts/read": true, "/api/me/lang": true, "/api/me/profile": true,
 }
 
 func TestEveryMutatingRouteRejectsReadOnlyAccounts(t *testing.T) {
@@ -132,6 +133,56 @@ func TestTokensStayWithinTheirScope(t *testing.T) {
 	}
 	if o.Calls() != before {
 		t.Fatalf("lab terpanggil: %s", o.Calls()[len(before):])
+	}
+}
+
+// GET /api/routes, docs/openapi.json, dan panduan bab 11 mengambil tingkat token dari core.TokenScope. Yang tertulis di sana harus sama dengan yang
+// dilakukan handler: agen menyusun rencana dari daftar itu, dan pemilik memilih tingkat token dari sana.
+func TestTokenScopeMatchesTheHandlers(t *testing.T) {
+	for _, rt := range server.Routes() {
+		scope, only := core.TokenScope(rt.Method, rt.Path)
+		if rt.Level != core.Full || scope == "" {
+			continue
+		}
+		if reaches(rt, "AdminOnly", "HumanOnly") {
+			t.Errorf("%s %s: handlernya menolak semua token; tutup di core.TokenAllowed", rt.Method, rt.Path)
+		}
+		if asks := reachesStepUp(rt); rt.Method != "GET" && !asks && (scope != "operate" || only != nil) {
+			t.Errorf("%s tidak meminta kata sandi ulang; daftarkan di operateRoutes tanpa nama aksi", rt.Path)
+		} else if asks && scope == "operate" && only == nil {
+			t.Errorf("%s meminta kata sandi ulang; keluarkan dari operateRoutes, atau sebut aksi yang tidak memintanya", rt.Path)
+		}
+	}
+}
+
+// Rute yang hanya sebagian aksinya cukup dengan "operate", dibuktikan dengan permintaan sungguhan.
+func TestOperateTokenRunsOnlyTheListedActions(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	o.Stepup()
+	tok, _ := o.MkToken("operate")
+	refused := func(path, body string) bool {
+		c, b := o.Bearer("POST", path, body, tok)
+		return c == 403 && strings.Contains(b, "err.core.action_needs_full_level")
+	}
+	for pat, c := range map[string]struct{ base, stop string }{
+		"/api/sites/{name}/{action}":           {"/api/sites/demo/", "disable"},
+		"/api/services/{id}/{action}":          {"/api/services/nginx/", "stop"},
+		"/api/tun/{action}":                    {"/api/tun/", "trial"},
+		"/api/egress/{id}/{action}":            {"/api/egress/tor/", "remove"},
+		"/api/docker/containers/{id}/{action}": {"/api/docker/containers/web/", "remove"},
+	} {
+		_, only := core.TokenScope("POST", pat)
+		for _, act := range only {
+			if refused(c.base+act, `{}`) {
+				t.Errorf("%s%s seharusnya cukup dengan operate", c.base, act)
+			}
+		}
+		if len(only) == 0 || !refused(c.base+c.stop, `{"confirm":"web"}`) && !refused(c.base+c.stop, `{}`) {
+			t.Errorf("%s%s seharusnya butuh full", c.base, c.stop)
+		}
+	}
+	if refused("/api/docker/power", `{"action":"start"}`) || !refused("/api/docker/power", `{"action":"stop"}`) {
+		t.Error("/api/docker/power: start cukup dengan operate, stop butuh full")
 	}
 }
 
@@ -390,19 +441,21 @@ func TestHostileValuesNeverReachLabFromValidRequests(t *testing.T) {
 }
 
 // reachesStepUp menelusuri handler (dan fungsi sepaket yang dipanggilnya) lewat go/ast.
-func reachesStepUp(rt core.Route) bool {
+func reachesStepUp(rt core.Route) bool { return reaches(rt, "RequireStepUp", "RunSudo") }
+
+func reaches(rt core.Route, names ...string) bool {
 	full := runtime.FuncForPC(reflect.ValueOf((func(*core.App, http.ResponseWriter, *http.Request, *store.Session))(rt.H)).Pointer()).Name()
 	_, rest, ok := strings.Cut(full, "/internal/")
 	if !ok {
 		return false
 	}
 	parts := strings.Split(rest, ".") // paket.Fungsi atau paket.Fungsi.func1 (handler yang dibuat fungsi lain)
-	return callsStepUp(parts[0], parts[1], map[string]bool{})
+	return callsAny(parts[0], parts[1], names, map[string]bool{})
 }
 
 var pkgFuncs = map[string]map[string]*ast.FuncDecl{}
 
-func callsStepUp(pkg, fn string, seen map[string]bool) bool {
+func callsAny(pkg, fn string, names []string, seen map[string]bool) bool {
 	if seen[fn] {
 		return false
 	}
@@ -431,10 +484,10 @@ func callsStepUp(pkg, fn string, seen map[string]bool) bool {
 	ast.Inspect(fd.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
-			found = found || x.Sel.Name == "RequireStepUp" || x.Sel.Name == "RunSudo"
+			found = found || slices.Contains(names, x.Sel.Name)
 		case *ast.CallExpr:
 			if id, ok := x.Fun.(*ast.Ident); ok {
-				found = found || callsStepUp(pkg, id.Name, seen)
+				found = found || callsAny(pkg, id.Name, names, seen)
 			}
 		}
 		return !found

@@ -51,8 +51,8 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
 			fatal("pakai: panel user disable|enable <nama>")
 		}
-		if sub == "disable" && st.AdminsExcept(pos[0]) < 1 {
-			fatal("tidak boleh menyisakan nol admin aktif")
+		if sub == "disable" {
+			keepAnAdmin(st, pos[0])
 		}
 		if !st.SetDisabled(pos[0], sub == "disable") {
 			fatal("user tidak ada")

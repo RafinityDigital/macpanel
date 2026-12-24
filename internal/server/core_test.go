@@ -20,6 +20,15 @@ func TestProbeOnlyLoopbackAddr(t *testing.T) {
 	}
 }
 
+// /opt/homebrew/bin/lab bisa milik program lain (Homebrew punya formula `lab` untuk GitLab); panel tidak boleh menjalankannya.
+func TestPanelRunsTheLabOfItsOwnFolder(t *testing.T) {
+	t.Setenv("MACPANEL_HOME", "/srv/panel-lain")
+	a := server.NewApp(testenv.NewEnv(t).App.Store, testenv.TestKey, core.Config{})
+	if a.LabBin != "/srv/panel-lain/server/scripts/lab" {
+		t.Fatalf("panel memanggil lab milik siapa? %s", a.LabBin)
+	}
+}
+
 func TestOutputCap(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `head -c 600000 /dev/zero | tr '\0' 'a'`)
 	r := o.App.RunLab([]string{"x", "y"}, "")

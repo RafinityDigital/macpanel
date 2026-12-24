@@ -515,11 +515,21 @@ func TestViewerCanOnlyManageOwnAccount(t *testing.T) {
 	if c, b := o.As(vc, vs, "POST", "/api/auth/stepup", `{"password":"`+mk.Temp+`"}`); c != 200 {
 		t.Fatalf("viewer harus bisa verifikasi ulang: %d %s", c, b)
 	}
+	if c, b := o.As(vc, vs, "POST", "/api/me/lang", `{"lang":"en"}`); c != 200 {
+		t.Fatalf("bahasa harus bisa dipilih sebelum kata sandi sementara diganti: %d %s", c, b)
+	}
 	if c, b := o.As(vc, vs, "POST", "/api/me/password", `{"current":"`+mk.Temp+`","new":"sandi-dewi-baru-12345"}`); c != 200 {
 		t.Fatalf("viewer harus bisa ganti sandi sementara: %d %s", c, b)
 	}
 	if c, _ := o.As(vc, vs, "GET", "/api/sites", ""); c != 200 {
 		t.Fatalf("setelah ganti sandi viewer bisa membaca: %d", c)
+	}
+	// Pilihannya sendiri: tampil di menu Profil untuk semua peran, jadi harus benar-benar tersimpan.
+	if c, b := o.As(vc, vs, "POST", "/api/me/profile", `{"display_name":"Dewi","avatar":""}`); c != 200 {
+		t.Fatalf("viewer harus bisa mengubah nama tampilannya: %d %s", c, b)
+	}
+	if _, b := o.As(vc, vs, "GET", "/api/me", ""); !strings.Contains(b, `"lang":"en"`) || !strings.Contains(b, `"display_name":"Dewi"`) {
+		t.Fatalf("bahasa dan nama tampilan viewer tidak tersimpan: %s", b)
 	}
 	for _, p := range [][2]string{{"/api/settings", `{"name":"X"}`}, {"/api/sites", `{"name":"x","target":"~/x"}`}, {"/api/accounts", `{"name":"zzz"}`}, {"/api/db/mariadb/proj/dbusers", `{"user":"abc","privs":"all"}`}, {"/api/me/tokens", `{"name":"t","scope":"full"}`}} {
 		if c, b := o.As(vc, vs, "POST", p[0], p[1]); c != 403 {
@@ -1061,7 +1071,7 @@ func TestExtCatalogNamesAccepted(t *testing.T) {
 
 func TestViewerIsReadOnly(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeDev)
-	if w := o.Do("GET", "/api/users", "", o.Cookie, "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"role":"admin"`) {
+	if w := o.Do("GET", "/api/accounts", "", o.Cookie, "", nil); w.Code != 200 || !strings.Contains(w.Body.String(), `"role":"admin"`) {
 		t.Fatalf("admin harus bisa melihat pengguna: %d %s", w.Code, w.Body.String())
 	}
 	if b := o.Do("GET", "/api/me", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"role":"admin"`) {
@@ -1074,7 +1084,7 @@ func TestViewerIsReadOnly(t *testing.T) {
 	if w := o.Do("GET", "/api/sites", "", o.Cookie, "", nil); w.Code != 200 {
 		t.Errorf("viewer boleh membaca: %d", w.Code)
 	}
-	if w := o.Do("GET", "/api/users", "", o.Cookie, "", nil); w.Code != 403 {
+	if w := o.Do("GET", "/api/accounts", "", o.Cookie, "", nil); w.Code != 403 {
 		t.Errorf("viewer tidak boleh melihat daftar pengguna: %d", w.Code)
 	}
 	before := o.Calls()
@@ -1096,7 +1106,7 @@ func TestViewerIsReadOnly(t *testing.T) {
 
 func TestEveryNewRouteRequiresAuthAndAlertsWork(t *testing.T) {
 	o := testenv.NewOpsEnv(t, `case "$1 $2" in "service list") printf '[{"id":"redis","label":"Redis","state":"stopped","installed":true,"ctl":true,"optional":false}]';; *) echo ok;; esac`)
-	for _, p := range []string{"/api/alerts", "/api/users"} {
+	for _, p := range []string{"/api/alerts", "/api/accounts"} {
 		if w := o.Do("GET", p, "", "", "", nil); w.Code != 401 {
 			t.Errorf("%s tanpa sesi: %d", p, w.Code)
 		}

@@ -24,7 +24,9 @@ type Op struct {
 	Method string
 	Path   string
 	Level  string
-	Token  bool // boleh dipanggil dengan token API
+	Token  bool   // boleh dipanggil dengan token API
+	Scope  string // tingkat token terendah: read, operate, full; kosong bila tertutup
+	Only   []string
 	Params []string
 }
 
@@ -62,7 +64,8 @@ func Ops(routes []core.Route) ([]Op, error) {
 		for _, m := range param.FindAllStringSubmatch(r.Path, -1) {
 			ps = append(ps, m[1])
 		}
-		out = append(out, Op{Method: r.Method, Path: r.Path, Level: levelName(r.Level), Token: core.TokenAllowed(r.Method, r.Path), Params: ps})
+		scope, only := core.TokenScope(r.Method, r.Path)
+		out = append(out, Op{Method: r.Method, Path: r.Path, Level: levelName(r.Level), Token: scope != "", Scope: scope, Only: only, Params: ps})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Path != out[j].Path {
@@ -94,6 +97,12 @@ func OpenAPI(ops []Op) ([]byte, error) {
 			"x-level":     o.Level,
 			"x-token":     o.Token,
 			"responses":   map[string]any{"200": map[string]any{"description": "OK"}},
+		}
+		if o.Level == "full" && o.Scope != "" {
+			op["x-token-scope"] = o.Scope
+			if len(o.Only) > 0 {
+				op["x-token-scope-actions"] = o.Only // aksi lain di rute ini butuh "full"
+			}
 		}
 		if len(o.Params) > 0 {
 			var ps []map[string]any

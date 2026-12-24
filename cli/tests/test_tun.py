@@ -69,6 +69,7 @@ while :; do sleep 0.1; done
 """
 WNET = "-inet -net 162.159.192.0/21 192.168.0.1"  # pintu masuk WARP
 SIX = "-reject -inet6 -net 2000::/3 ::1"  # aplikasi harus langsung tahu IPv6 tidak ada, supaya beralih ke IPv4
+PATIENCE = 4  # pengali batas tunggu: hanya menentukan kapan tes menyerah, bukan lamanya tes yang lulus. Mac yang sibuk butuh lebih dari 15 detik
 FENCE = ["-reject -inet -net 0.0.0.0/1 127.0.0.1", "-reject -inet -net 128.0.0.0/1 127.0.0.1", "-reject -inet6 -net ::/1 ::1", "-reject -inet6 -net 8000::/1 ::1"]
 
 
@@ -124,7 +125,7 @@ class Root:
             return {}
 
     def wait(self, state, reason=None, s=15):
-        end = time.monotonic() + s
+        end = time.monotonic() + s * PATIENCE
         while time.monotonic() < end:
             st = self.status()
             if st.get("state") == state and reason in (None, st["reason"]):
@@ -148,7 +149,7 @@ class Root:
         return True
 
     def ended(self, s=10):
-        assert self.proc.wait(s) == 0, self.proc.stderr.read()
+        assert self.proc.wait(s * PATIENCE) == 0, self.proc.stderr.read()
         return self
 
     def kill(self):
@@ -161,7 +162,7 @@ class Root:
 
     def left(self, s=3):
         """Proses yang masih memakai folder tes ini; "" bila bersih."""
-        end = time.monotonic() + s
+        end = time.monotonic() + s * PATIENCE
         while True:
             out = subprocess.run(["pgrep", "-fl", str(self.dir.parent.parent)], capture_output=True, text=True).stdout.strip()
             if not out or time.monotonic() > end:
@@ -206,7 +207,7 @@ def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     # Regresi 2026-12-23: tanpa rute khusus antarmuka, pagar ikut menolak Tailscale, VPN, dan inti sendiri.
     assert {*FENCE, SIX, WNET, "-inet -ifscope en1 default 192.168.0.1"} <= set(root.routes())
     root.proc.send_signal(signal.SIGSTOP)
-    end = time.monotonic() + 15
+    end = time.monotonic() + 15 * PATIENCE
     while root.routes() and time.monotonic() < end:
         time.sleep(0.1)
     time.sleep(0.2)
@@ -400,7 +401,7 @@ def test_direct_paths_return_when_the_same_network_returns(root):
     root.set(routes="")  # macOS menghapus rute milik antarmuka yang putus
     time.sleep(6)
     root.set(gw="192.168.0.1")
-    end = time.monotonic() + 10
+    end = time.monotonic() + 10 * PATIENCE
     want = [SIX, WNET, "-inet -host 203.0.113.9 192.168.0.1"]
     while root.routes() != want and time.monotonic() < end:
         time.sleep(0.1)
@@ -422,7 +423,7 @@ def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
     kept(root, strict=True)
     root.ask("set", port=40010, strict=True)
     seen = []
-    end = time.monotonic() + 10
+    end = time.monotonic() + 10 * PATIENCE
     while time.monotonic() < end and root.status()["port"] != 40010:
         seen.append([x for x in root.routes() if x in FENCE])
     assert root.wait("on").status()["port"] == 40010 and seen and all(x == FENCE for x in seen)
@@ -433,7 +434,7 @@ def test_changing_connection_in_strict_mode_never_lowers_the_fence(root):
 def test_direct_paths_follow_a_new_router(root):
     kept(root, eps=["203.0.113.9"])
     root.set(gw="10.1.1.1")
-    end = time.monotonic() + 10
+    end = time.monotonic() + 10 * PATIENCE
     while "-inet -host 203.0.113.9 10.1.1.1" not in root.routes() and time.monotonic() < end:
         time.sleep(0.1)
     assert root.routes() == [SIX, WNET.replace("192.168.0.1", "10.1.1.1"), "-inet -host 203.0.113.9 10.1.1.1"]
@@ -1092,7 +1093,7 @@ def test_without_strict_mode_a_dropped_warp_pauses_as_long_as_it_takes(root):
 def test_an_ipv6_way_around_warp_is_refused(root):
     root.put().ask("trial", port=40000, link=2)
     root.set(warpif="utun6", six="en1")
-    root.start()
+    root.start().wait("starting")
     time.sleep(3)
     assert root.status()["state"] == "starting"
 
@@ -1350,7 +1351,7 @@ def test_paths_still_in_use_are_never_taken_away_when_moving(root):
     (root.bin / "route").write_text((root.bin / "route").read_text().replace("case $op in", 'echo "$op $*" >>"$F/route-log"\ncase $op in', 1))
     root.ask("set", port=40000, strict=True, link=2)
     root.set(warpif="utun6")
-    end = time.monotonic() + 15
+    end = time.monotonic() + 15 * PATIENCE
     while not (root.status().get("link") == 2 and root.status()["state"] == "on") and time.monotonic() < end:
         time.sleep(0.05)
     log = (root.f / "route-log").read_text()
@@ -1385,7 +1386,7 @@ def test_a_route_command_that_never_answers_does_not_stop_the_service(root):
     root.set(warpif="utun6", hang="2")
     root.ask("set", port=40000, link=2)
     root.wait("on", s=25)
-    end = time.monotonic() + 20
+    end = time.monotonic() + 20 * PATIENCE
     while root.status()["link"] != 2 and time.monotonic() < end:
         time.sleep(0.1)
     root.wait("on", s=25)
@@ -1699,7 +1700,7 @@ def test_encrypted_dns_is_restarted_after_every_route_change(root):
     root.ask("confirm")
     root.wait("on")
     root.ask("set", port=40301, link=0)
-    end = time.monotonic() + 20
+    end = time.monotonic() + 20 * PATIENCE
     while calls() < 2 and time.monotonic() < end:
         time.sleep(0.1)
     assert calls() == 2

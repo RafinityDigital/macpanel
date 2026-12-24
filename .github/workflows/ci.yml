@@ -61,7 +61,7 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: uvx "ruff@$RUFF" check cli cli/lab cli/panelctl .github/e2e && uvx "ruff@$RUFF" format --check cli cli/lab cli/panelctl .github/e2e
       - run: uv run --with pytest python -m pytest cli/tests -q
-      - run: bash -n cli/addsite.sh cli/backup.sh cli/logrotate.sh install.sh scripts/*.sh .github/e2e/*.sh
+      - run: make sh-check
   hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 15

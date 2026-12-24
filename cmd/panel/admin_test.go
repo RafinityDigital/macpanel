@@ -1,0 +1,77 @@
+package main
+
+import (
+	"os"
+	"os/exec"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/testenv"
+)
+
+// Perintah akun di Terminal adalah jalan terakhir pemilik yang terkunci, jadi diuji sebagai proses sungguhan: biner tes ini menjalankan main().
+func TestMain(m *testing.M) {
+	if os.Getenv("PANEL_TEST_MAIN") == "1" {
+		main()
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+func panelCLI(t *testing.T, db, stdin string, args ...string) (string, bool) {
+	t.Helper()
+	c := exec.Command(os.Args[0], append(args, "-db", db)...)
+	c.Env = []string{"PANEL_TEST_MAIN=1", "HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"} // bukan panel.db dan Keychain milik mesin
+	c.Stdin = strings.NewReader(stdin)
+	b, err := c.CombinedOutput()
+	return string(b), err == nil
+}
+
+func TestTheLastAdminCannotBeRemovedFromTheTerminal(t *testing.T) {
+	e := testenv.NewEnv(t)
+	st := e.App.Store
+	last := [][]string{{"user", "disable", "admin"}, {"user", "role", "admin", "viewer"}, {"user", "remove", "admin"}}
+	for _, a := range last {
+		if out, ok := panelCLI(t, e.Dbp, "", a...); ok || !strings.Contains(out, "nol admin aktif") || st.AdminsExcept("") != 1 {
+			t.Fatalf("%v: ok=%v %s", a, ok, out)
+		}
+	}
+	if out, ok := panelCLI(t, e.Dbp, "", "user", "remove", "tidak-ada"); ok || !strings.Contains(out, "user tidak ada") {
+		t.Fatalf("nama yang salah: ok=%v %s", ok, out)
+	}
+	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "admin", e.Now.Unix()) {
+		t.Fatal("persiapan")
+	}
+	for _, a := range [][]string{{"user", "role", "admin", "viewer"}, {"user", "remove", "admin"}} {
+		if out, ok := panelCLI(t, e.Dbp, "", a...); !ok {
+			t.Fatalf("masih ada admin lain, %v ditolak: %s", a, out)
+		}
+	}
+	if st.GetUser("admin") != nil || st.AdminsExcept("") != 1 {
+		t.Fatal("admin seharusnya terhapus dan budi tinggal")
+	}
+}
+
+func TestAnOwnerWhoIsLockedOutGetsBackIn(t *testing.T) {
+	e := testenv.NewEnv(t)
+	st := e.App.Store
+	if out, ok := panelCLI(t, e.Dbp, "terlalu\n", "user", "passwd", "admin", "--password-stdin"); ok || !strings.Contains(out, "minimal 12") {
+		t.Fatalf("sandi pendek: ok=%v %s", ok, out)
+	}
+	if out, ok := panelCLI(t, e.Dbp, "sandi-baru-yang-panjang\n", "user", "passwd", "admin", "--password-stdin"); !ok || !crypto.VerifyPassword(st.GetUser("admin").PassHash, "sandi-baru-yang-panjang") {
+		t.Fatalf("passwd: ok=%v %s", ok, out)
+	}
+	if out, ok := panelCLI(t, e.Dbp, "", "user", "2fa", "off", "admin"); !ok || st.GetUser("admin").TOTPOn {
+		t.Fatalf("2fa off: ok=%v %s", ok, out)
+	}
+	out, ok := panelCLI(t, e.Dbp, "", "user", "reset", "admin")
+	temp := regexp.MustCompile(`(?m)^\s+(\S{20})$`).FindStringSubmatch(out)
+	if !ok || temp == nil || !crypto.VerifyPassword(st.GetUser("admin").PassHash, temp[1]) || !st.GetUser("admin").MustChange {
+		t.Fatalf("reset: ok=%v %s", ok, out)
+	}
+	if out, ok := panelCLI(t, e.Dbp, "", "audit", "verify"); !ok || !strings.Contains(out, "rantai audit utuh (3 baris)") {
+		t.Fatalf("audit: ok=%v %s", ok, out)
+	}
+}

@@ -25,8 +25,49 @@ func TokenAllowed(method, path string) bool {
 		return false
 	case method != "GET" && method != "HEAD" && strings.HasPrefix(path, "/api/restore/"): // menerima kunci privat dan menjalankan kode proyek
 		return false
+	case method != "GET" && method != "HEAD" && adminHands(path):
+		return false
 	}
 	return true
+}
+
+// adminHands: rute pengubah yang handlernya hanya melayani admin di browser (AdminOnly atau HumanOnly): riwayat, jejak audit, dan disk.
+// Disebut di sini supaya tidak diiklankan ke token yang pasti ditolak.
+func adminHands(path string) bool {
+	for _, p := range []string{"/api/jobs/", "/api/alerts/", "/api/history/", "/api/audit/", "/api/docker/location/"} {
+		if strings.HasPrefix(path, p) {
+			return true
+		}
+	}
+	return path == "/api/sys/drive" || path == "/api/sys/vol/scan"
+}
+
+// operateRoutes: rute pengubah yang jalan dengan token "operate" karena handlernya tidak meminta kata sandi ulang. Isinya nama aksi bila hanya
+// sebagian aksi di rute itu yang tidak memintanya. Dicocokkan dengan handler oleh TestTokenScopeMatchesTheHandlers.
+var operateRoutes = map[string][]string{
+	"/api/sites": nil, "/api/sites/{name}/settings": nil, "/api/sites/{name}/public/off": nil, "/api/sites/{name}/{action}": {"enable"},
+	"/api/db": nil, "/api/db/{engine}/{name}/dump": nil, "/api/settings": nil,
+	"/api/php/default": nil, "/api/php/{version}/install": nil, "/api/runtime/{tool}/{version}/install": nil, "/api/runtime/{tool}/{version}/use": nil,
+	"/api/tasks/{kind}/{name}/restart": nil, "/api/services/{id}/{action}": {"start"},
+	"/api/docker/power": {"start"}, "/api/docker/containers/{id}/{action}": {"start", "stop", "restart"},
+	"/api/packages/remove/preview": nil, "/api/packages/autoremove/preview": nil, "/api/sys/disk/recount": nil,
+	"/api/domain/check": nil, "/api/doh/test": nil, "/api/firewall/confirm": nil,
+	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
+}
+
+// TokenScope: tingkat token terendah untuk pola rute ini ("" = tertutup untuk token), dan nama aksinya bila tingkat itu hanya cukup untuk
+// sebagian aksi (sisanya butuh "full").
+func TokenScope(method, path string) (string, []string) {
+	switch {
+	case !TokenAllowed(method, path):
+		return "", nil
+	case method == "GET" || method == "HEAD":
+		return "read", nil
+	}
+	if only, ok := operateRoutes[path]; ok {
+		return "operate", only
+	}
+	return "full", nil
 }
 
 // bearer membaca "Authorization: Bearer <token>". Kembalian nil + kode bila tidak sah.
@@ -156,14 +197,14 @@ func (a *App) RequireStepUp(w http.ResponseWriter, ss *store.Session) bool {
 	return false
 }
 
-// mustChangeOK: akun dengan kata sandi sementara hanya boleh mengganti kata sandi / menyiapkan 2FA.
+// mustChangeOK: akun dengan kata sandi sementara hanya boleh mengganti kata sandi, menyiapkan 2FA, dan memilih bahasanya.
 func mustChangeOK(p string) bool {
-	return p == "/api/me" || p == "/api/me/password" || strings.HasPrefix(p, "/api/me/2fa") || strings.HasPrefix(p, "/api/auth/") || p == "/api/settings/public" || p == "/api/settings"
+	return p == "/api/me" || p == "/api/me/password" || p == "/api/me/lang" || strings.HasPrefix(p, "/api/me/2fa") || strings.HasPrefix(p, "/api/auth/") || p == "/api/settings/public" || p == "/api/settings"
 }
 
 // viewerSelfService: satu-satunya penulisan yang boleh dilakukan akun hanya-baca, semuanya hanya menyangkut akunnya sendiri.
 func viewerSelfService(p string) bool {
-	return p == "/api/auth/logout" || p == "/api/auth/stepup" || p == "/api/me/password" || strings.HasPrefix(p, "/api/me/2fa/") || p == "/api/me/devices/revoke" ||
+	return p == "/api/auth/logout" || p == "/api/auth/stepup" || p == "/api/me/password" || p == "/api/me/lang" || p == "/api/me/profile" || strings.HasPrefix(p, "/api/me/2fa/") || p == "/api/me/devices/revoke" ||
 		p == "/api/me/sessions/revoke" || p == "/api/me/sessions/revoke-others" || p == "/api/security/new-logins/ack" ||
 		p == "/api/alerts/read"
 }

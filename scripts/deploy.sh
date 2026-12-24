@@ -10,6 +10,8 @@ U=$(id -u)
 [ -f "$PLIST" ] || { echo "LaunchAgent tidak ada: $PLIST (jalankan install.sh)"; exit 1; }
 # Perubahan rilis di luar biner (konfigurasi nginx situs panel, LaunchAgent baru). Gagal di sini tidak membatalkan deploy: yang lama tetap jalan.
 cli/lab setup upgrade || echo "PERINGATAN: perubahan di luar biner belum diterapkan (pesan di atas). Ulangi: lab setup upgrade"
+# Tepat sebelum panel dihentikan, supaya job yang dimulai selama langkah di atas ikut ditunggu.
+bash scripts/wait-jobs.sh "menunggu pekerjaan panel selesai (paling lama 30 menit)" || { echo "GAGAL: pekerjaan di atas masih berjalan, jadi panel lama tetap jalan. Ulangi nanti, atau putuskan pekerjaan itu: DEPLOY_NOW=1 make deploy"; exit 1; }
 launchctl bootout "gui/$U/$LABEL" 2>/dev/null || true
 sleep 3
 launchctl bootstrap "gui/$U" "$PLIST"

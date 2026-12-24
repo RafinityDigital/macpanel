@@ -147,14 +147,6 @@ func DockerComposeAction(a *core.App, w http.ResponseWriter, r *http.Request, ss
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "docker_compose_"+act, p, []string{"docker", "compose", act, p}, ""))
 }
 
-func DockerComposePS(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	p, ok := dockerProj(w, r)
-	if !ok {
-		return
-	}
-	core.LabJSON(a, w, []string{"docker", "compose", "ps", p}, 40e9, "gagal membaca proyek compose")
-}
-
 func DockerComposeLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
 	p, ok := dockerProj(w, r)
 	if !ok {
@@ -166,8 +158,4 @@ func DockerComposeLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *s
 		return
 	}
 	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.Scrub(res.Out))})
-}
-
-func SysDocker(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.LabJSON(a, w, []string{"sys", "docker"}, 30e9, "gagal membaca Docker")
 }

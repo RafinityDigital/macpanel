@@ -150,8 +150,9 @@ fi
 LAB="$OPS/scripts/lab"
 say "System integration"
 for c in lab panelctl; do
-  l="$BREWP/bin/$c"
-  if [ -e "$l" ] && [ ! -L "$l" ]; then echo "  $l exists and is not a symlink; skipped"; NEXT+=("$l belongs to another program; use $OPS/scripts/$c instead")
+  # Tautan milik program lain (Homebrew punya formula `lab` untuk GitLab) tidak diambil alih; panel sendiri memanggil $OPS/scripts/lab.
+  l="$BREWP/bin/$c"; to="$(readlink "$l" 2>/dev/null || true)"
+  if [ -e "$l" ] && [[ "$to" != */server/scripts/"$c" ]]; then echo "  $l belongs to another program; kept"; NEXT+=("$l belongs to another program, so typing '$c' runs that one. MacPanel's own: $OPS/scripts/$c")
   else ln -sfn "$OPS/scripts/$c" "$l"; echo "  $l -> $OPS/scripts/$c"; fi
 done
 NGX="$BREWP/etc/nginx/nginx.conf"
@@ -205,13 +206,17 @@ if [ -f "$AGENT" ] && ! cmp -s "$AGENT" "$AGENT.new"; then cp -p "$AGENT" "$AGEN
 mv "$AGENT.new" "$AGENT"
 D="gui/$(id -u)"
 launchctl enable "$D/$LABEL" 2>/dev/null || true   # label yang pernah dimatikan menolak bootstrap
-launchctl bootout "$D/$LABEL" 2>/dev/null || true
-LOADED=0
-for _ in 1 2 3 4 5 6 7 8; do  # bootout selesai di latar; bootstrap terlalu cepat gagal "5: Input/output error"
-  if ERR="$(launchctl bootstrap "$D" "$AGENT" 2>&1)"; then LOADED=1; break; fi
-  sleep "${MACPANEL_RETRY_DELAY:-1}"
-done
-if [ "$LOADED" = 1 ]; then echo "  loaded"; else echo "  NOT loaded: $ERR"; NEXT+=("The panel LaunchAgent did not load. Log in on the Mac's screen (not only SSH) and run install.sh again"); fi
+if bash "$SRC/scripts/wait-jobs.sh" "  waiting for running panel jobs to finish (up to 30 minutes)"; then
+  launchctl bootout "$D/$LABEL" 2>/dev/null || true
+  LOADED=0
+  for _ in 1 2 3 4 5 6 7 8; do  # bootout selesai di latar; bootstrap terlalu cepat gagal "5: Input/output error"
+    if ERR="$(launchctl bootstrap "$D" "$AGENT" 2>&1)"; then LOADED=1; break; fi
+    sleep "${MACPANEL_RETRY_DELAY:-1}"
+  done
+  if [ "$LOADED" = 1 ]; then echo "  loaded"; else echo "  NOT loaded: $ERR"; NEXT+=("The panel LaunchAgent did not load. Log in on the Mac's screen (not only SSH) and run install.sh again"); fi
+else
+  echo "  NOT restarted: the job above is still running"; NEXT+=("The old panel is still running because it was busy. When its job is done: cd $PANEL && make deploy")
+fi
 
 say "Backup schedule and log rotation"
 "$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: lab setup agents")

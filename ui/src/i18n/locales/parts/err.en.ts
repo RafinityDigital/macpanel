@@ -191,7 +191,6 @@ const err: Record<string, string> = {
   "err.docker.could_not_read_container": "could not read the container log",
   "err.docker.could_not_read_project": "could not read the project log",
   "err.docker.could_not_read_docker_data": "could not read the Docker data location",
-  "err.docker.could_not_read_compose": "could not read the Compose projects",
   "err.docker.could_not_read_catalog": "could not read the catalog sources",
   "err.docker.could_not_review_app": "could not review the app",
   "err.docker.type_hapus_delete_backup": "type hapus to delete the backup",

@@ -19,7 +19,7 @@ guide-check:
 usage:
 	@bash scripts/guide.sh usage
 
-.PHONY: guide-check usage check quick fmt fmt-check vet lint test race gen-api api-check ui-check ui-build cli-check cli-test cli-live build deploy hooks secrets clean
+.PHONY: guide-check usage check quick fmt fmt-check vet lint test race gen-api api-check ui-check ui-build cli-check sh-check cli-test cli-live build deploy hooks secrets clean
 
 check: fmt-check vet lint race api-check ui-check cli-check guide-check secrets
 	@echo "== make check: OK =="
@@ -64,8 +64,12 @@ ui-build:
 cli-check:
 	@$(PY) -m compileall -q cli/labcli cli/lab cli/panelctl; find cli -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 	@if command -v ruff >/dev/null; then ruff check $(PYSRC) && ruff format --check $(PYSRC); else echo "ruff tidak terpasang (uv tool install ruff), dilewati"; fi
-	@bash -n cli/addsite.sh cli/backup.sh cli/logrotate.sh install.sh scripts/*.sh
+	@$(MAKE) --no-print-directory sh-check
 	@$(MAKE) --no-print-directory cli-test
+
+# Satu per satu: `bash -n a b` hanya memeriksa a, dan b menjadi argumennya. Templat tunroot/ belum sah sebelum diisi; tesnya menjalankan hasil jadinya.
+sh-check:
+	@for f in cli/*.sh install.sh scripts/*.sh .github/e2e/*.sh; do bash -n "$$f" || exit 1; done
 
 cli-test:
 	@if command -v uv >/dev/null; then uv run --with pytest --with pytest-xdist python -m pytest cli/tests -q -n 6 --ignore=cli/tests/smoke && uv run --with pytest --with pytest-xdist python -m pytest cli/tests/smoke -q -n 8 -p no:cacheprovider; \

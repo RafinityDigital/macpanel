@@ -69,6 +69,13 @@ func decodeHexKey(s string) ([]byte, error) {
 
 func fatal(m string) { fmt.Fprintln(os.Stderr, "panel:", m); os.Exit(1) }
 
+// keepAnAdmin: penjaga yang sama dengan web (internal/accounts). Tanpa admin aktif tidak ada yang bisa mengelola panel dari browser.
+func keepAnAdmin(st *store.Store, name string) {
+	if st.GetUser(name) != nil && st.AdminsExcept(name) < 1 {
+		fatal("tidak boleh menyisakan nol admin aktif")
+	}
+}
+
 func main() {
 	if len(os.Args) < 2 {
 		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update")
@@ -156,6 +163,9 @@ func main() {
 		if err != nil {
 			fatal(err.Error())
 		}
+		if pos[1] != "admin" {
+			keepAnAdmin(st, pos[0])
+		}
 		if !st.SetRole(pos[0], pos[1]) {
 			fatal("user tidak ada atau peran tidak valid (admin|viewer)")
 		}
@@ -182,6 +192,7 @@ func main() {
 		if err != nil {
 			fatal(err.Error())
 		}
+		keepAnAdmin(st, pos[0])
 		if !st.DeleteUser(pos[0]) {
 			fatal("user tidak ada")
 		}

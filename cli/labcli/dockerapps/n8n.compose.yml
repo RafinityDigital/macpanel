@@ -8,8 +8,8 @@ services:
       - N8N_PORT=5678
       - WEBHOOK_URL=https://n8n.{tld}/
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
-      - GENERIC_TIMEZONE=Asia/Jakarta
-      - TZ=Asia/Jakarta
+      - GENERIC_TIMEZONE={tz}
+      - TZ={tz}
       - N8N_RUNNERS_ENABLED=true
     ports:
       - "127.0.0.1:{port}:5678"

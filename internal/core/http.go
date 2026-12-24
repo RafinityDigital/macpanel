@@ -2,6 +2,8 @@ package core
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net"
 	"net/http"
 	"strconv"
@@ -37,6 +39,8 @@ func WriteError(w http.ResponseWriter, code int, msg string) {
 	WriteJSON(w, code, ErrBody(msg))
 }
 
+var errBadBody = errors.New("bad request")
+
 func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return DecodeJSONLimit(w, r, v, MaxBodySize)
 }
@@ -51,10 +55,30 @@ func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64)
 		if strings.Contains(err.Error(), "too large") {
 			code = 413
 		}
-		WriteError(w, code, "bad request")
+		body := ErrBody(errBadBody.Error())
+		body["detail"] = decodeDetail(err)
+		WriteJSON(w, code, body)
 		return false
 	}
 	return true
+}
+
+// decodeDetail menyebut apa yang salah di badan permintaan. Klien API tidak punya cara lain untuk tahu kunci mana yang salah ketik; nilainya tidak
+// disalin karena bisa berisi kata sandi.
+func decodeDetail(err error) string {
+	var te *json.UnmarshalTypeError
+	var mb *http.MaxBytesError
+	switch {
+	case errors.As(err, &mb):
+		return "body larger than " + strconv.FormatInt(mb.Limit, 10) + " bytes"
+	case errors.As(err, &te) && te.Field != "":
+		return "field " + strconv.Quote(te.Field) + " must be " + te.Type.String()
+	case strings.HasPrefix(err.Error(), "json: unknown field "):
+		return strings.TrimPrefix(err.Error(), "json: ")
+	case errors.Is(err, io.EOF):
+		return "empty body, send a JSON object"
+	}
+	return "not a valid JSON object"
 }
 
 func (a *App) ClientIP(r *http.Request) string {

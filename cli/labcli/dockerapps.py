@@ -23,6 +23,7 @@ from labcli.core import site_exists as core_site_exists
 MANIFESTS = Path(__file__).parent / "dockerapps"
 GIT = "/usr/bin/git"
 MARKER = ".macpanel-app.json"
+LOCALTIME = "/etc/localtime"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,29}\Z")
 REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,60}\Z")
 RETRIES = 5
@@ -300,11 +301,17 @@ def free_gb(path):
     return shutil.disk_usage(path).free / 1e9
 
 
+def mac_tz():
+    """Zona waktu Mac ini (mis. Europe/Berlin) dari tautan /etc/localtime; UTC bila tidak terbaca."""
+    m = re.search(r"/zoneinfo/([A-Za-z0-9_+/-]{1,64})\Z", os.path.realpath(LOCALTIME))
+    return m.group(1) if m else "UTC"
+
+
 def render_compose(m, tag):
     src = Path(m["_dir"]) / f"{m['id']}.compose.yml"
     if not src.is_file() or src.is_symlink() or src.stat().st_size > 65536:
         die(f"compose bawaan {m['id']} tidak ada atau terlalu besar")
-    return src.read_text().replace("{tag}", tag).replace("{port}", str(m["port"])).replace("{tld}", tld())
+    return src.read_text().replace("{tag}", tag).replace("{port}", str(m["port"])).replace("{tld}", tld()).replace("{tz}", mac_tz())
 
 
 def write_new_file(path, body, mode):

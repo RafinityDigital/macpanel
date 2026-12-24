@@ -105,7 +105,7 @@ def test_ports_and_sites_are_unique_across_the_catalog():
 def test_every_compose_template_obeys_the_security_policy_statically(i):
     m = da.builtin_manifests()[i]
     text = da.render_compose(m, m["tags"][0])
-    assert "{tag}" not in text and "{port}" not in text, "semua penampung terisi"
+    assert not re.search(r"\{(tag|port|tld|tz)\}", text), "semua penampung terisi"
     assert "image:" in text and m["tags"][0] in text
     ports = re.findall(r"^\s*-\s*\"([^\"]+)\"\s*$", text, re.M)
     published = [p for p in ports if re.match(r"^[0-9a-fA-F.:]*\d+:\d+", p)]
@@ -116,6 +116,26 @@ def test_every_compose_template_obeys_the_security_policy_statically(i):
         assert bad not in text, bad
     assert not re.search(r"^\s*-\s*(/|~|\.\.)[^:]*:", text, re.M), "tanpa bind mount di luar wwwroot"
     assert "restart: unless-stopped" in text
+
+
+@pytest.mark.parametrize("zone", ["Europe/Berlin", "America/Argentina/Ushuaia", "UTC"])
+def test_scheduled_apps_follow_the_time_zone_of_this_mac(zone, tmp_path, monkeypatch):
+    link = tmp_path / "localtime"
+    link.symlink_to(f"/var/db/timezone/zoneinfo/{zone}")
+    monkeypatch.setattr(da, "LOCALTIME", str(link))
+    text = da.render_compose(da.manifest("n8n"), "1.114.4")
+    assert f"GENERIC_TIMEZONE={zone}\n" in text and f" TZ={zone}\n" in text
+
+
+def test_unreadable_time_zone_falls_back_to_utc(tmp_path, monkeypatch):
+    monkeypatch.setattr(da, "LOCALTIME", str(tmp_path / "tidak-ada"))
+    assert da.mac_tz() == "UTC"
+
+
+@pytest.mark.parametrize("i", IMAGE_IDS)
+def test_no_catalog_app_carries_a_fixed_time_zone(i):
+    text = (da.MANIFESTS / f"{i}.compose.yml").read_text() + "\n".join(da.builtin_manifests()[i]["env"])
+    assert not re.search(r"(TZ|TIMEZONE)\s*[=:]\s*[\"']?[A-Z]", text), "pakai {tz}: jadwal di aplikasi itu ikut jam Mac penggunanya"
 
 
 @pytest.mark.parametrize("i", IMAGE_IDS)
