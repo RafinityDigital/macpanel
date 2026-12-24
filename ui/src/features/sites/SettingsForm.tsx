@@ -1,13 +1,17 @@
 import { normalizeHosts } from "./hosts";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Route, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
-import { Alert, Card, Chip, EmptyState, Field } from "../../ui";
+import { Alert, Card, Chip, EmptyState, Field, Tag } from "../../ui";
 import { Rewrite, Model } from "./types";
 import { sortVersions, usePhpPreferred, usePhpVersions } from "./usePhpVersions";
 import { useT, currentTld } from "../../i18n";
+import { useNoteExpire } from "../ui/useExpire";
 
-export function SettingsForm({ name, kind, initial, system, section, onSaved }: { name: string; kind: string; initial: Model; system: boolean; section: string; onSaved: () => void }) {
+/** Nama preset yang dibaca pengguna; nilainya tetap id yang dikenal server. */
+const PRESET: Record<string, string> = { laravel: "Laravel", wordpress: "WordPress", spa: "SPA" };
+
+export function SettingsForm({ name, kind, initial, system, section, onSaved, onDirty }: { name: string; kind: string; initial: Model; system: boolean; section: string; onSaved: () => void; onDirty?: (d: boolean) => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
   const preferred = usePhpPreferred();
@@ -15,12 +19,21 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
   const [replace, setReplace] = useState(false);
   const [busy, setBusy] = useState(false);
   const [aliasText, setAliasText] = useState((initial.aliases ?? []).join("\n"));
+  // Teks mentah, bukan hasil saringannya: baris kosong yang baru dibuat Enter harus bertahan supaya IP kedua bisa diketik.
+  const [ipText, setIpText] = useState((initial.allow_ips ?? []).join("\n"));
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
+  const [saved, setSaved] = useState(m);
+  const dirty = JSON.stringify(m) !== JSON.stringify(saved);
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   // Versi yang dipakai situs selalu ada di pilihan, walau sudah dihapus dari server: tanpa ini <select> menampilkan versi lain yang tidak pernah dipilih.
   const phpOptions = sortVersions([...phpVersions, m.php ?? ""].filter(Boolean));
   const set = <K extends keyof Model>(k: K, v: Model[K]) => setM((p) => ({ ...p, [k]: v }));
   const presets = m.mode === "php" ? ["laravel", "wordpress"] : m.mode === "statis" ? ["static", "spa"] : [];
-  const kindLabel: Record<string, string> = { template: t("dev.set.kind.template"), legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
+  const kindLabel: Record<string, string> = { legacy: t("dev.set.kind.legacy"), custom: t("dev.set.kind.custom") };
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -30,6 +43,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
       const body: Record<string, unknown> = { ...m, aliases: normalizeHosts((m.aliases ?? []).join("\n")), max_body_mb: Number(m.max_body_mb), read_timeout_s: Number(m.read_timeout_s) };
       if (replace) body.replace = true;
       await post(`/api/sites/${name}/settings`, body);
+      setSaved(m);
       setMsg({ tone: "ok", text: t("dev.set.saved") });
       setTimeout(onSaved, 700);
     } catch (x) {
@@ -44,10 +58,13 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
 
   return (
     <form onSubmit={save} className="stack-l">
-      <p className="small muted">
-        {t("dev.set.status")}: <Chip tone={kind === "custom" ? "warn" : "info"}>{kindLabel[kind] ?? kind}</Chip>
-        {kind === "legacy" && ` ${t("dev.set.legacyNote")}`}
-      </p>
+      {/* Config buatan panel adalah keadaan biasa; baris ini hanya berguna bila ada yang perlu diketahui sebelum menyimpan. */}
+      {kindLabel[kind] && (
+        <p className="small muted">
+          {t("dev.set.status")}: {kind === "custom" ? <Chip tone="warn">{kindLabel[kind]}</Chip> : <Tag>{kindLabel[kind]}</Tag>}
+          {kind === "legacy" && ` ${t("dev.set.legacyNote")}`}
+        </p>
+      )}
       {kind === "custom" && !system && (
         <label className="check">
           <input type="checkbox" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
@@ -82,7 +99,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
             <p className="small muted">{t("dev.set.accessNote")}</p>
             <Field label={t("dev.set.allowIps")} hint={t("dev.set.allowIpsHint")}>
               {(id, dd) => (
-                <textarea id={id} aria-describedby={dd} className="mono" rows={3} placeholder="100.64.0.10" value={(m.allow_ips ?? []).join("\n")} onChange={(e) => set("allow_ips", e.target.value.split("\n").map((x) => x.trim()).filter(Boolean))} spellCheck={false} />
+                <textarea id={id} aria-describedby={dd} className="mono" rows={3} placeholder="100.64.0.10" value={ipText} onChange={(e) => { setIpText(e.target.value); set("allow_ips", e.target.value.split("\n").map((x) => x.trim()).filter(Boolean)); }} spellCheck={false} />
               )}
             </Field>
             <div className="checks">
@@ -104,8 +121,8 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
                   </select>
                 )}
               </Field>
-              <Field label={m.mode === "proxy" ? t("dev.site.appPort") : t("dev.site.folder")}>
-                {(id) => <input id={id} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.set.folderPh")} pattern={m.mode === "proxy" ? "[0-9]{4,5}" : undefined} title={m.mode === "proxy" ? t("dev.set.portTitle") : undefined} value={m.target} onChange={(e) => set("target", e.target.value)} required />}
+              <Field label={m.mode === "proxy" ? t("dev.site.appPort") : t("dev.site.folder")} hint={m.mode === "proxy" ? t("dev.site.portHint") : t("dev.site.pathHint")}>
+                {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={m.mode === "proxy" ? "3000" : t("dev.site.folderPh")} pattern={m.mode === "proxy" ? "[0-9]{4,5}" : undefined} title={m.mode === "proxy" ? t("dev.set.portTitle") : undefined} value={m.target} onChange={(e) => set("target", e.target.value)} required />}
               </Field>
               {m.mode === "php" && (
                 <Field label={t("dev.site.phpVer")} hint={t("dev.set.phpHint")}>
@@ -120,7 +137,7 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved }: 
                 <Field label={t("dev.set.preset")} hint={m.mode === "php" ? t("dev.set.presetPhp") : t("dev.set.presetStatic")}>
                   {(id, d) => (
                     <select id={id} aria-describedby={d} value={m.preset} onChange={(e) => set("preset", e.target.value)}>
-                      {presets.map((p) => <option key={p}>{p}</option>)}
+                      {presets.map((p) => <option key={p} value={p}>{PRESET[p] ?? t("dev.site.mode.statis")}</option>)}
                     </select>
                   )}
                 </Field>

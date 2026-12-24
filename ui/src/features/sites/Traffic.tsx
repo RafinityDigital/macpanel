@@ -4,7 +4,7 @@ import { get } from "../../api";
 import { Card, State, useLoad } from "../../ui";
 import { Stats } from "./types";
 import { localeTag, useT } from "../../i18n";
-import { trafficNote } from "../manage/text";
+import { logDay, trafficNote } from "../manage/text";
 
 export function Traffic({ name }: { name: string }) {
   const t = useT();
@@ -13,8 +13,8 @@ export function Traffic({ name }: { name: string }) {
   const max = Math.max(1, ...(d?.days?.map((x) => x.n) ?? [1]));
   return (
     <Card title={t("dev.traffic.title")} action={<button className="btn" onClick={q.reload} disabled={q.loading}>{t("dev.traffic.refresh")}</button>}>
-      <State loading={q.loading && !q.data} error={q.error} stale={!!d} empty={!!d && !d.exists} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t("dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
-        {d?.exists && (
+      <State loading={q.loading && !q.data} error={q.error} stale={!!d} empty={!!d && (!d.exists || d.requests === 0)} emptyState={{ kind: "start", compact: true, icon: ChartColumn, title: t("dev.traffic.none"), desc: t("empty.traffic.d") }} onRetry={q.reload}>
+        {d?.exists && d.requests > 0 && (
           <div className="stack">
             <p className="small muted">{t("dev.traffic.note", { note: trafficNote(d.note) })}</p>
             <dl className="kpis">
@@ -26,15 +26,15 @@ export function Traffic({ name }: { name: string }) {
             <ul className="bars">
               {(d.days ?? []).map((x) => (
                 <li key={x.day} className="bar-row">
-                  <span className="mono bar-name">{x.day}</span>
+                  <span className="mono bar-name">{logDay(x.day)}</span>
                   <span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${Math.max(1, (x.n / max) * 100)}%` }} /></span>
-                  <span className="mono bar-val">{x.n}</span>
+                  <span className="mono bar-val">{x.n.toLocaleString(localeTag())}</span>
                 </li>
               ))}
             </ul>
             <div className="grid2">
-              <div><h3 className="h3">{t("dev.traffic.topPages")}</h3><ul className="list">{(d.paths ?? []).map((x) => <li key={x.path} className="list-row"><span className="mono ellip">{x.path}</span><span className="mono">{x.n}</span></li>)}</ul></div>
-              <div><h3 className="h3">{t("dev.traffic.topIps")}</h3><ul className="list">{(d.ips ?? []).map((x) => <li key={x.ip} className="list-row"><span className="mono">{x.ip}</span><span className="mono">{x.n}</span></li>)}</ul></div>
+              <div><h3 className="h3">{t("dev.traffic.topPages")}</h3><ul className="list">{(d.paths ?? []).map((x) => <li key={x.path} className="list-row hit-row"><span className="mono">{x.path}</span><span className="mono">{x.n.toLocaleString(localeTag())}</span></li>)}</ul></div>
+              <div><h3 className="h3">{t("dev.traffic.topIps")}</h3><ul className="list">{(d.ips ?? []).map((x) => <li key={x.ip} className="list-row hit-row"><span className="mono">{x.ip}</span><span className="mono">{x.n.toLocaleString(localeTag())}</span></li>)}</ul></div>
             </div>
           </div>
         )}

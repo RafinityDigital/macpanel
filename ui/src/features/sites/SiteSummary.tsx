@@ -1,7 +1,7 @@
 import { get } from "../../api";
 import { Card, Chip, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
-import { MODE_LABEL, health, type Site } from "./types";
+import { MODE_LABEL, cert, health, healthHelp, type Site } from "./types";
 
 /** Ringkasan satu situs di tab Umum: status nyata, jenis, PHP, sumber, sertifikat. Berlaku juga untuk situs ber-config kustom yang tidak punya formulir. */
 export function SiteSummary({ name }: { name: string }) {
@@ -16,6 +16,7 @@ export function SiteSummary({ name }: { name: string }) {
     );
   if (!s) return null;
   const h = health(s);
+  const help = healthHelp(s);
   const source = s.mode === "proxy" ? `127.0.0.1:${s.target}` : s.target || "-";
   return (
     <Card title={t("dev.sd.summary")}>
@@ -26,9 +27,10 @@ export function SiteSummary({ name }: { name: string }) {
         <div><dt>{t(s.mode === "proxy" ? "dev.sd.sum.upstream" : "dev.sd.sum.folder")}</dt><dd className="mono wrap-any">{source}</dd></div>
         <div>
           <dt>{t("dev.sl.col.cert")}</dt>
-          <dd>{s.ssl_days == null ? <span className="muted">-</span> : <Chip tone={s.ssl_days < 0 ? "bad" : s.ssl_days < 30 ? "warn" : "ok"}>{s.ssl_days < 0 ? t("dev.ssl.expired") : t("fmt.day", { n: s.ssl_days })}</Chip>}</dd>
+          <dd>{s.ssl_days == null ? <span className="muted">-</span> : <Chip tone={cert(s.ssl_days).tone}>{cert(s.ssl_days).text}</Chip>}</dd>
         </div>
       </dl>
+      {help && <p className="small site-help">{help.text}{help.href && <> <a href={help.href}>{help.link}</a></>}</p>}
     </Card>
   );
 }

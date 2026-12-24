@@ -1,4 +1,14 @@
-import { t } from "../../i18n";
+import { localeTag, t } from "../../i18n";
+import { failReason, lastLineText } from "../../jobs";
+import { sentence } from "../../ui";
+
+/** Pesan untuk job yang gagal: sebabnya satu kalimat (baris `lab:` terakhir, atau baris terakhir), lalu tempat log lengkapnya.
+ *  Lognya bisa ratusan KB; bila ditulis utuh, pesan yang menempel di layar menutup seluruh halaman. */
+export function jobFail(out: string, fallback: string): string {
+  const lab = out.split("\n").filter((l) => l.startsWith("lab: ")).pop();
+  const why = sentence((lab ? failReason(lab) : lastLineText(out)).trim()) || fallback;
+  return `${/[.!?…]$/.test(why) ? why : `${why}.`} ${t("manage.job.fullLog")}`;
+}
 
 // Teks yang dikirim server/CLI dalam bahasa Indonesia untuk halaman kelompok Kelola -> bahasa UI.
 // Yang tidak dikenal tampil apa adanya: lebih baik teks asli daripada kosong.
@@ -56,5 +66,14 @@ export function confNote(note: string): string {
 /** "dari N baris terakhir log" -> kalimat dalam bahasa UI. */
 export function trafficNote(note: string): string {
   const m = /(\d+) baris terakhir/.exec(note);
-  return m ? t("manage.traffic.lines", { n: m[1] }) : note;
+  return m ? t("manage.traffic.lines", { n: Number(m[1]).toLocaleString(localeTag()) }) : note;
+}
+
+const LOG_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Hari di log nginx selalu berbahasa Inggris ("24/Dec/2026") -> "24 Des" atau "Dec 24" menurut bahasa UI. */
+export function logDay(day: string): string {
+  const m = /^(\d{2})\/([A-Z][a-z]{2})\/(\d{4})$/.exec(day);
+  const mon = m ? LOG_MONTHS.indexOf(m[2]) : -1;
+  return m && mon >= 0 ? new Date(Number(m[3]), mon, Number(m[1])).toLocaleDateString(localeTag(), { day: "numeric", month: "short" }) : day;
 }

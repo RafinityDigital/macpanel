@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { confNote } from "../manage/text";
 import { History } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
-import { Alert, Card, EmptyState, State, useLoad } from "../../ui";
+import { Alert, Card, EmptyState, Modal, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { useNoteExpire } from "../ui/useExpire";
 
-export function ConfigEditor({ name, system, onSaved }: { name: string; system: boolean; onSaved: () => void }) {
+export function ConfigEditor({ name, system, onSaved, onDirty }: { name: string; system: boolean; onSaved: () => void; onDirty?: (d: boolean) => void }) {
   const t = useT();
   const { data, error, loading, reload } = useLoad(() => get<{ content: string; sha: string; versions: { id: number; at: number; user: string; note: string }[] }>(`/api/sites/${name}/config`), [name]);
   const [text, setText] = useState("");
@@ -13,8 +14,15 @@ export function ConfigEditor({ name, system, onSaved }: { name: string; system: 
   const [base, setBase] = useState<{ content: string; sha: string } | null>(null);
   const force = useRef(false);
   const [busy, setBusy] = useState(false);
+  /** Versi yang diminta dipulihkan selagi editor berisi perubahan yang belum disimpan. */
+  const [ask, setAsk] = useState<number | null>(null);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const dirty = !!base && text !== base.content;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const take = (d: { content: string; sha: string }) => {
     force.current = false;
     setBase({ content: d.content, sha: d.sha });
@@ -41,6 +49,7 @@ export function ConfigEditor({ name, system, onSaved }: { name: string; system: 
     }
   };
   const restore = async (id: number) => {
+    setAsk(null);
     setBusy(true);
     setMsg(null);
     try {
@@ -93,13 +102,24 @@ export function ConfigEditor({ name, system, onSaved }: { name: string; system: 
                     <p className="small muted">{t("dev.conf.by", { time: fmtTime(v.at), user: v.user })}</p>
                   </div>
                   {!system && (
-                    <button className="btn" onClick={() => restore(v.id)} disabled={busy}>{t("dev.conf.restore")}<span className="sr"> {t("dev.conf.versionN", { id: v.id })}</span></button>
+                    <button className="btn" onClick={() => (dirty ? setAsk(v.id) : void restore(v.id))} disabled={busy}>{t("dev.conf.restore")}<span className="sr"> {t("dev.conf.versionN", { id: v.id })}</span></button>
                   )}
                 </li>
               ))}
             </ul>
           )}
         </Card>
+      )}
+      {ask !== null && (
+        <Modal title={t("dev.sd.unsaved")} onClose={() => setAsk(null)}>
+          <div className="stack">
+            <p>{t("dev.conf.restoreDirty", { id: ask })}</p>
+            <div className="row-end">
+              <button className="btn" data-autofocus onClick={() => setAsk(null)}>{t("dev.sd.stay")}</button>
+              <button className="btn btn-danger" onClick={() => void restore(ask)}>{t("dev.conf.restoreAnyway")}</button>
+            </div>
+          </div>
+        </Modal>
       )}
     </div>
   );

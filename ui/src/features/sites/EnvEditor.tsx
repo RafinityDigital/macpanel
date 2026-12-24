@@ -1,23 +1,35 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, OUTSIDE_ROOT, OutsideNotice } from "../../ui";
 import { useT } from "../../i18n";
+import { useNoteExpire } from "../ui/useExpire";
 
-export function EnvEditor({ name }: { name: string }) {
+const MAX = 65536;
+
+export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boolean) => void }) {
   const t = useT();
   const [state, setState] = useState<"closed" | "loading" | "open">("closed");
   const [content, setContent] = useState("");
+  const [saved, setSaved] = useState("");
   const [path, setPath] = useState("");
   const [exists, setExists] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const [outside, setOutside] = useState(false);
+  const dirty = state === "open" && content !== saved;
+  const tooBig = new TextEncoder().encode(content).length > MAX;
+  useEffect(() => {
+    onDirty?.(dirty);
+    return () => onDirty?.(false);
+  }, [dirty, onDirty]);
   const open = async () => {
     setState("loading");
     setMsg(null);
     try {
       const r = await get<{ content: string; exists: boolean; path: string }>(`/api/sites/${name}/env`);
       setContent(r.content);
+      setSaved(r.content);
       setExists(r.exists);
       setPath(r.path);
       setState("open");
@@ -37,6 +49,7 @@ export function EnvEditor({ name }: { name: string }) {
     try {
       await post(`/api/sites/${name}/env`, { content });
       setExists(true);
+      setSaved(content);
       setMsg({ tone: "ok", text: t("dev.env.saved") });
     } catch (x) {
       setMsg({ tone: "bad", text: errText(x) });
@@ -59,9 +72,10 @@ export function EnvEditor({ name }: { name: string }) {
           <p className="small mono">{path}{exists ? "" : t("dev.env.willCreate")}</p>
           <label className="sr" htmlFor="env-text">{t("dev.env.content")}</label>
           <textarea id="env-text" className="mono env-text" rows={16} placeholder={"APP_ENV=production\nAPP_DEBUG=false"} value={content} onChange={(e) => setContent(e.target.value)} spellCheck={false} autoComplete="off" />
+          {tooBig && <Alert tone="warn">{t("dev.env.tooBig")}</Alert>}
           <div className="row-end">
-            <button className="btn" onClick={() => { setState("closed"); setContent(""); }}>{t("common.close")}</button>
-            <button className="btn btn-primary" onClick={save} disabled={busy || content.length > 65536}>{busy ? t("dev.php.saving") : t("common.save")}</button>
+            <button className="btn" onClick={() => { setState("closed"); setContent(""); setSaved(""); }}>{dirty ? t("dev.sd.discard") : t("common.close")}</button>
+            <button className="btn btn-primary" onClick={save} disabled={busy || tooBig || !dirty}>{busy ? t("dev.php.saving") : t("common.save")}</button>
           </div>
         </div>
       )}

@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Rocket } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
+import { labOutput } from "../serverText";
 import { Alert, Card, Chip, EmptyState, State, useLoad } from "../ui";
 import { useJobActive } from "../features/manage/busy";
 import { stepLabel } from "../features/manage/text";
 import Webhook, { MAX_STEPS } from "./Webhook";
 import { useT } from "../i18n";
+import { useExpire } from "../features/ui/useExpire";
 
 interface Info {
   dir: string;
@@ -28,6 +30,7 @@ export default function Deploy({ name }: { name: string }) {
   const busy = sending || jobActive(t("ops.dp.job", { name }));
   const [out, setOut] = useState<{ ok: boolean; text: string } | null>(null);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const steps = q.data?.steps ?? [];
   const chosen = sel ?? new Set(steps.filter((s) => DEFAULT_ON.has(s.id)).map((s) => s.id));
   const toggle = (id: string) => {
@@ -91,7 +94,6 @@ export default function Deploy({ name }: { name: string }) {
                         <input type="checkbox" checked={chosen.has(s.id)} onChange={() => toggle(s.id)} />
                         <span>{stepLabel(s)}</span>
                       </label>
-                      <span className="mono small muted">{s.id}</span>
                     </li>
                   ))}
                 </ul>
@@ -105,12 +107,12 @@ export default function Deploy({ name }: { name: string }) {
                 </button>
               </div>
             </Card>
-            <Webhook name={name} steps={steps} />
             {out && (
               <Card title={out.ok ? t("ops.dp.resultOk") : t("ops.dp.resultBad")}>
-                <pre className="logbox mono" tabIndex={0} aria-label={t("ops.dp.outputAria")}>{out.text || t("ops.dp.noOutput")}</pre>
+                <pre className="logbox mono" tabIndex={0} aria-label={t("ops.dp.outputAria")}>{labOutput(out.text) || t("ops.dp.noOutput")}</pre>
               </Card>
             )}
+            <Webhook name={name} steps={steps} />
           </>
         )}
       </State>

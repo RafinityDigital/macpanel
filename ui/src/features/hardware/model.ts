@@ -160,7 +160,12 @@ export interface BackupInfo {
   count: number;
   local_only: boolean;
   name: string;
+  auto?: boolean;
+  every_days?: number;
 }
+
+/** Batas "sudah lama", sama dengan backupStaleSeconds di server: 36 jam, atau jeda jadwalnya ditambah 12 jam. */
+const staleHours = (b: BackupInfo) => (b.auto && (b.every_days ?? 1) > 1 ? b.every_days! * 24 + 12 : 36);
 
 /** Backup: umur dan kejujuran lokasi. Salinan di disk yang sama bukan backup penuh, jadi local_only tidak pernah tampil "Aman" begitu saja. */
 export function backupStatus(b: BackupInfo | null | undefined, nowSec: number): { st: Status; text: string } {
@@ -168,7 +173,7 @@ export function backupStatus(b: BackupInfo | null | undefined, nowSec: number): 
   const hours = Math.max(0, Math.floor((nowSec - b.at) / 3600));
   const age = hours < 1 ? t("system.hw.bk.lt1") : hours < 48 ? t("fmt.ago", { span: t("fmt.hour", { n: hours }) }) : t("fmt.ago", { span: t("fmt.day", { n: Math.floor(hours / 24) }) });
   const where = b.local_only ? ` ${t("system.hw.bk.localNote")}` : "";
-  if (hours > 36) return { st: { tone: "warn", text: t("system.hw.bk.old") }, text: t("system.hw.bk.last", { age }) + where };
+  if (hours > staleHours(b)) return { st: { tone: "warn", text: t("system.hw.bk.old") }, text: t("system.hw.bk.last", { age }) + where };
   if (b.local_only) return { st: { tone: "warn", text: t("system.hw.bk.localOnly") }, text: t("system.hw.bk.last", { age }) + where };
   return { st: { tone: "ok", text: t("system.hw.safe") }, text: t("system.hw.bk.last", { age }) };
 }

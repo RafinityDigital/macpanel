@@ -143,7 +143,20 @@ select:not([multiple]) {
 .hero { margin-top: var(--s5); background: var(--hero); color: var(--on-hero); border-radius: var(--r-card); padding: var(--s5); display: flex; gap: var(--s4); justify-content: space-between; flex-wrap: wrap; }
 .hero-bad { box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--bad) 55%, var(--on-hero)); } /* merah murni hanya 1,4-2,6:1 di hero gelap */
 .hero-title { font-size: var(--t-2xl); line-height: 1.2; font-weight: 700; display: flex; align-items: center; gap: 12px; }
-.hero-title .mark { color: var(--on-hero); width: 14px; height: 14px; }
+/* Tanda status di hero memakai warna status, dalam versi yang terbaca di latar hero (gelap di sebagian besar gaya, terang di dua). */
+.hero { --hero-ok: #5ee08f; --hero-warn: #fbc94a; --hero-bad: #ff9a8f; }
+html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][data-theme="light"] .hero { --hero-ok: #0b6b34; --hero-warn: #7a4a00; --hero-bad: #b01c12; }
+.hero-title .mark { width: 14px; height: 14px; }
+.kpi .callout a, .sysinfo + .callout a { color: inherit; white-space: nowrap; }
+.hero .mark-ok { color: var(--hero-ok); } .hero .mark-warn { color: var(--hero-warn); } .hero .mark-bad { color: var(--hero-bad); }
+.hero > :first-child { flex: 1 1 380px; min-width: 0; }
+.hero-todo { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; max-width: 64ch; }
+.hero-todo a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: 36px; padding: 6px 0; color: inherit; text-decoration: none; font-size: var(--t-s); border-top: 1px solid color-mix(in srgb, var(--on-hero) 18%, transparent); }
+.hero-todo a > span { overflow-wrap: anywhere; }
+.hero-det, .hero-more { opacity: .85; }
+.hero-more { margin-top: var(--s2); font-size: var(--t-s); }
+@media (hover: hover) and (pointer: fine) { .hero-todo a:hover b { text-decoration: underline; } }
+@media (pointer: coarse) { .hero-todo a, .svc-list a { min-height: 44px; } .svc-list a { display: flex; align-items: center; } .svc-list li { padding-block: 0; } .kpi-foot a { display: inline-flex; align-items: center; min-height: 44px; width: fit-content; } }
 .hero-sub { margin-top: var(--s1); opacity: .95; font-size: var(--t-s); max-width: 56ch; }
 .hero-facts { display: flex; gap: var(--s4); align-items: flex-start; flex-wrap: wrap; }
 .hero-facts dt { font-size: var(--t-xs); opacity: .9; font-weight: 600; }
@@ -340,10 +353,11 @@ select:not([multiple]) {
 textarea.mono { width: 100%; }
 
 .kv { display: grid; gap: var(--s2); margin: 0; }
-.kv-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
+/* Selektornya memakai .kv > supaya menang atas .kv > div; tanpa itu tombol salin jatuh ke baris sendiri. */
+.kv > .kv-row { display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: var(--s3); align-items: center; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .kv-row dd { margin: 0; overflow-wrap: anywhere; }
 .linklike { background: none; border: 0; padding: 0; min-height: 32px; color: var(--primary); text-decoration: underline; cursor: pointer; font: inherit; }
-@media (max-width: 760px) { .kv-row { grid-template-columns: minmax(0, 1fr) auto; } .kv-row dt { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .kv > .kv-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--s2); } .kv-row dd { grid-row: 2; } .kv-row .btn-icon { grid-column: 2; grid-row: 1 / 3; } }
 
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .bar-row { display: grid; grid-template-columns: minmax(90px, 220px) minmax(0, 1fr) 90px; gap: var(--s3); align-items: center; }
@@ -1449,6 +1463,30 @@ html { text-size-adjust: 100%; }
 /* Daftar Website: nama situs yang sangat panjang membungkus, supaya tombol di kanan tidak terdorong keluar tabel. */
 .tbl tbody th.site-cell { min-width: 180px; overflow-wrap: anywhere; }
 .tbl tbody th.site-cell .row-link { white-space: normal; }
+.site-cell .fs-tag { margin-inline-start: var(--s1); white-space: nowrap; }
+/* Trafik situs: jalur halaman ditulis utuh (di ponsel tidak ada tooltip), angkanya tetap di kanan. */
+.hit-row { flex-wrap: nowrap; align-items: baseline; }
+.hit-row > :first-child { overflow-wrap: anywhere; } .hit-row > :last-child { flex: none; }
+/* Hasil aksi tingkat halaman (PageNote): menempel tepat di bawah bilah atas (56 px), dengan alas supaya isi di belakangnya tidak tembus. */
+.page-note { position: sticky; top: calc(56px + var(--s2)); z-index: 4; background: var(--bg); border-radius: var(--r-ctl); box-shadow: var(--shadow); }
+.page-note .alert { margin: 0; padding-right: 56px; }
+.page-note .btn-icon { position: absolute; top: 4px; right: 4px; color: inherit; }
+/* Penelusur Redis: label, isian, dan keterangan masing-masing satu baris grid, supaya keterangan di bawah "Pola kunci" tidak menurunkan
+   pilihan database dan tombol Cari (selisihnya dulu 24 px). Di ponsel isiannya bertumpuk seperti formulir lain. */
+@media (min-width: 761px) {
+  .rd-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--s1) var(--s3); align-items: center; }
+  .rd-form .field { display: contents; }
+  .rd-form label { grid-row: 1; } .rd-form input, .rd-form select, .rd-form .btn { grid-row: 2; } .rd-form p { grid-row: 3; grid-column: 1; }
+}
+/* Kelompok centang langkah deploy di kartu Webhook: judulnya seperti label isian lain, tanpa bingkai bawaan browser. */
+.fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.fieldset legend { padding: 0; font-size: var(--t-s); font-weight: 600; color: var(--muted); }
+/* Tautan di tengah kalimat: bidang sentuhnya 44 px tanpa merenggangkan barisnya. */
+@media (pointer: coarse) { .site-quick .linklike { min-height: 44px; margin-block: -12px; } }
+/* Empat tombol per database: 2 x 2 di ponsel, bukan 3 + "Hapus" sendirian di baris kedua. */
+@container main (max-width: 560px) { .db-acts { display: grid; grid-template-columns: 1fr 1fr; width: 100%; } }
+/* Tombol Kelola dan Jeda sebaris selama tabelnya belum bertumpuk; membungkus membuat tiap baris dua kali lebih tinggi. */
+@container main (min-width: 720.02px) { .site-tbl td.cell-end { min-width: 0; white-space: nowrap; } .site-tbl .cell-end .row { flex-wrap: nowrap; } }
 /* Pemberitahuan akun hanya-baca di atas judul halaman: judul sudah membawa jarak atasnya sendiri. */
 .viewer-note { margin-top: var(--s4); margin-bottom: calc(-1 * var(--s4)); }
 .bk-locs .loc-opt.off, .rst-rows .loc-opt.off { opacity: 1; background: none; } /* alasannya justru harus terbaca */

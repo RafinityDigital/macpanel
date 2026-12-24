@@ -3,7 +3,10 @@ import { Copy, UserPlus } from "lucide-react";
 import { errText, fmtTime, get, post } from "../api";
 import type { PostUrl } from "../api.gen";
 import { t as tr, useT } from "../i18n";
-import { Alert, Card, Chip, ConfirmDialog, Field, Modal, State, useLoad } from "../ui";
+import { OK_MS, useExpire } from "../features/ui/useExpire";
+import { useServices } from "../data";
+import { ENGINES, engineOff } from "../features/db/engines";
+import { Alert, Card, ConfirmDialog, Field, Modal, State, Tag, useLoad } from "../ui";
 
 const PRIV_LABEL: Record<string, string> = {
   get ro() {
@@ -152,7 +155,7 @@ export function DbUsersSection({ engine, name }: { engine: string; name: string 
                 </p>
               </div>
               <div className="row">
-                <Chip tone={u.privs === "all" ? "info" : u.privs === "rw" ? "warn" : "ok"}>{PRIV_LABEL[u.privs] ?? u.privs}</Chip>
+                <Tag>{PRIV_LABEL[u.privs] ?? u.privs}</Tag>
                 {!u.primary && (
                   <>
                     <button className="btn" onClick={() => setPwFor(u.user)}>
@@ -254,7 +257,7 @@ function AddUser({ base, onClose, onDone }: { base: PostUrl; onClose: () => void
     <Modal title={t("db.users.addTitle")} onClose={onClose}>
       <form className="stack" onSubmit={submit} autoComplete="off">
         <Field label={t("db.users.name")} hint={t("db.users.nameHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="app_user" maxLength={32} value={user} onChange={(e) => setUser(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_]{2,31}" required data-autofocus spellCheck={false} />}
+          {(id, dd) => <input id={id} aria-describedby={dd} className="mono" placeholder="app_user" maxLength={32} value={user} onChange={(e) => setUser(e.target.value.toLowerCase())} pattern="[a-z][a-z0-9_]{2,31}" title={t("db.users.nameHint")} required data-autofocus spellCheck={false} />}
         </Field>
         <Field label={t("db.users.access")} hint={t("db.users.accessHint")}>
           {(id, dd) => (
@@ -342,6 +345,10 @@ export function RootPasswords() {
   const [eng, setEng] = useState<string | null>(null);
   const [secret, setSecret] = useState<Secret>(null);
   const [note, setNote] = useState("");
+  useExpire(note, () => setNote(""), OK_MS);
+  const svcs = useServices().data?.services;
+  const shown = ENGINES.filter((e) => engineOff(svcs, e) !== "not_installed"); // tanpa server tidak ada kata sandi yang bisa diganti
+  if (shown.length === 0) return null;
   return (
     <Card title={t("db.root.title")}>
       <div className="stack">
@@ -350,7 +357,7 @@ export function RootPasswords() {
         </p>
         {note && <Alert tone="ok">{note}</Alert>}
         <ul className="list">
-          {(["mariadb", "mysql", "pgsql"] as const).map((e) => (
+          {shown.map((e) => (
             <li key={e} className="list-row">
               <div>
                 <p>{ENGINE_LABEL[e]}</p>

@@ -3,6 +3,7 @@ import { Trash2, UserRound } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { OK_MS, useExpire } from "../ui/useExpire";
 
 export function AuthUsers({ name, enabled }: { name: string; enabled: boolean }) {
   const t = useT();
@@ -11,7 +12,9 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  useExpire(err, () => setErr(""));
   const [ok, setOk] = useState("");
+  useExpire(ok, () => setOk(""), OK_MS);
   const [rm, setRm] = useState<string | null>(null);
   const add = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +51,7 @@ export function AuthUsers({ name, enabled }: { name: string; enabled: boolean })
       </State>
       <form onSubmit={add} className="stack">
         <div className="grid2">
-          <Field label={t("login.user")}>{(id) => <input id={id} className="mono" placeholder={t("login.user.ph")} maxLength={32} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" required pattern="[A-Za-z0-9._\-]{1,32}" />}</Field>
+          <Field label={t("login.user")}>{(id) => <input id={id} className="mono" placeholder={t("login.user.ph")} maxLength={32} value={user} onChange={(e) => setUser(e.target.value)} autoComplete="off" required pattern="[A-Za-z0-9._\-]{1,32}" title={t("dev.auth.userRule")} />}</Field>
           <Field label={t("login.pw")} hint={t("dev.auth.pwHint")}>{(id, dd) => <input id={id} aria-describedby={dd} type="password" placeholder={t("dev.auth.pwHint")} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" minLength={8} maxLength={128} required />}</Field>
         </div>
         {err && <Alert>{err}</Alert>}

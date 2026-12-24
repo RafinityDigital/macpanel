@@ -12,7 +12,7 @@ const m: Record<string, string> = {
   "empty.up.lib.d": "Libraries move up when the tools that use them are updated.",
   "empty.up.lib.dSkip": "The libraries below are skipped; each row says why.",
   "empty.site.t": "No sites yet",
-  "empty.site.d": "A site is a local web address served from your project folder, with HTTPS included.",
+  "empty.site.d": "A site is a local web address served from your project folder, with HTTPS included. Already have the folder? Add a site. Not yet? Quick install creates a Laravel, WordPress, Go, Python, or Next.js project together with its site.",
   "empty.bk.t": "No backups yet",
   "empty.bk.d": "A backup keeps your databases, sites and settings so they can be restored if something goes wrong.",
   "empty.bk.a": "Create backup",

@@ -6,10 +6,15 @@ import { trackJob } from "../jobs";
 import { FacetBar } from "../features/list/ListTools";
 import { applyFacet, countFacets, type Facet } from "../features/list/paging";
 import { useBusy, useJobActive } from "../features/manage/busy";
+import { PageNote } from "../features/manage/PageNote";
+import { useNoteExpire } from "../features/ui/useExpire";
 import { useT, type Key } from "../i18n";
 import { svcDesc } from "../serverText";
 import DockerDependents from "../features/docker/DockerDependents";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Mark, Modal, PageHead, Skeleton, State, searchEmpty } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, EmptyState, Modal, PageHead, Skeleton, State, searchEmpty } from "../ui";
+
+/** Yang ikut mati atau hilang saat aplikasi opsional dihapus (cli/labcli/services.py). Tanpa ini baru ketahuan sesudah situsnya tidak bisa dibuka. */
+const RM_EFFECT: Record<string, Key> = { httpd: "apps.rm.httpd", cloudflared: "apps.rm.cloudflared", docker: "apps.rm.docker", "9router": "apps.rm.9router" };
 
 const ORDER = ["Web server", "PHP", "Database", "Cache dan antrean", "Monitoring", "Jaringan", "Alat pengembangan", "Sistem"];
 
@@ -31,6 +36,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
     row?.focus({ preventScroll: true });
   }, [sub, ready]);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
   const jobActive = useJobActive();
   const [confirm, setConfirm] = useState<{ s: ServiceInfo; act: "stop" | "restart" | "remove" } | null>(null);
@@ -67,7 +73,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
   return (
     <>
       <PageHead title={t("apps.title")} desc={t("apps.desc")} />
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
+      <PageNote note={note} onClose={() => setNote(null)} />
       {bad.length > 0 && <Alert tone="warn">{t("apps.down", { names: bad.map((b) => b.label).join(", ") })}</Alert>}
       <FacetBar facets={facets.map((f) => ({ ...f, label: t(f.label as Key) }))} value={active} onChange={setFacet} label={t("apps.filter.label")} />
       <State loading={loading && !data} error={error} stale={!!data} empty={!!data && groups.length === 0} emptyState={active !== "all" ? searchEmpty(t, "", () => setFacet("all")) : { kind: "start", icon: Boxes, title: t("empty.apps.t"), desc: t("empty.apps.d") }} onRetry={reload}>
@@ -89,7 +95,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                   {items.map((s) => (
                     <tr key={s.id} id={`app-${s.id}`} tabIndex={s.id === sub ? -1 : undefined} className={s.installed ? "" : "row-off"}>
                       <th scope="row">
-                        <span className="row"><Mark tone={serviceView(s).tone} /><span>{s.label}</span></span>
+                        <span>{s.label}</span>
                         <span className="small muted" style={{ fontWeight: 400, display: "block" }}>{svcDesc(s.id, s.desc)}</span>
                       </th>
                       <td><Chip tone={serviceView(s).tone}>{serviceView(s).text}</Chip></td>
@@ -118,6 +124,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                             </>
                           )}
                           {s.installed && !s.ctl && <span className="small muted">{t("apps.external")}</span>}
+                          {!s.installed && !s.optional && <span className="small muted">{t("apps.noInstall")}</span>}
                           {s.installed && s.has_log && (
                             <button className="btn btn-sm" onClick={() => setLog(s)}>
                               <ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {s.label}</span>
@@ -156,6 +163,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
               {t("common.reauth")}
             </p>
             {confirm.s.id === "docker" && confirm.act !== "remove" && <DockerDependents />}
+            {confirm.act === "remove" && RM_EFFECT[confirm.s.id] && <p>{t(RM_EFFECT[confirm.s.id])}</p>}
             </div>
           }
           onConfirm={async () => {

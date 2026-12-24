@@ -33,6 +33,7 @@ const manage: Record<string, string> = {
   "manage.db.missing.d": "There is no {engine} server on this Mac. Its status is on the Apps page.",
   "manage.db.openApps": "Open Apps",
   "manage.db.created": "Database {name} created. Its password is under the Access button.",
+  "manage.db.noneUp": "No database server is running yet. The Apps page shows the status of each server and the button to start it.",
   "manage.db.noCred": "The panel has no stored credentials for this database. Use Change password to create new ones.",
   "manage.db.brewNote": "The Homebrew list could not be read; only installed versions are shown.",
   "manage.hint.mb": "64M to 8G, e.g. 512M",
@@ -94,5 +95,6 @@ const manage: Record<string, string> = {
   "manage.av.music": "Music",
   "manage.av.coffee": "Coffee",
   "manage.av.star": "Star",
+  "manage.job.fullLog": "The full log is in Jobs.",
 };
 export default manage;

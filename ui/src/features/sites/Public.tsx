@@ -3,6 +3,7 @@ import { Globe } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field, State, useLoad } from "../../ui";
 import { useT } from "../../i18n";
+import { useNoteExpire } from "../ui/useExpire";
 
 type Tunnel = { site: string; url: string; expires: number; seconds_left: number };
 type PublicInfo = { installed: boolean; ttl_default: number; ttl_min: number; ttl_max: number; tunnel: Tunnel | null; active_total: number };
@@ -28,6 +29,7 @@ export function PublicAccess({ name }: { name: string }) {
   const [ack, setAck] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(msg, () => setMsg(null));
   const [copied, setCopied] = useState(false);
   const active = !!data?.tunnel;
   useEffect(() => {

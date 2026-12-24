@@ -2,32 +2,24 @@ import { useState } from "react";
 import { Archive, ArchiveRestore, ArrowRightLeft, Database, KeyRound, Plus, Trash2 } from "lucide-react";
 import { errText, fmtTime, get, post, upload } from "../api";
 import { trackJob } from "../jobs";
-import { dumpPath, labOutput } from "../serverText";
+import { dumpPath } from "../serverText";
+import { jobFail } from "../features/manage/text";
 import DbConfig from "./DbConfig";
 import { VersionSwitch } from "../features/db/VersionSwitch";
 import DbAccess from "./DbAccess";
 import RedisBrowser from "./RedisBrowser";
 import { fmtBytes } from "../lib";
 import { FacetBar, PagedList } from "../features/list/ListTools";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
+import { Alert, Card, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, Tag, useLoad } from "../ui";
 import { RootPasswords } from "./DbUsers";
 import { useT } from "../i18n";
 import { useServices } from "../data";
 import { useBusy } from "../features/manage/busy";
+import { PageNote } from "../features/manage/PageNote";
+import { ENGINES, SVC_OF, engineLabels, engineOff, engineOption, usableEngine, type Engine } from "../features/db/engines";
+import { useNoteExpire } from "../features/ui/useExpire";
 
-type Engine = "mariadb" | "mysql" | "pgsql";
-const ENGINE_FALLBACK: Record<Engine, string> = { mariadb: "MariaDB (port 3306)", mysql: "MySQL (port 3307)", pgsql: "PostgreSQL (port 5432)" };
-const SVC_OF: Record<Engine, string> = { mariadb: "mariadb", mysql: "mysql", pgsql: "postgresql" };
-
-/** Label mesin dari server (nama + versi aktif + port). Versi tidak lagi tertulis tetap di UI. */
-export const engineLabels = (svcs: { id: string; label: string; port?: number }[] | undefined): Record<Engine, string> => {
-  const out = { ...ENGINE_FALLBACK };
-  for (const en of Object.keys(out) as Engine[]) {
-    const s = svcs?.find((x) => x.id === SVC_OF[en]);
-    if (s?.label) out[en] = s.port ? `${s.label} (port ${s.port})` : s.label;
-  }
-  return out;
-};
+export { engineLabels };
 
 export default function Databases() {
   const t = useT();
@@ -37,17 +29,20 @@ export default function Databases() {
   // Ukuran hanya pelengkap: bila gagal dibaca, daftar tetap tampil tanpa ukuran. Dimuat ulang tiap daftar berubah.
   const sizes = useLoad(() => get<{ sizes: Record<string, Record<string, number>> }>("/api/db/sizes"), [data]);
   const isSys = (n: string) => (data?.system ?? ["dev"]).includes(n);
-  const [adding, setAdding] = useState(false);
+  /** Mesin yang dipilihkan di formulir; "" = dibuka dari tombol umum. */
+  const [adding, setAdding] = useState<Engine | "" | null>(null);
   const [switching, setSwitching] = useState<Engine | null>(null);
   const [eng, setEng] = useState("all");
   const [dropping, setDropping] = useState<{ engine: Engine; name: string } | null>(null);
   const [restoring, setRestoring] = useState<{ engine: Engine; name: string } | null>(null);
   const [access, setAccess] = useState<{ engine: Engine; name: string } | null>(null);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
+  useNoteExpire(note, () => setNote(null));
   const busy = useBusy();
   // Server yang mati mengirim daftar kosong. Tanpa keterangan ini kartu berkata "belum ada database" padahal datanya masih ada.
-  const engineState = (en: Engine) => svcs.data?.services.find((x) => x.id === SVC_OF[en])?.state;
-  const isDown = (en: Engine) => ["stopped", "not_installed"].includes(engineState(en) ?? "") && (data?.databases[en] ?? []).length === 0;
+  const engineState = (en: Engine) => engineOff(svcs.data?.services, en);
+  const isDown = (en: Engine) => engineState(en) !== "" && (data?.databases[en] ?? []).length === 0;
+  const addFrom = () => setAdding(eng === "all" ? "" : (eng as Engine));
 
   const dump = (engine: Engine, name: string) => busy.run(`${engine}/${name}`, async () => {
     setNote(null);
@@ -66,29 +61,14 @@ export default function Databases() {
         title={t("db.title")}
         desc={t("db.desc")}
         action={
-          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+          <button className="btn btn-primary" onClick={addFrom}>
             <Plus size={18} aria-hidden="true" />
             {t("db.create")}
           </button>
         }
       />
-      {note && <Alert tone={note.tone}>{note.text}</Alert>}
-      <Card title={t("db.ver.cardTitle")}>
-        <p className="small muted">{t("db.ver.cardHint")}</p>
-        <ul className="list">
-          {(["pgsql", "mariadb", "mysql"] as Engine[]).map((en) => (
-            <li key={en} className="list-row">
-              <span className="mono">{ENGINE_LABEL[en].split(" (")[0]}</span>
-              <button className="btn" onClick={() => setSwitching(en)}>
-                <ArrowRightLeft size={18} aria-hidden="true" />
-                {t("db.ver.btn")}
-                <span className="sr"> {ENGINE_LABEL[en].split(" (")[0]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown)} emptyState={{ kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: () => setAdding(true) } }} onRetry={reload}>
+      <PageNote note={note} onClose={() => setNote(null)} />
+      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown)} emptyState={{ kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
         <FacetBar
           label={t("db.filter")}
           value={eng}
@@ -110,7 +90,7 @@ export default function Databases() {
                 action={{ label: t("manage.db.openApps"), href: `#/aplikasi/${SVC_OF[en]}` }}
               />
             ) : (data?.databases[en] ?? []).filter((n) => !isSys(n)).length === 0 && !(data?.databases[en] ?? []).some(isSys) ? (
-              <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(true) }} />
+              <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(en) }} />
             ) : (
               <PagedList
                 items={data!.databases[en]}
@@ -124,9 +104,9 @@ export default function Databases() {
                       {sizes.data?.sizes[en]?.[n] != null && <span className="small muted ver-gap db-size">{fmtBytes(sizes.data.sizes[en][n])}</span>}
                     </span>
                     {isSys(n) ? (
-                      <Chip tone="mute">{t("db.system")}</Chip>
+                      <Tag>{t("db.system")}</Tag>
                     ) : (
-                    <div className="row">
+                    <div className="row db-acts">
                       <button className="btn" disabled={busy.has(`${en}/${n}`)} onClick={() => void dump(en, n)}>
                         <Archive size={18} aria-hidden="true" />
                         {busy.has(`${en}/${n}`) ? t("db.dumping") : "Dump"}
@@ -157,9 +137,24 @@ export default function Databases() {
         ))}
         <p className="small muted">{t("db.tip")}</p>
       </State>
+      <Card title={t("db.ver.cardTitle")}>
+        <p className="small muted">{t("db.ver.cardHint")}</p>
+        <ul className="list">
+          {ENGINES.map((en) => (
+            <li key={en} className="list-row">
+              <span className="mono">{ENGINE_LABEL[en].split(" (")[0]}</span>
+              <button className="btn" onClick={() => setSwitching(en)}>
+                <ArrowRightLeft size={18} aria-hidden="true" />
+                {t("db.ver.btn")}
+                <span className="sr"> {ENGINE_LABEL[en].split(" (")[0]}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Card>
       <RootPasswords />
       <DbConfig />
-      <RedisBrowser />
+      {svcs.data?.services.find((s) => s.id === "redis")?.state !== "not_installed" && <RedisBrowser />}
       {access && <DbAccess engine={access.engine} name={access.name} onClose={() => setAccess(null)} />}
       {restoring && (
         <RestoreDialog
@@ -168,14 +163,14 @@ export default function Databases() {
           onClose={() => setRestoring(null)}
           onStarted={(job, file) => {
             trackJob(job, t("db.restoreJob", { name: restoring.name, file }), (j) => {
-              setNote(j.status === "ok" ? { tone: "ok", text: t("db.restored", { name: restoring.name, file }) } : { tone: "bad", text: labOutput(j.output) || t("db.restoreFail") });
+              setNote(j.status === "ok" ? { tone: "ok", text: t("db.restored", { name: restoring.name, file }) } : { tone: "bad", text: jobFail(j.output, t("db.restoreFail")) });
               void reload();
             });
             setRestoring(null);
           }}
         />
       )}
-      {adding && <AddDB onClose={() => setAdding(false)} onDone={(n) => { setAdding(false); setNote({ tone: "ok", text: t("manage.db.created", { name: n }) }); reload(); }} />}
+      {adding !== null && <AddDB want={adding} onClose={() => setAdding(null)} onDone={(n) => { setAdding(null); setNote({ tone: "ok", text: t("manage.db.created", { name: n }) }); reload(); }} />}
       {switching && <VersionSwitch engine={switching} onClose={() => setSwitching(null)} onDone={reload} />}
       {dropping && (
         <ConfirmDialog
@@ -195,11 +190,14 @@ export default function Databases() {
   );
 }
 
-function AddDB({ onClose, onDone }: { onClose: () => void; onDone: (name: string) => void }) {
+function AddDB({ want, onClose, onDone }: { want: Engine | ""; onClose: () => void; onDone: (name: string) => void }) {
   const t = useT();
-  const ENGINE_LABEL = engineLabels(useServices().data?.services);
+  const svcs = useServices().data?.services;
   const [name, setName] = useState("");
-  const [engine, setEngine] = useState<Engine>("mariadb");
+  const [picked, setPicked] = useState<Engine | "">(want);
+  // Mesin yang diminta bila bisa dipakai, kalau tidak yang pertama berjalan. Mati semua: formulirnya mengatakannya sebelum dikirim.
+  const engine = picked && !engineOff(svcs, picked) ? picked : usableEngine(svcs);
+  const noneUp = !!engineOff(svcs, engine);
   const [env, setEnv] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -221,26 +219,25 @@ function AddDB({ onClose, onDone }: { onClose: () => void; onDone: (name: string
     <Modal title={t("db.create")} onClose={onClose}>
       <form onSubmit={submit} className="stack">
         <Field label={t("db.add.name")} hint={t("db.add.nameHint")}>
-          {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="app_db" maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9_]{0,31}" />}
+          {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="app_db" maxLength={32} value={name} onChange={(e) => setName(e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9_]{0,31}" title={t("db.add.nameHint")} />}
         </Field>
         <Field label={t("db.add.engine")}>
           {(id) => (
-            <select id={id} value={engine} onChange={(e) => setEngine(e.target.value as Engine)}>
-              <option value="mariadb">{ENGINE_LABEL.mariadb}</option>
-              <option value="mysql">{ENGINE_LABEL.mysql}</option>
-              <option value="pgsql">{ENGINE_LABEL.pgsql}</option>
+            <select id={id} value={engine} onChange={(e) => setPicked(e.target.value as Engine)}>
+              {ENGINES.map((en) => <option key={en} value={en} disabled={!!engineOff(svcs, en)}>{engineOption(svcs, en)}</option>)}
             </select>
           )}
         </Field>
         <Field label={t("db.add.env")} hint={t("db.add.envHint")}>
           {(id, d) => <input id={id} aria-describedby={d} className="mono" value={env} onChange={(e) => setEnv(e.target.value)} placeholder={t("db.add.envPh")} />}
         </Field>
+        {noneUp && <Alert tone="warn">{t("manage.db.noneUp")}</Alert>}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>
             {t("common.cancel")}
           </button>
-          <button className="btn btn-primary" disabled={busy || !name}>
+          <button className="btn btn-primary" disabled={busy || !name || noneUp}>
             {busy ? t("db.creating") : t("db.create")}
           </button>
         </div>
