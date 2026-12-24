@@ -1,5 +1,7 @@
 # Desain dan model ancaman
 
+Versi bahasa Inggris: [DESIGN.en.md](DESIGN.en.md). Ubah keduanya bersamaan.
+
 Dokumen ini menjelaskan apa yang dilindungi MacPanel, dari siapa, dan dengan cara apa. Struktur kodenya ada di [architecture/README.md](architecture/README.md), aturan untuk pelapor celah di [SECURITY.md](../SECURITY.md).
 
 ## 1. Tujuan dan batas

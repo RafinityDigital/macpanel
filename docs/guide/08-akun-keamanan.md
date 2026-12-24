@@ -73,7 +73,7 @@ Di bawah daftar, admin memilih **Keluar sendiri setelah**: 15 menit, 30 menit (b
 ### Peringatan login
 Peringatan muncul di tombol **Peringatan** pada bilah atas dan, bila notifikasi aktif, dikirim ke ponsel:
 - **Percobaan login gagal berulang**: 5 atau lebih kata sandi atau kode 2FA salah dalam 15 menit (semua akun). Bila ada percobaan yang ditolak karena terkunci, peringatannya menjadi penting. Hilang sendiri setelah 15 menit tanpa percobaan baru.
-- **Login dari perangkat baru**: login berhasil dari IP yang belum pernah dipakai akun itu. Hanya sekali per perangkat; login pertama sebuah akun menjadi patokan, dan riwayat login lama dari jejak audit dihitung sebagai perangkat yang sudah dikenal. Tampil 24 jam, atau sampai Anda memilih **Ini saya** di halaman Keamanan.
+- **Login dari perangkat baru**: login berhasil dari IP yang belum pernah dipakai akun itu. Hanya sekali per perangkat; login pertama sebuah akun menjadi patokan, dan riwayat login lama dari jejak audit dihitung sebagai perangkat yang sudah dikenal. Tampil 24 jam, atau sampai Anda memilih **Ini saya** (**Dikenali** untuk akun lain) di halaman Keamanan.
 
 ## Verifikasi ulang untuk aksi berbahaya
 Aksi seperti menghapus situs atau database, melihat kredensial, mengubah konfigurasi, dan memasang aplikasi meminta **kata sandi ulang**. Setelah benar, aksi lain berlaku tanpa bertanya lagi selama 15 menit. Tebakan salah kena pembatasan yang sama dengan login. Aksi penghapusan juga meminta Anda mengetik ulang nama.

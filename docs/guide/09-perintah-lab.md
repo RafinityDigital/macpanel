@@ -44,6 +44,7 @@ Semua di tingkat 2, lalu paket Homebrew bundel, data database, CA mkcert, `~/.co
 - Sebelum apa pun dihapus, backup akhir dibuat ke folder **di luar** `~/MacPanel` dan diverifikasi (hash dan keterbacaan arsip). Bila ruang kosong kurang atau verifikasinya gagal, tidak ada yang dihapus.
 - Anda harus mengetik ulang nama mesin (atau `--confirm-host NAMA`); `--yes` tidak melewati konfirmasi ini.
 - Database yang bukan dipasang MacPanel tidak ikut backup, jadi datanya tidak dihapus. Berkas Anda sendiri di `~/MacPanel` yang bukan buatan panel juga dibiarkan. Rencana menyebut keduanya.
+- `cloudflared` dibiarkan bila Anda punya tunnel sendiri di luar MacPanel, misalnya untuk SSH.
 - Alat Docker (`colima`, `docker`, `docker-compose`, `lima`) **tidak ikut** dihapus kecuali Anda menambahkan `--with-docker-tools` atau menjawab ya saat ditanya; Anda mungkin memakainya di luar panel.
 - Folder backup akhir berisi `config.tar.gz` yang memuat kredensial; simpan dengan hati-hati (izin 0600).
 

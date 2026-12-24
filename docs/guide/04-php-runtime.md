@@ -30,6 +30,7 @@ Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di at
 - **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
 - Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**).
+- **Hasil terakhir** menyebut **Berhasil** atau **Gagal** dengan kode keluarnya. Saringan **Jalan terakhir gagal** menampilkan cron yang perlu diperiksa, dan **Jalankan sekarang** menjalankan sebuah cron di luar jadwalnya.
 - Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat jalur lengkapnya.
 
 ### Saran untuk proyek Laravel

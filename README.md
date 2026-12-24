@@ -67,7 +67,8 @@ browser -> nginx (TLS, private-network only) -> panel (Go, 127.0.0.1:9100)
 
 Documents:
 - User guide: [English](docs/USAGE.en.md), [Indonesian](docs/USAGE.md). The source is in `docs/guide/`; the panel shows it under Documentation.
-- [Design and threat model](docs/DESIGN.md), [architecture](docs/architecture/README.md) and [decisions](docs/adr/0001-struktur-repo.md), in Indonesian.
+- Design and threat model: [English](docs/DESIGN.en.md), [Indonesian](docs/DESIGN.md).
+- [Architecture](docs/architecture/README.md) and [decisions](docs/adr/0001-struktur-repo.md), in Indonesian.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
 
 ## Install

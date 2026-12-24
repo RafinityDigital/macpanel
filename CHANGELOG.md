@@ -34,6 +34,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Memory, processes, packages, DNS and Tailscale have their own tabs on the System page. Uninstall moved to the bottom of Settings.
 - **Stop** keeps a service off after the Mac restarts, until you press **Start**. Before, MariaDB, 9Router and Uptime Kuma came back on their own; if you stopped one of them with 0.1.0, run `lab service stop mariadb` (or `9router`, `uptime-kuma`) once after the upgrade.
 - A database that is turned off no longer cancels the backup. The rest is saved, the backup is marked **Partial**, and the last backup that still has that database is kept.
+- The Backups page opens with the latest backup: when it was made, on which disk, whether it can be read right now, and what is missing from it.
 - A push that arrives during a deploy is deployed afterwards instead of being dropped.
 - Uninstall covers everything the panel installs and shows the full list first. Databases that are not in the backup are left alone.
 - PHP 8.6 and later work. A PHP version or runtime that a site, worker or cron job still uses can no longer be removed.
@@ -42,11 +43,14 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
 - A backup that stopped halfway counted as the newest one, and backups failed on a Mac without all three database engines.
 - Updating PHP could leave every PHP site answering 502.
+- Overview said that all services were running while a site was down or the disk was almost full. A worker that had stopped was shown as scheduled, and a failed cron job only showed a number.
+- The boxes for extra domains and IP limits of a site only took one line when typing, a paused site could not be deleted from the panel, and the form for workers and cron jobs left out PHP 8.2.
 - The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.
 
 ### Security
 - Updating Mailpit from the panel opened it to the home network. The panel now compares the listen addresses before and after an update, and restores or stops a service that opened up.
 - Wrong sign-in attempts sent at the same moment are all counted, and guesses from elsewhere no longer lock out your trusted devices.
+- API tokens and 2FA recovery codes are shown only once, and one click outside the dialog used to close it for good. The first click now warns you.
 - [SECURITY.md](SECURITY.md) lists what has been reviewed, what has not, and the addresses the panel contacts by itself.
 
 ## 0.1.0 (first public release, macOS only)

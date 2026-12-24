@@ -129,7 +129,7 @@ If WARP is not installed, choose **Add connection**, type **Cloudflare WARP**. T
 - Installing WARP registers this Mac with Cloudflare and means you accept its terms of service (`https://www.cloudflare.com/application/terms/`). The same goes for `lab warp install`.
 - macOS may ask for approval of a network extension in System Settings. You must approve that yourself on screen; the panel cannot do it.
 - **Remove** (retype `warp`) disconnects WARP, deletes the registration, then uninstalls the app through Cloudflare's official uninstaller. It is refused while the system proxy is going through WARP. A new registration is created if it is installed again.
-- An installation that stopped halfway, for example because the registration failed, is resumed with `lab warp install` in Terminal. The package is not downloaded again.
+- An installation that stopped halfway, for example because the registration failed, is resumed with **Finish installing** under **Details** on the Cloudflare WARP row, or `lab warp install` in Terminal. The package is not downloaded again.
 
 ## Automatic guard
 

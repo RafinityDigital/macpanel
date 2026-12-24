@@ -1,0 +1,95 @@
+# Design and threat model
+
+This document explains what MacPanel protects, from whom, and how. The code structure is in [architecture/README.md](architecture/README.md) (Indonesian), and the rules for reporting a vulnerability are in [SECURITY.md](../SECURITY.md). This is a translation of [DESIGN.md](DESIGN.md); change both together.
+
+## 1. Goals and limits
+
+**Goal:** a web interface on top of the `lab` command, so that a Mac used as a development server can be managed the way aaPanel or cPanel manages a server.
+
+**Deliberately missing:** a file manager, a web terminal, FTP, a mail server, and access to the panel from the public internet.
+
+## 2. The parts
+
+```
+browser -> nginx panel.<tld> (mkcert TLS, tailnet only) -> panel (Go, 127.0.0.1:9100)
+                                                              |- SQLite: accounts, sessions, audit, jobs, metrics
+                                                              '- lab (Python): brew, nginx, launchd, mise, databases, docker
+```
+
+- The panel is a single Go binary, run by the LaunchAgent `com.macminiops.panel` as a normal user. The React UI is served as static files.
+- The panel database is `~/.config/macminiops/panel/panel.db`. The key that encrypts TOTP secrets is in the macOS Keychain.
+- The deploy webhook receiver is a separate listener on loopback (port 9101).
+- The default domain suffix is `.lab`; it can be changed with `lab domain`.
+
+## 3. Threat model
+
+What is protected: the owner's macOS account, which means code, SSH keys, databases, and backups. A panel that can run commands means that **if the panel is broken into, that account is taken over too.** This risk cannot be removed, only narrowed.
+
+| Threat | What is done about it |
+|---|---|
+| Someone on the home network reaches the panel | The panel is only on `127.0.0.1`; nginx only accepts the tailnet; the list of devices that may open the panel can be narrowed on the Security page |
+| Guessing a password | argon2id, lockout on the server, TOTP (can be turned off per account), alerts for failed sign-ins and for sign-ins from a new device |
+| Bypassing sign-in | Every route has an access level in one table; tests make sure that every route that is not public refuses a request without a session |
+| Session theft and CSRF | `__Host-` cookie with `HttpOnly`, `Secure`, `SameSite=Strict`; a CSRF token per session; an `Origin` check; CSP `default-src 'self'` |
+| Command injection | Fixed `lab` commands with list arguments, no shell; every parameter is validated; the process environment is cleaned |
+| A session left open | Dangerous actions ask for the password again (valid for 15 minutes); deletions also ask for the target name to be retyped |
+| Secrets leaking through logs | Passwords only go through stdin or 0600 files; command output is filtered before it is stored |
+| Covering tracks | A hash-chained audit trail; `panel audit verify` checks it |
+| A leaked API token | Only its hash is stored, it expires, and there are three levels; sign-in, credentials, `.env`, and account management are never open to tokens |
+
+**What remains:**
+- Anyone who already controls the macOS account that owns the panel can change its database and audit trail. The hash chain detects changes, it does not prevent them.
+- An admin with a full session can create Shell tasks. They hold a free-form script that runs as that account. This is a feature, guarded by asking for the password again and by logging.
+- Installing packages, running deploys, and restoring sites run project code or third-party code as that account.
+- Some parts have not had a security review. The list is in [SECURITY.md](../SECURITY.md).
+
+## 4. Authentication
+
+- There is no sign-up page on the web. The first account is created in Terminal with `panel user add`; an admin can add other accounts from the panel with a temporary password that must be changed.
+- Passwords: argon2id (64 MB, 3 iterations, 2 lanes), at least 12 characters.
+- TOTP RFC 6238, one step of tolerance. A step that was already used is refused. Ten recovery codes are stored as hashes and work once. The key is shown as text and as a URI, not yet as a QR code.
+- Sessions: a random 256-bit token stored as a hash; a session ends after 30 minutes without use (an admin can choose 15 minutes to 12 hours) or 12 hours after sign-in.
+- Lockout within a 15-minute window: 5 wrong attempts per account from one IP address, 20 per account from all addresses, and 10 per IP address. The attempt is counted before the password is checked, so simultaneous requests are counted too. Trusted devices, 2FA codes (5 per account), and signed-in sessions have their own counts, so other people's guesses do not lock out the owner. Changing the password clears the lock.
+- A trusted device skips TOTP for 30 days, at most 10 per account. Dangerous actions still ask for the password again.
+- The `viewer` role can only read, and manage its own account.
+
+## 5. Running commands
+
+Handlers run `lab` through `internal/core/runner.go`: a fixed binary, list arguments, a cleaned environment, a time limit that stops the whole process group, and output limited to 256 KB. The only domain package that calls programs directly is the metrics collector in `internal/system`, without any user input.
+
+Actions that change something are recorded in the job history and the audit trail. Long actions run in the background, one at a time; one that is cut off because the panel restarts is marked as interrupted.
+
+## 6. What uses root
+
+The panel and `lab` run as a normal user. Root is used in two ways.
+
+**One-time `sudo` steps.** Some actions ask for the Mac login password: the local domain, encrypted DNS, installing and removing WARP, installing the firewall helper, and setting up and removing the All apps coverage. The password goes through stdin to one fixed `lab` command, is not stored, and is masked in the output. All of these features share one limit: 5 wrong passwords within 10 minutes.
+
+**Small root services the owner installs.**
+
+| Service | What it accepts from the normal account | Its limits |
+|---|---|---|
+| Firewall helper (`com.macminiops.fw-helper`, `cmd/fwhelper`) | Four operations over a Unix socket: status, set one port, confirm, and uninstall (opens every blocked port) | Only the account that installed it; port 22 cannot be blocked; important ports cannot be blocked entirely; a change can revert by itself |
+| pf rule loader (`com.macminiops.pf-block`) | Nothing; it reads a root-owned list of ports | Only loads block rules, at boot and when the list changes |
+| All apps (`com.macminiops.tun`, `/Library/MacPanelTun`) | One short request file: an action, a port number, and the IP addresses of the VPN server | The content must match a fixed pattern; `mihomo` runs from a root-owned copy pinned by its SHA-256 fingerprint; VPN accounts and passwords are never sent |
+
+All apps mode always starts as a trial that ends by itself. The root service enforces the time limit, so the network comes back even if the panel or the browser is dead. Other programs in the same account can also send requests to the firewall helper and to this service, so neither protects against malware that already runs in that account.
+
+Encrypted DNS adds no root service of MacPanel's own: `dnscrypt-proxy` runs as a normal user behind dnsmasq. Cloudflare WARP brings its own system service.
+
+**`dnsmasq` and `tailscaled` from Homebrew** also run as root, through `sudo brew services`. The Homebrew folder and the dnsmasq configuration belong to the normal account, so any program in that account can change what root runs at the next start. Neither is a boundary against malware.
+
+## 7. nginx configuration
+
+- Settings made in a form produce a configuration from a model. The raw editor and the form output go through the same policy check (`internal/sites/nginxconf.go`): only allowed directives, every server block must limit access to the tailnet, `root` must be under `wwwroot`, file paths must not leave it through `..` or through variables that visitors control, and `proxy_pass` only goes to `127.0.0.1`.
+- Saving: back up the old version, write atomically, `nginx -t`, reload. A failure at any step restores the old version.
+- Its limit: the policy check has its own parser, so in rare cases it can read a file differently from nginx. `nginx -t` only checks syntax.
+- Temporary public access uses a separate loopback listener per site, always has a time limit, and refuses system sites.
+
+## 8. Docker
+
+A Compose file is checked against an allow list before it runs: unknown options are refused. Among those refused are `privileged`, host networking, `cap_add`, `devices`, `provider`, files and mounts outside `wwwroot`, `docker.sock`, and ports that are not bound to `127.0.0.1`. Catalog apps may only use their own folder, volumes, and networks. Only `wwwroot` is shared with the Colima VM. Apps from an extra catalog source are marked as unverified and need approval.
+
+## 9. Backups and secrets
+
+`.env` files, database credentials, and proxy connections only go into a backup inside an archive encrypted with `age`. Without a public key that part is skipped. SSH private keys, the TOTP key, and the certificate CA are not included. Restoring does not overwrite what already exists, and a private key pasted into the panel is only used during the restore.

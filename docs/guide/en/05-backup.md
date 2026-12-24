@@ -53,6 +53,7 @@ This section applies if you have not chosen a location in the **Backup location*
 - The "last backup is old" warning follows the schedule: daily is 36 hours, every N days is N days plus 12 hours.
 
 ## The Backups page
+- The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. Only files matching the dump or extraction pattern are deleted.
 - **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.

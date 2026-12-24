@@ -1,7 +1,7 @@
 # Monitoring and system
 
 ## Overview and Monitor
-The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0).
+The panel records one sample every 30 seconds and keeps it for 7 days. Charts contain only real measurements; if a value fails to be read, the point is empty (not 0). When a service is down or there are alerts, the Overview headline says how many things need attention; click an item to open its page.
 
 - **CPU**: total usage, 1, 5, and 15 minute load averages with a state (Light below half the core count, Busy, or Full above the core count), and the three busiest processes right now. Process percentages are per core like Activity Monitor, so they can exceed 100%.
 - **Memory**: App Memory + Wired + Compressed, the same definition as macOS Activity Monitor (memory used by cache is not counted as used). Below the percentage a breakdown bar shows Apps, Wired (system), Compressed, and File cache (hatched, can be released at any time), plus Swap and Memory pressure (Normal, Getting heavy, Critical), and the three processes using the most memory (RSS: physical memory the process holds right now; it can differ slightly from the Memory column in Activity Monitor, and apps like Chrome show per process, not combined). Swap "Not in use" means macOS has not created any swap file yet, which is healthy. Values that cannot be read are hidden, never shown as 0.

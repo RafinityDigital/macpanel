@@ -73,7 +73,7 @@ Below the list, admins choose **Sign out automatically after**: 15 minutes, 30 m
 ### Sign-in alerts
 Alerts appear under the **Alerts** button in the top bar and, when notifications are on, are sent to your phone:
 - **Repeated failed sign-ins**: 5 or more wrong passwords or 2FA codes within 15 minutes (all accounts). If any attempt was refused because of a lockout, the alert becomes important. It clears itself after 15 minutes without new attempts.
-- **Sign-in from a new device**: a successful sign-in from an IP the account has not used before. Only once per device; an account's first sign-in is the baseline, and earlier sign-ins in the audit trail count as known devices. Shown for 24 hours, or until you choose **This was me** on the Security page.
+- **Sign-in from a new device**: a successful sign-in from an IP the account has not used before. Only once per device; an account's first sign-in is the baseline, and earlier sign-ins in the audit trail count as known devices. Shown for 24 hours, or until you choose **This was me** (**Recognized** for another account) on the Security page.
 
 ## Re-verification for dangerous actions
 Actions such as deleting a site or database, viewing credentials, changing configuration, and installing apps ask for your **password again**. Once it is correct, other actions go through without asking again for 15 minutes. Wrong guesses are subject to the same rate limiting as login. Delete actions also ask you to retype the name.

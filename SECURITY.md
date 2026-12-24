@@ -2,7 +2,7 @@
 
 MacPanel can run privileged-looking actions on your Mac (restart services, edit nginx config, install packages). Treat it like an admin tool.
 
-## Design (see docs/DESIGN.md)
+## Design (see docs/DESIGN.en.md)
 - Binds to `127.0.0.1` only. nginx in front of it accepts this Mac and Tailscale addresses (`nginx/snippets/tailnet_only.conf`) and answers 403 to everything else, the home network included. Another VPN does not work out of the box: nginx needs its range in `~/MacPanel/server/nginx/snippets/tailnet_only.conf`, and your other devices need DNS for `.lab`. Never port-forward the panel.
 - Login = password + TOTP (Google Authenticator compatible; can be turned off per account). An optional list limits which tailnet devices can open the panel. Destructive actions need the password again (step-up, valid 15 minutes; TOTP is login-only) and retyping the target name.
 - Wrong attempts are counted per 15 minutes: 5 for one account from one IP address, 20 for one account from all addresses, 10 from one IP address. Trusted devices, 2FA codes and signed-in sessions have their own counts. Changing the password clears the lock.
@@ -37,7 +37,7 @@ These parts have not had a security review yet:
 ## Known limits
 - Anyone who already controls the macOS account running the panel can alter its database and audit log.
 - Installing packages, deploying, and restoring sites run project or third-party code as that account.
-- Early project: expect rough edges. Review `docs/DESIGN.md` before exposing it to a network you do not fully trust.
+- Early project: expect rough edges. Review `docs/DESIGN.en.md` before exposing it to a network you do not fully trust.
 
 ## Supported versions
 Only the latest release receives fixes.

@@ -89,7 +89,7 @@ A configuration that fails `nginx -t` is not applied.
 - Go, Python, and Next.js projects cannot be cloned yet.
 
 ## Pausing and deleting
-- **Pause** disables the site without deleting its files.
+- **Pause** disables the site without deleting its files. The page of a paused site has a **Resume** button and a **Delete site** card.
 - **Delete** removes the configuration, certificate, webhook, and basic auth users; the project folder is not deleted. You must retype the site name.
 - Pausing or deleting a site also closes its public access.
 - System sites cannot be paused or deleted.

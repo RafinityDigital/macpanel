@@ -44,6 +44,7 @@ Everything in level 2, and then the bundled Homebrew packages, database data, th
 - Before anything is deleted, a final backup is made to a folder **outside** `~/MacPanel` and verified (hash and archive readability). If there is not enough free space or the verification fails, nothing is deleted.
 - You must retype the machine name (or `--confirm-host NAME`); `--yes` does not skip this confirmation.
 - Databases that MacPanel did not install are not in the backup, so their data is not deleted. Your own files in `~/MacPanel` that the panel did not create are left alone too. The plan names both.
+- `cloudflared` is left in place when you have a tunnel of your own outside MacPanel, for example for SSH.
 - Docker tools (`colima`, `docker`, `docker-compose`, `lima`) are **not** removed unless you add `--with-docker-tools` or answer yes when asked; you may be using them outside the panel.
 - The final backup folder contains `config.tar.gz`, which holds credentials; store it carefully (permissions 0600).
 

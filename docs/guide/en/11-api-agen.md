@@ -58,7 +58,7 @@ Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, a
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
 
 ## Direct HTTP
-Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field only separates reading (`read`) from changing (`operate`); actions that require re-verification still need a `full` token. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
+Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there; the other actions on the route need `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
 
 Example:
 ```

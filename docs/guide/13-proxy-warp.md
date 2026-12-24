@@ -129,7 +129,7 @@ Bila WARP belum terpasang, pilih **Tambah koneksi**, jenis **Cloudflare WARP**. 
 - Memasang WARP mendaftarkan Mac ini ke Cloudflare, dan berarti Anda menerima ketentuan layanannya (`https://www.cloudflare.com/application/terms/`). Ini berlaku juga untuk `lab warp install`.
 - macOS bisa meminta persetujuan ekstensi jaringan di Pengaturan Sistem. Itu harus Anda setujui sendiri di layar; panel tidak bisa melakukannya.
 - **Hapus** (ketik ulang `warp`) memutus WARP, menghapus registrasi, lalu mencopot aplikasi lewat penghapus resmi Cloudflare. Ditolak selama proxy sistem menyala lewat WARP. Pendaftaran baru dibuat bila dipasang lagi.
-- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
+- Pemasangan yang berhenti di tengah, misalnya karena pendaftarannya gagal, dilanjutkan dengan **Selesaikan pemasangan** di **Rincian** baris Cloudflare WARP, atau `lab warp install` di Terminal. Paketnya tidak diunduh ulang.
 
 ## Penjaga otomatis
 

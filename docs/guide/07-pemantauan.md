@@ -1,7 +1,7 @@
 # Pemantauan dan sistem
 
 ## Ringkasan dan Pantau
-Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya berisi pengukuran nyata; bila satu nilai gagal dibaca, titiknya kosong (bukan 0).
+Panel mencatat satu sampel tiap 30 detik dan menyimpannya 7 hari. Grafik hanya berisi pengukuran nyata; bila satu nilai gagal dibaca, titiknya kosong (bukan 0). Bila ada layanan yang mati atau peringatan, judul Ringkasan menyebut berapa hal yang perlu dicek; klik sebuah butir untuk membuka halamannya.
 
 - **CPU**: pemakaian total, beban rata-rata 1, 5, dan 15 menit dengan keadaan (Ringan bila di bawah separuh jumlah inti, Sibuk, atau Penuh bila melebihi jumlah inti), dan tiga proses tersibuk saat ini. Persen proses dihitung per satu inti seperti Activity Monitor, jadi bisa lebih dari 100%.
 - **Memori**: App Memory + Wired + Compressed, sama dengan definisi Activity Monitor macOS (memori yang dipakai cache tidak dihitung terpakai). Di bawah persen ada bilah rincian: Aplikasi, Wired (sistem), Dikompresi, dan Cache berkas (diarsir, bisa dilepas kapan saja), plus Swap dan Tekanan memori (Normal, Mulai berat, Kritis), serta tiga proses yang paling banyak memakai memori (RSS: memori fisik yang sedang dipegang proses; angkanya bisa sedikit berbeda dari kolom Memori di Activity Monitor, dan aplikasi seperti Chrome tampil per proses, bukan digabung). Swap "Belum dipakai" berarti macOS belum membuat berkas swap sama sekali; itu kondisi sehat. Nilai yang gagal dibaca tidak ditampilkan, bukan ditulis 0.

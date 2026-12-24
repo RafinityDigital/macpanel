@@ -30,6 +30,7 @@ The **Workers and cron** menu replaces Supervisor and crontab, and runs on top o
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
 - Tasks restored from a backup are saved turned off until you press **Turn on**.
 - The log for each worker and cron job can be viewed from the same page (the **Log** button).
+- **Last result** says **Succeeded** or **Failed** with the exit code. The **Last run failed** filter lists the cron jobs to check, and **Run now** runs a cron job outside its schedule.
 - The **Type and command** column shows the task type (icon) and its short command, for example `php artisan schedule:run`; hover to see the full path.
 
 ### Suggestions for Laravel projects

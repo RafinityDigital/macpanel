@@ -3,7 +3,7 @@
 Thanks for helping. MacPanel is a small, security-sensitive project: it controls services on someone's Mac, so changes are reviewed with that in mind.
 
 ## Ground rules
-- **No shell strings, no root in the panel.** The panel only calls fixed `lab` subcommands with validated list arguments. The one controlled exception is the Shell task type. A feature that needs `sudo` goes through `core.App.RunSudo` (password over stdin, never stored, shared attempt limit) and should need it once; otherwise print the command for the user to run. See `docs/DESIGN.md`, section 6.
+- **No shell strings, no root in the panel.** The panel only calls fixed `lab` subcommands with validated list arguments. The one controlled exception is the Shell task type. A feature that needs `sudo` goes through `core.App.RunSudo` (password over stdin, never stored, shared attempt limit) and should need it once; otherwise print the command for the user to run. See `docs/DESIGN.en.md`, section 6.
 - **Every user-facing feature needs a terminal or API equivalent** (`lab ...` or `panelctl`).
 - **Never commit secrets or personal data** (`.env`, `*.pem`, `panel.db`, real hostnames or tailnet IPs). `scripts/check-secrets.sh` enforces this and runs in `make check`.
 - **Docs are generic.** `docs/guide/` is the user guide: no author names, hostnames, IPs or history. The Indonesian and English chapters have the same file names and say the same things. The panel shows them with a small Markdown reader of its own: keep code out of bold text, and do not use `|` inside a table cell.
