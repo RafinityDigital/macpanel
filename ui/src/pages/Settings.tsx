@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyRound } from "lucide-react";
+import { CircleUserRound, KeyRound, PanelsTopLeft } from "lucide-react";
 import { t, useT } from "../i18n";
 import { errText, fmtTime, get, post } from "../api";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
@@ -8,7 +8,11 @@ import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
+import { ActionNote } from "../features/ui/ActionNote";
 import { useNoteExpire } from "../features/ui/useExpire";
+import { useLanding } from "../features/ui/useLanding";
+import { useOnceGuard } from "../features/ui/useOnceGuard";
+import { useRefocus } from "../features/ui/useRefocus";
 import UninstallCard from "../features/uninstall/UninstallCard";
 
 const THEMES: { id: Pref; key: string }[] = [
@@ -19,12 +23,14 @@ const THEMES: { id: Pref; key: string }[] = [
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
 
-async function copy(v: string, set: (n: Note) => void, what: string) {
+async function copy(v: string, set: (n: Note) => void, what: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(v);
     set({ tone: "ok", text: t("settings.copied", { what }) });
+    return true;
   } catch {
     set({ tone: "bad", text: t("settings.copyFail") });
+    return false;
   }
 }
 
@@ -55,7 +61,7 @@ function PanelCard() {
   };
   const shown = draft ?? name;
   return (
-    <Card title={t("settings.panel.title")}>
+    <Card title={t("settings.panel.title")} icon={PanelsTopLeft}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           {note && <Alert tone={note.tone}>{note.text}</Alert>}
@@ -115,6 +121,8 @@ function PanelCard() {
 }
 
 // ---------- 2FA ----------
+const LOW_CODES = 2; // sisa recovery code yang sudah perlu diganti; panel belum punya tombol membuat yang baru
+
 export function TwoFactor() {
   const t = useT();
   const q = useLoad(() => get<{ enabled: boolean; recovery_left: number }>("/api/me/2fa"));
@@ -122,6 +130,7 @@ export function TwoFactor() {
   const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   useNoteExpire(note, () => setNote(null));
+  useRefocus();
   const [off, setOff] = useState(false);
   const [busy, setBusy] = useState(false);
   const start = async () => {
@@ -140,10 +149,11 @@ export function TwoFactor() {
     <Card title={t("settings.2fa.title")} action={q.data ? <Chip tone={on ? "ok" : "warn"}>{on ? t("settings.on") : t("settings.off")}</Chip> : undefined}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
-          {note && <Alert tone={note.tone}>{note.text}</Alert>}
+          <ActionNote note={note} focus={note?.tone === "ok"} />
           {on ? (
             <>
               <p className="small muted">{t("settings.2fa.onText", { left: q.data?.recovery_left ?? "" })}</p>
+              {(q.data?.recovery_left ?? LOW_CODES + 1) <= LOW_CODES && <Alert tone="warn">{t("settings.2fa.low", { n: q.data!.recovery_left })}</Alert>}
               <div className="row-end">
                 <button className="btn btn-danger-ghost" onClick={() => setOff(true)}>
                   {t("settings.2fa.disable")}
@@ -218,8 +228,9 @@ function EnableDialog({ setup, onClose, onDone }: { setup: { secret: string; uri
 function CodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void }) {
   const t = useT();
   const [note, setNote] = useState<Note>(null);
+  const once = useOnceGuard(onClose);
   return (
-    <Modal title={t("settings.codes.title")} onClose={onClose}>
+    <Modal title={t("settings.codes.title")} onClose={once.tryClose}>
       <div className="stack">
         <Alert tone="warn">{t("settings.codes.warn")}</Alert>
         <ul className="list mono">
@@ -230,8 +241,9 @@ function CodesDialog({ codes, onClose }: { codes: string[]; onClose: () => void 
           ))}
         </ul>
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {once.warn && <Alert>{t("settings.once.unsaved")}</Alert>}
         <div className="row-end">
-          <button className="btn" onClick={() => copy(codes.join("\n"), setNote, t("settings.codes.name"))}>
+          <button className="btn" data-autofocus onClick={async () => { if (await copy(codes.join("\n"), setNote, t("settings.codes.name"))) once.onCopied(); }}>
             {t("settings.copyAll")}
           </button>
           <button className="btn btn-primary" onClick={onClose}>
@@ -326,21 +338,21 @@ function Tokens() {
   const max = q.data?.max ?? 10;
   const full = list.length >= max;
   return (
-    <Card title={t("settings.tok.title")}>
+    <Card title={t("settings.tok.title")} icon={KeyRound}>
       <State loading={q.loading && !q.data} error={q.error} stale={!!q.data} onRetry={q.reload}>
         <div className="stack">
           <p className="small muted">
             {t("settings.tok.i1")}<span className="mono">panelctl</span>{t("settings.tok.i2")}<span className="mono">Authorization: Bearer</span>{t("settings.tok.i3")}
           </p>
-          {note && <Alert tone={note.tone}>{note.text}</Alert>}
+          <ActionNote note={note} focus={note?.tone === "ok"} />
           <form className="stack" onSubmit={create}>
             <div className="grid2">
               <Field label={t("settings.tok.name")} hint={t("settings.tok.nameHint")}>
                 {(id, dd) => <input id={id} aria-describedby={dd} placeholder={t("settings.tok.namePh")} value={name} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9 _.\-]{0,39}" title={t("settings.tok.namePattern")} onChange={(e) => setName(e.target.value)} required autoComplete="off" />}
               </Field>
-              <Field label={t("settings.tok.level")}>
-                {(id) => (
-                  <select id={id} value={scope} onChange={(e) => setScope(e.target.value)}>
+              <Field label={t("settings.tok.level")} hint={t(`settings.tok.can.${scope}`)}>
+                {(id, dd) => (
+                  <select id={id} aria-describedby={dd} value={scope} onChange={(e) => setScope(e.target.value)}>
                     <option value="read">{t("settings.scope.read")}</option>
                     <option value="operate">{t("settings.scope.operate")}</option>
                     <option value="full">{t("settings.scope.full")}</option>
@@ -379,7 +391,7 @@ function Tokens() {
                     </span>
                   </span>
                   <button className="btn btn-danger-ghost" onClick={() => setRev(tk)}>
-                    {t("settings.revoke")}
+                    {t("settings.revoke")}<span className="sr"> {tk.name}</span>
                   </button>
                 </li>
               ))}
@@ -398,7 +410,8 @@ function Tokens() {
           onConfirm={async () => {
             await post("/api/me/tokens/revoke", { id: rev.id });
             setRev(null);
-            q.reload();
+            await q.reload();
+            setNote({ tone: "ok", text: t("settings.tok.revoked", { name: rev.name }) });
           }}
         />
       )}
@@ -409,8 +422,9 @@ function Tokens() {
 function MadeDialog({ made, onClose }: { made: { token: string; scope: string }; onClose: () => void }) {
   const t = useT();
   const [note, setNote] = useState<Note>(null);
+  const once = useOnceGuard(onClose);
   return (
-    <Modal title={t("settings.tok.made")} onClose={onClose} wide>
+    <Modal title={t("settings.tok.made")} onClose={once.tryClose} wide>
       <div className="stack">
         <Alert tone="warn">{t("settings.tok.madeWarn")}</Alert>
         <div className="row">
@@ -420,8 +434,9 @@ function MadeDialog({ made, onClose }: { made: { token: string; scope: string };
           {t("settings.tok.m1")}<span className="mono">~/.config/macpanel/token</span>{t("settings.tok.m2")}<span className="mono">panelctl whoami</span>{t("settings.tok.m3", { scope: scopeLabel(made.scope) })}
         </p>
         {note && <Alert tone={note.tone}>{note.text}</Alert>}
+        {once.warn && <Alert>{t("settings.once.unsaved")}</Alert>}
         <div className="row-end">
-          <button className="btn" onClick={() => copy(made.token, setNote, t("settings.tok.name2"))}>
+          <button className="btn" data-autofocus onClick={async () => { if (await copy(made.token, setNote, t("settings.tok.name2"))) once.onCopied(); }}>
             {t("settings.tok.copyToken")}
           </button>
           <button className="btn btn-primary" onClick={onClose}>
@@ -435,15 +450,17 @@ function MadeDialog({ made, onClose }: { made: { token: string; scope: string };
 
 export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
+  useRefocus();
+  useLanding("domain", sub === "domain"); // tautan #/pengaturan/domain, dari "Ubah akhiran domain" di tab DNS
   return (
     <>
       <PageHead title={t("nav.settings")} desc={t("settings.page.desc")} />
       <PanelCard />
-      <DomainSection />
+      <div id="domain" className="swap-anchor"><DomainSection /></div>
       <AppearanceCard />
       <NotifyCard />
       <ThresholdsCard />
-      <Card title={t("settings.me.title")}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
+      <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
       <Tokens />
       <UninstallCard focus={sub === "uninstall"} />
     </>

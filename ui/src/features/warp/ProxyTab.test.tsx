@@ -210,8 +210,10 @@ describe("kartu Koneksi", () => {
     await show();
     expect(screen.queryByText("Cloudflare WARP", { selector: "strong" })).toBeNull();
     expect(screen.getByText("Belum ada koneksi")).toBeTruthy();
+    expect(within(statusCard()).getByText(/^Belum ada koneksi\. Tambahkan satu di kartu Koneksi/)).toBeTruthy();
     click("Tambah koneksi");
     fireEvent.change(screen.getByLabelText("Jenis koneksi"), { target: { value: "warp" } });
+    expect(screen.getByRole("link", { name: "ketentuan layanan" }).getAttribute("href")).toMatch(/^https:\/\/www\.cloudflare\.com\//);
     const go = screen.getByRole("button", { name: "Pasang WARP" }) as HTMLButtonElement;
     expect(go.disabled).toBe(true);
     fireEvent.change(document.querySelector("input[type=password]")!, { target: { value: "pw" } });
@@ -224,6 +226,20 @@ describe("kartu Koneksi", () => {
     await show();
     click("Tambah koneksi");
     expect(within(screen.getByLabelText("Jenis koneksi")).queryByText(/WARP/)).toBeNull();
+  });
+
+  it("pemasangan WARP yang terhenti sebelum terdaftar: diselesaikan dari panel, bukan dari aplikasi WARP", async () => {
+    warp = { ...warp, registered: false, state: "unavailable", proxy_alive: false };
+    eg = { active: null, sources: [{ ...WARP, alive: false, running: false }] };
+    await show();
+    openRow("Cloudflare WARP");
+    const r = row("Cloudflare WARP");
+    expect(within(r).getByText(/Pemasangan WARP belum selesai/)).toBeTruthy();
+    expect(within(r).queryByRole("button", { name: "Batal" })).toBeNull();
+    fireEvent.change(within(r).getByLabelText("Kata sandi login Mac"), { target: { value: "pw" } });
+    click("Selesaikan pemasangan", r);
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/warp/install", body: { password: "pw" } }]));
+    expect(await screen.findByText(/WARP terpasang dalam mode Proxy/)).toBeTruthy();
   });
 });
 
@@ -316,6 +332,14 @@ describe("sisa versi lama", () => {
     await show();
     click("Tambah koneksi");
     expect(screen.getByLabelText("Jenis koneksi").textContent).not.toMatch(/SSH|VPS/);
+  });
+
+  it("Tambah koneksi: fokus masuk ke formulirnya, dan Batal mengembalikannya ke tombol", async () => {
+    await show();
+    click("Tambah koneksi");
+    expect(document.activeElement).toBe(screen.getByLabelText("Jenis koneksi"));
+    click("Batal");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Tambah koneksi" }));
   });
 });
 
@@ -483,7 +507,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     allApps();
     expect(sw().disabled).toBe(true);
     const steps = within(statusCard()).getByRole("heading", { name: "Siapkan sekali" }).parentElement!.querySelectorAll("ol > li");
-    expect([...steps].map((x) => x.querySelector("code")?.textContent)).toEqual(["lab tun script install > ~/macpanel-semua-aplikasi.sh", "less ~/macpanel-semua-aplikasi.sh", "sudo /bin/bash ~/macpanel-semua-aplikasi.sh", undefined]);
+    expect([...steps].map((x) => x.querySelector("code")?.textContent)).toEqual(["lab tun script install > ~/macpanel-tun.sh", "less ~/macpanel-tun.sh", "sudo /bin/bash ~/macpanel-tun.sh", undefined]);
     expect(within(statusCard()).queryByRole("button", { name: /Nyalakan untuk semua/ })).toBeNull();
     expect(posts).toEqual([]);
   });
@@ -736,7 +760,29 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     tun = { ...tun, outdated: true };
     await show();
     click("Siapkan ulang", statusCard());
-    expect(within(statusCard()).getByRole("button", { name: "Siapkan" })).toBeTruthy();
+    expect(within(statusCard()).getByRole("heading", { name: "Siapkan ulang" })).toBeTruthy();
+    expect(within(statusCard()).getAllByRole("button", { name: "Siapkan ulang" })).toHaveLength(1);
+    expect(within(statusCard()).getByText(/Menyiapkan tidak menyalakan apa pun/)).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.id).toBe("px-setup"));
+  });
+
+  it("menyala tetapi perlu disiapkan ulang: tetap disebut menyala, dengan akibat bila dimatikan, tanpa kalimat yang bertentangan", async () => {
+    ready({ state: "on", source: "vps", outdated: true, udp: true, strict: true });
+    await show();
+    const s = statusCard();
+    expect(within(s).getByText("Dipakai sekarang")).toBeTruthy();
+    expect(within(s).getByText(/tidak bisa dinyalakan lagi bila dimatikan/)).toBeTruthy();
+    expect(s.querySelector("input[type=password]")).toBeNull();
+    click("Siapkan ulang", s);
+    await waitFor(() => expect(document.activeElement?.id).toBe("px-setup"));
+    expect(within(s).getByText(/sekitar setengah menit, semua aplikasi keluar tanpa proxy/)).toBeTruthy();
+    expect(s.textContent).not.toMatch(/tidak menyalakan apa pun|diuji saat dinyalakan/);
+    fireEvent.change(within(s).getByLabelText("Kata sandi login Mac"), { target: { value: "rahasia" } });
+    click("Siapkan ulang", s);
+    await waitFor(() => expect(posts).toEqual([{ path: "/api/tun/setup", body: { password: "rahasia" } }]));
+    // Memilih cakupan lain selagi menyala: satu peringatan saja, yang di bawah pilihannya.
+    fireEvent.click(opt(/mengikuti proxy macOS/));
+    expect(within(s).queryByText(/perlu disiapkan ulang sebelum bisa dinyalakan/)).toBeNull();
   });
 
   it("Cek IP saat WARP penuh dari luar panel: satu baris, tidak disebut tanpa proxy", async () => {
@@ -769,6 +815,9 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     await screen.findByText("Proxy kini lewat Cloudflare WARP.");
     expect(screen.queryByText("putus")).toBeNull();
     expect(posts).toEqual([{ path: "/api/egress/warp/use", body: {} }]);
+    // Tombol Pilih hilang dari koneksi yang dipilih; fokus keyboard tetap di barisnya.
+    expect(screen.queryByRole("button", { name: "Pilih Cloudflare WARP" })).toBeNull();
+    await waitFor(() => expect(document.activeElement?.getAttribute("aria-label")).toBe("Rincian Cloudflare WARP"));
   });
 
   it("layanan macet saat pindah: dikatakan belum berpindah, bukan server tidak terjangkau", async () => {
@@ -778,7 +827,7 @@ describe("cakupan proxy: satu sakelar, satu pilihan", () => {
     cut["/api/egress/warp/use"] = () => { eg = { ...eg, active: "warp" }; tun = { ...tun, state: "unknown" }; };
     click("Pilih Cloudflare WARP");
     await screen.findByText(/Koneksi belum berpindah/);
-    expect(within(statusCard()).getByRole("button", { name: "Siapkan" })).toBeTruthy();
+    expect(within(statusCard()).getByRole("button", { name: "Siapkan ulang" })).toBeTruthy();
   });
 
   it("pindah koneksi yang benar-benar tidak terjadi tetap dilaporkan gagal", async () => {

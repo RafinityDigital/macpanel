@@ -98,7 +98,7 @@ const m: Record<string, string> = {
   "empty.fw.d": "Blokir lewat tabel di atas, atau tambahkan nomor port sendiri.",
   "empty.ssd.t": "Info SSD belum terbaca",
   "empty.connections.t": "Belum ada koneksi",
-  "empty.connections.d": "Tambahkan VPS, Tor, Cloudflare WARP, atau proxy Anda sendiri untuk mengganti IP keluar.",
+  "empty.connections.d": "Tambahkan akun atau langganan proxy, Tor, Cloudflare WARP, atau alamat proxy sendiri untuk mengganti IP keluar.",
   "empty.bc.t": "Tidak ada yang perlu dihapus",
   "empty.dp.d": "Tambahkan composer.json, package.json, atau repo git di folder proyek agar langkah deploy muncul.",
 };

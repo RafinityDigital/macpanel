@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Database } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
 import { getRole } from "../../api";
 import { fmtBytes } from "../../lib";
-import { useT } from "../../i18n";
+import { localeTag, useT } from "../../i18n";
 import { Alert, Card, ConfirmDialog, Field, State, useLoad } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
 import { MIN_AUDIT_DAYS, MIN_JOBS_DAYS, parseDays, parseHistInfo, type HistInfo } from "./model";
@@ -57,20 +56,10 @@ export function HistoryStorage() {
   };
 
   return (
-    <Card
-      title={
-        <span className="with-icon">
-          <Database aria-hidden="true" size={18} /> {t("ops.hist.title")}
-        </span>
-      }
-    >
+    <Card title={t("ops.hist.title")}>
       <p className="small muted">{t("ops.hist.hint", { min: MIN_AUDIT_DAYS })}</p>
-      <State loading={q.loading && !q.data} error="" skeleton="rows">
-        {q.error || (q.data !== null && !info) ? (
-          <Alert tone="warn">{t("ops.hist.bad")}</Alert>
-        ) : info ? (
-          <Body info={info} />
-        ) : null}
+      <State loading={q.loading && !q.data} error={q.error || (q.data !== null && !info) ? [t("ops.hist.bad"), q.error].filter(Boolean).join(" ") : ""} onRetry={q.reload} skeleton="rows">
+        {info && <Body info={info} />}
       </State>
       {info && (
         <form
@@ -147,10 +136,10 @@ function Body({ info }: { info: HistInfo }) {
                   {word(r.id)}
                   <span className="small muted block">{r.oldest > 0 ? t("ops.hist.since", { date: fmtTime(r.oldest) }) : t("ops.hist.noneYet")}</span>
                 </td>
-                <td className="mono">{r.rows}</td>
+                <td className="mono">{r.rows.toLocaleString(localeTag())}</td>
                 <td>
                   <span className="mono">{t("ops.hist.days", { n: r.keep_days })}</span>
-                  {r.editable && <span className="small muted block">{t("ops.hist.keepMin", { n: r.keep_min })}</span>}
+                  {r.editable && <span className="small muted block">{t("ops.hist.keepMin", { n: r.keep_min.toLocaleString(localeTag()) })}</span>}
                 </td>
               </tr>
             ))}

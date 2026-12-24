@@ -11,7 +11,7 @@ import { useAct, type Note } from "./useAct";
 // Ikon: Copy/Check = salin alamat, Download = pasang.
 
 /** Hal yang hanya ada pada WARP: mode, alamat proxy, dan peringatan modenya. */
-export default function WarpDetail({ w, busy, chosen, onAllApps, onMode }: { w: WarpStatus; busy: string; chosen: boolean; onAllApps: () => void; onMode: (mode: string) => void }) {
+export default function WarpDetail({ w, busy, chosen, reload, onNote, onAllApps, onMode }: { w: WarpStatus; busy: string; chosen: boolean; reload: () => Promise<unknown>; onNote: (n: Note) => void; onAllApps: () => void; onMode: (mode: string) => void }) {
   const t = useT();
   // "warp" (penuh) tidak pernah diterapkan dari sini: jalannya lewat Semua aplikasi, yang menjaga Tailscale.
   const current = w.mode === "warp" || w.safe_modes.includes(w.mode) ? w.mode : "proxy";
@@ -24,7 +24,13 @@ export default function WarpDetail({ w, busy, chosen, onAllApps, onMode }: { w: 
   }, [current]);
   const copy = () => navigator.clipboard.writeText(w.proxy_url).then(() => setCopied("ok"), () => setCopied("fail"));
 
-  if (ph === "unregistered") return <Alert tone="warn">{t("warp.unregistered")}</Alert>;
+  if (ph === "unregistered")
+    return (
+      <div className="stack">
+        <Alert tone="warn">{t("warp.unregistered")}</Alert>
+        <WarpInstall finish reload={reload} onClose={(n) => onNote(n ?? null)} />
+      </div>
+    );
   if (ph === "notinstalled") return <Alert tone="warn">{t("warp.noCli")}</Alert>;
   if (ph === "full") return <p className="small">{t("warp.fullNow")}</p>;
   return (
@@ -63,8 +69,9 @@ export default function WarpDetail({ w, busy, chosen, onAllApps, onMode }: { w: 
   );
 }
 
-/** Pasang WARP dari "Tambah koneksi". Password dibuang dari state segera setelah dikirim; tidak disimpan di browser. */
-export function WarpInstall({ reload, onClose }: { reload: () => Promise<unknown>; onClose: (n?: Note) => void }) {
+/** Pasang WARP dari "Tambah koneksi". Password dibuang dari state segera setelah dikirim; tidak disimpan di browser.
+ *  `finish`: pemasangan sebelumnya berhenti sebelum WARP terdaftar. Rutenya sama; lab melanjutkan dari pendaftaran. */
+export function WarpInstall({ reload, onClose, finish = false }: { reload: () => Promise<unknown>; onClose: (n?: Note) => void; finish?: boolean }) {
   const t = useT();
   const { busy, note, act } = useAct(reload);
   const [pw, setPw] = useState("");
@@ -75,8 +82,11 @@ export function WarpInstall({ reload, onClose }: { reload: () => Promise<unknown
   };
   return (
     <form className="stack" autoComplete="off" onSubmit={(e) => { e.preventDefault(); if (pw && !busy) void install(); }}>
-      <p className="small">{t("warp.install.how")}</p>
+      <p className="small">{t(finish ? "warp.finish.how" : "warp.install.how")}</p>
       <p className="small">{t("warp.install.manual")}</p>
+      <p className="small">
+        {t("warp.install.terms")} <a href="https://www.cloudflare.com/application/terms/" target="_blank" rel="noreferrer">{t("warp.install.termsLink")}</a>, <a href="https://www.cloudflare.com/application/privacypolicy/" target="_blank" rel="noreferrer">{t("warp.install.privacyLink")}</a>.
+      </p>
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       <Field label={t("fw.install.pw")} hint={t("fw.install.pwHint")}>
         {(id, d) => <input id={id} aria-describedby={d} type="password" autoComplete="new-password" placeholder={t("fw.install.pwPh")} value={pw} disabled={!!busy} onChange={(e) => setPw(e.target.value)} />}
@@ -84,9 +94,9 @@ export function WarpInstall({ reload, onClose }: { reload: () => Promise<unknown
       <div className="row">
         <button className="btn btn-primary" disabled={!!busy || !pw}>
           <Download size={18} aria-hidden="true" />
-          {busy ? t("warp.installing") : t("warp.install.go")}
+          {busy ? t(finish ? "common.processing" : "warp.installing") : t(finish ? "warp.finish.go" : "warp.install.go")}
         </button>
-        <button type="button" className="btn" disabled={!!busy} onClick={() => onClose()}>{t("egress.cancel")}</button>
+        {!finish && <button type="button" className="btn" disabled={!!busy} onClick={() => onClose()}>{t("egress.cancel")}</button>}
       </div>
     </form>
   );

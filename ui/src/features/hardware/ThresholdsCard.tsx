@@ -3,6 +3,7 @@ import { SlidersHorizontal } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { currentLang, useT } from "../../i18n";
 import { Alert, Card, Field, State, useLoad } from "../../ui";
+import { ActionNote } from "../ui/ActionNote";
 import { useNoteExpire } from "../ui/useExpire";
 import { changed, isDefault, parseNum, THR_FIELDS, thrError, type Thr } from "./thresholds";
 
@@ -55,7 +56,7 @@ export default function ThresholdsCard() {
       <State loading={q.loading && !r} error={q.error} stale={!!r} onRetry={q.reload}>
         {r && parsed && (
           <div className="stack">
-            {note && <Alert tone={note.tone}>{note.text}</Alert>}
+            <ActionNote note={note} />
             <p className="small muted">
               {t("system.thr.hint")}
             </p>

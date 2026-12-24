@@ -25,6 +25,8 @@ export type DohTest = {
   doh: string;
   system: string;
   intercepted: boolean;
+  /** Semua aplikasi sedang menyala, jadi DNS biasa dijawab lewat koneksi: tidak ada jalur operator yang bisa diuji. */
+  carried?: boolean;
   system_uses_doh: boolean;
 };
 
@@ -38,10 +40,13 @@ export function dohPhase(d: DohStatus): DohPhase {
   return d.upstream_ok && d.system_ok ? "on" : "broken";
 }
 
-/** Hasil uji untuk ditampilkan: dicegat, lolos, atau belum bisa disimpulkan (DoH belum berjalan atau tidak ada jawaban). */
-export type Verdict = "intercepted" | "clean" | "unknown";
+/** Hasil uji untuk ditampilkan: dicegat, lolos, tidak perlu diuji, atau belum bisa disimpulkan (DoH belum berjalan atau tidak ada jawaban). */
+export type Verdict = "intercepted" | "clean" | "carried" | "unknown";
+
+export const VERDICT_TONE = { intercepted: "warn", clean: "ok", carried: "ok", unknown: "warn" } as const;
 
 export function testVerdict(r: DohTest): Verdict {
+  if (r.carried) return "carried";
   if (!r.plain || !r.doh) return "unknown";
   return r.intercepted ? "intercepted" : "clean";
 }

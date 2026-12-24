@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const tbl = (id: string, rows: number, oldest: number, keep: number, min: number, kmin: number, editable: boolean) => ({ id, rows, oldest, keep_days: keep, min_days: min, keep_min: kmin, editable });
 const info = (a = 365, j = 90) => ({
@@ -48,7 +48,8 @@ describe("HistoryStorage", () => {
     expect(rows.length).toBe(6);
     expect(rows[0].textContent).toMatch(/355/);
     expect(rows[0].textContent).toMatch(/365/);
-    expect(rows[0].textContent).toMatch(/1000/);
+    expect(rows[0].textContent).toMatch(/1[.,]000/);
+    expect(rows[2].textContent).toMatch(/17[.,]000/);
     expect(rows[3].textContent).toMatch(/belum ada|none yet/);
     expect(rows[0].textContent).toMatch(/(sejak|since) T1700000000/);
     expect(rows[3].textContent).not.toMatch(/T0\b/);
@@ -147,6 +148,7 @@ describe("HistoryStorage", () => {
       reply = bad;
       const { unmount } = render(<HistoryStorage />);
       await waitFor(() => expect(screen.getByText(/tidak terbaca|could not be read/)).toBeTruthy());
+      expect(within(screen.getByRole("alert")).getByRole("button")).toBeTruthy(); // bisa dicoba lagi dari kartunya
       expect(document.querySelector("form")).toBeNull();
       expect(document.body.textContent).not.toContain("undefined");
       unmount();

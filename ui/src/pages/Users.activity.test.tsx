@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
 let accounts: unknown[] = [];
 let role = "admin";
 let gets = 0;
-vi.mock("../api", () => ({ getRole: () => role, get: async () => { gets++; return { accounts }; }, post: async () => ({}), errText: String, fmtTime: (n: number) => `T${n}` }));
+const posts: string[] = [];
+vi.mock("../api", () => ({ getRole: () => role, get: async () => { gets++; return { accounts }; }, post: async (u: string) => { posts.push(u); return {}; }, errText: String, fmtTime: (n: number) => `T${n}` }));
 vi.mock("./DbUsers", () => ({ SecretDialog: () => null }));
 import Users from "./Users";
 
@@ -37,5 +38,24 @@ describe("halaman Pengguna: aktivitas akun", () => {
     expect(document.querySelectorAll("button")).toHaveLength(0);
     expect(gets).toBe(0);
     role = "admin";
+  });
+  it("mematikan 2FA akun lain menyebut akibatnya dulu; Batal tidak mengirim apa pun", async () => {
+    accounts = [acc({ name: "ani" })];
+    render(<Users />);
+    await waitFor(() => expect(line("ani")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: /Kelola|Manage/ }));
+    const open = () => fireEvent.click(screen.getByRole("button", { name: /mis\. ponsel hilang|lost phone/ }));
+    open();
+    expect(posts).toEqual([]);
+    expect(screen.getByRole("dialog").textContent).toMatch(/recovery code-nya dihapus|recovery codes are deleted/);
+    expect(document.activeElement?.textContent).toMatch(/recovery code-nya dihapus|recovery codes are deleted/); // fokus tidak jatuh ke <body>
+    fireEvent.click(screen.getByRole("button", { name: /^(Batal|Cancel)$/ }));
+    expect(document.activeElement?.textContent).toMatch(/mis\. ponsel hilang|lost phone/);
+    open();
+    expect(posts).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: /^(Matikan 2FA|Turn off 2FA)$/ }));
+    await waitFor(() => expect(posts).toEqual(["/api/accounts/ani/2fa-off"]));
+    // Hasilnya menempel di kartu daftar: di awal halaman, pesannya di luar layar ponsel begitu akunnya lebih dari beberapa.
+    await waitFor(() => expect(document.querySelector(".card .act-note")?.textContent).toMatch(/ani/));
   });
 });

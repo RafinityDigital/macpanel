@@ -5,9 +5,10 @@ import { errMsg } from "../../serverText";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Alert, Card, Chip } from "../../ui";
+import { ActionNote } from "../ui/ActionNote";
 import { Fold } from "../ui/Fold";
 import { foreignServices, ipVerdict, IP_VERDICT_TONE, recentOutage, type IpCheck, type WarpStatus } from "./model";
-import Coverage, { AllAppsMore, warpBlocks } from "./Coverage";
+import Coverage, { AllAppsMore, toSetup, warpBlocks } from "./Coverage";
 import { sameIp, type EgressStatus } from "./egressModel";
 import { freshIp, knownIp, proxyView, sourceName, sysReady, type Cover } from "./proxyModel";
 import { lastWord, needsSetup, problem, type TunStatus } from "./tunModel";
@@ -73,13 +74,13 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
   const told = note?.tone === "bad" && sel === "all" && tun?.state === "failed" && note.text.toLowerCase().includes(t(`err.tun.${tun.reason}`).toLowerCase());
   const why = all && tun ? problem(tun) : "";
   const exitKey = v.exit === "held" && why && why !== "dead" ? "proxy.exit.allHeld" : v.exit === "via" || v.exit === "down" ? (all ? "proxy.exit.all" : "proxy.exit.via") : outside ? "proxy.exit.all" : `proxy.exit.${v.exit}`;
-  const hint = !v.chosen ? "proxy.hint.pick" : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : noPort ? "warp.hintFull" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
+  const hint = !v.chosen ? (e.sources.length ? "proxy.hint.pick" : "proxy.hint.add") : sel === "all" && blocked ? (tun && needsSetup(tun) ? "proxy.all.setupHint" : "") : !v.ready ? "proxy.hint.notReady" : noPort ? "warp.hintFull" : sel === "all" ? "proxy.all.startHint" : "proxy.hint.ready";
   const check = () => act("ip", async () => setMeasured({ ip: await post<IpCheck>("/api/warp/ip", {}), all }));
 
   return (
     <Card title={<span className="with-icon" id="px-status" tabIndex={-1}><Laptop size={18} aria-hidden="true" /> {t("proxy.status")}</span>}>
       <div className="stack">
-        {note && !told && <Alert tone={note.tone}>{note.text}</Alert>}
+        <ActionNote note={told ? null : note} />
         <div className="px-now">
           <div className="px-exit">
             <p className="px-line">
@@ -132,10 +133,10 @@ export default function StatusCard({ w, e, tun, tunFailed = false, want, setWant
             <p className="small">{t("warp.toProxyModeHint")}</p>
           </div>
         )}
-        {sel !== "all" && tun?.installed && needsSetup(tun) && (
+        {sel !== "all" && v.cover !== "all" && tun?.installed && needsSetup(tun) && (
           <div className="alert alert-warn px-app" role="status">
             <span>{t("proxy.all.setupAgain")}</span>
-            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setWant("all"); }}>{t("proxy.all.setupTitleAgain")}</button>
+            <button type="button" className="btn btn-sm" disabled={!!busy} onClick={() => { setNote(null); setWant("all"); setTimeout(toSetup, 0); }}>{t("proxy.all.setupTitleAgain")}</button>
           </div>
         )}
         {v.exit === "down" && !all && <Alert tone="bad">{v.chosen ? t("proxy.down", { name }) : t("proxy.downNoChoice")}</Alert>}

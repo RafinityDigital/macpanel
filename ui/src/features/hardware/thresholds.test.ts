@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { setLang, t } from "../../i18n";
 import { changed, isDefault, parseNum, thrError, type Thr } from "./thresholds";
 
 const D: Thr = { cpu_warn: 85, cpu_bad: 95, ssd_warn: 70, ssd_bad: 80, press_warn: 80, press_bad: 90, swap_mb: 2048 };
@@ -16,13 +17,26 @@ describe("thrError", () => {
     [m({ swap_mb: 0 }), "Swap"],
     [m({ swap_mb: 1e9 }), "Swap"],
   ])("menolak %#", (t, kata) => expect(thrError(t)).toContain(kata));
-  it("NaN dan Infinity ditolak, bukan dianggap 0", () => {
-    expect(thrError(m({ cpu_warn: NaN }))).toContain("angka");
-    expect(thrError(m({ swap_mb: Infinity }))).toContain("angka");
+  it("NaN dan Infinity ditolak, bukan dianggap 0, dan pesannya menyebut kolomnya", () => {
+    expect(thrError(m({ cpu_warn: NaN }))).toMatch(/Suhu CPU\/GPU: perhatian.*angka/);
+    expect(thrError(m({ swap_mb: Infinity }))).toMatch(/Swap terpakai.*angka/);
   });
   it("batas bawah dan atas yang sah diterima", () => {
     expect(thrError(m({ cpu_warn: 40, cpu_bad: 41, swap_mb: 256 }))).toBe("");
     expect(thrError(m({ cpu_bad: 120, press_bad: 100, swap_mb: 65536 }))).toBe("");
+  });
+});
+
+describe("nama tingkat peringatan", () => {
+  afterEach(() => setLang("id"));
+  it.each(["id", "en"])("sama di lonceng, kartu ambang, dan notifikasi ponsel (%s)", (l) => {
+    setLang(l);
+    const [warn, bad] = [t("alerts.tab.warn"), t("alerts.tab.bad")].map((x) => x.toLowerCase());
+    for (const k of ["cpu", "ssd", "press"]) {
+      expect(t(`system.thr.f.${k}_warn`)).toContain(`: ${warn}`);
+      expect(t(`system.thr.f.${k}_bad`)).toContain(`: ${bad}`);
+    }
+    for (const k of ["settings.notify.levelWarn", "system.thr.order"]) expect(t(k).toLowerCase()).toMatch(new RegExp(`${warn}.*${bad}|${bad}.*${warn}`));
   });
 });
 

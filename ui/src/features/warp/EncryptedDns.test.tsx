@@ -65,6 +65,18 @@ describe("DNS terenkripsi di tab DNS", () => {
     expect(document.querySelector("input[type=password]")).toBeTruthy();
   });
 
+  it("fokus ikut berpindah: ke formulirnya, kembali ke tombol saat Batal, dan ke Matikan sesudah menyala", async () => {
+    render(<EncryptedDnsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Nyalakan DNS terenkripsi" }));
+    expect(document.activeElement).toBe(screen.getByLabelText("Penyedia DNS-over-HTTPS"));
+    fireEvent.click(btn("Batal"));
+    expect(document.activeElement).toBe(btn("Nyalakan DNS terenkripsi"));
+    fireEvent.click(btn("Nyalakan DNS terenkripsi"));
+    fireEvent.change(document.querySelector("input[type=password]")!, { target: { value: "x" } });
+    fireEvent.click(btn("Nyalakan DNS terenkripsi"));
+    await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^\s*Matikan/));
+  });
+
   it("WARP penuh mengganti DNS: dikatakan, bukan ditulis seolah penyedia pilihan sedang dipakai", async () => {
     doh = { ...ON, provider: "google", taken_by: "warp" };
     render(<EncryptedDnsCard />);
@@ -98,6 +110,16 @@ describe("DNS terenkripsi di tab DNS", () => {
     fireEvent.click(btn("Uji pencegatan"));
     expect(await screen.findByText(/^Belum bisa disimpulkan/)).toBeTruthy();
     expect(screen.getByText("tidak ada jawaban")).toBeTruthy();
+  });
+
+  it("uji saat Semua aplikasi menyala: dikatakan tidak perlu diuji, bukan DNS biasa yang tidak menjawab", async () => {
+    result = { ...result, plain: "", intercepted: false, carried: true };
+    render(<EncryptedDnsCard />);
+    fireEvent.click(await screen.findByRole("button", { name: "Uji pencegatan" }));
+    expect(await screen.findByText(/^Tidak perlu diuji: selama Semua aplikasi menyala/)).toBeTruthy();
+    expect(screen.queryByText("tidak ada jawaban")).toBeNull();
+    expect(screen.queryByText("DNS biasa menampilkan resolver")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("menyala tetapi tidak menjawab: masalahnya dijelaskan dan bisa dimatikan", async () => {

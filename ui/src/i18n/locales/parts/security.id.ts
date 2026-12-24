@@ -57,6 +57,9 @@ const id: Record<string, string> = {
 
   "sec.new.title": "Login dari perangkat baru",
   "sec.new.help": "Login berhasil dari perangkat atau IP yang belum pernah dipakai akun itu. Bila bukan Anda, keluarkan sesinya di bawah lalu ganti kata sandi di Profil.",
+  "sec.new.helpOther": "Untuk akun lain, tanyakan kepada pemiliknya. Bila bukan dia, nonaktifkan akunnya atau reset kata sandinya di Pengguna.",
+  "sec.new.openUsers": "Buka Pengguna",
+  "sec.new.ackOther": "Dikenali",
   "sec.new.row": "{user} masuk {time} dengan {ua}",
   "sec.new.rowNoUa": "{user} masuk {time} (browser tidak dikenali)",
   "sec.new.ack": "Ini saya",
@@ -99,7 +102,7 @@ const id: Record<string, string> = {
   "sec.pa.saveTitle": "Simpan daftar perangkat",
   "sec.pa.enableTitle": "Aktifkan daftar perangkat",
   "sec.pa.confirmBody": "Setelah disimpan, hanya perangkat ini yang bisa membuka {host}:",
-  "sec.pa.confirmSafety": "Berkas lama disimpan sebagai cadangan. Bila nginx -t atau reload gagal, berkas lama dipulihkan otomatis.",
+  "sec.pa.confirmSafety": "Bila ada perangkat yang telanjur tertutup, buka panel di Mac yang menjalankannya lalu centang lagi: Mac itu selalu diizinkan. Berkas lama disimpan sebagai cadangan dan dipulihkan otomatis bila nginx -t atau reload gagal.",
   "sec.pa.saved": "Daftar perangkat disimpan dan nginx dimuat ulang.",
   "sec.pa.enabled": "Daftar perangkat aktif. Perangkat lain di tailnet kini mendapat 403.",
   "sec.pa.backups": "{n} cadangan versi sebelumnya tersimpan di folder nginx.",

@@ -57,6 +57,9 @@ const en: Record<string, string> = {
 
   "sec.new.title": "Sign-in from a new device",
   "sec.new.help": "A successful sign-in from a device or IP this account has not used before. If it was not you, sign the session out below and change the password in Profile.",
+  "sec.new.helpOther": "For another account, ask its owner. If it was not them, disable the account or reset its password in Users.",
+  "sec.new.openUsers": "Open Users",
+  "sec.new.ackOther": "Recognized",
   "sec.new.row": "{user} signed in {time} with {ua}",
   "sec.new.rowNoUa": "{user} signed in {time} (browser not recognized)",
   "sec.new.ack": "This was me",
@@ -99,7 +102,7 @@ const en: Record<string, string> = {
   "sec.pa.saveTitle": "Save device list",
   "sec.pa.enableTitle": "Enable device list",
   "sec.pa.confirmBody": "After saving, only these devices can open {host}:",
-  "sec.pa.confirmSafety": "The old file is kept as a backup. If nginx -t or the reload fails, the old file is restored automatically.",
+  "sec.pa.confirmSafety": "If a device gets shut out by mistake, open the panel on the Mac that runs it and tick the device again: that Mac is always allowed. The old file is kept as a backup and restored automatically if nginx -t or the reload fails.",
   "sec.pa.saved": "Device list saved and nginx reloaded.",
   "sec.pa.enabled": "Device list is on. Other devices on the tailnet now get 403.",
   "sec.pa.backups": "{n} backups of earlier versions are kept in the nginx folder.",

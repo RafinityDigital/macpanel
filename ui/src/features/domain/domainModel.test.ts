@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canReview, COLLISION, confirmMatches, PUBLIC, parseResult, phaseOf, RECOMMENDED, RESERVED, validateTld } from "./domainModel";
+import { canReview, COLLISION, confirmMatches, keptNames, leavingHost, PUBLIC, parseResult, phaseOf, RECOMMENDED, RESERVED, validateTld } from "./domainModel";
 
 const py = readFileSync("../cli/labcli/domain.py", "utf8");
 const pyTuple = (name: string) => [...new RegExp(`${name} = \\(([^)]*)\\)`).exec(py)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -42,6 +42,19 @@ describe("domainModel", () => {
     expect(parseResult(out)?.manual[0].code).toBe("relogin");
     expect(parseResult("OK: {rusak")).toBeNull();
     expect(parseResult("tidak ada")).toBeNull();
+  });
+  it("keptNames: daftar yang dipertahankan rollback, kosong bila tidak disebut atau rusak", () => {
+    expect(keptNames('OK: {"restored": 3, "kept": ["a", "b"], "tld": "lab"}')).toEqual(["a", "b"]);
+    for (const out of ['OK: {"restored": 3, "tld": "lab"}', "OK: {rusak", ""]) expect(keptNames(out)).toEqual([]);
+  });
+  it("leavingHost: hanya bila alamat halaman ini yang akan dimatikan", () => {
+    const d = { tld: "test", old: "lab" };
+    expect(leavingHost("panel.lab", "finish", d)).toEqual({ host: "panel.lab", next: "panel.test" });
+    expect(leavingHost("panel.test", "finish", d)).toBeNull();
+    expect(leavingHost("panel.test", "rollback", d)).toEqual({ host: "panel.test", next: "panel.lab" });
+    expect(leavingHost("panel.lab", "rollback", d)).toBeNull();
+    expect(leavingHost("localhost", "finish", d)).toBeNull();
+    expect(leavingHost("panel.lab", "finish", { tld: "test", old: null })).toBeNull();
   });
   it("phaseOf", () => {
     expect(phaseOf({ old: null })).toBe("normal");

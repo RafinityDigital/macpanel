@@ -98,7 +98,7 @@ const m: Record<string, string> = {
   "empty.fw.d": "Block one from the table above, or add a port number yourself.",
   "empty.ssd.t": "SSD info not read yet",
   "empty.connections.t": "No connections yet",
-  "empty.connections.d": "Add a VPS, Tor, Cloudflare WARP or your own proxy to change your exit IP.",
+  "empty.connections.d": "Add a proxy account or subscription, Tor, Cloudflare WARP, or a proxy address of your own to change your exit IP.",
   "empty.bc.t": "Nothing to delete",
   "empty.dp.d": "Add composer.json, package.json or a git repo to the project folder for deploy steps to appear.",
 };

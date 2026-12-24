@@ -4,6 +4,7 @@ import { get } from "../api";
 import { EmptySearch, PageHead, State, useLoad } from "../ui";
 import { currentLang, useT } from "../i18n";
 import { docIconKey, extractHeadings, makeSlugger, neighbors, plain, readMinutes, searchDocs } from "../features/docs/docsModel";
+import { useCopy } from "../features/ui/CommandRow";
 import { Fold } from "../features/ui/Fold";
 
 interface Doc { name: string; title: string; content: string }
@@ -46,25 +47,36 @@ const blockStart = (s: string) => /^(#{1,4}\s|```|\s*[-*]\s+|\s*\d+\.\s+|>\s?|--
 
 function CodeBlock({ code }: { code: string }) {
   const t = useT();
-  const [done, setDone] = useState(false);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setDone(true);
-      setTimeout(() => setDone(false), 1600);
-    } catch {
-      /* clipboard bisa diblokir; tombol tetap aman */
-    }
-  };
+  const { state, copy } = useCopy();
   return (
-    <div className="docs-code">
-      <button type="button" className="btn btn-sm docs-copy" onClick={copy} aria-label={t("ops.dc.copy")}>
-        {done ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
-        <span>{done ? t("ops.dc.copied") : t("ops.dc.copy")}</span>
-      </button>
-      <pre className="mono docs-pre"><code>{code}</code></pre>
-    </div>
+    <>
+      <div className="docs-code">
+        <pre className="mono docs-pre"><code>{code}</code></pre>
+        <button type="button" className="btn btn-sm docs-copy" onClick={() => void copy(code)}>
+          {state === "ok" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+          <span>{t(state === "ok" ? "ops.dc.copied" : "ops.dc.copy")}</span>
+        </button>
+      </div>
+      {state === "fail" && <p className="small" role="status">{t("system.clipFail")}</p>}
+    </>
   );
+}
+
+const ITEM = /^(\s*)([-*]|\d+\.)\s+(.*)$/;
+
+/** Butir yang menjorok lebih dalam menjadi anak butir di atasnya. Nomor pertama dipertahankan, karena langkah yang disela paragraf atau blok kode menjadi daftar baru. */
+function renderList(lines: string[], key: string): ReactNode {
+  const [, indent, mark] = ITEM.exec(lines[0])!;
+  const items: { text: string; kids: string[] }[] = [];
+  for (const ln of lines) {
+    const m = ITEM.exec(ln);
+    const cur = items[items.length - 1];
+    if (m && (!cur || m[1].length <= indent.length)) items.push({ text: m[3], kids: [] });
+    else if (m || cur.kids.length > 0) cur.kids.push(ln);
+    else cur.text += " " + ln.trim();
+  }
+  const li = items.map((it, j) => <li key={j}>{inline(it.text, `${key}l${j}`)}{it.kids.length > 0 && renderList(it.kids, `${key}l${j}s`)}</li>);
+  return /\d/.test(mark) ? <ol key={key} className="docs-list" start={parseInt(mark, 10)}>{li}</ol> : <ul key={key} className="docs-list">{li}</ul>;
 }
 
 export function renderMarkdown(src: string): ReactNode[] {
@@ -102,24 +114,25 @@ export function renderMarkdown(src: string): ReactNode[] {
       while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(cells(lines[i++]));
       out.push(
         <div key={key} className="tbl-wrap">
-          <table className="tbl">
+          <table className="tbl tbl-stack">
             <thead><tr>{head.map((c, j) => <th key={j} scope="col">{inline(c, `${key}h${j}`)}</th>)}</tr></thead>
-            <tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, j) => <td key={j}>{inline(c, `${key}r${a}c${j}`)}</td>)}</tr>)}</tbody>
+            <tbody>{rows.map((r, a) => <tr key={a}>{r.map((c, j) => j === 0 ? <th key={j} scope="row">{inline(c, `${key}r${a}c${j}`)}</th> : <td key={j} data-label={c ? plain(head[j] ?? "") : undefined}>{inline(c, `${key}r${a}c${j}`)}</td>)}</tr>)}</tbody>
           </table>
         </div>,
       );
       continue;
     }
-    if (/^\s*[-*]\s+/.test(ln) || /^\s*\d+\.\s+/.test(ln)) {
-      const ordered = /^\s*\d+\.\s+/.test(ln);
-      const items: string[] = [];
-      while (i < lines.length && (ordered ? /^\s*\d+\.\s+/.test(lines[i]) : /^\s*[-*]\s+/.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
-        if (/^\s{2,}\S/.test(lines[i]) && !/^\s*[-*]\s+/.test(lines[i]) && !/^\s*\d+\.\s+/.test(lines[i])) items[items.length - 1] += " " + lines[i].trim();
-        else items.push(lines[i].replace(/^\s*(?:[-*]|\d+\.)\s+/, ""));
-        i++;
+    const item = ITEM.exec(ln);
+    if (item) {
+      const ordered = /\d/.test(item[2]);
+      const buf = [ln];
+      i++;
+      for (let m; i < lines.length; i++) {
+        m = ITEM.exec(lines[i]);
+        if (m ? m[1].length > item[1].length || /\d/.test(m[2]) === ordered : /^\s{2,}\S/.test(lines[i])) buf.push(lines[i]);
+        else break;
       }
-      const li = items.map((t, j) => <li key={j}>{inline(t, `${key}l${j}`)}</li>);
-      out.push(ordered ? <ol key={key} className="docs-list">{li}</ol> : <ul key={key} className="docs-list">{li}</ul>);
+      out.push(renderList(buf, key));
       continue;
     }
     if (/^>\s?/.test(ln)) {
