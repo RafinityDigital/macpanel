@@ -146,6 +146,11 @@ export function Mark({ tone }: { tone: Tone }) {
   );
 }
 
+/** Label jenis tanpa keadaan ("SSD", "Eksternal", "Sistem", "APFS"). Chip dipakai hanya untuk status: cincin di Chip "mute" berarti belum aktif. */
+export function Tag({ children }: { children: ReactNode }) {
+  return <span className="fs-tag">{children}</span>;
+}
+
 export function Chip({ tone = "mute", children, busy }: { tone?: Tone; children: ReactNode; busy?: boolean }) {
   return (
     <span className={`chip chip-${tone}`}>
@@ -241,6 +246,9 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   );
 }
 
+/** Dialog yang sedang terbuka, yang teratas di akhir: hanya dia yang menjawab Esc dan Tab (mis. kata sandi ulang di atas konfirmasi). */
+const openModals: HTMLElement[] = [];
+
 /** Dialog: fokus masuk dan terkunci di dalam, Escape menutup, fokus kembali ke pemicu. */
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   const t = useT();
@@ -249,39 +257,61 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
   // onClose sering berupa fungsi baru tiap render induk; lewat ref supaya efek (fokus awal + pemulihan fokus) hanya berjalan sekali per buka.
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  /** Kontrol terakhir yang berfokus di dalam dialog. */
+  const last = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const node = ref.current!;
-    const focusable = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'));
+    openModals.push(node);
+    const top = () => openModals[openModals.length - 1] === node;
+    const focusable = () => Array.from(node.querySelectorAll<HTMLElement>('button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex="-1"])')).filter((el) => el.checkVisibility?.() ?? true);
     (node.querySelector<HTMLElement>("[data-autofocus]") ?? focusable()[0] ?? node).focus();
+    // Dipasang di document, bukan di dialog: tombol yang dimatikan saat memproses membuang fokus ke <body>, dan sejak itu dialog tidak menerima tombol apa pun.
     const onKey = (e: KeyboardEvent) => {
+      if (!top()) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         closeRef.current();
       } else if (e.key === "Tab") {
         const f = focusable();
-        if (!f.length) return;
-        const first = f[0],
-          last = f[f.length - 1];
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
+        const at = document.activeElement;
+        if (at && at !== node && node.contains(at) && at !== (e.shiftKey ? f[0] : f[f.length - 1])) return; // di tengah dialog: urutan bawaan browser
+        e.preventDefault();
+        ((e.shiftKey ? f[f.length - 1] : f[0]) ?? node).focus();
       }
     };
-    node.addEventListener("keydown", onKey);
+    // Jaring terakhir (mis. kelompok radio, yang hanya punya satu perhentian Tab): fokus yang lolos ke belakang dialog ditarik kembali.
+    const onFocus = (e: FocusEvent) => {
+      if (node.contains(e.target as Node)) last.current = e.target as HTMLElement;
+      else if (top()) (focusable()[0] ?? node).focus();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocus);
+    last.current = document.activeElement as HTMLElement | null;
     document.body.classList.add("modal-open");
     return () => {
-      node.removeEventListener("keydown", onKey);
-      document.body.classList.remove("modal-open");
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocus);
+      openModals.splice(openModals.indexOf(node), 1);
+      if (!openModals.length) document.body.classList.remove("modal-open");
+      // Pemicunya bisa ikut terhapus (baris yang baru dihapus): fokus ke isi halaman, bukan ke awal dokumen.
       if (prev?.isConnected) prev.focus?.();
+      else document.getElementById("main")?.focus({ preventScroll: true });
     };
   }, []);
+  // Tombol yang tadi dimatikan sudah hidup lagi (aksi gagal): kembalikan fokus ke sana supaya bisa langsung diulang.
+  useEffect(() => {
+    if (document.activeElement === document.body && last.current?.tagName === "BUTTON" && last.current.isConnected) last.current.focus();
+  });
   return (
-    <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div
+      className="scrim"
+      onMouseDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault(); // tanpa ini browser memindahkan fokus ke <body> sesudah fokus dikembalikan ke pemicunya
+        onClose();
+      }}
+    >
       <div ref={ref} className={`modal ${wide ? "modal-wide" : ""}`} role="dialog" aria-modal="true" aria-labelledby={tid} tabIndex={-1}>
         <header className="modal-head">
           <h2 id={tid}>{title}</h2>

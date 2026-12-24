@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Bell, BellRing, Check } from "lucide-react";
 import { errText, post } from "../../api";
 import { useAlerts, type AlertItem } from "../../data";
 import { alertDetail, alertTitle } from "../../serverText";
 import { useT } from "../../i18n";
 import { Chip, EmptyState } from "../../ui";
+import { usePopover } from "../ui/usePopover";
 import AlertHistory from "./AlertHistory";
 
 export type AlertTab = "all" | "bad" | "warn";
@@ -64,27 +65,7 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
   };
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<AlertTab>("all");
-  const box = useRef<HTMLDivElement>(null);
-  const btn = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        btn.current?.focus();
-      }
-    };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", away);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [open]);
+  const { box, btn } = usePopover(open, () => setOpen(false));
 
   const counts = { all: n, bad: nBad, warn: n - nBad };
   const shown = filterAlerts(list, tab);
@@ -140,6 +121,8 @@ export default function AlertMenu({ role = "" }: { role?: string }) {
         <div
           className="proc-pop alert-pop"
           role="dialog"
+          data-pop
+          tabIndex={-1}
           aria-label={t("alerts.title")}
         >
           <div className="proc-head">

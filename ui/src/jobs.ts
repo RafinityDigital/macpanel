@@ -185,7 +185,8 @@ export async function syncActiveJobs(): Promise<void> {
         have.started = row.started;
         changed = true;
       }
-      if (isActive(row.status) && have.status !== row.status) {
+      // Jawaban yang disusun sebelum pekerjaannya selesai tidak boleh menghidupkannya lagi: pemantauannya sudah berhenti, jadi "Berjalan" akan menetap.
+      if (isActive(row.status) && isActive(have.status) && have.status !== row.status) {
         have.status = row.status;
         changed = true;
       }

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { Modal } from "./ui";
+import { ConfirmDialog, Modal } from "./ui";
+import { setLang } from "./i18n";
 
 afterEach(cleanup);
 
@@ -52,5 +53,74 @@ describe("Modal", () => {
     opener.focus();
     fireEvent.click(opener);
     expect(() => unmount()).not.toThrow();
+  });
+});
+
+describe("Modal: keyboard tidak pernah lepas", () => {
+  const press = (key: string, shiftKey = false) => fireEvent.keyDown(document.activeElement!, { key, shiftKey });
+  const dialog = () => document.querySelector("[role=dialog]") as HTMLElement;
+
+  it("fokus jatuh ke body (tombol dimatikan saat memproses): Tab kembali ke dalam dan Esc tetap menutup", () => {
+    const { container } = render(<Host />);
+    fireEvent.click(container.querySelector("#opener")!);
+    (document.activeElement as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    press("Tab");
+    expect(dialog().contains(document.activeElement)).toBe(true);
+    (document.activeElement as HTMLElement).blur();
+    press("Escape");
+    expect(dialog()).toBeNull();
+  });
+
+  it("dari kotak dialognya sendiri (habis mengeklik teks) Shift+Tab ke kontrol terakhir, bukan ke halaman di belakang", () => {
+    const { container } = render(<Host />);
+    fireEvent.click(container.querySelector("#opener")!);
+    dialog().focus();
+    press("Tab", true);
+    expect(document.activeElement!.id).toBe("second");
+    press("Tab");
+    expect(document.activeElement!.getAttribute("aria-label")).toBe("Tutup dialog"); // yang pertama
+    (container.querySelector("#opener") as HTMLElement).focus(); // lolos dengan cara lain apa pun
+    expect(dialog().contains(document.activeElement)).toBe(true);
+  });
+
+  it("dua dialog bertumpuk: Esc hanya menutup yang teratas dan halaman tetap terkunci sampai semuanya tertutup", () => {
+    function Two() {
+      const [a, setA] = useState(true);
+      const [b, setB] = useState(true);
+      return <>{a && <Modal title="bawah" onClose={() => setA(false)}>a</Modal>}{b && <Modal title="atas" onClose={() => setB(false)}>b</Modal>}</>;
+    }
+    render(<Two />);
+    press("Escape");
+    expect([...document.querySelectorAll("[role=dialog] h2")].map((h) => h.textContent)).toEqual(["bawah"]);
+    expect(document.body.classList.contains("modal-open")).toBe(true);
+    press("Escape");
+    expect(dialog()).toBeNull();
+    expect(document.body.classList.contains("modal-open")).toBe(false);
+  });
+
+  it("pemicunya ikut terhapus: fokus ke isi halaman", () => {
+    function Row() {
+      const [gone, setGone] = useState(false);
+      const [open, setOpen] = useState(false);
+      return <main id="main" tabIndex={-1}>{!gone && <button id="hapus" onClick={() => setOpen(true)}>hapus</button>}{open && <Modal title="T" onClose={() => { setGone(true); setOpen(false); }}>x</Modal>}</main>;
+    }
+    render(<Row />);
+    document.getElementById("hapus")!.focus();
+    fireEvent.click(document.getElementById("hapus")!);
+    press("Escape");
+    expect(document.activeElement!.id).toBe("main");
+  });
+
+  it("konfirmasi yang ditolak server: fokus kembali ke tombolnya supaya bisa langsung diulang", async () => {
+    setLang("id");
+    render(<ConfirmDialog title="Hapus" body="" word="toko" verb="Hapus situs" onConfirm={() => Promise.reject(new Error("mock"))} onClose={() => {}} />);
+    fireEvent.change(document.querySelector("input")!, { target: { value: "toko" } });
+    const go = screen.getByRole("button", { name: "Hapus situs" });
+    go.focus();
+    fireEvent.click(go);
+    act(() => (document.activeElement as HTMLElement).blur()); // yang dilakukan browser pada tombol yang dimatikan
+    await screen.findByRole("alert");
+    expect(document.activeElement).toBe(go);
   });
 });

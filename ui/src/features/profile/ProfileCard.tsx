@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Check, ImageUp, UserRound } from "lucide-react";
+import { Check, ImageUp } from "lucide-react";
 import { errText, post } from "../../api";
 import { Alert, Card, Field } from "../../ui";
 import { useNoteExpire } from "../ui/useExpire";
@@ -8,7 +8,7 @@ import LanguageSelect from "./LanguageSelect";
 import { useT } from "../../i18n";
 import { Avatar, AVATARS, setMe, useMe } from "./avatar";
 
-// Ikon: UserRound = profil, ImageUp = unggah foto, Check = pilihan aktif.
+// Ikon: ImageUp = unggah foto, Check = pilihan aktif.
 export default function ProfileCard() {
   const me = useMe();
   const t = useT();
@@ -40,7 +40,7 @@ export default function ProfileCard() {
     }
   };
   return (
-    <Card title={<span className="with-icon"><UserRound size={18} aria-hidden="true" /> {t("profile.menu")}</span>}>
+    <Card title={t("profile.menu")}>
       <form className="stack" onSubmit={save} autoComplete="off">
         <div className="profile-head">
           <Avatar name={me.user} display={name} avatar={avatar} size={72} />
@@ -49,9 +49,15 @@ export default function ProfileCard() {
             <p className="small muted mono">@{me.user}</p>
           </div>
         </div>
-        <Field label={t("settings.pc.display")} hint={t("settings.pc.displayHint")}>
-          {(id, d) => <input id={id} aria-describedby={d} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
-        </Field>
+        <div className="grid2">
+          <Field label={t("settings.pc.display")} hint={t("settings.pc.displayHint")}>
+            {(id, d) => <input id={id} aria-describedby={d} placeholder={me.user} maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />}
+          </Field>
+          <div className="field">
+            <LanguageSelect />
+            <p className="small muted">{t("lang.hint")}</p>
+          </div>
+        </div>
         <div className="stack">
           <span className="field-label" id="av-label">Avatar</span>
           <div className="logo-row" role="group" aria-labelledby="av-label">
@@ -81,8 +87,6 @@ export default function ProfileCard() {
           </div>
           <p className="small muted">{t("settings.pc.photoNote")}</p>
         </div>
-        <LanguageSelect />
-        <p className="small muted">{t("lang.hint")}</p>
         {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
         <div className="row-end">
           <button className="btn btn-primary" disabled={busy || !dirty}>{busy ? t("settings.saving") : t("settings.pc.save")}</button>

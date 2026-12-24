@@ -1,6 +1,7 @@
 // Audit tata letak: cari saudara yang bertumpuk dan teks yang meluber. Dipanggil lewat js(); mengembalikan daftar temuan.
 (() => {
   const vis = (el) => {
+    if (el.checkVisibility && !el.checkVisibility()) return false; // isi <details> yang tertutup tetap punya kotak
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
     return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && s.opacity !== "0";
@@ -19,24 +20,29 @@
   // Lebar layar sebenarnya: di HP (meta viewport) viewport tata letak ikut melebar bila isinya terlalu lebar, jadi innerWidth bisa > layar.
   const VW = Math.min(innerWidth, screen.width || innerWidth);
   const root = document.querySelector(".app") || document.body;
+  // Teks sebaris yang terlipat punya satu kotak per baris; kotak luarnya selebar paragraf dan "menimpa" saudaranya padahal tidak.
+  const boxes = (el) => (getComputedStyle(el).display === "inline" ? [...el.getClientRects()] : [el.getBoundingClientRect()]);
   // 1) saudara bertumpuk
   for (const parent of root.querySelectorAll("*")) {
     if (parent.closest("svg,.sr,.scrim") || parent.tagName === "TABLE") continue;
     const kids = [...parent.children].filter((k) => vis(k) && getComputedStyle(k).position !== "absolute" && getComputedStyle(k).position !== "fixed" && !k.classList.contains("sr"));
     if (kids.length < 2 || kids.length > 60) continue;
-    const rs = kids.map((k) => k.getBoundingClientRect());
+    const rs = kids.map(boxes);
     for (let i = 0; i < kids.length; i++)
-      for (let j = i + 1; j < kids.length; j++) {
-        const a = rs[i], b = rs[j];
-        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-        if (w > 2 && h > 2) out.push(`TUMPUK ${name(kids[i])} x ${name(kids[j])} (${Math.round(w)}x${Math.round(h)})`);
-      }
+      for (let j = i + 1; j < kids.length; j++)
+        for (const a of rs[i])
+          for (const b of rs[j]) {
+            const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+            const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+            if (w > 2 && h > 2) out.push(`TUMPUK ${name(kids[i])} x ${name(kids[j])} (${Math.round(w)}x${Math.round(h)})`);
+          }
   }
   // 2) isi meluber keluar dari kotaknya
   for (const el of root.querySelectorAll("p,span,dt,dd,strong,h1,h2,h3,a,button,li,label,td,th,div")) {
     if (!vis(el) || skipScroll(el)) continue;
-    if (el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0) {
+    // Sengaja lebih lebar dari kotaknya: area sentuh saklar (::before, 4 px) dan tabel yang melebar ke tepi kartu (padding kartu, 24 px).
+    const allow = el.querySelector(".tbl-wrap") ? 24 : el.matches(".switch") || el.querySelector(".switch") ? 4 : 2;
+    if (el.scrollWidth > el.clientWidth + allow && el.clientWidth > 0) {
       const s = getComputedStyle(el);
       if (s.textOverflow === "ellipsis") continue;
       out.push(`LUBER ${name(el)} (${el.scrollWidth}>${el.clientWidth})`);
@@ -59,7 +65,7 @@
     }
     return tops.size;
   };
-  for (const el of root.querySelectorAll("dt,dd,.kpi-h,.btn,.chip,th,.small")) {
+  for (const el of root.querySelectorAll("dt,dd,.kpi-h,.btn,.chip,thead th,.small")) {
     if (!vis(el)) continue;
     const words = (el.innerText || "").trim().split(/\s+/).length;
     const n = lines(el);
@@ -83,7 +89,7 @@
   // 6) tabel bertumpuk (.tbl-stack di HP): isi baris harus sejajar dengan isi kartu (padding kiri/kanan sama)
   for (const tr of document.querySelectorAll(".tbl-stack tbody tr")) {
     if (!vis(tr) || getComputedStyle(tr).display === "table-row") continue;
-    const card = tr.closest(".card, .modal-body");
+    const card = tr.closest(".fold-body, .card, .modal-body");
     if (!card) continue;
     const cr = card.getBoundingClientRect(), cs = getComputedStyle(card);
     const inL = cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);

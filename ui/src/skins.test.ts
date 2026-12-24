@@ -93,6 +93,7 @@ describe("token gaya di skins.css", () => {
           ["primary", "bg", k.primary + "|" + k.bg],
           ["primary", "surface", k.primary + "|" + k.surface],
           ["primary", "tint", k.primary + "|" + k.tint],
+          ["primary", "raised", k.primary + "|" + k.raised],
           ["on-tint", "tint", k["on-tint"] + "|" + k.tint],
           ["on-accent", "accent", k["on-accent"] + "|" + k.accent],
           ["on-hero", "hero", k["on-hero"] + "|" + k.hero],
@@ -107,7 +108,7 @@ describe("token gaya di skins.css", () => {
         const bad: string[] = [];
         for (const s of ["ok", "warn", "bad"]) {
           const c = k[s] ?? b[s]; // gaya boleh menimpa warna status bila bawaan kurang kontras di latarnya
-          for (const back of [k.bg, k.surface]) if (contrast(c, back) < 4.5) bad.push(`${s} di ${back}`);
+          for (const back of [k.bg, k.surface, k.raised, k.tint]) if (contrast(c, back) < 4.5) bad.push(`${s} di ${back}`);
           if (contrast(c, k[s + "-bg"] ?? b[s + "-bg"]) < 4.5) bad.push(`${s} di ${s}-bg`);
         }
         expect(bad).toEqual([]);
@@ -174,6 +175,13 @@ describe("Studio adalah gaya bawaan", () => {
 });
 
 describe("cacat yang pernah berulang di banyak gaya", () => {
+  it("setiap var(--x) di CSS punya definisi, dan token skala tidak diberi nilai cadangan (dulu --r2, --s6, --r tidak pernah ada; cadangan 12px untuk --s3 yang bernilai 16px)", () => {
+    const all = (baseCss + skinsCss).replace(/\/\*[\s\S]*?\*\//g, "");
+    const defined = new Set([...all.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
+    const inline = new Set(["--c"]); // diisi komponen lewat style
+    expect([...new Set([...all.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]))].filter((v) => !defined.has(v) && !inline.has(v))).toEqual([]);
+    expect(all.match(/var\(--(s\d|t-\w+|r-\w+|ctl|tap|line|line-soft|mono|warn),/g) ?? []).toEqual([]);
+  });
   const root = tokens(baseCss, ":root");
   const all = (id: string, mode: Mode): Record<string, string> => ({ ...root, ...baseTokens(mode), ...skinTokens(id, mode) });
   /** Nilai `color-mix(in srgb, var(--a) N%, var(--b))` menjadi hex. */

@@ -74,5 +74,8 @@ const shell: Record<string, string> = {
   "forced.title": "{name}: ganti kata sandi sementara",
   "forced.body": "Akun ini memakai kata sandi sementara dari admin. Ganti sekarang untuk melanjutkan. Anda juga dapat menyalakan verifikasi dua langkah (2FA) di bawah.",
   "modal.close": "Tutup dialog",
+  "nf.title": "Halaman tidak ditemukan",
+  "nf.body": "Tidak ada halaman di alamat {path}. Mungkin salah ketik, atau tautannya sudah lama.",
+  "nf.go": "Buka Ringkasan",
 };
 export default shell;

@@ -48,7 +48,7 @@ export default function RefreshButton() {
       <button
         className={`btn refresh-btn${busy ? " busy" : ""}`}
         onClick={() => void refreshAll()}
-        disabled={busy}
+        aria-disabled={busy} /* bukan `disabled`: tombol yang dimatikan saat ditekan membuang fokus keyboard ke <body>; refreshAll mengabaikan panggilan ganda */
         aria-label={tip}
         title={tip}
         aria-keyshortcuts="Shift+R"

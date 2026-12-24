@@ -9,11 +9,9 @@ export default function Profile() {
   return (
     <>
       <PageHead title={t("profile.mine")} desc={t("settings.profile.desc")} />
-      <div className="stack">
-        <ProfileCard />
-        <Account />
-        <TwoFactor />
-      </div>
+      <ProfileCard />
+      <Account />
+      <TwoFactor />
     </>
   );
 }

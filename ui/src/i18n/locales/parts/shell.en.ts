@@ -74,5 +74,8 @@ const shell: Record<string, string> = {
   "forced.title": "{name}: change your temporary password",
   "forced.body": "This account uses a temporary password set by an admin. Change it now to continue. You can also turn on two-step verification (2FA) below.",
   "modal.close": "Close dialog",
+  "nf.title": "Page not found",
+  "nf.body": "There is no page at {path}. It may be a typo, or the link is out of date.",
+  "nf.go": "Open Overview",
 };
 export default shell;
