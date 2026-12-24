@@ -8,8 +8,31 @@ import (
 	"github.com/roqianjas/macpanel/internal/store"
 )
 
+// deploySteps: semua langkah yang bisa ditawarkan available() di cli/labcli/deploy.py; lab memeriksa lagi mana yang cocok untuk proyeknya.
 var deploySteps = map[string]bool{"git_pull": true, "composer_install": true, "composer_install_nodev": true, "composer_update": true, "dump_autoload": true,
-	"node_install": true, "node_build": true, "artisan_migrate": true, "artisan_optimize": true, "fpm_restart": true}
+	"node_install": true, "node_build": true, "artisan_migrate": true, "artisan_optimize": true, "fpm_restart": true,
+	"go_build": true, "pip_install": true, "app_restart": true}
+
+// stepsOK memeriksa langkah dari klien (deploy manual dan webhook) dan menjawab 400 bila ditolak.
+func stepsOK(w http.ResponseWriter, steps []string) bool {
+	if len(steps) < 1 || len(steps) > 8 {
+		core.WriteError(w, 400, "pilih 1-8 langkah")
+		return false
+	}
+	seen := map[string]bool{}
+	for _, s := range steps {
+		if !deploySteps[s] {
+			core.WriteError(w, 400, "langkah tidak dikenal: "+s)
+			return false
+		}
+		if seen[s] {
+			core.WriteError(w, 400, "langkah tidak dikenal atau ganda: "+s)
+			return false
+		}
+		seen[s] = true
+	}
+	return true
+}
 
 type DeployInfo struct {
 	Site  string `json:"site"`
@@ -56,17 +79,7 @@ func DeployRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if len(in.Steps) == 0 || len(in.Steps) > 8 {
-		core.WriteError(w, 400, "pilih 1-8 langkah")
-		return
-	}
-	for _, s := range in.Steps {
-		if !deploySteps[s] {
-			core.WriteError(w, 400, "langkah tidak dikenal: "+s)
-			return
-		}
-	}
-	if !a.RequireStepUp(w, ss) {
+	if !stepsOK(w, in.Steps) || !a.RequireStepUp(w, ss) {
 		return
 	}
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "deploy", name+" ["+strings.Join(in.Steps, ",")+"]", []string{"deploy", "run", name, strings.Join(in.Steps, ",")}, ""))

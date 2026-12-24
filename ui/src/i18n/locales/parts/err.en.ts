@@ -384,6 +384,7 @@ const err: Record<string, string> = {
   "err.sites.env_not_regular_file_larger": ".env is not a regular file or is larger than 64 KB",
   "err.sites.apache_needs_folder_not": "Apache needs a folder, not a port",
   "err.sites.ip_inside_tailnetloopback_network": "IP {ip} must be inside the tailnet/loopback network (100.64.0.0/10, fd7a:115c:a1e0::/48, 127.0.0.0/8); these rules may only narrow access",
+  "err.sites.stay_inside_root": "the address must stay inside root (no '..'; only $uri or $1-$9 as variables)",
   "err.sites.scriptfilename_realpathrootfastcgiscriptname": "SCRIPT_FILENAME must be $realpath_root$fastcgi_script_name",
   "err.sites.action_enable_disable": "action must be enable or disable",
   "err.sites.invalid_location_argument": "invalid location argument",

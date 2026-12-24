@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/roqianjas/macpanel/internal/core"
@@ -91,6 +93,9 @@ func validateModel(a *core.App, m *Model) error {
 		if !strings.HasPrefix(r.To, "/") && !strings.HasPrefix(r.To, "http://") && !strings.HasPrefix(r.To, "https://") {
 			return errors.New("tujuan rewrite harus diawali / atau http(s)://")
 		}
+		if !externalURL(r.To) && leavesRoot(r.To) {
+			return errors.New("aturan rewrite memuat karakter terlarang")
+		}
 		switch r.Flag {
 		case "", "last", "break", "redirect", "permanent":
 		default:
@@ -98,19 +103,6 @@ func validateModel(a *core.App, m *Model) error {
 		}
 	}
 	return nil
-}
-
-func defaultModel(s SiteInfo) Model {
-	m := Model{Mode: s.Mode, Target: s.Target, PHP: s.PHP, MaxBody: 64, ReadTimeout: 120, ForceHTTPS: true, Rewrites: []Rewrite{}}
-	switch s.Mode {
-	case "php":
-		m.Preset = "laravel"
-	case "statis":
-		m.Preset, m.MaxBody = "static", 10
-	default:
-		m.MaxBody = 10
-	}
-	return m
 }
 
 // proxyHeaders = nginx/snippets/proxy.conf tanpa proxy_read_timeout (dijaga TestProxySiteHasNoDuplicateDirective).
@@ -124,7 +116,15 @@ const proxyHeaders = `        proxy_http_version 1.1;
         proxy_buffering off;
 `
 
+// Generate menulis config dari model formulir. Mengubah hasilnya membuat situs yang sudah tersimpan terbaca "diedit manual": bentuk lama harus tetap
+// dikenali readSite (lihat hiddenRule).
 func Generate(a *core.App, name string, m Model) (string, error) {
+	return generate(a, name, m, m.Mode != "proxy")
+}
+
+// generate: hiddenRule = tolak berkas tersembunyi (/.env, /.git). Hanya untuk situs yang berkasnya dibaca nginx sendiri. Di situs proxy aturan itu memblokir
+// alamat sah aplikasi: server dev Vite menyajikan dependensinya di /node_modules/.vite/deps/. Panel lama menulisnya juga di situs proxy.
+func generate(a *core.App, name string, m Model, hiddenRule bool) (string, error) {
 	if err := validateModel(a, &m); err != nil {
 		return "", err
 	}
@@ -161,7 +161,9 @@ func Generate(a *core.App, name string, m Model) (string, error) {
 			fmt.Fprintf(&body, "    rewrite %s %s;\n", r.From, r.To)
 		}
 	}
-	body.WriteString("    location ~ /\\.(?!well-known) { return 404; }\n")
+	if hiddenRule {
+		body.WriteString("    location ~ /\\.(?!well-known) { return 404; }\n")
+	}
 	switch m.Mode {
 	case "php":
 		q := "$query_string"
@@ -202,38 +204,60 @@ func Generate(a *core.App, name string, m Model) (string, error) {
 }
 
 type SiteState struct {
-	Kind    string // template | legacy | custom | kustom
-	Model   *Model
+	Kind    string // template (buatan panel) | legacy (buatan addsite.sh) | custom (diedit manual) | kustom (di luar formulir, termasuk Apache)
+	Model   *Model // nil hanya untuk kustom
+	Info    SiteInfo
 	Content string
 }
+
+// authOn: apakah kata sandi dasar berlaku di config sekarang, juga bila dinyalakan lewat editor config.
+func (st *SiteState) authOn() bool {
+	for _, m := range authBasicRE.FindAllStringSubmatch(st.Content, -1) {
+		if strings.Trim(m[1], "\"' ") != "off" {
+			return true
+		}
+	}
+	return false
+}
+
+var authBasicRE = regexp.MustCompile(`(?m)^\s*auth_basic\s+([^;]+);`)
 
 func readSite(a *core.App, name string) (*SiteState, error) {
 	b, err := os.ReadFile(a.SiteFile(name))
 	if err != nil {
 		return nil, errors.New("situs tidak ada")
 	}
-	st := &SiteState{Content: string(b)}
-	if first, _, _ := strings.Cut(st.Content, "\n"); strings.HasPrefix(first, ModelHeader) {
+	st := &SiteState{Content: string(b), Info: siteInfo(a, name, string(b))}
+	first, _, _ := strings.Cut(st.Content, "\n")
+	var saved *Model
+	if strings.HasPrefix(first, ModelHeader) {
 		var m Model
 		d := json.NewDecoder(strings.NewReader(strings.TrimPrefix(first, ModelHeader)))
 		d.DisallowUnknownFields()
 		if d.Decode(&m) == nil {
-			if g, err := Generate(a, name, m); err == nil && g == st.Content {
-				st.Kind, st.Model = "template", &m
-				return st, nil
+			for _, hidden := range []bool{true, false} {
+				if g, err := generate(a, name, m, hidden); err == nil && g == st.Content {
+					st.Kind, st.Model = "template", &m
+					return st, nil
+				}
 			}
+			saved = &m
 		}
-		st.Kind = "custom"
+	}
+	if st.Info.Mode == "kustom" || st.Info.Mode == "apache" {
+		st.Kind = "kustom"
 		return st, nil
 	}
-	for _, s := range listSites(a) {
-		if s.Name == name && s.Mode != "kustom" {
-			m := defaultModel(s)
-			st.Kind, st.Model = "legacy", &m
-			return st, nil
-		}
+	m, exact := legacyModel(a, st.Info, st.Content)
+	st.Kind = "legacy"
+	if strings.HasPrefix(first, ModelHeader) || (!exact && !st.Info.System) {
+		st.Kind = "custom"
 	}
-	st.Kind = "kustom"
+	if saved != nil && saved.Mode == m.Mode { // yang tersimpan lebih lengkap (rewrite, batas IP, gzip); jenis, folder, dan versi PHP dari yang berlaku
+		saved.Target, saved.PHP = m.Target, m.PHP
+		m = *saved
+	}
+	st.Model = &m
 	return st, nil
 }
 
@@ -246,34 +270,31 @@ func atomicWrite(path, content string) error {
 }
 
 // applyConf: backup versi lama -> tulis atomik -> nginx -t -> reload; gagal di mana pun = config lama dipulihkan.
-func applyConf(a *core.App, user, name, content, note string) core.Result {
+// seen = isi yang menjadi dasar perubahan. Bila berkasnya sudah berbeda setelah menunggu giliran (situs dijeda atau dihapus, akhiran domain diganti), tidak ada
+// yang ditulis, karena menulisnya akan membatalkan perubahan itu: klien dijawab 409 dan hasilnya false.
+func applyConf(a *core.App, w http.ResponseWriter, user, name, seen, content, note string) (core.Result, bool) {
 	a.Mu.Lock()
 	defer a.Mu.Unlock()
 	path := a.SiteFile(name)
-	old, oldErr := os.ReadFile(path)
-	if oldErr == nil {
-		a.Store.AddVersion(name, user, string(old), "sebelum: "+note, a.Now())
+	if old, err := os.ReadFile(path); err != nil || string(old) != seen {
+		core.WriteError(w, 409, "config berubah sejak dibuka; muat ulang")
+		return core.Result{}, false
 	}
+	a.Store.AddVersion(name, user, seen, "sebelum: "+note, a.Now())
 	_ = os.MkdirAll(a.LogDir, 0o755)
 	if err := atomicWrite(path, content); err != nil {
-		return core.Result{Code: 1, Out: "gagal menulis config: " + err.Error()}
+		return core.Result{Code: 1, Out: "gagal menulis config: " + err.Error()}, true
 	}
-	revert := func() {
-		if oldErr == nil {
-			_ = atomicWrite(path, string(old))
-		} else {
-			os.Remove(path)
-		}
-	}
+	revert := func() { _ = atomicWrite(path, seen) }
 	if t := a.RunLab([]string{"nginx", "test"}, ""); t.Code != 0 {
 		revert()
-		return core.Result{Code: 1, Out: "nginx -t gagal, config lama dipulihkan:\n" + t.Out}
+		return core.Result{Code: 1, Out: "nginx -t gagal, config lama dipulihkan:\n" + t.Out}, true
 	}
 	if r := a.RunLab([]string{"nginx", "reload"}, ""); r.Code != 0 {
 		revert()
 		a.RunLab([]string{"nginx", "reload"}, "")
-		return core.Result{Code: 1, Out: "reload gagal, config lama dipulihkan:\n" + r.Out}
+		return core.Result{Code: 1, Out: "reload gagal, config lama dipulihkan:\n" + r.Out}, true
 	}
 	a.Store.AddVersion(name, user, content, note, a.Now())
-	return core.Result{Out: "OK: config diterapkan, nginx reload berhasil"}
+	return core.Result{Out: "OK: config diterapkan, nginx reload berhasil"}, true
 }

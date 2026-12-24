@@ -163,6 +163,32 @@ var proxyPassOK = regexp.MustCompile(`^http://127\.0\.0\.1:([0-9]{1,5})(/[A-Za-z
 
 var rewriteOK = regexp.MustCompile(`^[A-Za-z0-9_\-./^$()*+?|\[\]:%=&~,@!]+$`)
 
+var uriVar = regexp.MustCompile(`\$([A-Za-z0-9_]+)`)
+
+// Nilainya sudah dinormalkan nginx atau tidak bisa memuat "/" dari pengunjung.
+var uriVarOK = regexp.MustCompile(`^(uri|document_uri|host|server_name|scheme|[1-9])$`)
+
+// leavesRoot: nginx menyambung nilai ini ke root apa adanya. ".." atau variabel yang isinya dikirim pengunjung ($arg_x, $http_x) membuatnya
+// menyajikan berkas mana pun milik akun ini, jadi memeriksa `root` saja tidak cukup. Bagian sesudah "?" hanya query string.
+func leavesRoot(x string) bool {
+	x, _, _ = strings.Cut(strings.ReplaceAll(x, "$is_args", "?"), "?")
+	for _, seg := range strings.Split(x, "/") {
+		if seg == ".." {
+			return true
+		}
+	}
+	for _, m := range uriVar.FindAllStringSubmatch(x, -1) {
+		if !uriVarOK.MatchString(m[1]) {
+			return true
+		}
+	}
+	return false
+}
+
+func externalURL(x string) bool {
+	return strings.HasPrefix(x, "http://") || strings.HasPrefix(x, "https://") || strings.HasPrefix(x, "$scheme")
+}
+
 type policy struct {
 	a    *core.App
 	name string
@@ -282,6 +308,9 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "nama pertama harus tepat "+p.host+" (maks 10 domain tambahan)")
 		}
 		for _, al := range d.Args[1:] {
+			if al == "*."+p.host { // addsite.sh --wildcard: subdomain milik situs ini sendiri
+				continue
+			}
 			if !aliasValid(a, al) {
 				return bad(d, "domain tambahan harus berbentuk nama."+a.TLD+" atau nama host umum")
 			}
@@ -319,11 +348,17 @@ func (p *policy) one(d *Dir) error {
 			return bad(d, "path kunci harus milik situs ini")
 		}
 	case "root":
-		if len(d.Args) != 1 || strings.Contains(d.Args[0], "$") {
+		if len(d.Args) != 1 || strings.Contains(d.Args[0], "$") || leavesRoot(d.Args[0]) {
 			return bad(d, "satu path tetap tanpa variabel")
 		}
 		if _, err := a.UnderDev(d.Args[0]); err != nil {
 			return bad(d, err.Error())
+		}
+	case "try_files", "index", "error_page":
+		for _, x := range d.Args {
+			if !externalURL(x) && leavesRoot(x) {
+				return bad(d, "alamat harus tetap di dalam root (tanpa '..'; variabel hanya $uri atau $1-$9)")
+			}
 		}
 	case "proxy_pass":
 		if len(d.Args) != 1 {
@@ -350,6 +385,9 @@ func (p *policy) one(d *Dir) error {
 		}
 		if n == "SCRIPT_FILENAME" && d.Args[1] != "$realpath_root$fastcgi_script_name" && d.Args[1] != "$document_root$fastcgi_script_name" {
 			return bad(d, "SCRIPT_FILENAME harus $realpath_root$fastcgi_script_name")
+		}
+		if n == "PATH_TRANSLATED" && d.Args[1] != "$realpath_root$fastcgi_path_info" && d.Args[1] != "$document_root$fastcgi_path_info" {
+			return bad(d, "parameter "+n+" dilarang") // PHP-FPM menjalankan berkas ini bila SCRIPT_FILENAME tidak ada
 		}
 	case "access_log":
 		if len(d.Args) != 1 || (d.Args[0] != "off" && d.Args[0] != a.LogDir+"/"+p.name+".log") {
@@ -379,6 +417,9 @@ func (p *policy) one(d *Dir) error {
 			default:
 				return bad(d, "flag tidak valid")
 			}
+		}
+		if !externalURL(d.Args[1]) && leavesRoot(d.Args[1]) {
+			return bad(d, "alamat harus tetap di dalam root (tanpa '..'; variabel hanya $uri atau $1-$9)")
 		}
 	case "return":
 		if len(d.Args) < 1 || len(d.Args) > 2 {

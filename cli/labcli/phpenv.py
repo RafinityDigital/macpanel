@@ -17,6 +17,12 @@ def php_binary(v):
     return str(php_home(v) / "bin/php")
 
 
+def php_out(v, *args):
+    """Keluaran `php <args>` seri v. Ekstensi yang gagal dimuat membuat PHP mencetak peringatan startup ke STDOUT; di sini dialihkan ke stderr supaya
+    tidak tercampur dengan nilai yang dibaca."""
+    return sh([php_binary(v), "-d", "display_errors=stderr", *args]).stdout.strip()
+
+
 def conf_dir(v):
     return Path(f"/opt/homebrew/etc/php/{v}")
 

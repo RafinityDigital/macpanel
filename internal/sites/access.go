@@ -141,10 +141,8 @@ func AuthGet(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessi
 	if !ok {
 		return
 	}
-	on := false
-	if st, err := readSite(a, name); err == nil && st.Model != nil {
-		on = st.Model.Auth
-	}
+	st, err := readSite(a, name)
+	on := err == nil && st.authOn()
 	core.WriteJSON(w, 200, map[string]any{"enabled": on, "users": authUsers(a, name)})
 }
 
@@ -207,7 +205,7 @@ func AuthDel(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 404, "pengguna tidak ada")
 		return
 	}
-	if st, err := readSite(a, name); err == nil && st.Model != nil && st.Model.Auth && len(m) == 1 {
+	if st, err := readSite(a, name); err == nil && st.authOn() && len(m) == 1 {
 		core.WriteError(w, 400, "ini pengguna terakhir; matikan password dasar dulu")
 		return
 	}

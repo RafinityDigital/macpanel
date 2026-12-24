@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/roqianjas/macpanel/internal/core"
 	"github.com/roqianjas/macpanel/internal/store"
@@ -21,10 +20,10 @@ func envPath(a *core.App, name string) (string, error) {
 	if err != nil {
 		return "", errors.New("situs tidak ada")
 	}
-	if st.Model == nil || (st.Model.Mode != "php" && st.Model.Mode != "statis") {
+	if st.Info.Mode != "php" && st.Info.Mode != "statis" && st.Info.Mode != "apache" {
 		return "", errors.New("situs ini tidak punya folder proyek yang dikenali")
 	}
-	root, err := a.UnderDev(st.Model.Target)
+	root, err := a.UnderDev(st.Info.Target)
 	if err != nil {
 		return "", err
 	}
@@ -121,6 +120,5 @@ func EnvSet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 		return
 	}
 	a.Store.Audit(ss.User, "env_write", name+" ("+fmt.Sprint(len(in.Content))+" byte)", a.ClientIP(r), a.Now())
-	_ = time.Now
 	core.WriteJSON(w, 200, map[string]any{"saved": true})
 }

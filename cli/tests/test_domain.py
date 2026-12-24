@@ -530,10 +530,14 @@ def test_finish_cert_reissue_failure_is_not_fatal(env):
     assert (env.certs / "urusin.test.pem").read_text().startswith("cert:urusin.test,demo.urusin.test,urusin.lab"), "sertifikat lama (memuat kedua nama) tetap dipakai"
 
 
-def test_old_apache_style_vhost_in_extra_dir_is_rewritten_without_old_alias(env):
+def test_apache_vhost_answers_both_names_during_the_transition(env):
+    """nginx meneruskan Host apa adanya, jadi nama lama juga harus dikenal vhost (dulu: 403 dari vhost bawaan)."""
     (env.ops / "apache/sites").mkdir(parents=True)
     (env.ops / "apache/sites/x.conf").write_text("<VirtualHost *:8080>\n  ServerName x.lab\n  ServerAlias *.x.lab\n</VirtualHost>\n")
     D.apply_set("test", FakeRunner())
+    both = "<VirtualHost *:8080>\n  ServerName x.test\n  ServerAlias x.lab\n  ServerAlias *.x.test *.x.lab\n</VirtualHost>\n"
+    assert (env.ops / "apache/sites/x.conf").read_text() == both == D.rewrite(both, "lab", "test"), "ditulis ulang dua kali = sama"
+    D.apply_finish(FakeRunner())
     assert (env.ops / "apache/sites/x.conf").read_text() == "<VirtualHost *:8080>\n  ServerName x.test\n  ServerAlias *.x.test\n</VirtualHost>\n"
 
 
@@ -638,3 +642,125 @@ def test_finish_checks_the_panel_before_touching_dns(env, monkeypatch):
     with pytest.raises(D.DomainError, match="disengaja"):
         D.apply_finish(r)
     assert r.calls == [], "dnsmasq dan /etc/resolver tidak boleh sudah berubah saat berkasnya dipulihkan"
+
+
+# ---------------------------------------------------------------- suntingan selama masa transisi
+
+
+def site(env, name, text=None):
+    p = env.ops / f"nginx/sites/{name}.conf"
+    if text is not None:
+        p.write_text(text)
+    return p
+
+
+def new_site(env, name, tld):
+    """Situs seperti yang dibuat `lab site add` selagi akhirannya `tld`."""
+    for f in (f"{name}.{tld}.pem", f"{name}.{tld}-key.pem"):
+        (env.certs / f).write_text(f"cert:{name}.{tld}")
+    return site(env, name, SITE_PANEL.replace("{CERTS}", str(env.certs)).replace("panel.lab", f"{name}.{tld}").replace("9100", "3000"))
+
+
+def test_rollback_keeps_edits_made_during_the_transition(env):
+    """Dulu setiap berkas ditimpa cadangan: pengaturan situs, versi PHP, domain tambahan, compose, dan DNS yang diubah selama transisi hilang diam-diam."""
+    D.apply_set("test", FakeRunner())
+    u = site(env, "urusin")
+    u.write_text(u.read_text().replace("root /srv/urusin/public;", "root /srv/urusin/public;\n    client_max_body_size 512m;").replace("urusin.test demo", "urusin.test toko.test demo"))
+    compose = env.root / "wwwroot/gitea/docker-compose.yml"
+    compose.write_text(compose.read_text() + "  NEW: '1'\n")
+    (env.ops / "dnsmasq.conf").write_text(env.dns.read_text().replace("port=53\n", "port=53\nserver=127.0.0.1#5053\n"))
+    env.plist.write_text(env.plist.read_text().replace("/x</string>", "/y</string>"))
+    out = D.apply_rollback(FakeRunner())
+    t = u.read_text()
+    assert "client_max_body_size 512m;" in t and ".test" not in t, t
+    assert t.count("server_name urusin.lab toko.lab demo.urusin.lab public-host.trycloudflare.com;") == 2, t
+    assert (env.certs / "urusin.lab.pem").read_text() == "cert:urusin.lab,toko.lab,demo.urusin.lab", "nama baru ikut di sertifikat"
+    assert compose.read_text() == "environment:\n  ROOT_URL: https://git.lab\n  NEW: '1'\n"
+    assert env.dns.read_text() == DNSMASQ.replace("port=53\n", "port=53\nserver=127.0.0.1#5053\n")
+    assert "/y</string>" in env.plist.read_text() and D.panel_origins() == ["https://panel.lab"]
+    assert out["tld"] == "lab" and out["kept"] == ["urusin", "gitea"], out
+
+
+def test_rollback_brings_new_sites_along(env):
+    """Situs yang dibuat selama transisi dulu tertinggal di akhiran baru, yang tidak lagi dijawab DNS."""
+    D.apply_set("test", FakeRunner())
+    p = new_site(env, "baru", "test")
+    D.apply_rollback(FakeRunner())
+    t = p.read_text()
+    assert "server_name baru.lab;" in t and f"{env.certs}/baru.lab.pem" in t and ".test" not in t
+    assert (env.certs / "baru.lab.pem").read_text() == "cert:baru.lab" and not list(env.certs.glob("baru.test*"))
+
+
+def test_failed_rollback_leaves_the_transition_as_it_was(env):
+    D.apply_set("test", FakeRunner())
+    new_site(env, "baru", "test")
+    before = {k: v for k, v in tree_hash(env).items() if "/backup/" not in k}
+    for how in ("nginx", "mkcert"):
+        env.nginx_ok, env.fail_mkcert_on = how != "nginx", "baru.lab" if how == "mkcert" else None
+        with pytest.raises(D.DomainError):
+            D.apply_rollback(FakeRunner())
+        assert {k: v for k, v in tree_hash(env).items() if "/backup/" not in k} == before, how
+    env.fail_mkcert_on = None
+    D.apply_rollback(FakeRunner())
+
+
+def test_paused_sites_follow_the_suffix(env):
+    """Situs yang dijeda (*.conf.disabled) dulu dilewati: sesudah `finish` sertifikatnya terhapus dan situsnya tidak pernah bisa diaktifkan lagi."""
+    p = new_site(env, "jeda", "lab")
+    off = p.rename(p.with_name("jeda.conf.disabled"))
+    first = off.read_text()
+    assert "jeda" in [s["name"] for s in D.inventory()["sites"]]
+    D.apply_set("test", FakeRunner())
+    assert "server_name jeda.test jeda.lab;" in off.read_text() and (env.certs / "jeda.test.pem").exists()
+    D.apply_rollback(FakeRunner())
+    assert off.read_text() == first and not (env.certs / "jeda.test.pem").exists()
+    D.apply_set("test", FakeRunner())
+    off.rename(p)  # diaktifkan selama transisi
+    D.apply_rollback(FakeRunner())
+    assert p.read_text() == first, "situs yang sama walau nama berkasnya berubah"
+    p.rename(off)
+    D.apply_set("test", FakeRunner())
+    D.apply_finish(FakeRunner())
+    assert "server_name jeda.test;" in off.read_text() and (env.certs / "jeda.test.pem").read_text() == "cert:jeda.test"
+
+
+def test_apache_serves_the_new_name_right_away_and_the_old_one_until_finish(env, monkeypatch):
+    """Dulu Apache tidak dimuat ulang (nama baru = 403 dari vhost bawaan), dan nama lama hilang dari vhost padahal nginx masih meneruskannya."""
+    graceful = []
+    monkeypatch.setattr(D.apache, "graceful", lambda: graceful.append(1))
+    d = env.ops / "apache/sites"
+    d.mkdir(parents=True)
+    vh = d / "ap.conf"
+    first = D.apache.vhost_text("ap.lab", "/srv/ap/public", "8.4")
+    vh.write_text(first)
+    D.apply_set("test", FakeRunner())
+    assert "ServerName ap.test\n  ServerAlias ap.lab\n" in vh.read_text() and len(graceful) == 1
+    D.apply_rollback(FakeRunner())
+    assert vh.read_text() == first and len(graceful) == 2
+    D.apply_set("test", FakeRunner())
+    D.apply_finish(FakeRunner())
+    assert vh.read_text() == first.replace("ap.lab", "ap.test") and len(graceful) == 4
+
+
+def test_extra_panel_origins_survive_a_suffix_change(env):
+    """install.sh menerima --origin tambahan (mis. nama Tailscale). Dulu `set` membuangnya, jadi panel menolak login dari alamat itu."""
+    extra = "https://mesin.contoh.example"
+    env.plist.write_text(env.plist.read_text().replace("https://panel.lab", f"https://panel.lab,{extra}"))
+    D.apply_set("test", FakeRunner())
+    assert D.panel_origins() == ["https://panel.test", "https://panel.lab", extra]
+    D.apply_finish(FakeRunner())
+    assert D.panel_origins() == ["https://panel.test", extra]
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, SystemExit])
+def test_stopping_a_migration_halfway_undoes_it(env, monkeypatch, stop):
+    """Ctrl+C (KeyboardInterrupt) dan SIGTERM (SystemExit) bukan Exception: dulu konfigurasi tertinggal setengah berpindah tanpa penanda transisi."""
+    before = {k: v for k, v in tree_hash(env).items() if "/backup/" not in k}
+
+    def interrupted(*a):
+        raise stop
+
+    monkeypatch.setattr(D, "refresh_proxy_bypass", interrupted)
+    with pytest.raises(stop):
+        D.apply_set("test", FakeRunner())
+    assert {k: v for k, v in tree_hash(env).items() if "/backup/" not in k} == before

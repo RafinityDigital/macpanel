@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 
 from labcli.core import BREW, ENV, die, sh, stream
-from labcli.phpenv import conf_dir, need_php, php_binary, php_home, restart_fpm
+from labcli.phpenv import conf_dir, need_php, php_home, php_out, restart_fpm
 
 # Hanya ekstensi yang sudah diuji pasang di mesin ini.
 EXTS = {
@@ -31,13 +31,11 @@ EXTS = {
 
 
 def ext_dir(v):
-    r = sh([php_binary(v), "-r", "echo ini_get('extension_dir');"])
-    return Path(r.stdout.strip())
+    return Path(php_out(v, "-r", "echo ini_get('extension_dir');"))
 
 
 def modules(v):
-    out = sh([php_binary(v), "-m"]).stdout
-    return [l.strip() for l in out.splitlines() if l.strip() and not l.startswith("[")]
+    return [l.strip() for l in php_out(v, "-m").splitlines() if l.strip() and not l.startswith("[")]
 
 
 def ext_ini(v, n):
@@ -141,10 +139,11 @@ def ext_act(a):
     ok = restart_fpm(v)
     mods = {m.lower() for m in modules(v)}
     want = a.act in ("install", "enable")
-    if want and n not in mods:
+    if want and (n not in mods or not ok):  # termuat di CLI belum berarti FPM mau start: tanpa pembatalan semua situs di versi ini mati
         ini.unlink(missing_ok=True)
-        restart_fpm(v)
-        die(f"{n} tidak termuat di PHP {v}; perubahan dibatalkan")
+        back = restart_fpm(v)
+        why = f"{n} tidak termuat di PHP {v}" if n not in mods else f"FPM {v} tidak menjawab dengan {n} aktif"
+        die(f"{why}; perubahan dibatalkan" + ("" if back else f", tetapi FPM {v} tetap tidak menjawab: periksa log"))
     if not want and n in mods:
         die(f"{n} masih termuat di PHP {v}")
     if not ok:

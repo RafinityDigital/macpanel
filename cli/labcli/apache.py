@@ -101,12 +101,13 @@ def check():
 
 
 def running():
-    pid = Path(f"{BREW_PREFIX}/var/run/httpd/httpd.pid")
+    """Pid-file bisa sisa mati listrik dan nomornya sudah dipakai program lain: `httpd -k graceful` akan mengirim SIGUSR1 ke sana (bawaannya mematikan)."""
     try:
-        os.kill(int(pid.read_text()), 0)
-        return True
+        pid = int(Path(f"{BREW_PREFIX}/var/run/httpd/httpd.pid").read_text())
     except (OSError, ValueError):
         return False
+    r = subprocess.run(["/bin/ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True)
+    return Path(r.stdout.strip()).name == "httpd"
 
 
 def graceful():

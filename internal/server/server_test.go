@@ -402,8 +402,9 @@ func TestWebhookBruteForceLockout(t *testing.T) {
 	if !locked {
 		t.Fatal("percobaan tanda tangan salah berulang harus dikunci (429)")
 	}
-	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z1", "7.7.7.7"); w.Code != 429 {
-		t.Errorf("IP terkunci harus tetap ditolak walau tanda tangan benar: %d", w.Code)
+	// Siapa pun bisa membuat GitHub mengirim webhook palsu ke alamat ini dari IP yang sama dengan kiriman asli.
+	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z1", "7.7.7.7"); w.Code != 202 {
+		t.Errorf("tanda tangan benar harus diterima walau IP-nya terkunci: %d", w.Code)
 	}
 	if w := o.Hook("demo", push, testenv.Sign(sec, push), "push", "z2", "8.8.8.8"); w.Code != 202 {
 		t.Errorf("IP lain tidak boleh terdampak: %d", w.Code)

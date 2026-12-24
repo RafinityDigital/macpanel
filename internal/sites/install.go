@@ -11,7 +11,17 @@ import (
 
 var newSiteRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$`)
 
-var ReservedNames = map[string]bool{"home": true, "panel": true, "db": true, "nginx": true, "kuma": true, "stats": true, "dev": true, "mysql": true, "mariadb": true, "postgres": true, "root": true}
+// ReservedNames: selain core.ProtectedSites. Sama dengan RESERVED di cli/labcli/projects.py.
+var ReservedNames = map[string]bool{"dev": true, "mysql": true, "mariadb": true, "postgres": true, "root": true}
+
+// newNameOK: nama untuk situs yang akan dibuat pemasang atau kloning. Nama yang dilindungi panel ditolak: situsnya nanti tidak bisa dikelola atau dihapus.
+func newNameOK(n string) bool {
+	return newSiteRE.MatchString(n) && !ReservedNames[n] && !core.ProtectedSites[n]
+}
+
+var appNameRE = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+
+var runtimeRE = regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$`)
 
 func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
@@ -26,16 +36,16 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		core.WriteError(w, 400, "jenis: laravel, wordpress, go, python, atau nextjs")
 		return
 	}
-	if !newSiteRE.MatchString(in.Name) || ReservedNames[in.Name] {
+	if !newNameOK(in.Name) {
 		core.WriteError(w, 400, "nama: huruf kecil, angka, tanda hubung (maks 30), bukan nama sistem")
 		return
 	}
 	if app {
-		if !regexp.MustCompile(`^[a-z][a-z0-9-]*$`).MatchString(in.Name) {
+		if !appNameRE.MatchString(in.Name) {
 			core.WriteError(w, 400, "nama proyek aplikasi diawali huruf")
 			return
 		}
-		if in.Runtime != "" && !regexp.MustCompile(`^[0-9]{1,3}(\.[0-9]{1,3}){0,2}$`).MatchString(in.Runtime) {
+		if in.Runtime != "" && !runtimeRE.MatchString(in.Runtime) {
 			core.WriteError(w, 400, "versi runtime: mis. 24 atau 24.22.3")
 			return
 		}
@@ -53,6 +63,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		if in.Port != 0 {
 			args = append(args, "--port", strconv.Itoa(in.Port))
 		}
+		forget(a, in.Name)
 		core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "install_"+in.Kind, in.Name, args, ""))
 		return
 	}
@@ -76,6 +87,7 @@ func Install(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		args = append(args, "--php", in.PHP)
 	}
 	args = append(args, "--db", in.DB)
+	forget(a, in.Name)
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "install_"+in.Kind, in.Name, args, ""))
 }
 
@@ -91,7 +103,7 @@ func Clone(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	if !core.DecodeJSON(w, r, &in) {
 		return
 	}
-	if !newSiteRE.MatchString(in.Dst) || ReservedNames[in.Dst] || in.Dst == src {
+	if !newNameOK(in.Dst) || in.Dst == src {
 		core.WriteError(w, 400, "nama tujuan: huruf kecil, angka, tanda hubung (maks 30), bukan nama sistem atau sama dengan sumber")
 		return
 	}
@@ -102,5 +114,6 @@ func Clone(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessio
 	if in.WithDB {
 		args = append(args, "--with-db")
 	}
+	forget(a, in.Dst)
 	core.RespondAsync(w, a.StartAsync(ss, a.ClientIP(r), "site_clone", src+" -> "+in.Dst, args, ""))
 }

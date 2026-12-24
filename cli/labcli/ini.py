@@ -9,18 +9,18 @@ from pathlib import Path
 from labcli.core import die, sh
 from labcli.phpenv import conf_dir, need_php, php_binary, php_home, restart_fpm
 
-SIZE = re.compile(r"^\d{1,5}[KMG]$")
+SIZE = re.compile(r"\d{1,5}[KMG]")
 
 
-INT = re.compile(r"^(-1|\d{1,6})$")
+INT = re.compile(r"-1|\d{1,6}")
 
 
 INI_KEYS = {
-    "memory_limit": (lambda s: s == "-1" or SIZE.match(s), "mis. 512M, 2G, atau -1"),
-    "upload_max_filesize": (lambda s: SIZE.match(s), "mis. 64M"),
-    "post_max_size": (lambda s: SIZE.match(s), "mis. 64M"),
-    "max_execution_time": (lambda s: INT.match(s), "detik, 0 = tanpa batas"),
-    "max_input_time": (lambda s: INT.match(s), "detik"),
+    "memory_limit": (lambda s: s == "-1" or SIZE.fullmatch(s), "mis. 512M, 2G, atau -1"),
+    "upload_max_filesize": (lambda s: SIZE.fullmatch(s), "mis. 64M"),
+    "post_max_size": (lambda s: SIZE.fullmatch(s), "mis. 64M"),
+    "max_execution_time": (lambda s: INT.fullmatch(s), "detik, 0 = tanpa batas"),
+    "max_input_time": (lambda s: INT.fullmatch(s), "detik"),
     "max_input_vars": (lambda s: re.fullmatch(r"\d{3,6}", s), "mis. 3000"),
     "display_errors": (lambda s: s in ("0", "1"), "0 / 1"),
     "date.timezone": (lambda s: re.fullmatch(r"[A-Za-z0-9_+/-]{1,40}", s), "mis. Asia/Jakarta"),

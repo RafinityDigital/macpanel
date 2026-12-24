@@ -5,6 +5,7 @@ import pwd
 import time
 from pathlib import Path
 
+from labcli import phpdefault, phpenv, worker
 from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
@@ -138,13 +139,47 @@ def write_pool(path, v):
     return True
 
 
+def users(v):
+    """Yang berhenti bekerja bila PHP v dihapus: (situs nginx dan Apache, juga yang dijeda; worker dan cron)."""
+    sites = {}
+    for d in (OPS / "nginx/sites", OPS / "apache/sites"):
+        for p in sorted([*d.glob("*.conf"), *d.glob("*.conf.disabled")]):
+            if f"php-fpm-dev-{v}.sock" in p.read_text(errors="replace"):
+                n = p.name.split(".conf")[0]
+                sites[n] = n if (OPS / f"nginx/sites/{n}.conf").exists() else f"{n} (dijeda)"
+    tasks = []
+    for p in sorted([*worker.AGENTS.glob("com.lab.*.plist"), *worker.DISABLED.glob("com.lab.*.plist")]):
+        if f"{worker.php_bin(v)}:" in p.read_text(errors="replace"):
+            _, _, kind, n, _ = p.name.split(".", 4)
+            tasks.append(f"{'cron' if kind == 'job' else 'worker'} {n}")
+    return list(sites.values()), tasks
+
+
+def remove(v, f):
+    sites, tasks = users(v)
+    if sites or tasks:
+        die(f"masih dipakai: {', '.join(sites + tasks)}")
+    sh([BREW, "services", "stop", f])
+    r = sh([BREW, "uninstall", f])
+    if r.returncode:
+        sh([BREW, "services", "start", f])  # PHP-nya masih ada: jangan tinggalkan FPM mati
+        die(f"brew uninstall {f} gagal: " + (r.stderr or r.stdout).strip()[-300:])
+    print(f"OK: PHP {v} dihapus")
+    if phpdefault.read_default() == v:
+        left = [x for x in PHPS if x != v and phpenv.php_home(x).exists()]
+        if left:
+            phpdefault.set_default(left[-1])
+            print(f"PHP CLI default dipindah ke {left[-1]}")
+        else:
+            phpdefault.DEFAULT_FILE.unlink(missing_ok=True)
+
+
 def php(a):
     if a.act == "list":
         for v in PHPS:
             ok = Path(php_prefix(v)).exists()
-            sock = Path(f"/opt/homebrew/var/run/php-fpm-dev-{v}.sock").exists()
-            ver = sh([php_prefix(v) + "/bin/php", "-r", "echo PHP_VERSION;"]).stdout if ok else "-"
-            print(f"{v}  terpasang={'ya' if ok else 'tidak':5} versi={ver:8} fpm_socket={'ada' if sock else '-'}")
+            ver = phpenv.php_out(v, "-r", "echo PHP_VERSION;") if ok else "-"
+            print(f"{v}  terpasang={'ya' if ok else 'tidak':5} versi={ver or '?':8} fpm_socket={'ada' if phpenv.sock(v).exists() else '-'}")
         return
     if a.act == "rotate":
         return rotate(a)
@@ -162,15 +197,8 @@ def php(a):
             else:
                 die("brew install gagal")
         prepare_fpm(v)
-        sh([BREW, "services", "restart", f], check=True)
-        time.sleep(3)
-        if not Path(f"/opt/homebrew/var/run/php-fpm-dev-{v}.sock").exists():
-            die("socket FPM tidak muncul")
+        if not phpenv.restart_fpm(v):  # berkas socket saja tidak cukup: bisa sisa proses yang sudah mati
+            die(f"PHP {v} terpasang, tetapi FPM-nya tidak menjawab; periksa log: /opt/homebrew/var/log/php-fpm-dev-{v}.log")
         print(f"OK: PHP {v} terpasang, FPM socket aktif. Pakai: lab site add <nama> <folder> --php {v}")
     elif a.act == "remove":
-        used = [p.name for p in (OPS / "nginx/sites").glob("*.conf") if f"php-fpm-dev-{v}.sock" in p.read_text()]
-        if used:
-            die(f"masih dipakai situs: {', '.join(used)}")
-        sh([BREW, "services", "stop", f])
-        sh([BREW, "uninstall", f], check=True)
-        print(f"OK: PHP {v} dihapus")
+        remove(v, f)

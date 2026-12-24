@@ -190,7 +190,7 @@ def brew_linked():
         tgt = os.readlink("/opt/homebrew/bin/php")
     except OSError:
         return ""
-    m = re.search(r"/php(?:@(8\.\d))?/(\d+\.\d+)\.", tgt)
+    m = re.search(r"/php(?:@(\d+\.\d+))?/(\d+\.\d+)\.", tgt)
     return (m.group(1) or m.group(2)) if m else ""
 
 

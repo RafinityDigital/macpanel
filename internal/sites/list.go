@@ -89,15 +89,7 @@ func ListSiteRows(a *core.App) []SiteRow {
 			continue
 		}
 		b, _ := os.ReadFile(f)
-		s := SiteInfo{Name: name, Host: name + "." + a.TLD, Mode: "kustom", System: core.ProtectedSites[name]}
-		if m := phpSockRE.FindStringSubmatch(string(b)); m != nil {
-			s.Mode, s.PHP = "php", m[1]
-		} else if m := proxyRE.FindStringSubmatch(string(b)); m != nil {
-			s.Mode, s.Target = "proxy", m[1]
-		} else if m := rootRE.FindStringSubmatch(string(b)); m != nil {
-			s.Mode, s.Target = "statis", strings.TrimSpace(m[1])
-		}
-		rows = append(rows, SiteRow{SiteInfo: s, Enabled: false})
+		rows = append(rows, SiteRow{SiteInfo: siteInfo(a, name, string(b)), Enabled: false})
 	}
 	var wg sync.WaitGroup
 	for i := range rows {
@@ -165,7 +157,7 @@ type SiteInfo struct {
 // apacheRootRE membaca DocumentRoot dari vhost Apache yang dibuat `lab apache` (satu-satunya penulisnya).
 var apacheRootRE = regexp.MustCompile(`(?m)^\s*DocumentRoot\s+"([^"]+)"`)
 
-var phpSockRE = regexp.MustCompile(`php-fpm-dev-(8\.[0-9])\.sock`)
+var phpSockRE = regexp.MustCompile(`php-fpm-dev-([0-9]\.[0-9]{1,2})\.sock`)
 
 var proxyRE = regexp.MustCompile(`proxy_pass http://127\.0\.0\.1:(\d+)`)
 
@@ -178,34 +170,41 @@ func readApacheVhost(a *core.App, name string) ([]byte, error) {
 	return os.ReadFile(filepath.Join(a.ApacheDir, name+".conf"))
 }
 
+// apachePort: Apache hanya mendengarkan di sini (PORT di cli/labcli/apache.py). Vhost yang tertinggal di samping proxy ke port lain bukan situs Apache.
+const apachePort = "8080"
+
+// siteInfo membaca jenis, tujuan, dan versi PHP dari config nginx (dan vhost Apache-nya bila ada). Sama untuk situs aktif dan yang dijeda.
+func siteInfo(a *core.App, name, txt string) SiteInfo {
+	s := SiteInfo{Name: name, Host: name + "." + a.TLD, Mode: "kustom", System: core.ProtectedSites[name]}
+	proxy := proxyRE.FindStringSubmatch(txt)
+	if ab, err := readApacheVhost(a, name); err == nil && proxy != nil && proxy[1] == apachePort {
+		s.Mode = "apache"
+		if m := apacheRootRE.FindStringSubmatch(string(ab)); m != nil {
+			s.Target = m[1]
+		}
+		if m := phpSockRE.FindStringSubmatch(string(ab)); m != nil {
+			s.PHP = m[1]
+		}
+	} else if m := phpSockRE.FindStringSubmatch(txt); m != nil {
+		s.Mode, s.PHP = "php", m[1]
+	} else if proxy != nil {
+		s.Mode, s.Target = "proxy", proxy[1]
+	} else if rootRE.MatchString(txt) {
+		s.Mode = "statis"
+	}
+	if m := rootRE.FindStringSubmatch(txt); m != nil && s.Mode != "proxy" {
+		s.Target = strings.TrimSpace(m[1])
+	}
+	return s
+}
+
 func listSites(a *core.App) []SiteInfo {
 	out := []SiteInfo{}
 	files, _ := filepath.Glob(filepath.Join(a.SitesDir, "*.conf"))
 	sort.Strings(files)
 	for _, f := range files {
-		name := strings.TrimSuffix(filepath.Base(f), ".conf")
 		b, _ := os.ReadFile(f)
-		s := SiteInfo{Name: name, Host: name + "." + a.TLD, Mode: "kustom", System: core.ProtectedSites[name]}
-		txt := string(b)
-		if ab, err := readApacheVhost(a, name); err == nil && proxyRE.MatchString(txt) {
-			s.Mode = "apache"
-			if m := apacheRootRE.FindStringSubmatch(string(ab)); m != nil {
-				s.Target = m[1]
-			}
-			if m := phpSockRE.FindStringSubmatch(string(ab)); m != nil {
-				s.PHP = m[1]
-			}
-		} else if m := phpSockRE.FindStringSubmatch(txt); m != nil {
-			s.Mode, s.PHP = "php", m[1]
-		} else if m := proxyRE.FindStringSubmatch(txt); m != nil {
-			s.Mode, s.Target = "proxy", m[1]
-		} else if rootRE.MatchString(txt) {
-			s.Mode = "statis"
-		}
-		if m := rootRE.FindStringSubmatch(txt); m != nil && s.Mode != "proxy" {
-			s.Target = strings.TrimSpace(m[1])
-		}
-		out = append(out, s)
+		out = append(out, siteInfo(a, strings.TrimSuffix(filepath.Base(f), ".conf"), string(b)))
 	}
 	return out
 }
@@ -242,7 +241,20 @@ func SiteAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		}
 		args = append(args, "--apache")
 	}
+	forget(a, in.Name)
 	a.Record(w, ss, a.ClientIP(r), "site_add", in.Name, a.Mutate(args, ""))
+}
+
+// forget membuang yang tersimpan di panel untuk nama yang sudah tidak punya situs: webhook (secret dan langkahnya) dan pengguna kata sandi dasar.
+// Dipanggil setelah menghapus, dan sebelum membuat (situs lama bisa dihapus lewat terminal): situs baru bernama sama tidak boleh mewarisinya.
+func forget(a *core.App, name string) {
+	for _, f := range []string{a.SiteFile(name), a.SiteFile(name) + ".disabled"} {
+		if _, err := os.Stat(f); err == nil {
+			return
+		}
+	}
+	a.Store.DeleteHook(name)
+	_ = os.Remove(AuthFile(a, name))
 }
 
 func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -262,5 +274,7 @@ func SiteRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), "site_remove", name, a.Mutate([]string{"site", "remove", name}, ""))
+	res := a.Mutate([]string{"site", "remove", name}, "")
+	forget(a, name)
+	a.Record(w, ss, a.ClientIP(r), "site_remove", name, res)
 }

@@ -8,11 +8,12 @@ import subprocess
 import time
 from pathlib import Path
 
+from labcli import worker
 from labcli.core import (
     APPS_DIR,
     ENV,
-    LABBIN,
     MISE,
+    PROTECTED,
     SITES,
     die,
     lab,
@@ -22,6 +23,7 @@ from labcli.core import (
     stream,
     tld,
 )
+from labcli.undo import on_failure
 
 META = ".macpanel.json"
 
@@ -32,7 +34,7 @@ PROJ_KINDS = ("go", "python", "nextjs")
 RT_TOOL = {"go": "go", "python": "python", "nextjs": "node"}
 
 
-RT_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
+RT_RE = re.compile(r"\d{1,3}(\.\d{1,3}){0,2}")
 
 
 def meta_of(d):
@@ -62,7 +64,7 @@ def free_port():
 def runtime_version(kind, want):
     tool = RT_TOOL[kind]
     if want:
-        if not RT_RE.match(want):
+        if not RT_RE.fullmatch(want):
             die("versi runtime tidak valid (contoh 24 atau 24.22.3)")
         r = sh([MISE, "where", f"{tool}@{want}"])
         if r.returncode:
@@ -154,16 +156,29 @@ def project_cmds(kind, n, dest, rv, port):
     return mise_x("nextjs", rv, "pnpm", "run", "build"), " ".join([MISE, "exec", f"node@{rv}", "--", "pnpm", "start", "-p", str(port), "-H", "127.0.0.1"])
 
 
+RESERVED = PROTECTED | {"dev", "mysql", "mariadb", "postgres", "root"}
+
+
+def new_name(n, what="nama", pat=r"[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?", hint=""):
+    """Nama untuk situs yang akan dibuat pemasang atau kloning. Nama yang dilindungi panel ditolak: situsnya nanti tidak bisa dikelola atau dihapus."""
+    if not re.fullmatch(pat, n or ""):
+        die(f"{what}: huruf kecil, angka, tanda hubung{hint} (maks 30)")
+    if n in RESERVED:
+        die("nama itu dicadangkan")
+    if (APPS_DIR / n).exists() or site_exists(n):
+        die(f"{what} sudah dipakai (folder atau situs)")
+
+
+def has_worker(n):
+    """Worker dengan nama persis ini. `lab worker status api` juga cocok dengan "api-2" (kelompok --procs), padahal itu bisa milik proyek lain."""
+    return worker.plist_path("worker", n).exists() or worker.disabled_path("worker", n).exists()
+
+
 def app_project(a):
     n, kind = a.name, a.kind
-    if not re.fullmatch(r"[a-z][a-z0-9-]{0,28}[a-z0-9]", n or ""):
-        die("nama: huruf kecil, angka, tanda hubung; diawali huruf (maks 30)")
-    if n in ("home", "panel", "db", "nginx", "kuma", "stats", "dev", "mysql", "postgres", "root", "mariadb"):
-        die("nama itu dicadangkan")
+    new_name(n, pat=r"[a-z]([a-z0-9-]{0,28}[a-z0-9])?", hint="; diawali huruf")
     dest = APPS_DIR / n
-    if dest.exists() or site_exists(n):
-        die("nama sudah dipakai (folder atau situs)")
-    if sh([LABBIN, "worker", "status", n]).returncode == 0:
+    if has_worker(n):
         die("sudah ada worker bernama itu")
     rv = runtime_version(kind, a.runtime)
     if kind == "nextjs" and sh([MISE, "where", "pnpm"]).returncode:
@@ -178,8 +193,15 @@ def app_project(a):
         finally:
             s.close()
     build, run = project_cmds(kind, n, dest, rv, port)
-    made_site = made_worker = False
-    try:
+
+    def undo():
+        if site_exists(n):
+            lab("site", "remove", n)
+        if has_worker(n):
+            lab("worker", "remove", n)
+        shutil.rmtree(dest, ignore_errors=True)
+
+    with on_failure(undo, "dibatalkan: folder, worker, dan situs yang baru dibuat dibersihkan"):
         APPS_DIR.mkdir(parents=True, exist_ok=True)
         dest.mkdir()
         env = proxy_env(dict(ENV, CI="1", GIT_TERMINAL_PROMPT="0"))
@@ -253,20 +275,10 @@ def app_project(a):
         if kind == "nextjs":
             wargs += ["--env", "NODE_ENV=production"]
         need(lab(*wargs), "worker")
-        made_worker = True
         code = wait_http(port)
         if code is None:
             die(f"aplikasi tidak menjawab di 127.0.0.1:{port}; lihat log: lab worker logs {n}")
         print(f"aplikasi menjawab HTTP {code} di 127.0.0.1:{port}", flush=True)
         print("== daftarkan situs ==", flush=True)
         need(lab("site", "add", n, str(port)), "tambah situs")
-        made_site = True
-    except SystemExit:
-        if made_site:
-            lab("site", "remove", n)
-        if made_worker:
-            lab("worker", "remove", n)
-        shutil.rmtree(dest, ignore_errors=True)
-        print("dibatalkan: folder, worker, dan situs yang baru dibuat dibersihkan")
-        raise
     print(f"OK: {kind} terpasang di {dest}, berjalan di 127.0.0.1:{port}. Buka https://{n}.{tld()}. Mulai ulang: lab worker restart {n}")

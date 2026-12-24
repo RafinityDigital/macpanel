@@ -4,6 +4,7 @@ import hashlib
 import http.client
 import json
 import os
+import shutil
 import threading
 import urllib.error
 import urllib.request
@@ -250,3 +251,40 @@ def test_foreign_tarball_hosts_are_left_alone():
     d = {"versions": {"1": {"dist": {"tarball": "https://evil.example/x.tgz"}}}}
     P.rewrite_packument(d, "https://registry.npmjs.org", "http://127.0.0.1:1", {})
     assert d["versions"]["1"]["dist"]["tarball"] == "https://evil.example/x.tgz", "hanya host upstream yang ditulis ulang"
+
+
+def test_purged_cache_is_downloaded_again(stack, tmp_path):
+    """`lab proxy purge` selagi proxy berjalan (ia selalu berjalan bila diaktifkan). Dulu paket yang pernah diunduh lalu ditunggu selamanya: npm macet."""
+    up, _, base = stack(cuts=0)
+    assert fetch(f"{base}/pk/-/pk-1.0.0.tgz") == BODY
+    shutil.rmtree(tmp_path / "c/files")
+    assert fetch(f"{base}/pk/-/pk-1.0.0.tgz", timeout=6) == BODY
+    assert len(up.requests) == 2
+
+
+def test_purge_during_a_download_restarts_it(tmp_path):
+    up = Upstream(cuts=1)
+    try:
+        d = P.Download(f"{up.base}/pk/-/pk-1.0.0.tgz", tmp_path / "files/x", SHA512)
+        assert d.run(max_attempts=5, sleep=lambda s: shutil.rmtree(tmp_path / "files", ignore_errors=True)) is True, d.error
+        assert (tmp_path / "files/x").read_bytes() == BODY
+    finally:
+        up.close()
+
+
+def test_old_cache_is_pruned_while_running(tmp_path, monkeypatch):
+    """Dulu hanya saat proxy dimulai: di Mac yang menyala berbulan-bulan cache-nya tumbuh terus."""
+    px = P.make_server(port=0, cache=tmp_path)
+    try:
+        old = tmp_path / "files/lama"
+        old.parent.mkdir()
+        old.write_bytes(b"x")
+        os.utime(old, (1, 1))
+        px.service_actions()
+        assert old.exists(), "belum waktunya"
+        monkeypatch.setattr(P, "PRUNE_EVERY", 0)
+        (tmp_path / "files/hilang").symlink_to(tmp_path / "tidak-ada")  # berkas yang lenyap di tengah pemangkasan tidak boleh menjatuhkan server
+        px.service_actions()
+        assert not old.exists()
+    finally:
+        px.server_close()

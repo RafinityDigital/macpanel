@@ -1,29 +1,35 @@
 """lab deploy: langkah deploy per situs (git, composer, node, build, restart)."""
 
+import contextlib
+import fcntl
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
+from labcli import apache
 from labcli.core import (
     APPS_DIR,
     ENV,
+    HOME,
     LABBIN,
     MISE,
     PROTECTED,
     ROOT,
-    SITE_NAME_RE,
     SITES,
     die,
     sh,
     stream,
 )
+from labcli.nginx import LABEL
 from labcli.phpenv import COMPOSER, php_binary, restart_fpm
 from labcli.projects import meta_of, mise_x
+from labcli.public import dump
 
 
 def site_conf(name):
-    if not SITE_NAME_RE.match(name or ""):
+    if not re.fullmatch(LABEL, name or ""):
         die("nama situs tidak valid")
     if name in PROTECTED:
         die(f"situs sistem '{name}' tidak bisa di-deploy dari sini")
@@ -33,22 +39,32 @@ def site_conf(name):
     return p.read_text()
 
 
-def project(name):
-    """Folder proyek dari `root` nginx (satu tingkat di atas public/), harus di bawah ~/MacPanel/wwwroot. Versi PHP dari socket FPM."""
+def served(name):
+    """(folder yang dilayani, isi config yang menentukannya, situs Apache?). Di situs Apache nginx hanya meneruskan; folder dan PHP-nya ada di vhost."""
     t = site_conf(name)
+    vhost = apache.SITES / f"{name}.conf"
+    if f"proxy_pass http://127.0.0.1:{apache.PORT};" in t and vhost.exists():
+        t = vhost.read_text()
+        m = re.search(r'^\s*DocumentRoot\s+"([^"]+)"', t, re.MULTILINE)
+        return (Path(m.group(1)).resolve() if m else None), t, True
+    m = re.search(r"^\s*root\s+([^;\s]+);", t, re.MULTILINE)
+    return (Path(m.group(1)).resolve() if m else None), t, False
+
+
+def project(name):
+    """Folder proyek (satu tingkat di atas public/), harus di bawah ~/MacPanel/wwwroot. Versi PHP dari socket FPM."""
+    root, t, _ = served(name)
     if meta_of(APPS_DIR / name):
         return (APPS_DIR / name).resolve(), None  # proyek Go/Python/Next.js
-    m = re.search(r"^\s*root\s+([^;\s]+);", t, re.MULTILINE)
-    if not m:
+    if root is None:
         die("situs ini tidak punya root (bukan situs PHP/statis)")
-    root = Path(m.group(1)).resolve()
     d = root.parent if root.name == "public" else root
     base = (ROOT / "wwwroot").resolve()
     if base not in d.parents:
         die("folder proyek harus di bawah ~/MacPanel/wwwroot")
     if not d.is_dir():
         die("folder proyek tidak ada")
-    v = re.search(r"php-fpm-dev-(8\.\d)\.sock", t)
+    v = re.search(r"php-fpm-dev-(\d\.\d{1,2})\.sock", t)
     return d, (v.group(1) if v else None)
 
 
@@ -102,7 +118,7 @@ def deploy_info(name):
     if (d / ".git").exists():
         g = lambda *x: sh(["/usr/bin/git", "-C", str(d), *x]).stdout.strip()
         info["git"] = dict(branch=g("rev-parse", "--abbrev-ref", "HEAD"), commit=g("log", "-1", "--format=%h %s")[:120], dirty=bool(g("status", "--porcelain")), remote=bool(g("remote")))
-    print(json.dumps(info))
+    print(dump(info))
 
 
 def run_step(step, d, v, run=None):
@@ -162,6 +178,29 @@ def run_step(step, d, v, run=None):
     return rc == 0
 
 
+LOCK_WAIT = 120  # detik
+
+
+@contextlib.contextmanager
+def only_one(name):
+    """Satu deploy per situs: dua git/composer/npm bersamaan di folder yang sama saling merusak, dan panel, webhook, serta terminal tidak saling tahu.
+    flock lepas sendiri bila prosesnya mati."""
+    p = HOME / ".config/macminiops/deploy" / f"{name}.lock"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("w") as f:
+        for i in range(LOCK_WAIT + 1):
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                if i == 0:
+                    print("menunggu deploy lain untuk situs ini selesai…", flush=True)
+                if i == LOCK_WAIT:
+                    die("deploy lain untuk situs ini masih berjalan; coba lagi setelah selesai")
+                time.sleep(1)
+        yield
+
+
 def deploy(a):
     if a.act == "info":
         return deploy_info(a.site)
@@ -173,7 +212,8 @@ def deploy(a):
     for s in steps:
         if s not in ok_ids:
             die(f"langkah '{s}' tidak tersedia untuk proyek ini (tersedia: {', '.join(sorted(ok_ids)) or '-'})")
-    for s in steps:
-        if not run_step(s, d, v):
-            die(f"berhenti di langkah '{s}'")
+    with only_one(a.site):
+        for s in steps:
+            if not run_step(s, d, v):
+                die(f"berhenti di langkah '{s}'")
     print("OK: deploy selesai")
