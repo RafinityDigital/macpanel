@@ -19,6 +19,7 @@ import plistlib
 import re
 import secrets as rnd
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -35,6 +36,8 @@ TEST_URLS = ("https://www.gstatic.com/generate_204", "https://cp.cloudflare.com/
 DELAY_MS = 5000
 MAX_PASTE = 1024 * 1024
 FRESH_S = 60  # umur hasil uji yang masih dipercaya penjaga
+WARMUP_S = 120  # detik sejak mihomo menyala; sesudah Mac dimulai ulang, Tailscale atau Wi-Fi bisa siap belakangan
+WARMUP_RETEST_S = 5
 RETEST_S = 30  # detik; uji yang gagal dan lebih tua dari ini diulang saat statusnya dibaca
 SWEEP_S = 60  # jeda paling singkat antara dua uji semua server oleh penjaga
 CTL_TIMEOUT = 5
@@ -528,6 +531,28 @@ def explain(sid, s):
     many = s.get("pick", "auto") == "auto" and s.get("count", 1) > 1
     _alive_after(sid, {"why": "all_down", "first": first} if many else {"why": first})
     return WHY_TEXT["all_down"] if many else WHY_TEXT[first]
+
+
+def _age(pid):
+    """Umur proses dalam detik, atau None. etime: [[hari-]jam:]menit:detik."""
+    try:
+        text = subprocess.run(["/bin/ps", "-o", "etime=", "-p", str(int(pid))], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, TypeError, ValueError, subprocess.SubprocessError):
+        return None
+    m = re.fullmatch(r"(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)", text)
+    if not m:
+        return None
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + s
+
+
+def warming(sid, st, snap):
+    """Uji pertama gagal karena jaringannya belum siap (terbukti 2026-12-24: mihomo menguji 7 detik sebelum Tailscale tersambung). Selama masa ini
+    koneksinya masih menyambung, bukan gagal, kecuali alasannya sudah pernah dicari sejak mihomo menyala."""
+    if not st["running"] or not st["key"] or st["up"]:
+        return False
+    age = _age(snap["pid"])
+    return age is not None and age < WARMUP_S and proxystat.read("health", sid).get("at", 0) < time.time() - age
 
 
 def stale_failure(st):
@@ -1030,8 +1055,11 @@ def refresh(sid):
 
 def describe(sid, s, snap):
     st = state(sid, s, snap)
-    if stale_failure(st):
+    warm = warming(sid, st, snap)
+    if stale_failure(st) or (warm and time.time() - st["tested"] > WARMUP_RETEST_S):
         nudge(sid, st["key"])
+    if warm:
+        st |= {"why": "", "why_first": ""}
     d = {"running": st["running"], "alive": st["up"], "why": st["why"], "why_first": st["why_first"], "installed": os.access(BIN, os.X_OK)}
     d |= {k: s.get(k) for k in ("mode", "count", "types", "skipped", "updated", "usage", "pick", "tls", "http")}
     key = st["key"] or (s.get("pick") if s.get("pick") != "auto" else "")

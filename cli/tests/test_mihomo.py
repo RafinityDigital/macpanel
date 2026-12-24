@@ -61,6 +61,7 @@ def env(monkeypatch):
     monkeypatch.setattr(M, "ctl", ctl)
     monkeypatch.setattr(M, "nudge", lambda sid, key: box.nudged.append((sid, key)))
     monkeypatch.setattr(M, "snapshot", snapshot)
+    monkeypatch.setattr(M, "_age", lambda pid: 3600)
     monkeypatch.setattr(M, "listening", lambda pid: snapshot()["ports"])
     monkeypatch.setattr(M, "agent_stop", lambda: setattr(box, "up", False))
     monkeypatch.setattr(M, "agent_start", lambda: None)
@@ -320,6 +321,34 @@ def test_state_and_reasons(env):
     assert (st["up"], st["why"], st["why_first"]) == (False, "all_down", "timeout")
     env.ports = set()
     assert M.state("xx", rec())["why"] == "" and not M.serving("xx", rec())
+
+
+def test_a_failed_first_test_right_after_boot_is_still_connecting(env, monkeypatch):
+    """Regresi 2026-12-24: sesudah Mac dimulai ulang, server diuji 7 detik sebelum Tailscale siap dan tampil sebagai gagal hampir satu menit."""
+    M.add("xx", TJ)
+    M.start("xx")
+    k = keys()["SG"]
+    env.delays = {k: 0}
+    age = [20]
+    monkeypatch.setattr(M, "_age", lambda pid: age[0])
+    monkeypatch.setattr(M.time, "time", lambda: 1797908400 + 6)
+    M.proxystat.write("health", "xx", {"at": 1797900000, "why": "timeout"})  # catatan dari sebelum dimulai ulang
+    env.nudged.clear()
+    d = P.status()["sources"][0]
+    assert (d["running"], d["alive"], d["why"]) == (True, False, "") and env.nudged == [("xx", k)]
+    age[0] = M.WARMUP_S + 1
+    assert P.status()["sources"][0]["why"] == "timeout"  # yang memang mati tetap dilaporkan
+    age[0] = 20
+    M.explain("xx", rec())
+    assert P.status()["sources"][0]["why"] != ""  # alasannya sudah dicari: tidak disembunyikan
+
+
+def test_process_age_is_read_from_ps(monkeypatch):
+    out = [""]
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=out[0]))
+    for text, want in (("00:07\n", 7), ("   02:05", 125), ("01:00:01", 3601), ("2-01:00:00", 176400), ("", None), ("x", None)):
+        out[0] = text
+        assert M._age(1) == want
 
 
 def test_an_old_failure_is_tested_again_instead_of_sticking(env, monkeypatch):
