@@ -220,36 +220,54 @@ fence_up() {
 }
 
 # Jalan langsung lewat router untuk server VPN yang dipakai (cegah lingkaran) dan jaringan pribadi (supaya tidak ikut kena pagar).
+# Yang masih dipakai tidak pernah dicabut: sekejap tanpa jalan cukup untuk memutus WARP dan Tailscale, dan pulihnya bisa puluhan detik.
 pass_up() {
+  local line
+  pass_list >"$RUN/pass.want"
+  if [ -f "$RUN/pass" ]; then
+    cp "$RUN/pass" "$RUN/pass.old"
+    while IFS= read -r line; do
+      grep -qxF -e "$line" "$RUN/pass.want" && continue
+      # shellcheck disable=SC2086  # tiap kata adalah satu argumen, dan isinya hanya dari add_route
+      route -n delete ${line#-reject } >/dev/null 2>&1
+      grep -vxF -e "$line" "$RUN/pass" >"$RUN/pass.new"
+      mv -f "$RUN/pass.new" "$RUN/pass"
+    done <"$RUN/pass.old"
+  fi
+  while IFS= read -r line; do
+    # Yang sudah tercatat tetap dicoba: macOS menghapus rutenya saat jaringan hilang. Bila masih ada, route(8) menolak dan tidak ada yang berubah.
+    # shellcheck disable=SC2086
+    if [ -f "$RUN/pass" ] && grep -qxF -e "$line" "$RUN/pass"; then route -n add $line >/dev/null 2>&1; else add_route pass $line; fi
+  done <"$RUN/pass.want"
+  return 0
+}
+
+pass_list() { # satu rute per baris, argumen route(8)
   local ip g4=${GW4% *} g6=${GW6% *}
-  drop_routes pass
   # IPv6 ditolak oleh rute, bukan oleh inti: inti baru bisa menolak SESUDAH sambungan diterima, sehingga aplikasi mengira IPv6 jalan dan tidak
-  # beralih ke IPv4.
-  # WARP membawa IPv6 sendiri.
-  [ "$LINK" = 2 ] || add_route pass -reject -inet6 -net 2000::/3 ::1
-  [ -z "$g6" ] || add_route pass -inet6 -ifscope "${GW6#* }" default "$g6" # untuk Tailscale dan VPN, yang mengikat diri ke antarmuka
+  # beralih ke IPv4. WARP membawa IPv6 sendiri.
+  [ "$LINK" = 2 ] || echo "-reject -inet6 -net 2000::/3 ::1"
+  [ -z "$g6" ] || echo "-inet6 -ifscope ${GW6#* } default $g6" # untuk Tailscale dan VPN, yang mengikat diri ke antarmuka
   if [ "$STRICT" = 1 ] && [ -n "$g4" ]; then
     # Pagar juga menolak sambungan yang diikat ke antarmuka: inti, Tailscale, dan VPN Anda memakai cara itu untuk keluar langsung. Rute bawaan
     # khusus antarmuka hanya dipakai sambungan seperti itu; aplikasi biasa tetap kena pagar.
-    add_route pass -inet -ifscope "${GW4#* }" default "$g4"
-    for ip in $NETS; do add_route pass -inet -net "$ip" "$g4"; done
+    echo "-inet -ifscope ${GW4#* } default $g4"
+    for ip in $NETS; do echo "-inet -net $ip $g4"; done
   fi
-  # Sambungan WARP yang sudah terbuka terikat ke alamat asalnya; bila rutenya pindah ke TUN, ia putus dan butuh belasan detik untuk pulih.
-  if [ "$PORT" = $WARP_PORT ]; then
-    for ip in $WARP_NETS; do
-      case $ip in
-        *:*) [ -z "$g6" ] || add_route pass -inet6 -net "$ip" "$g6" ;;
-        *) [ -z "$g4" ] || add_route pass -inet -net "$ip" "$g4" ;;
-      esac
-    done
-  fi
-  for ip in ${EP[@]+"${EP[@]}"}; do
+  # Sambungan WARP yang sudah terbuka terikat ke alamat asalnya; bila rutenya pindah ke TUN, ia putus dan butuh belasan detik untuk pulih. Juga
+  # selama koneksi lain yang dipilih, supaya pindah ke WARP tidak dimulai dari sambungan yang mati.
+  for ip in $WARP_NETS; do
     case $ip in
-      *:*) [ -n "$g6" ] && add_route pass -inet6 -host "$ip" "$g6" ;;
-      *) [ -n "$g4" ] && add_route pass -inet -host "$ip" "$g4" ;;
+      *:*) [ -z "$g6" ] || echo "-inet6 -net $ip $g6" ;;
+      *) [ -z "$g4" ] || echo "-inet -net $ip $g4" ;;
     esac
   done
-  return 0
+  for ip in ${EP[@]+"${EP[@]}"}; do
+    case $ip in
+      *:*) [ -z "$g6" ] || echo "-inet6 -host $ip $g6" ;;
+      *) [ -z "$g4" ] || echo "-inet -host $ip $g4" ;;
+    esac
+  done
 }
 
 # ---------------------------------------------------------------- inti
@@ -349,9 +367,9 @@ rise() {
   WHY=process_unseen
   if [ "$LINK" != 2 ]; then sees_apps || return 1; fi
   GW4=$d4 GW6=$(def6) TS_IF=$(via 100.100.100.100)
+  pass_up # sebelum pagar, supaya sambungan WARP dan Tailscale yang sudah terbuka tidak sempat ditolak
   WHY=fence
   if [ "$STRICT" = 1 ]; then fence_up || return 1; fi
-  pass_up
   WHY=dead
   [ "$LINK" = 2 ] || { WHY=tun_failed; core_up; }
   t0=$SECONDS

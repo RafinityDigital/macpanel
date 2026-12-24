@@ -40,7 +40,7 @@ esac""",
     "route": """shift; op=$1; shift
 up() { [ -s "$F/tun" ] && kill -0 "$(cat "$F/tun")" 2>/dev/null; }
 case $op in
-  add) echo "$*" >>"$F/routes"; echo "add net $*" ;;
+  add) if grep -qxF -e "$*" "$F/routes"; then echo "route: writing to routing socket: File exists"; else echo "$*" >>"$F/routes"; echo "add net $*"; fi ;;
   delete) grep -vxF -e "$*" -e "-reject $*" "$F/routes" >"$F/r.new"; mv "$F/r.new" "$F/routes" ;;
   get)
     case "$*" in
@@ -59,6 +59,7 @@ echo $$ >"$F/tun"
 trap 'rm -f "$F/tun"; exit 0' TERM
 while :; do sleep 0.1; done
 """
+WNET = "-inet -net 162.159.192.0/21 192.168.0.1"  # pintu masuk WARP
 SIX = "-reject -inet6 -net 2000::/3 ::1"  # aplikasi harus langsung tahu IPv6 tidak ada, supaya beralih ke IPv4
 FENCE = ["-reject -inet -net 0.0.0.0/1 127.0.0.1", "-reject -inet -net 128.0.0.0/1 127.0.0.1", "-reject -inet6 -net ::/1 ::1", "-reject -inet6 -net 8000::/1 ::1"]
 
@@ -177,7 +178,7 @@ def test_an_unconfirmed_trial_ends_by_itself_and_never_returns_at_boot(root):
 def test_the_trial_ends_even_when_the_supervisor_hangs(root):
     root.put().trial(strict=True)
     # Regresi 2026-12-23: tanpa rute khusus antarmuka, pagar ikut menolak Tailscale, VPN, dan inti sendiri.
-    assert root.routes()[:6] == [*FENCE, SIX, "-inet -ifscope en1 default 192.168.0.1"]
+    assert {*FENCE, SIX, WNET, "-inet -ifscope en1 default 192.168.0.1"} <= set(root.routes())
     root.proc.send_signal(signal.SIGSTOP)
     end = time.monotonic() + 15
     while root.routes() and time.monotonic() < end:
@@ -322,7 +323,7 @@ def test_strict_mode_holds_when_the_connection_dies(root):
     root.wait("held", "dead")
     time.sleep(3)  # jauh melewati batas 2 detik: tetap ditahan
     assert root.status()["state"] == "held" and root.tun_pid()
-    assert root.routes()[:4] == FENCE and "-inet -host 203.0.113.9 192.168.0.1" in root.routes() and "-inet -net 10.0.0.0/8 192.168.0.1" in root.routes()
+    assert set(FENCE) <= set(root.routes()) and "-inet -host 203.0.113.9 192.168.0.1" in root.routes() and "-inet -net 10.0.0.0/8 192.168.0.1" in root.routes()
     root.set(conn="204")
     root.wait("on")
     root.ask("off")
@@ -335,10 +336,10 @@ def test_strict_mode_holds_through_a_crash_with_no_gap(root):
     kept(root, strict=True)
     root.set(nostart="1")
     os.kill(root.tun_pid(), signal.SIGKILL)
-    assert [x for x in root.routes() if "-reject" in x] == [*FENCE, SIX]  # sudah berdiri sebelum pengawas sempat bereaksi
+    assert {x for x in root.routes() if "-reject" in x} == {*FENCE, SIX}  # sudah berdiri sebelum pengawas sempat bereaksi
     root.wait("held", "crash")
     time.sleep(6)
-    assert root.status()["state"] == "held" and [x for x in root.routes() if "-reject" in x] == [*FENCE, SIX]
+    assert root.status()["state"] == "held" and {x for x in root.routes() if "-reject" in x} == {*FENCE, SIX}
     (root.f / "nostart").unlink()
     root.wait("on")
 
@@ -374,9 +375,10 @@ def test_direct_paths_return_when_the_same_network_returns(root):
     time.sleep(6)
     root.set(gw="192.168.0.1")
     end = time.monotonic() + 10
-    while not root.routes() and time.monotonic() < end:
+    want = [SIX, WNET, "-inet -host 203.0.113.9 192.168.0.1"]
+    while root.routes() != want and time.monotonic() < end:
         time.sleep(0.1)
-    assert root.routes() == [SIX, "-inet -host 203.0.113.9 192.168.0.1"]
+    assert root.routes() == want
 
 
 @pytest.mark.macos
@@ -408,7 +410,7 @@ def test_direct_paths_follow_a_new_router(root):
     end = time.monotonic() + 10
     while "-inet -host 203.0.113.9 10.1.1.1" not in root.routes() and time.monotonic() < end:
         time.sleep(0.1)
-    assert root.routes() == [SIX, "-inet -host 203.0.113.9 10.1.1.1"]
+    assert root.routes() == [SIX, WNET.replace("192.168.0.1", "10.1.1.1"), "-inet -host 203.0.113.9 10.1.1.1"]
 
 
 # ---- permintaan dari akun biasa
@@ -1170,3 +1172,22 @@ def test_a_running_vpn_from_an_older_release_is_reloaded_before_udp_is_measured(
     monkeypatch.setattr(tun, "endpoints", lambda sid, reg: [])
     tun.trial()
     assert order == ["apply", 40301] and tun.status()["udp"] is True
+
+
+@pytest.mark.macos
+def test_paths_still_in_use_are_never_taken_away_when_moving(root):
+    """Regresi uji GitHub 2026-12-24: jalan WARP dicabut sekejap saat pindah koneksi, dan WARP butuh lebih dari 40 detik untuk pulih."""
+    root.put().trial(strict=True, eps=["203.0.113.9"])
+    root.ask("confirm")
+    root.wait("on")
+    keep = {WNET, "-inet -ifscope en1 default 192.168.0.1", "-inet -net 10.0.0.0/8 192.168.0.1"}
+    assert keep <= set(root.routes())
+    (root.bin / "route").write_text((root.bin / "route").read_text().replace("case $op in", 'echo "$op $*" >>"$F/route-log"\ncase $op in', 1))
+    root.ask("set", port=40000, strict=True, link=2)
+    root.set(warpif="utun6")
+    end = time.monotonic() + 15
+    while not (root.status().get("link") == 2 and root.status()["state"] == "on") and time.monotonic() < end:
+        time.sleep(0.05)
+    log = (root.f / "route-log").read_text()
+    gone = {x.removeprefix("delete ") for x in log.split("\n") if x.startswith("delete ")}
+    assert root.status()["link"] == 2 and not keep & gone and "-inet -host 203.0.113.9 192.168.0.1" in gone and SIX not in root.routes()
