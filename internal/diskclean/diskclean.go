@@ -14,7 +14,7 @@ import (
 
 const maxIDs = 80
 
-// Format of a catalog id: "go-build" or "bk:folder-name". Without a slash, "..", or a leading "-".
+// Format of a catalog id: "go-build" or "bk:folder-name". Without a slash or a leading "-", so it always names something inside its own folder.
 var idRE = regexp.MustCompile(`^(?:bk:|cx:|lc:|xc:)?[A-Za-z0-9][A-Za-z0-9._-]{0,89}$`)
 
 func validIDs(ids []string) (string, bool) {

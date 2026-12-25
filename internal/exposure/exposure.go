@@ -36,7 +36,7 @@ const (
 // SSH and Screen Sharing (owned by root, process name not visible); they are left open on purpose (only key login / macOS login, and useful over Tailscale).
 var DefaultAllow = []string{"nginx:80", "nginx:443", "?:22", "?:5900"}
 
-// Ports of services that store data: being open to the LAN counts as severe, not just as a warning.
+// Ports of services that store data or show what runs here (the panel, its webhook, Netdata): being open to the LAN counts as severe, not just as a warning.
 var sensitive = map[int]bool{3306: true, 3307: true, 5432: true, 6379: true, 11211: true, 27017: true, 9100: true, 9101: true, 19999: true}
 
 var entryRE = regexp.MustCompile(`^([a-z0-9._-]{1,40}|\?):([0-9]{1,5})$`)

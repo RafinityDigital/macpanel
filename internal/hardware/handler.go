@@ -11,7 +11,7 @@ type rangeSpec struct{ Sec, Bucket int64 }
 
 var ranges = map[string]rangeSpec{"1h": {3600, 30}, "24h": {86400, 300}, "7d": {7 * 86400, 1800}}
 
-// Inputs collects the current data for the alerts.
+// InputsNow collects the current data for the alerts.
 func InputsNow(a *core.App) Inputs {
 	now := a.Now()
 	snap, stale, ssd := Current(a, now)

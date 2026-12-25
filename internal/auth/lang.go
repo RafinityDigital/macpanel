@@ -8,7 +8,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
-// Language code: two lowercase letters, optionally with a region (e.g. id, en, pt-br). The list of languages that are really available is in the UI; the server
+// Language code: two or three lowercase letters, optionally with a region (e.g. id, en, pt-br). The list of languages that are really available is in the UI; the server
 // only checks the form, so a new language needs no change in the server.
 var langRE = regexp.MustCompile(`^[a-z]{2,3}(-[a-z]{2,4})?$`)
 

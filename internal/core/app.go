@@ -30,9 +30,9 @@ type App struct {
 	Dummy       string
 	Now         func() time.Time
 	LabBin      string // lab binary (fixed path)
-	Home        string
+	Home        string // home folder of the user
 	Root        string // MACPANEL_HOME (default ~/MacPanel)
-	Wwwroot     string // boundary of the site folders: <root>/wwwroot // HOME of the user; the ~/MacPanel/wwwroot boundary is computed from here
+	Wwwroot     string // boundary of the site folders: <root>/wwwroot
 	SitesDir    string // folder with the nginx site configuration (the panel only reads it)
 	ApacheDir   string // folder with the Apache vhosts (the panel only reads it; written by `lab apache`)
 	TLD         string

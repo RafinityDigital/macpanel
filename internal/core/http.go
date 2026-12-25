@@ -45,7 +45,7 @@ func DecodeJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 	return DecodeJSONLimit(w, r, v, MaxBodySize)
 }
 
-// decodeN limits the body size per route; the config editor needs more than the default.
+// DecodeJSONLimit limits the body size per route; the config editor needs more than the default.
 func DecodeJSONLimit(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
 	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	d := json.NewDecoder(r.Body)

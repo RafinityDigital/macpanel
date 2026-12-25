@@ -211,7 +211,8 @@ func (a *App) Wrap(rt Route) http.HandlerFunc {
 	}
 }
 
-// RequireStepUp is used by destructive actions (next phase).
+// RequireStepUp is used by destructive actions. It answers the request itself and returns false when the password has to be entered again, or when a token
+// has a lower scope than full.
 func (a *App) RequireStepUp(w http.ResponseWriter, ss *store.Session) bool {
 	if ss.Via == "token" {
 		if ss.Scope == "full" {

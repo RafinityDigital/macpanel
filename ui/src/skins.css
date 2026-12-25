@@ -215,8 +215,7 @@ html[data-skin="studio"] .tbl thead th { font-weight: 600; color: var(--muted); 
 html[data-skin="studio"] .big { font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 
 /* ================================================================
- * TERAKOTA: clay of the Indonesian archipelago. Reason: the panel comes from an Indonesian developer; a palette of earthenware and sogan brown gives warmth
- * without pasted-on motifs, and the font Plus Jakarta Sans (designed in Indonesia) is used as the main voice. The dark brown sidebar is the anchor; the
+ * TERAKOTA: clay of the Indonesian archipelago. A palette of earthenware and sogan brown gives warmth without pasted-on motifs, and the font Plus Jakarta Sans (designed in Indonesia) is used as the main voice. The dark brown sidebar is the anchor; the
  * terracotta accent is only for actions and the active page.
  * ================================================================ */
 html[data-skin="terakota"] {

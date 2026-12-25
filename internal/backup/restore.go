@@ -62,7 +62,7 @@ func (in restoreRef) args(w http.ResponseWriter, act string) ([]string, bool) {
 	return []string{"restore", act, in.Name, "--loc", in.Loc, "--lang", rsLang(in.Lang)}, true
 }
 
-// RestoreList: the backups on all mounted disks, the disks that are not mounted, and the last restore.
+// RestoreList: the backups on all known disks (available: false while their disk is not mounted) and the last restore.
 func RestoreList(a *core.App, w http.ResponseWriter, _ *http.Request, _ *store.Session) {
 	core.LabJSON(a, w, []string{"restore", "list"}, 60*time.Second, "gagal membaca daftar backup")
 }

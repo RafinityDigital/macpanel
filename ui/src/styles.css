@@ -1,4 +1,4 @@
-/* Panel: the same tokens and visual language as the home.lab portal ("Konsol Ramah", see portal-ui/DESIGN.md). */
+/* Base tokens and components. The colors and fonts of the styles that people can choose are in skins.css. */
 :root {
   --tap: 44px;
   --font: "Plus Jakarta Sans", system-ui, sans-serif;
@@ -326,7 +326,7 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; scroll-behavior: auto !important; } .line, .spark-line { stroke-dasharray: none; } }
 
-/* ---- P6: manage PHP, deploy, forms with columns ---- */
+/* ---- Manage PHP, deploy, forms with columns ---- */
 .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--s4); }
 .chips-wrap { overflow-wrap: anywhere; line-height: 1.7; margin: var(--s2) 0 0; }
 .check { display: inline-flex; align-items: center; gap: var(--s3); min-height: var(--tap); cursor: pointer; }
@@ -500,7 +500,6 @@ textarea.mono { width: 100%; }
 
 /* Touch screens: 44px targets. Desktop with a mouse: 36px, so that tables do not get too tall. */
 @media (pointer: coarse) { :root { --ctl: 44px; } .btn-sm, .seg button, .tab, .btn-icon { min-height: 44px; } .btn-icon { min-width: 44px; } }
-/* Scrollable tabs: the right end fades as a hint that there is more */
 /* Machine health: compact grid */
 .health-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: var(--s3); }
 .health-item { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s1); padding: var(--s3); border: 1px solid var(--line-soft); border-radius: var(--r-ctl); min-width: 0; background: var(--surface); }
@@ -1366,7 +1365,7 @@ html { text-size-adjust: 100%; }
   .proc-pop { top: calc(60px + var(--safe-t)); left: max(12px, var(--safe-l)); right: max(12px, var(--safe-r)); max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
   .pmenu-pop { min-width: min(288px, calc(100vw - 24px)); max-height: calc(100dvh - 72px - var(--safe-t) - var(--safe-b)); overflow-y: auto; }
 }
-/* 7 buttons of 44 px + gaps of 4 px need 356 px: below 375 px the theme button moves to the profile menu (touch targets stay 44 px). */
+/* 7 buttons of 44 px with gaps of 4 px take 332 px, and the bar has padding: below 375 px the theme button moves to the profile menu (touch targets stay 44 px). */
 @media (max-width: 374.98px) {
   .top-actions .theme-btn { display: none; }
   .pmenu-theme { display: flex; }
@@ -1425,7 +1424,6 @@ html { text-size-adjust: 100%; }
 }
 /* Targets of links into the middle of a page (swap, uninstall): an offset, so that the sticky top bar does not cover the title. */
 .swap-anchor { scroll-margin-top: 72px; }
-/* Collapsed sections inside a card: the title on the left, its summary next to it; a line separates consecutive sections. */
 /* Collapsible section (Fold): a colored title bar, its content below a line within the same border, so that it is clear what was just opened. */
 .fold { border: 1px solid var(--line); border-radius: var(--r-ctl); min-width: 0; }
 .fold > summary { display: flex; align-items: center; gap: var(--s1) var(--s2); min-height: 44px; padding: 10px var(--s3); list-style: none; cursor: pointer; font-weight: 600; font-size: var(--t-s); line-height: 22px; background: color-mix(in srgb, var(--raised) 55%, transparent); border-radius: calc(var(--r-ctl) - 1px); }
