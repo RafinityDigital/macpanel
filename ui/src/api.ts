@@ -1,5 +1,5 @@
 import type { GetUrl, PostUrl } from "./api.gen";
-import { localeTag, t } from "./i18n";
+import { clock, localeTag, t } from "./i18n";
 import { idleSeconds, noteSession } from "./idle";
 import { NetError } from "./netError";
 import { errFromBody, jobStatusText, labOutput } from "./serverText";
@@ -107,5 +107,6 @@ export function errText(e: unknown): string {
 
 export function fmtTime(unix: number): string {
   if (!unix) return "-";
-  return new Date(unix * 1000).toLocaleString(localeTag(), { dateStyle: "medium", timeStyle: "short" });
+  const d = new Date(unix * 1000);
+  return `${d.toLocaleDateString(localeTag(), { dateStyle: "medium" })}, ${clock(d)}`;
 }

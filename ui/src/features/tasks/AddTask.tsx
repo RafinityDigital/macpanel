@@ -3,7 +3,7 @@ import { CalendarClock, Code2, Globe, Link2, Terminal } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Field, Modal, useLoad } from "../../ui";
 import { days, DEFAULT_PICK, describe, modes, nextRuns, toBody, type Mode, type Pick } from "./schedule";
-import { localeTag, t, useT, currentTld } from "../../i18n";
+import { clock, localeTag, t, useT, currentTld } from "../../i18n";
 import { usePhpVersions } from "../sites/usePhpVersions";
 
 // Type icons: Terminal = shell script, Code2 = programming language, Link2 = URL; used in the table and the form so the type can be seen at a glance.
@@ -24,7 +24,7 @@ export const TypeIcon = ({ t, size = 16 }: { t: string; size?: number }) => {
 
 const DEFAULT_CMD: Record<string, string> = { php: "php artisan schedule:run", node: "npm run start", python: "python3 worker.py", shell: "", url: "" };
 const MAX_SCRIPT = 20000;
-const fmtNext = (d: Date) => new Intl.DateTimeFormat(localeTag(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(d);
+const fmtNext = (d: Date) => `${d.toLocaleDateString(localeTag(), { weekday: "short", day: "numeric", month: "short" })}, ${clock(d)}`;
 
 export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => void }) {
   const t = useT();

@@ -59,7 +59,10 @@ export const PAGES: Item[] = [
 
 const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 
-/** 0 = no match. Start of the label > start of a word > inside the label > keywords > letters in sequence (tolerates small typos). */
+/** The score of a likely typo: the letters in sequence within one word. Shown only when nothing else matches. */
+const TYPO = 8;
+
+/** 0 = no match. Start of the label > start of a word > inside the label > keywords > a likely typo. */
 export function score(it: Item, query: string): number {
   const q = norm(query).trim();
   if (!q) return 1;
@@ -75,7 +78,7 @@ export function score(it: Item, query: string): number {
     else if (label.includes(w)) s = 45;
     else if (rest.split(/[\s./:_,-]+/).some((x) => x.startsWith(w))) s = 25;
     else if (rest.includes(w)) s = 15;
-    else if (w.length >= 3 && subseq(label, w)) s = 8;
+    else if (w.length >= 4 && label.split(/[\s./:_-]+/).some((x) => x[0] === w[0] && subseq(x, w))) s = TYPO;
     if (!s) return 0; // every word must match
     total += s;
   }
@@ -98,7 +101,9 @@ export function rank(items: Item[], query: string, role = "admin", perGroup = 6)
   const q = query.trim();
   const visible = items.filter((i) => !i.admin || role === "admin");
   const pool = q ? visible : visible.filter((i) => i.group === "Halaman" && !i.id.includes("-", 2) && !/^p-(tugas|sistem|pengaturan)-/.test(i.id));
-  const hits = pool.map((item) => ({ item, score: score(item, q) })).filter((h) => h.score > 0);
+  const all = pool.map((item) => ({ item, score: score(item, q) })).filter((h) => h.score > 0);
+  const real = all.filter((h) => h.score > TYPO);
+  const hits = real.length ? real : all;
   const out: Hit[] = [];
   for (const g of GROUP_ORDER) {
     const inG = hits.filter((h) => h.item.group === g).sort((a, b) => b.score - a.score) // stable sort: equal scores keep the menu order;
@@ -116,5 +121,5 @@ interface DocLike { name: string; title: string }
 export const fromSites = (l: SiteLike[]): Item[] => l.map((s) => ({ id: `s-${s.name}`, group: "Website", label: s.host, hint: `${MODE_LABEL[s.mode] ?? s.mode}${s.system ? t("dev.search.sys") : ""}${s.enabled ? "" : t("dev.search.paused")}`, hash: `#/website/${encodeURIComponent(s.name)}` }));
 export const fromServices = (l: SvcLike[]): Item[] => l.map((s) => ({ id: `v-${s.id}`, group: "Layanan", label: s.label, hint: `${t(`svc.group.${s.group}`)}, ${s.state === "running" ? t("dev.search.running") : s.state === "not_installed" ? t("dev.search.notInstalled") : t("dev.search.notRunning")}`, hash: `#/aplikasi/${encodeURIComponent(s.id)}`, keywords: s.id }));
 export const fromDatabases = (m: Record<string, string[]>): Item[] => Object.entries(m).flatMap(([engine, names]) => (names ?? []).map((n) => ({ id: `d-${engine}-${n}`, group: "Database" as Group, label: n, hint: engine, hash: "#/database" })));
-export const fromTasks = (kind: "worker" | "job", l: TaskLike[]): Item[] => l.map((x) => ({ id: `t-${kind}-${x.name}`, group: "Tugas", label: x.name, hint: `${t(kind === "job" ? "dev.task.noun.job" : "dev.task.noun.worker")}, ${taskStatus(x.status)}`, hash: `#/tugas/${kind}` }));
+export const fromTasks = (kind: "worker" | "job", l: TaskLike[]): Item[] => l.map((x) => ({ id: `t-${kind}-${x.name}`, group: "Tugas", label: x.name, hint: `${t(kind === "job" ? "dev.task.noun.job" : "dev.task.noun.worker")}, ${taskStatus(x.status).toLowerCase()}`, hash: `#/tugas/${kind}` }));
 export const fromDocs = (l: DocLike[]): Item[] => l.map((d) => ({ id: `k-${d.name}`, group: "Dokumen", label: d.title, hint: t("nav.docs"), hash: `#/dokumen/${encodeURIComponent(d.name)}` }));

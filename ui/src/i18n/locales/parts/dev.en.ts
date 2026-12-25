@@ -110,7 +110,7 @@ const dev: Record<string, string> = {
   "dev.rt.fpmStart": "Start FPM",
   "dev.rt.fpmStarted": "PHP {v} FPM started.",
   "dev.rt.pruneWhy": "No configuration uses it, so mise has marked it for removal. Make it the default to keep it.",
-  "dev.rt.verTitle": "A version number, e.g. {sample}, {sample}.1, or {sample}.1.0; or latest",
+  "dev.rt.verTitle": "A version number of at most three parts, e.g. {sample}; or latest",
   "dev.rt.installed": "Installed",
   "dev.rt.fpmOff": "FPM off",
   "dev.rt.manage": "Manage",

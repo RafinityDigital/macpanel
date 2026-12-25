@@ -66,6 +66,14 @@ describe("global search", () => {
     const many = Array.from({ length: 30 }, (_, i) => fromSites([{ name: `x${i}`, host: `x${i}.lab`, mode: "php", system: false, enabled: true }])[0]);
     expect(rank(many, "x").length).toBe(6);
   });
+  it("a guess at a typo stays within one word, and is only shown when nothing else matches", () => {
+    const svc = (id: string, label: string) => ({ id, label, group: "Database", state: "running" });
+    const items = fromServices([svc("mailpit", "Mailpit"), svc("mariadb", "MariaDB")]);
+    expect(rank(items, "api")).toEqual([]);
+    expect(rank(items, "mriadb").map((h) => h.item.label)).toEqual(["MariaDB"]);
+    const site = fromSites([{ name: "mriadb", host: "mriadb.lab", mode: "php", system: false, enabled: true }]);
+    expect(rank([...items, ...site], "mriadb").map((h) => h.item.label)).toEqual(["mriadb.lab"]);
+  });
   it("the site type uses the translated label, not the raw server value", () => {
     const hint = (mode: string) => fromSites([{ name: "x", host: "x.lab", mode, system: false, enabled: true }])[0].hint;
     expect([hint("statis"), hint("php")]).toEqual(["Statis", "PHP"]);

@@ -110,7 +110,7 @@ const dev: Record<string, string> = {
   "dev.rt.fpmStart": "Nyalakan FPM",
   "dev.rt.fpmStarted": "FPM PHP {v} dinyalakan.",
   "dev.rt.pruneWhy": "Tidak dipakai konfigurasi mana pun, jadi mise menandainya untuk dihapus. Jadikan default untuk menyimpannya.",
-  "dev.rt.verTitle": "Angka versi, mis. {sample}, {sample}.1, atau {sample}.1.0; atau latest",
+  "dev.rt.verTitle": "Angka versi, paling banyak tiga bagian, mis. {sample}; atau latest",
   "dev.rt.installed": "Terpasang",
   "dev.rt.fpmOff": "FPM mati",
   "dev.rt.manage": "Kelola",

@@ -198,5 +198,5 @@ it("search: a service opens its row and its description follows the language", (
   setLang("en");
   expect(fromServices([svc("nginx", "running", "Cache dan antrean")])[0]).toMatchObject({ hash: "#/aplikasi/nginx" });
   expect(fromServices([svc("nginx", "running", "Cache dan antrean")])[0].hint).not.toContain("antrean");
-  expect(fromTasks("job", [{ name: "x", status: "terjadwal" }])[0].hint).toContain("Scheduled");
+  expect(fromTasks("job", [{ name: "x", status: "terjadwal" }])[0].hint).toContain("scheduled");
 });

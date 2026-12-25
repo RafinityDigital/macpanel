@@ -56,6 +56,9 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - A backup without the database of a Docker app is marked **Partial** when that data may be newer than the last backup that has it, and that last backup is kept. Before, only the log said so.
 
 ### Fixed
+- Times are written with 24 hours and a colon everywhere, like the schedules. Before, one card could show `2:31 AM` (or `02.31`) next to `02:30`.
+- Search: a guess at a typo is shown only when nothing else matches, so `api` no longer finds Mailpit.
+- Runtimes: the example of a version is one that the field accepts.
 - Turning automatic updates off is saved before their background job is removed, so an interruption cannot leave them "on" while nothing runs.
 - Settings: the circle for a color of your own shows a dropper, instead of a green dot that looked like a chosen color.
 - With a full disk, a background job (such as Cleanup) can be followed to its end. Before, it ran, but the panel showed an error and no result.

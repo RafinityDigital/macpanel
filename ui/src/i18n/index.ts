@@ -96,6 +96,9 @@ export function useT() {
 }
 export const useLang = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), currentLang);
 
+/** Times always have 24 hours and a colon, like the fields where people type a schedule. */
+export const clock = (d: Date) => [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+
 /** Locale tag for Intl/dates. id->id-ID, en->en-US; other languages use their own code. */
 export const localeTag = () => ({ id: "id-ID", en: "en-US" } as Record<string, string>)[currentLang()] ?? currentLang();
 /** Decimal separator of the current language (comma for id, period for en). */

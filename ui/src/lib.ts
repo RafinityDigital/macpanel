@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { decimalSep, localeTag, t } from "./i18n";
+import { decimalSep, clock, localeTag, t } from "./i18n";
 
 export type Pt = [number, number];
 
@@ -71,7 +71,7 @@ export function byteUnit(v: number): number {
 
 export function fmtClock(t: number, withDate: boolean): string {
   const d = new Date(t * 1000);
-  const hm = d.toLocaleTimeString(localeTag(), { hour: "2-digit", minute: "2-digit" }).replace(".", ":");
+  const hm = clock(d);
   return withDate ? `${d.toLocaleDateString(localeTag(), { day: "numeric", month: "short" })} ${hm}` : hm;
 }
 
