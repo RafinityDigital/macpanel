@@ -8,6 +8,7 @@ import (
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/version"
 )
 
 var NameRE19 = regexp.MustCompile(`^[\p{L}\p{N}][\p{L}\p{N} _.&'-]{0,39}$`)
@@ -18,12 +19,22 @@ func publicSettings(a *core.App) map[string]any {
 	return map[string]any{"name": a.Store.Setting("panel_name", store.DefaultName), "theme": a.Store.Setting("theme", "system")}
 }
 
+// addVersion adds the installed release, for signed-in users only. The login page does not reveal it to visitors.
+func addVersion(m map[string]any) {
+	m["version"], m["commit"], m["built"] = version.Version, version.Commit, version.Built
+}
+
 func PanelSettingsPublic(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.WriteJSON(w, 200, publicSettings(a))
+	m := publicSettings(a)
+	if ss := a.Session(r); ss != nil && ss.Stage == "full" { // public route: Wrap does not read the session
+		addVersion(m)
+	}
+	core.WriteJSON(w, 200, m)
 }
 
 func PanelSettingsGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	m := publicSettings(a)
+	addVersion(m)
 	m["can_edit"] = ss.Role == "admin"
 	core.WriteJSON(w, 200, m)
 }

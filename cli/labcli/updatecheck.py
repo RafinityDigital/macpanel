@@ -14,12 +14,15 @@ Fungsi di sini tidak menyentuh disk atau jaringan, kecuali yang namanya diawali 
 import json
 import re
 import subprocess
+import urllib.request
 from pathlib import Path
 
 RUNTIME_BREW = re.compile(r"^(php(@\d+\.\d+)?|python@[\d.]+|node(@\d+)?|go|openjdk(@\d+)?)\Z")
 SERVICE_BREW = re.compile(r"^(nginx|httpd|redis|dnsmasq|cloudflared|mailpit|netdata|tailscale|postgresql(@\d+)?|mysql(@[\d.]+)?|mariadb(@[\d.]+)?)\Z")
 KINDS = ("runtime", "service", "app", "tool", "lib", "panel", "newver")
 NPM_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,59}\Z")
+# Output of git describe: v0.2.0, v0.2.0-3-g1ef14f4, or only a hash. "dev" (built without git) does not match on purpose: it can be a branch name.
+RELEASE = re.compile(r"(v\d[\w.]*(-[\w.]+)*|[0-9a-f]{7,40})\Z", re.ASCII)
 
 
 def json_from(text):
@@ -603,23 +606,53 @@ def read_npm_apps(apps_dir):
     return sorted(p for p in d.iterdir() if (p / "package.json").is_file() and not p.is_symlink())
 
 
-def fetch_panel(repo, timeout=25):
-    """(head, remote, behind) atau None bila bukan repo git atau fetch gagal."""
+def fetch_version(url, timeout=3):
+    """Version of the running panel, from its /healthz. "" when it does not answer or is a release that does not say it yet."""
+    direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # a system proxy cannot reach the loopback address of this Mac
+    try:
+        with direct.open(url, timeout=timeout) as r:
+            return str(json.load(r)["version"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return ""
+
+
+def own_repo(repo):
+    """False for an archive unpacked inside another repo, such as dotfiles in the home folder: git would answer for that repo."""
+    return (Path(repo) / ".git").exists()
+
+
+def read_version(repo, ref="", timeout=10):
+    """Version of the code in `repo` (or at `ref`), by the same rule as scripts/version.sh: work tags are not releases. "dev" when it is not a git repo."""
+    if not own_repo(repo):
+        return "dev"
+    try:
+        r = subprocess.run(["/usr/bin/git", "-C", str(repo), "describe", "--tags", "--match", "v[0-9]*", "--always", ref or "--dirty"], capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return "dev"
+    return r.stdout.strip() if r.returncode == 0 else "dev"
+
+
+def fetch_panel(repo, url="", timeout=25):
+    """(installed version, latest version, number of commits between them), or None when it is not a git repo or the fetch fails.
+
+    url: /healthz of the running panel. That panel is compared, not the code on disk: after a `git pull` whose install failed, the code is new
+    but the panel is still the old one."""
     repo = str(repo)
 
     def git(*a):
         return subprocess.run(["/usr/bin/git", "-C", repo, *a], capture_output=True, text=True, timeout=timeout)
 
+    if not own_repo(repo):
+        return None
     try:
-        if git("rev-parse", "--is-inside-work-tree").stdout.strip() != "true":
-            return None
         if git("fetch", "-q", "origin").returncode != 0:
             return None
-        head = git("rev-parse", "--short", "HEAD").stdout.strip()
         up = git("rev-parse", "--abbrev-ref", "@{upstream}").stdout.strip()
         up = up if up.startswith("origin/") else "origin/main"  # cabang yang diklona: `stable` bagi pengguna, `main` bagi pengembang
-        remote = git("rev-parse", "--short", up).stdout.strip()
-        behind = int(git("rev-list", "--count", f"HEAD..{up}").stdout.strip() or 0)
+        running = fetch_version(url) if url else ""
+        name = running.removesuffix("-dirty")
+        known = RELEASE.match(name) and git("rev-parse", "-q", "--verify", name + "^{commit}").returncode == 0
+        behind = int(git("rev-list", "--count", f"{name if known else 'HEAD'}..{up}").stdout.strip() or 0)
     except (OSError, subprocess.TimeoutExpired, ValueError):
         return None
-    return head, remote, behind
+    return running if known else read_version(repo, "HEAD"), read_version(repo, up), behind

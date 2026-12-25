@@ -12,6 +12,7 @@ vi.mock("./pages/Overview", () => ({ default: () => <p>isi ringkasan</p> }));
 import App from "./App";
 import { post } from "./api";
 import { setLang } from "./i18n";
+import { loadPublicSettings } from "./settings";
 
 type Reply = [number, unknown] | "putus";
 let routes: Record<string, Reply | (() => Reply)> = {};
@@ -28,7 +29,8 @@ beforeEach(() => {
     const r = routes[url.split("?")[0]] ?? [200, {}];
     const v = typeof r === "function" ? r() : r;
     if (v === "putus") throw new TypeError("Failed to fetch");
-    return { status: v[0], ok: v[0] < 400, text: async () => (typeof v[1] === "string" ? v[1] : JSON.stringify(v[1])) };
+    const body = typeof v[1] === "string" ? v[1] : JSON.stringify(v[1]);
+    return { status: v[0], ok: v[0] < 400, text: async () => body, json: async () => JSON.parse(body) };
   });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); setLang("id"); });
@@ -39,6 +41,23 @@ const type = (label: string, value: string) => fireEvent.change(screen.getByLabe
 const OUT: Reply = [401, { error: "unauthenticated", code: "err.common.not_signed" }];
 
 describe("App: kapan formulir masuk tampil", () => {
+  it("the version at the bottom of the menu is not on the login page and is requested again after signing in", async () => {
+    let signedIn = false;
+    routes["/api/me"] = () => (signedIn ? [200, ME] : OUT);
+    routes["/api/settings/public"] = () => [200, { name: "MacPanel", theme: "system", ...(signedIn && { version: "v9.8.7" }) }];
+    routes["/api/auth/login"] = () => { signedIn = true; return [200, { csrf: "x", no2fa: true }]; };
+    await loadPublicSettings(); // as at page load: before the login form
+    render(<App />);
+    await flush();
+    type("Nama pengguna", "admin");
+    type("Kata sandi", "contoh");
+    expect(document.querySelector(".side-ver")).toBeNull();
+    fireEvent.submit(document.querySelector("form")!);
+    await flush();
+    const link = document.querySelector<HTMLAnchorElement>(".side .side-ver")!;
+    expect([link.textContent, link.getAttribute("href"), link.getAttribute("aria-label")]).toEqual(["v9.8.7", "#/pengaturan/tentang", "Tentang MacPanel v9.8.7"]);
+  });
+
   it("401 dari /api/me menampilkan formulir masuk, tanpa keterangan sesi berakhir", async () => {
     routes["/api/me"] = OUT;
     render(<App />);

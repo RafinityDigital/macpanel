@@ -42,6 +42,8 @@ Sesudah masuk pertama kali:
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
 
+Versi MacPanel yang terpasang tertulis di bagian paling bawah menu. Klik untuk membuka kartu **Tentang MacPanel** di Pengaturan.
+
 ## Bilah atas
 
 Di bagian atas setiap halaman ada, dari kiri ke kanan:
@@ -733,6 +735,14 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 
 Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
 
+### Versi MacPanel
+Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+
+Halaman ini menulis bila MacPanel sudah versi terbaru. Bila ada yang baru di cabang yang Anda klona, tab **MacPanel** muncul. Panel tidak memperbarui dirinya sendiri; salin perintahnya dari baris itu dan jalankan di Terminal Mac ini. Yang perlu diketahui:
+- Situs, database, dan akun tetap seperti semula. Berkas nginx yang Anda ubah sendiri tidak ditimpa: versi barunya disimpan di sebelahnya dengan akhiran `.new`.
+- Bila pembangunannya gagal, misalnya karena internet putus, panel yang lama tetap berjalan. Perbaiki yang disebut pemasang, lalu jalankan `./install.sh --yes` lagi. Pembaruannya tetap tampil di tab ini sampai panel yang baru benar-benar berjalan.
+- Bila `git pull` menolak, ada kode yang Anda ubah sendiri di folder itu. `git status` menyebut berkasnya.
+
 # Akun dan keamanan
 
 ## Pengaturan umum
@@ -763,21 +773,23 @@ panel settings set session-idle 15|30|60|240|720   # menit
 - Panel keluar sendiri setelah 30 menit tidak disentuh, dan paling lama 12 jam sejak masuk. Admin dapat mengubah lamanya di halaman **Keamanan**.
 - Satu menit sebelumnya muncul peringatan dengan tombol **Tetap masuk**. Mengetik atau mengeklik di tab panel yang lain ikut dihitung. Pekerjaan yang sedang berjalan tidak terputus, dan setelah masuk lagi halaman yang tadi dibuka tampil kembali.
 - Bila 2FA menyala, kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
-- Saat pengaturan awal, kunci TOTP dan 10 recovery code ditampilkan **sekali**. Simpan di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
+- Saat pengaturan awal, kode QR berisi kunci 2FA dan 10 recovery code ditampilkan **sekali**. Simpan recovery code di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
 
 ## Menyalakan dan mematikan 2FA
 Di **Profil saya**, kartu *Verifikasi dua langkah (2FA)*:
 - **Mematikan** membutuhkan kata sandi dan kode 6 digit (atau satu recovery code) saat ini. Semua sesi lain dikeluarkan dan semua perangkat tepercaya dicabut. Setelah itu akun masuk hanya dengan nama pengguna dan kata sandi.
-- **Menyalakan** meminta kata sandi ulang, membuat kunci TOTP baru, lalu meminta satu kode untuk memastikan aplikasi autentikator sudah benar. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
+- **Menyalakan** meminta kata sandi ulang, lalu menampilkan kode QR dengan kunci baru. Pindai dengan aplikasi autentikator di ponsel, lalu ketik kode 6 digit yang muncul di sana. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
+- **Panel dibuka di ponsel yang sama** dengan aplikasinya, jadi tidak ada yang bisa dipindai: tekan **Salin** di sebelah kunci, lalu di aplikasi pilih "Enter a setup key" (jenis berbasis waktu).
 - Mematikan 2FA menurunkan keamanan. Disarankan hanya bila akses panel sudah dibatasi jaringan privat dan Anda menerima risikonya.
 
 Dari Terminal Mac ini:
 ```
 alias panel=~/MacPanel/server/panel/panel
 panel user 2fa off <nama>
-panel user 2fa on <nama>       # menampilkan kunci TOTP dan recovery code sekali
+panel user 2fa on <nama>       # menampilkan kode QR, kunci, dan recovery code sekali
 panel user passwd <nama>       # ganti kata sandi; semua sesi dicabut
 ```
+Kode QR di Terminal butuh jendela yang cukup lebar; di jendela yang sempit hanya kuncinya yang tampil. Tambahkan `--lang en` untuk keluaran berbahasa Inggris.
 
 ## Perangkat tepercaya
 Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup memakai nama pengguna dan kata sandi selama 30 hari.
@@ -839,7 +851,7 @@ panel user reset <nama>        # kata sandi sementara, tampil sekali
 panel user remove <nama>
 panel audit verify
 ```
-Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.
@@ -890,6 +902,7 @@ Cara menambah bahasa ada di `CONTRIBUTING.md` pada repo MacPanel.
 `lab` adalah perintah di Terminal yang dipakai panel di belakang layar. Anda juga dapat memakainya langsung. Semua perintah menolak argumen yang tidak valid, dan aman diulang.
 
 - Daftar lengkap perintah dan opsinya: `lab --help` dan `lab <perintah> --help`.
+- Versi: `lab --version` menyebut versi kode di `~/MacPanel/server/panel`, dan `~/MacPanel/server/panel/panel version` versi program panelnya. Keduanya berbeda bila kode baru sudah diambil tetapi belum dipasang.
 - Kode keluar: 0 berhasil, 1 gagal, 2 argumen salah, 3 sebagian berhasil (misalnya hanya sebagian paket yang diperbarui, atau ada database yang tidak ikut backup). Kode lain juga berarti gagal, dan pesannya menyebut sebabnya.
 - Yang dibahas di bab lain: `lab proxy` di bab Aplikasi dan layanan; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, dan `lab doh` di bab Proxy dan Cloudflare WARP.
 - Sebagian perintah di `--help` dipanggil LaunchAgent atau perintah lain dan tidak untuk dipakai langsung, misalnya `guard`, `tick`, `serve`, dan `lab apache site-add`.
@@ -1792,6 +1805,8 @@ lab doh status | on | off | test
 # Pasang ulang MacPanel
 
 Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan Mac baru dengan backup lama. Pemasangan **tidak** sepenuhnya otomatis: panelnya ya, isi dan rahasianya tidak. Tabel berikut menyebut batasnya.
+
+MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapkan ponsel dengan aplikasi autentikator: pemasang menawarkan membuat akun admin (kata sandi minimal 12 karakter), lalu menampilkan kode QR 2FA dan 10 recovery code satu kali. Pertanyaan keduanya menawarkan PHP, database, Redis, dan runtime. Bila Anda menjawab `N`, panelnya tetap jalan, tetapi situs PHP dan database baru bisa dibuat setelah Anda menjalankan `lab setup stack`.
 
 | Bagian | Dipasang `install.sh` | Dengan satu perintah | Anda sendiri | Ada di backup |
 |---|---|---|---|---|

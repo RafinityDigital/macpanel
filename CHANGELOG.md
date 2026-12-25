@@ -22,8 +22,11 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - The **Public** tab of a site opens it to the internet for a limited time through a Cloudflare Quick Tunnel.
 - **System > Firewall & ports** blocks ports from the panel. Before, it only printed the commands.
 - The **Security** page shows active sessions and sign-in history, and can limit which Tailscale devices may open the panel. The panel warns you a minute before it signs you out, and admins can set that time from 15 minutes to 12 hours.
+- Turning on 2FA shows a QR code to scan, in the browser and in Terminal. The key is still there as text for when the authenticator app is on the phone you are using.
 - **Automatic updates**, off by default, install the command-line tools that are safe to update once a week or once a day, or only tell you about them. New PHP, Node, Python and Go series are listed separately and are installed next to the old ones.
+- The version you have is at the bottom of the side menu and under **Settings > About MacPanel**, and `lab --version` prints it. **Updates** compares it with the newest version.
 - Disk cleanup also finds large files, old installers, apps, and the dependencies of projects you stopped working on. Installers and apps go to the Trash, and you can protect entries.
+- The installer stops on an Intel Mac or with an old Node before it changes anything, says what you miss when you answer `N`, explains why a password is refused and asks again, and lists only what is left to do.
 - Long actions run in the background, with progress and results under **Jobs** in the top bar. Alerts can be marked as read and keep a 30-day history.
 - One suffix for all local sites, `.lab` by default, can be changed under **Settings > Local domain**.
 - `./install.sh --with recommended` also installs PHP, a database, Redis and runtimes. Every run ends with a check of each piece, which you can repeat with `lab setup check --lang en`.
@@ -43,6 +46,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Restoring a PostgreSQL dump emptied table rows that start with `GRANT`, `REVOKE` or `ALTER ... OWNER`, and MySQL and MariaDB rows lost text like `DEFINER=...`. If you restored a dump with 0.1.0 and it may contain such rows, restore it again.
 - A backup that stopped halfway counted as the newest one, and backups failed on a Mac without all three database engines.
 - Updating PHP could leave every PHP site answering 502.
+- When an update of MacPanel failed to build, the running panel lost its interface. It now keeps the old one until the new one is ready.
 - Overview said that all services were running while a site was down or the disk was almost full. A worker that had stopped was shown as scheduled, and a failed cron job only showed a number.
 - The boxes for extra domains and IP limits of a site only took one line when typing, a paused site could not be deleted from the panel, and the form for workers and cron jobs left out PHP 8.2.
 - The panel lost track of actions that took longer than 5 minutes, and dumps over 100 MB could not be uploaded. The limit is now 256 MB.

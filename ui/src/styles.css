@@ -71,6 +71,9 @@ button[aria-disabled="true"] { cursor: progress; } /* sedang memproses, tetapi t
 @media (hover: hover) and (pointer: fine) { .side a[href^="#/"]:hover, .side-collapse:hover { background: var(--raised); color: var(--text); } }
 .side a.on { background: var(--tint); color: var(--on-tint); }
 .side-bottom { margin-top: auto; border-top: 1px solid var(--side-line); padding-top: var(--s2); }
+/* Version number: a note, not a menu item, so it is smaller. The selector says .side a to win over the menu link styles above. */
+.side a.side-ver { display: block; padding: 6px var(--s2); min-height: 0; font-size: var(--t-xs); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.is-collapsed .side a.side-ver { display: none; }
 .is-collapsed .side { padding-inline: 6px; scrollbar-width: none; } /* 88 px: bilah gulir memakan 10 px, tombol kelompok bawah jadi lebih lebar dari yang atas */
 .is-collapsed .side-top { justify-content: center; padding: 0; }
 .is-collapsed .brand-text, .is-collapsed .side-label { display: none; }
@@ -118,6 +121,10 @@ select:not([multiple]) {
 .check { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; font-size: var(--t-s); }
 .checks { display: flex; flex-direction: column; }
 .code-input { font-size: var(--t-xl); letter-spacing: .18em; text-align: center; }
+/* 2FA setup: the QR code sits next to the fields so that both are visible without scrolling. Stacked on phones. */
+.qr { display: block; max-width: 100%; height: auto; }
+.qr-setup { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; }
+@media (max-width: 760px) { .qr-setup { grid-template-columns: minmax(0, 1fr); gap: var(--s3); } .qr { margin-inline: auto; } }
 .inline-form { display: flex; gap: var(--s2); flex-wrap: wrap; }
 .inline-form input { flex: 1 1 200px; width: auto; }
 .editor { min-height: 380px; font-size: var(--t-s); white-space: pre; overflow: auto; tab-size: 4; }
@@ -291,7 +298,8 @@ html[data-skin="kertas"][data-theme="light"] .hero, html[data-skin="bengkel"][da
   .is-collapsed .brand-text, .is-collapsed .side-label { display: revert; }
   .is-collapsed .side a[href^="#/"] { flex-direction: row; justify-content: flex-start; min-height: 44px; padding: 9px var(--s2); text-align: left; gap: 12px; }
   .is-collapsed .side-text { font-size: var(--t-s); } .is-collapsed .side-top { justify-content: space-between; padding: 0 var(--s2); }
-  .side-bottom { display: none; }
+  .side-collapse, .side-bottom:not(:has(.side-ver)) { display: none; }
+  .side a.side-ver, .is-collapsed .side a.side-ver { display: flex; min-height: 44px; }
   .btn.menu-btn, .btn.sheet-close { display: inline-flex; }
   :root { --ctl: 44px; }
   .btn-sm { min-height: 44px; } .btn-icon { min-width: 44px; } .seg button { min-height: 44px; } .tab { min-height: 44px; } .side a[href^="#/"] { min-height: 44px; }

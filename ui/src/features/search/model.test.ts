@@ -28,6 +28,9 @@ describe("pencarian global", () => {
     for (const q of ["pekerjaan", "jobs"]) expect(rank(PAGES, q).map((h) => h.item.hash), q).toContain("#/aktivitas");
     expect(rank(PAGES, "proses")[0].item.hash).toBe("#/sistem/proses");
   });
+  it("version, changelog and license lead to the About card", () => {
+    for (const q of ["nomor versi", "tentang", "changelog", "catatan perubahan", "lisensi", "release", "license"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/pengaturan/tentang");
+  });
   it("kata sandi, 2FA, dan bahasa menuju Profil saya; token API ke Pengaturan", () => {
     for (const q of ["kata sandi", "2fa", "totp", "password", "bahasa"]) expect(rank(PAGES, q)[0].item.hash, q).toBe("#/profil");
     expect(rank(PAGES, "token api")[0].item.hash).toBe("#/pengaturan");

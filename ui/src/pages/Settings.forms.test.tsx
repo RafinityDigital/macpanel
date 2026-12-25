@@ -26,6 +26,7 @@ vi.mock("../api", () => ({
   post: async (u: string, b: Record<string, unknown>) => {
     posts.push({ u, b });
     if (u === "/api/me/tokens") return { token: "mp_baru", scope: b.scope };
+    if (u === "/api/me/2fa/setup") return replies[u]();
     return u === "/api/settings" ? { name: "MacPanel", theme: b.theme ?? "system" } : {};
   },
   getRole: () => "admin",
@@ -192,6 +193,33 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
       fireEvent.submit(box.querySelector("form")!);
       await waitFor(() => expect(document.activeElement?.textContent).toMatch(/^2FA dimatikan/));
       expect(posts.at(-1)?.u).toBe("/api/me/2fa/disable");
+    });
+
+    const secret = "CONTOH22CONTOH22CONTOH22CONTOH22";
+    const enable = async (setup: object) => {
+      replies["/api/me/2fa/setup"] = () => setup;
+      show2fa(false, 0);
+      fireEvent.click(await screen.findByRole("button", { name: "Nyalakan 2FA" }));
+      return screen.findByRole("dialog");
+    };
+
+    it("turning on: a QR code to scan, and the key as text with a copy button for people who open the panel on that same phone", async () => {
+      const seen: string[] = [];
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => { seen.push(s); } }, configurable: true });
+      const box = await enable({ secret, uri: "otpauth://x", qr: ["101", "010", "111"] });
+      expect(screen.getByRole("img", { name: "Kode QR berisi kunci 2FA" }).getAttribute("viewBox")).toBe("0 0 11 11");
+      expect(box.textContent).toMatch(/pindai kode ini.*Tidak bisa memindai.*CONTOH22/);
+      expect(document.activeElement).toBe(box.querySelector(".code-input"));
+      fireEvent.click(screen.getByRole("button", { name: /^Salin ?Kunci$/ }));
+      await waitFor(() => expect(seen).toEqual([secret]));
+      expect(JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }) + location.href).not.toContain(secret);
+    });
+
+    it("a running panel that does not send a QR code yet (new UI, old program): the key as text is enough", async () => {
+      const box = await enable({ secret, uri: "otpauth://x" });
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(box.textContent).toMatch(/masukkan kunci ini:CONTOH22/);
+      expect(box.textContent).not.toMatch(/pindai/);
     });
   });
 });

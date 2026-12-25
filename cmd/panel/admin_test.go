@@ -14,19 +14,34 @@ import (
 // Perintah akun di Terminal adalah jalan terakhir pemilik yang terkunci, jadi diuji sebagai proses sungguhan: biner tes ini menjalankan main().
 func TestMain(m *testing.M) {
 	if os.Getenv("PANEL_TEST_MAIN") == "1" {
+		readKey = func(string) ([]byte, error) { return make([]byte, 32), nil }
 		main()
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
 
-func panelCLI(t *testing.T, db, stdin string, args ...string) (string, bool) {
+var self, _ = os.Executable()
+
+func cliEnv(t *testing.T, more ...string) []string {
+	return append([]string{"PANEL_TEST_MAIN=1", "HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"}, more...) // never the panel.db of this machine
+}
+
+func panelCLIEnv(t *testing.T, db, stdin string, env []string, args ...string) (string, bool) {
 	t.Helper()
-	c := exec.Command(os.Args[0], append(args, "-db", db)...)
-	c.Env = []string{"PANEL_TEST_MAIN=1", "HOME=" + t.TempDir(), "PATH=/usr/bin:/bin"} // bukan panel.db dan Keychain milik mesin
+	if len(args) > 0 {
+		args = append(args, "-db", db)
+	}
+	c := exec.Command(self, args...)
+	c.Env = cliEnv(t, env...)
 	c.Stdin = strings.NewReader(stdin)
 	b, err := c.CombinedOutput()
 	return string(b), err == nil
+}
+
+func panelCLI(t *testing.T, db, stdin string, args ...string) (string, bool) {
+	t.Helper()
+	return panelCLIEnv(t, db, stdin, nil, args...)
 }
 
 func TestTheLastAdminCannotBeRemovedFromTheTerminal(t *testing.T) {

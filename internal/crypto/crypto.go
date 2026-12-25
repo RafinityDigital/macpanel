@@ -105,8 +105,10 @@ var B32 = base32.StdEncoding.WithPadding(base32.NoPadding)
 
 func NewTOTPSecret() []byte { return RandBytes(20) }
 
+// OtpauthURI leaves out algorithm=SHA1, digits=6 and period=30: they are the defaults of the format, and without them the QR code fits a terminal
+// window of 24 rows.
 func OtpauthURI(user string, secret []byte) string {
-	return fmt.Sprintf("otpauth://totp/panel:%s?secret=%s&issuer=panel&algorithm=SHA1&digits=6&period=30", user, B32.EncodeToString(secret))
+	return fmt.Sprintf("otpauth://totp/panel:%s?secret=%s&issuer=panel", user, B32.EncodeToString(secret))
 }
 
 func Seal(key, plain []byte) ([]byte, error) {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/crypto"
+	"github.com/RafinityDigital/macpanel/internal/qr"
 	"github.com/RafinityDigital/macpanel/internal/store"
 )
 
@@ -35,14 +36,16 @@ func Setup2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Ses
 		return
 	}
 	secret := crypto.NewTOTPSecret()
+	uri := crypto.OtpauthURI(ss.User, secret)
 	enc, err := crypto.Seal(a.Key, secret)
-	if err != nil {
+	code, fits := qr.Encode(uri)
+	if err != nil || !fits {
 		core.WriteError(w, 500, "gagal menyiapkan kunci")
 		return
 	}
 	a.Store.SetTOTPPending(u.ID, enc)
 	a.Store.Audit(ss.User, "2fa_setup", "", a.ClientIP(r), a.Now())
-	core.WriteJSON(w, 200, map[string]any{"secret": crypto.B32.EncodeToString(secret), "uri": crypto.OtpauthURI(ss.User, secret)})
+	core.WriteJSON(w, 200, map[string]any{"secret": crypto.B32.EncodeToString(secret), "uri": uri, "qr": code.Rows()})
 }
 
 func Enable2FA(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

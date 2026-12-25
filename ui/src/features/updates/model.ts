@@ -85,8 +85,9 @@ export function bulkLibs(items: readonly U[]): LibPlan {
 /** Tujuan tautan #/pembaruan/<paket>: tab dan kueri yang menampilkan paket itu. Pustaka yang dilewati tidak ikut daftar yang bisa
  *  dicari (bagian Dilewati selalu tampil penuh), dan paket yang tidak punya pembaruan membuka daftar biasa. */
 export function linkedUpdate(items: readonly U[], name: string): { tab: Tab; q: string } {
-  const u = name ? items.find((x) => x.source === "homebrew" && x.name === name) : undefined;
+  const u = name ? items.find((x) => (x.source === "homebrew" || x.kind === "panel") && x.name === name) : undefined;
   if (!u) return { tab: "all", q: "" };
+  if (u.kind === "panel") return { tab: "panel", q: "" };
   if (u.kind !== "lib") return { tab: "all", q: u.name };
   return { tab: "lib", q: bulkLibs(items).ok.includes(u) ? u.name : "" };
 }

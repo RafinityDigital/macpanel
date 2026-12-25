@@ -1,12 +1,14 @@
 package system
 
 import (
+	"net"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/RafinityDigital/macpanel/internal/core"
 	"github.com/RafinityDigital/macpanel/internal/store"
+	"github.com/RafinityDigital/macpanel/internal/version"
 )
 
 func SysProcs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
@@ -76,6 +78,26 @@ func SysDNS(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sessio
 	core.LabJSON(a, w, []string{"sys", "dns"}, 15*time.Second, "gagal membaca DNS")
 }
 
+// Health says that the panel is up. Only a request made directly on this Mac gets the version (`lab update check` compares it with the latest release);
+// a visitor who comes through nginx may not be signed in.
 func Health(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Session) {
-	core.WriteJSON(w, 200, map[string]string{"status": "ok"})
+	m := map[string]string{"status": "ok"}
+	if fromThisMac(r) {
+		m["version"] = version.Version
+	}
+	core.WriteJSON(w, 200, m)
+}
+
+// fromThisMac is true when nothing sits in between. The sender address alone is not enough, because nginx also reaches the panel from loopback.
+func fromThisMac(r *http.Request) bool {
+	if r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Real-IP") != "" || r.Header.Get("Forwarded") != "" {
+		return false
+	}
+	for _, addr := range []string{r.RemoteAddr, r.Host} {
+		host, _, _ := net.SplitHostPort(addr)
+		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+			return false
+		}
+	}
+	return true
 }

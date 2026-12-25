@@ -7,6 +7,7 @@ Menambah perintah: tulis fungsinya di modul domain, daftarkan parser di fungsi r
 import argparse
 import json
 import sys
+from pathlib import Path
 
 from labcli.apache import apache
 from labcli.autoupdate import auto_cmd
@@ -712,8 +713,22 @@ def reg_setup(top):
         lang(q)
 
 
+class ShowVersion(argparse.Action):
+    """Read only when asked for: calling git on every command would slow all of them down."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, nargs=0, **kw)
+
+    def __call__(self, parser, *_):
+        from labcli.updatecheck import read_version
+
+        print("MacPanel", read_version(Path(__file__).resolve().parents[2]))
+        parser.exit()
+
+
 def build_parser():
     ap = argparse.ArgumentParser(prog="lab")
+    ap.add_argument("--version", action=ShowVersion, help="nomor versi, lalu selesai")
     top = ap.add_subparsers(dest="mod", required=True)
     reg_db(top)
     reg_worker(top)

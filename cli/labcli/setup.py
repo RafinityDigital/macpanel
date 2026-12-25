@@ -578,7 +578,8 @@ def checks(wait=0, sleep=time.sleep):
     add("binary", "must", os.access(panel, os.X_OK), t("program panel", "panel binary"), again)
     add("ui", "must", (OPS / "panel/ui/dist/index.html").exists(), t("tampilan panel (ui/dist)", "panel interface (ui/dist)"), again)
     key = sh([tool("security", "/usr/bin/security"), "find-generic-password", "-a", "panel", "-s", KEY_SERVICE]).returncode == 0
-    add("key", "must", key, t("kunci enkripsi 2FA di Keychain", "2FA encryption key in the Keychain"), f"{panel} init-key")
+    lang = t("", " --lang en")  # `panel` answers in Indonesian unless told otherwise, also when it shows the 2FA key that appears only once
+    add("key", "must", key, t("kunci enkripsi 2FA di Keychain", "2FA encryption key in the Keychain"), f"{panel} init-key{lang}")
     loaded = lc("print", f"gui/{UID}/{PANEL_LABEL}").returncode == 0
     add("agent", "must", loaded, "LaunchAgent panel", f"launchctl bootstrap gui/$(id -u) {LAUNCH / (PANEL_LABEL + '.plist')}")
     code = http_code(PANEL_URL)
@@ -598,7 +599,7 @@ def checks(wait=0, sleep=time.sleep):
     trust = ["--cacert", str(ca)] if ca and ca.exists() else []
     code = http_code("--noproxy", "*", *trust, "--resolve", f"{host}:443:127.0.0.1", f"https://{host}/healthz")
     add("https", "must", code == "200", f"https://{host} " + t("lewat nginx", "through nginx"), t("jalankan: ", "run: ") + "brew services restart nginx; lab nginx test")
-    add("admin", "todo", users(), t("akun admin", "admin account"), f"{panel} user add <{t('nama', 'name')}>")
+    add("admin", "todo", users(), t("akun admin", "admin account"), f"{panel} user add <{t('nama', 'name')}>{lang}")
     trusted = ca and ca.exists() and sh([tool("security", "/usr/bin/security"), "verify-cert", "-c", str(ca)]).returncode == 0
     add("ca", "todo", trusted, t("sertifikat lokal dipercaya Mac ini", "this Mac trusts the local certificates"), "mkcert -install")
     ip = dnscheck.system_lookup(host)

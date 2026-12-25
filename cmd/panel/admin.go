@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -32,99 +33,77 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 	switch {
 	case cmd == "user" && sub == "passwd":
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel user passwd <nama> [--password-stdin]")
+			fatal(tr("pakai: panel user passwd <nama> [--password-stdin]", "usage: panel user passwd <name> [--password-stdin]"))
 		}
-		u := st.GetUser(pos[0])
-		if u == nil {
-			fatal("user tidak ada")
-		}
-		pw := readPassword(o.pwStdin)
-		if len(pw) < 12 || strings.EqualFold(pw, pos[0]) {
-			fatal("password minimal 12 karakter dan tidak boleh sama dengan nama")
-		}
+		u := mustUser(st, pos[0])
+		pw := newPassword(o.pwStdin, pos[0])
 		if err := st.SetPassword(u.ID, crypto.HashPassword(pw), ""); err != nil {
 			fatal(err.Error())
 		}
 		st.Audit("cli", "user_passwd", pos[0]+" (semua sesi dan perangkat tepercaya dicabut)", "local", time.Now())
-		fmt.Println("Kata sandi", pos[0], "diganti; semua sesi dan perangkat tepercaya dicabut.")
+		fmt.Printf(tr("Kata sandi %s diganti; semua sesi dan perangkat tepercaya dicabut.\n", "The password of %s was changed; all its sessions and trusted devices were revoked.\n"), pos[0])
 	case cmd == "user" && (sub == "disable" || sub == "enable"):
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel user disable|enable <nama>")
+			fatal(tr("pakai: panel user disable|enable <nama>", "usage: panel user disable|enable <name>"))
 		}
 		if sub == "disable" {
 			keepAnAdmin(st, pos[0])
 		}
 		if !st.SetDisabled(pos[0], sub == "disable") {
-			fatal("user tidak ada")
+			fatal(noUser())
 		}
 		st.Audit("cli", "account_"+sub, pos[0], "local", time.Now())
-		fmt.Println("OK:", pos[0], map[string]string{"disable": "dinonaktifkan (sesi dicabut)", "enable": "diaktifkan"}[sub])
+		done := tr("diaktifkan", "enabled")
+		if sub == "disable" {
+			done = tr("dinonaktifkan (sesi dicabut)", "disabled (its sessions were revoked)")
+		}
+		fmt.Println("OK:", pos[0], done)
 	case cmd == "user" && sub == "reset":
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel user reset <nama>   (kata sandi sementara; wajib diganti saat masuk)")
+			fatal(tr("pakai: panel user reset <nama>   (kata sandi sementara; wajib diganti saat masuk)", "usage: panel user reset <name>   (a temporary password; it must be changed at login)"))
 		}
-		u := st.GetUser(pos[0])
-		if u == nil {
-			fatal("user tidak ada")
-		}
+		u := mustUser(st, pos[0])
 		temp := crypto.RandToken()[:20]
 		if err := st.SetTempPassword(u.ID, crypto.HashPassword(temp)); err != nil {
 			fatal(err.Error())
 		}
 		st.Audit("cli", "account_reset", pos[0], "local", time.Now())
-		fmt.Println("Kata sandi sementara untuk", pos[0], "(tampil sekali; sesi, perangkat tepercaya, dan token dicabut):")
+		fmt.Printf(tr("Kata sandi sementara untuk %s (tampil sekali; sesi, perangkat tepercaya, dan token dicabut):\n", "Temporary password for %s (shown once; its sessions, trusted devices and tokens were revoked):\n"), pos[0])
 		fmt.Println("  ", temp)
 	case cmd == "user" && sub == "2fa":
 		if len(pos) != 2 || (pos[0] != "on" && pos[0] != "off") || !accounts.NameRE.MatchString(pos[1]) {
-			fatal("pakai: panel user 2fa on|off <nama>")
+			fatal(tr("pakai: panel user 2fa on|off <nama>", "usage: panel user 2fa on|off <name>"))
 		}
-		u := st.GetUser(pos[1])
-		if u == nil {
-			fatal("user tidak ada")
-		}
+		u := mustUser(st, pos[1])
 		if pos[0] == "off" {
 			if err := st.DisableTOTP(u.ID, ""); err != nil {
 				fatal(err.Error())
 			}
 			st.Audit("cli", "2fa_disable", pos[1], "local", time.Now())
-			fmt.Println("2FA dimatikan untuk", pos[1], "(login hanya kata sandi; semua sesi dan perangkat tepercaya dicabut)")
+			fmt.Printf(tr("2FA dimatikan untuk %s (login hanya kata sandi; semua sesi dan perangkat tepercaya dicabut)\n", "2FA is off for %s (login needs only the password; all sessions and trusted devices were revoked)\n"), pos[1])
 			return true
 		}
-		key, err := keychainGet(o.svc)
+		key, err := readKey(o.svc)
 		if err != nil {
 			fatal(err.Error())
 		}
-		secret := crypto.NewTOTPSecret()
-		enc, _ := crypto.Seal(key, secret)
-		codes := crypto.NewRecoveryCodes(10)
-		hs := make([]string, len(codes))
-		for i, c := range codes {
-			hs[i] = crypto.Sha256hex(c)
-		}
-		if err := st.EnableTOTP(u.ID, enc, hs, 0, ""); err != nil {
+		k := new2FA(key)
+		if err := st.EnableTOTP(u.ID, k.sealed, k.hashes, 0, ""); err != nil {
 			fatal(err.Error())
 		}
 		st.Audit("cli", "2fa_enable", pos[1], "local", time.Now())
-		fmt.Println("2FA dinyalakan untuk", pos[1], "(semua sesi dan perangkat tepercaya dicabut). Setup key TOTP:")
-		fmt.Println("  ", crypto.B32.EncodeToString(secret))
-		fmt.Println("URI:", crypto.OtpauthURI(pos[1], secret))
-		fmt.Println("Recovery code (SIMPAN, hanya tampil sekali, sekali pakai):")
-		for _, c := range codes {
-			fmt.Println("  ", c)
-		}
+		fmt.Printf(tr("2FA dinyalakan untuk %s (semua sesi dan perangkat tepercaya dicabut).\n", "2FA is on for %s (all sessions and trusted devices were revoked).\n"), pos[1])
+		k.print(pos[1])
 	case cmd == "token" && sub == "create":
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel token create <user> --name <nama> --scope read|operate|full [--days 90]")
+			fatal(tr("pakai: panel token create <user> --name <nama> --scope read|operate|full [--days 90]", "usage: panel token create <user> --name <name> --scope read|operate|full [--days 90]"))
 		}
-		u := st.GetUser(pos[0])
-		if u == nil {
-			fatal("user tidak ada")
-		}
+		u := mustUser(st, pos[0])
 		if !auth.TokNameRE.MatchString(o.tname) {
-			fatal("--name wajib: 1-40 karakter (huruf, angka, spasi, _ . -)")
+			fatal(tr("--name wajib: 1-40 karakter (huruf, angka, spasi, _ . -)", "--name is required: 1-40 characters (letters, digits, spaces, _ . -)"))
 		}
 		if _, ok := store.TokenScopes[o.scope]; !ok {
-			fatal("--scope wajib: read, operate, atau full")
+			fatal(tr("--scope wajib: read, operate, atau full", "--scope is required: read, operate or full"))
 		}
 		if o.days == 0 {
 			o.days = 90
@@ -134,57 +113,62 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 		}
 		tok, id, ok := st.AddToken(u.ID, o.tname, o.scope, o.days, time.Now())
 		if !ok {
-			fatal(fmt.Sprintf("gagal (maksimum %d token aktif per akun)", store.MaxTokens))
+			fatal(fmt.Sprintf(tr("gagal (maksimum %d token aktif per akun)", "failed (at most %d active tokens per account)"), store.MaxTokens))
 		}
 		st.Audit("cli", "token_create", fmt.Sprintf("%s untuk %s (%s, %d hari)", o.tname, pos[0], o.scope, o.days), "local", time.Now())
-		fmt.Printf("Token #%d (%s, %s, %d hari). HANYA tampil sekali:\n%s\n", id, o.tname, o.scope, o.days, tok)
+		fmt.Printf(tr("Token #%d (%s, %s, %d hari). HANYA tampil sekali:\n%s\n", "Token #%d (%s, %s, %d days). Shown ONLY once:\n%s\n"), id, o.tname, o.scope, o.days, tok)
 	case cmd == "token" && sub == "list":
 		for _, t := range st.AllTokens(time.Now()) {
-			fmt.Printf("#%-3d %-8s %-8s %-20s sampai %s terakhir %s\n", t.ID, t.Prefix, t.Scope, t.Owner+"/"+t.Name,
-				time.Unix(t.Expires, 0).Format("2006-01-02"), map[bool]string{true: time.Unix(t.LastUsed, 0).Format("2006-01-02 15:04"), false: "-"}[t.LastUsed > 0])
+			used := "-"
+			if t.LastUsed > 0 {
+				used = time.Unix(t.LastUsed, 0).Format("2006-01-02 15:04")
+			}
+			fmt.Printf(tr("#%-3d %-8s %-8s %-20s sampai %s terakhir %s\n", "#%-3d %-8s %-8s %-20s until %s last used %s\n"), t.ID, t.Prefix, t.Scope, t.Owner+"/"+t.Name, time.Unix(t.Expires, 0).Format("2006-01-02"), used)
 		}
 	case cmd == "token" && sub == "revoke":
 		var id int64
 		if len(pos) != 1 {
-			fatal("pakai: panel token revoke <id>")
+			fatal(tr("pakai: panel token revoke <id>", "usage: panel token revoke <id>"))
 		}
 		if _, err := fmt.Sscanf(pos[0], "%d", &id); err != nil || !st.RevokeTokenAny(id) {
-			fatal("token tidak ada")
+			fatal(tr("token tidak ada", "no such token"))
 		}
 		st.Audit("cli", "token_revoke", pos[0], "local", time.Now())
-		fmt.Println("Token dicabut:", id)
+		fmt.Println(tr("Token dicabut:", "Token revoked:"), id)
 	case cmd == "settings" && sub == "get":
 		fmt.Println("name =", st.Setting("panel_name", store.DefaultName))
 		fmt.Println("theme =", st.Setting("theme", "system"))
 		fmt.Println("session-idle =", int(st.IdleTTL().Minutes()))
 	case cmd == "settings" && sub == "set":
 		if len(pos) < 2 {
-			fatal("pakai: panel settings set name|theme|session-idle <nilai>")
+			fatal(tr("pakai: panel settings set name|theme|session-idle <nilai>", "usage: panel settings set name|theme|session-idle <value>"))
 		}
 		v := strings.TrimSpace(strings.Join(pos[1:], " "))
 		var err error
 		switch pos[0] {
 		case "name":
 			if !settings.NameRE19.MatchString(v) {
-				fatal("nama panel: 1-40 karakter (huruf, angka, spasi, _ . & ' -)")
+				fatal(tr("nama panel: 1-40 karakter (huruf, angka, spasi, _ . & ' -)", "panel name: 1-40 characters (letters, digits, spaces, _ . & ' -)"))
 			}
 			err = st.SetSetting("panel_name", v)
 		case "theme":
 			if !settings.Themes[v] {
-				fatal("tema: system, light, atau dark")
+				fatal(tr("tema: system, light, atau dark", "theme: system, light or dark"))
 			}
 			err = st.SetSetting("theme", v)
 		case "session-idle":
 			n, _ := strconv.Atoi(v)
 			old := int(st.IdleTTL().Minutes())
-			if err := st.SetIdleTTL(n, time.Now()); err != nil {
+			if err := st.SetIdleTTL(n, time.Now()); errors.Is(err, store.ErrIdleChoice) {
+				fatal(tr(err.Error(), "session length: 15, 30, 60, 240 or 720 minutes"))
+			} else if err != nil {
 				fatal(err.Error())
 			}
 			st.Audit("cli", "session_idle", fmt.Sprintf("%d -> %d menit", old, n), "local", time.Now())
-			fmt.Println("OK: panel keluar sendiri setelah", n, "menit tidak disentuh")
+			fmt.Printf(tr("OK: panel keluar sendiri setelah %d menit tidak disentuh\n", "OK: the panel logs out after %d minutes without activity\n"), n)
 			return true
 		default:
-			fatal("kunci: name, theme, atau session-idle")
+			fatal(tr("kunci: name, theme, atau session-idle", "keys: name, theme or session-idle"))
 		}
 		if err != nil {
 			fatal(err.Error())
@@ -195,4 +179,14 @@ func cliAdmin(st *store.Store, cmd, sub string, pos []string, o cliOpts) bool {
 		return false
 	}
 	return true
+}
+
+func noUser() string { return tr("user tidak ada", "no such user") }
+
+func mustUser(st *store.Store, name string) *store.User {
+	u := st.GetUser(name)
+	if u == nil {
+		fatal(noUser())
+	}
+	return u
 }

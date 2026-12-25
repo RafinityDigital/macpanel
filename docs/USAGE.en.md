@@ -42,6 +42,8 @@ After your first sign-in:
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
+The installed MacPanel version is at the very bottom of the menu. Click it to open the **About MacPanel** card in Settings.
+
 ## Top bar
 
 At the top of every page there are, from left to right:
@@ -733,6 +735,14 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 
 The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
 
+### The MacPanel version
+The installed version is at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+
+This page says so when MacPanel is up to date. When the branch you cloned has a new version, the **MacPanel** tab appears. The panel does not update itself; copy the command from that row and run it in Terminal on this Mac. Good to know:
+- Sites, databases, and accounts stay as they are. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
+- If the build fails, for example because the internet connection drops, the old panel keeps running. Fix what the installer names, then run `./install.sh --yes` again. The update stays listed in this tab until the new panel is really running.
+- If `git pull` refuses, you changed code in that folder yourself. `git status` names the files.
+
 # Account and security
 
 ## General settings
@@ -763,21 +773,23 @@ panel settings set session-idle 15|30|60|240|720   # minutes
 - The panel signs out on its own after 30 minutes without use, and at most 12 hours after sign-in. Admins can change the time on the **Security** page.
 - One minute before that, a warning appears with a **Stay signed in** button. Typing or clicking in another panel tab counts as use. Running jobs are not interrupted, and after you sign in again the page you had open comes back.
 - With 2FA on, a TOTP code (Google Authenticator or similar) is requested at login. Each code can only be used once.
-- During initial setup, the TOTP key and 10 recovery codes are shown **once**. Keep them somewhere safe (a password manager). Each recovery code is valid only once.
+- During initial setup, a QR code with the 2FA key and 10 recovery codes are shown **once**. Keep the recovery codes somewhere safe (a password manager). Each recovery code is valid only once.
 
 ## Turning 2FA on and off
 In **My profile**, the *Two-step verification (2FA)* card:
 - **Turning off** requires your password and a current 6-digit code (or one recovery code). All other sessions are signed out and all trusted devices are revoked. After that, the account signs in with only a username and password.
-- **Turning on** asks for your password again, creates a new TOTP key, then asks for one code to confirm the authenticator app is set up correctly. Once active, 10 new recovery codes are shown **once**; the old codes no longer work.
+- **Turning on** asks for your password again, then shows a QR code with a new key. Scan it with the authenticator app on your phone, then type the 6-digit code that appears there. Once active, 10 new recovery codes are shown **once**; the old codes no longer work.
+- **The panel is open on the same phone** as the app, so there is nothing to scan: press **Copy** next to the key, then choose "Enter a setup key" (time-based type) in the app.
 - Turning off 2FA lowers security. It is only recommended if access to the panel is already restricted to a private network and you accept the risk.
 
 From Terminal on this Mac:
 ```
 alias panel=~/MacPanel/server/panel/panel
 panel user 2fa off <name>
-panel user 2fa on <name>       # shows the TOTP key and recovery codes once
+panel user 2fa on <name>       # shows a QR code, the key, and recovery codes once
 panel user passwd <name>       # change the password; all sessions are revoked
 ```
+The QR code in Terminal needs a window that is wide enough; a narrow window shows only the key. Add `--lang en` for output in English.
 
 ## Trusted devices
 On a full login, tick **Trust this device**. That device then only needs a username and password for 30 days.
@@ -839,7 +851,7 @@ panel user reset <name>        # temporary password, shown once
 panel user remove <name>
 panel audit verify
 ```
-Adding an account shows the TOTP key and recovery codes only once. Change your own password in **My profile**.
+Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.
@@ -890,6 +902,7 @@ How to add a language is described in `CONTRIBUTING.md` in the MacPanel reposito
 `lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
 - The full list of commands and options: `lab --help` and `lab <command> --help`.
+- Version: `lab --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
 - Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
 - Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
 - Some commands in `--help` are called by LaunchAgents or by other commands and are not meant to be used directly, for example `guard`, `tick`, `serve`, and `lab apache site-add`.
@@ -1792,6 +1805,8 @@ lab doh status | on | off | test
 # Reinstalling MacPanel
 
 This chapter covers three situations: a new Mac, the same Mac after `lab uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
+
+MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `lab setup stack`.
 
 | Part | Installed by `install.sh` | With one command | By you | In the backup |
 |---|---|---|---|---|

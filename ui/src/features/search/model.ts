@@ -45,6 +45,7 @@ export const PAGES: Item[] = [
   page("p-sistem-tailscale", "#/sistem/tailscale", () => "Tailscale", () => t("dev.search.h.sistem-tailscale"), "vpn tailnet install stop start uninstall login ip"),
   page("p-sistem-proxy", "#/sistem/proxy", () => "Proxy", () => t("dev.search.h.sistem-proxy"), "ip keluar koneksi trojan vless langganan tor warp mode ketat strict webrtc cloudflare exit connection hide"),
   page("p-pengaturan-uninstall", "#/pengaturan/uninstall", () => t("dev.search.l.uninstall"), () => t("dev.search.h.uninstall"), "hapus lepas copot remove uninstall panel"),
+  page("p-pengaturan-tentang", "#/pengaturan/tentang", () => t("settings.about.title"), () => t("dev.search.h.about"), "nomor versi version number commit rilis release changelog catatan perubahan lisensi license about"),
   page("p-backup", "#/backup", () => t("nav.backup"), () => t("dev.search.h.backup"), "cadangan restore jadwal harian schedule daily"),
   page("p-pembaruan", "#/pembaruan", () => t("nav.updates"), () => t("dev.search.h.pembaruan"), "update upgrade brew outdated updates"),
   page("p-aktivitas", "#/aktivitas", () => t("nav.activity"), () => t("dev.search.h.aktivitas"), "audit log riwayat history login pekerjaan job jobs activity"),

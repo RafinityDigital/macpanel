@@ -4,11 +4,13 @@ import { t, useT } from "../i18n";
 import { errText, fmtTime, get, post } from "../api";
 import { Alert, Card, Chip, ConfirmDialog, EmptyState, Field, Modal, PageHead, State, useLoad } from "../ui";
 import { hasDevicePref, setDevicePref, setPublicSettings, useServerTheme, useThemePref, usePanelName, type Pref } from "../settings";
+import AboutCard from "../features/about/AboutCard";
 import AppearanceCard from "../features/appearance/AppearanceCard";
 import NotifyCard from "../features/notify/NotifyCard";
 import DomainSection from "../features/domain/DomainSection";
 import ThresholdsCard from "../features/hardware/ThresholdsCard";
 import { ActionNote } from "../features/ui/ActionNote";
+import { QrCode } from "../features/ui/QrCode";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useLanding } from "../features/ui/useLanding";
 import { useOnceGuard } from "../features/ui/useOnceGuard";
@@ -123,11 +125,14 @@ function PanelCard() {
 // ---------- 2FA ----------
 const LOW_CODES = 2; // sisa recovery code yang sudah perlu diganti; panel belum punya tombol membuat yang baru
 
+/** No `qr` = the running panel predates the QR code (the new UI is installed, the program has not been restarted yet). */
+interface Setup2FA { secret: string; qr?: string[] }
+
 export function TwoFactor() {
   const t = useT();
   const q = useLoad(() => get<{ enabled: boolean; recovery_left: number }>("/api/me/2fa"));
   const [note, setNote] = useState<Note>(null);
-  const [setup, setSetup] = useState<{ secret: string; uri: string } | null>(null);
+  const [setup, setSetup] = useState<Setup2FA | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
   useNoteExpire(note, () => setNote(null));
   useRefocus();
@@ -137,7 +142,7 @@ export function TwoFactor() {
     setBusy(true);
     setNote(null);
     try {
-      setSetup(await post<{ secret: string; uri: string }>("/api/me/2fa/setup", {}));
+      setSetup(await post<Setup2FA>("/api/me/2fa/setup", {}));
     } catch (x) {
       setNote({ tone: "bad", text: errText(x) });
     } finally {
@@ -179,7 +184,7 @@ export function TwoFactor() {
   );
 }
 
-function EnableDialog({ setup, onClose, onDone }: { setup: { secret: string; uri: string }; onClose: () => void; onDone: (codes: string[]) => void }) {
+function EnableDialog({ setup, onClose, onDone }: { setup: Setup2FA; onClose: () => void; onDone: (codes: string[]) => void }) {
   const t = useT();
   const [code, setCode] = useState("");
   const [err, setErr] = useState("");
@@ -198,19 +203,25 @@ function EnableDialog({ setup, onClose, onDone }: { setup: { secret: string; uri
     }
   };
   return (
-    <Modal title={t("settings.2fa.enable")} onClose={onClose}>
+    <Modal title={t("settings.2fa.enable")} onClose={onClose} wide={!!setup.qr}>
       <form className="stack" onSubmit={submit}>
-        <p className="small muted">{t("settings.2fa.setupHelp")}</p>
-        <div className="row">
-          <code className="mono" style={{ wordBreak: "break-all" }}>{setup.secret}</code>
-          <button type="button" className="btn" onClick={() => copy(setup.secret, setNote, t("settings.copy.key"))}>
-            {t("settings.copy")}
-          </button>
+        {setup.qr && <p className="small">{t("settings.2fa.scan")}</p>}
+        <div className={setup.qr ? "qr-setup" : "stack"}>
+          {setup.qr && <QrCode rows={setup.qr} label={t("settings.2fa.qrAlt")} />}
+          <div className="stack">
+            <p className="small muted">{t(setup.qr ? "settings.2fa.keyHelp" : "settings.2fa.setupHelp")}</p>
+            <div className="row">
+              <code className="mono" style={{ wordBreak: "break-all" }}>{setup.secret}</code>
+              <button type="button" className="btn" onClick={() => copy(setup.secret, setNote, t("settings.copy.key"))}>
+                {t("settings.copy")}<span className="sr"> {t("settings.copy.key")}</span>
+              </button>
+            </div>
+            {note && <Alert tone={note.tone}>{note.text}</Alert>}
+            <Field label={t("settings.2fa.code")} hint={t("settings.2fa.codeHint")}>
+              {(id, dd) => <input id={id} aria-describedby={dd} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
+            </Field>
+          </div>
         </div>
-        {note && <Alert tone={note.tone}>{note.text}</Alert>}
-        <Field label={t("settings.2fa.code")} hint={t("settings.2fa.codeHint")}>
-          {(id, dd) => <input id={id} aria-describedby={dd} data-autofocus inputMode="numeric" autoComplete="one-time-code" className="mono code-input" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} required />}
-        </Field>
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>
@@ -462,6 +473,7 @@ export default function Settings({ sub = "" }: { sub?: string }) {
       <ThresholdsCard />
       <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
       <Tokens />
+      <AboutCard focus={sub === "tentang"} />
       <UninstallCard focus={sub === "uninstall"} />
     </>
   );

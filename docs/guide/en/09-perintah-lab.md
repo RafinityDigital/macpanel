@@ -3,6 +3,7 @@
 `lab` is the Terminal command the panel uses behind the scenes. You can also use it directly. All commands reject invalid arguments and are safe to repeat.
 
 - The full list of commands and options: `lab --help` and `lab <command> --help`.
+- Version: `lab --version` names the version of the code in `~/MacPanel/server/panel`, and `~/MacPanel/server/panel/panel version` that of the panel program. They differ when new code was fetched but not installed yet.
 - Exit codes: 0 success, 1 failure, 2 invalid arguments, 3 partial success (for example when only some packages were updated, or a database is missing from the backup). Any other code also means failure, and the message says why.
 - Covered in other chapters: `lab proxy` in Apps and services; `lab warp`, `lab egress`, `lab tun`, `lab webrtc`, and `lab doh` in Proxy and Cloudflare WARP.
 - Some commands in `--help` are called by LaunchAgents or by other commands and are not meant to be used directly, for example `guard`, `tick`, `serve`, and `lab apache site-add`.

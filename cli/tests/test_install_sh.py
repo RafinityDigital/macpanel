@@ -70,17 +70,20 @@ mkdir -p "$HOME/ca"; touch "$HOME/ca/rootCA.pem"; touch "$2" "$4\"""",
     "pnpm": """[ "${FAIL:-}" = pnpm ] && { echo "ERR_PNPM"; exit 1; }
 [ "$1" = run ] && { mkdir -p dist; echo ok > dist/index.html; }; exit 0""",
     "go": """[ "${FAIL:-}" = go ] && { echo "build failed"; exit 1; }
-cat > "$3" <<'E'
+while [ $# -gt 0 ]; do case "$1" in -o) o="$2"; shift;; -ldflags) echo "$2" > "$STUB/ldflags"; shift;; esac; shift; done
+cat > "$o" <<'E'
 #!/bin/bash
+en() { [ "${MACPANEL_LANG:-}" = en ] || { echo "panel: kalimat ini tidak berbahasa Inggris" >&2; exit 1; }; }  # what the real binary does without that variable
 case "$1 ${2:-}" in
-  "init-key ") [ "${FAIL:-}" = keychain ] && { echo "panel: Keychain terkunci untuk sesi ini (SSH)." >&2; exit 1; }
-    [ -f "$STUB/key" ] && { echo "panel: kunci sudah ada, tidak ditimpa" >&2; exit 1; }; touch "$STUB/key"; echo "OK: kunci dibuat";;
+  "version ") en; [ "${FAIL:-}" = start ] && { echo "Killed: 9" >&2; exit 137; }; echo "MacPanel v0.0.0-stub (commit abc1234)";;
+  "init-key ") en; [ "${FAIL:-}" = keychain ] && { echo "panel: The Keychain is locked for this session (SSH)." >&2; exit 1; }
+    [ -f "$STUB/key" ] && { echo "panel: the key already exists and was kept" >&2; exit 3; }; touch "$STUB/key"; echo "OK: encryption key created";;
   "user list") cat "$STUB/users" 2>/dev/null; exit 0;;
-  "user add") n=$(cat "$STUB/pwfail" 2>/dev/null || echo 0); [ "$n" -gt 0 ] && { echo $((n-1)) > "$STUB/pwfail"; echo "panel: password minimal 12 karakter dan tidak boleh sama dengan nama" >&2; exit 1; }
-    echo "$3 admin" > "$STUB/users"; echo "User dibuat: $3";;
+  "user add") en; [ -f "$STUB/pwfail" ] && { echo "panel: no password was set; run the same command again" >&2; exit 1; }
+    echo "$3 admin" > "$STUB/users"; echo "User created: $3";;
 esac
 E
-chmod +x "$3\"""",
+chmod +x "$o\"""",
 }
 
 
@@ -291,6 +294,7 @@ def test_second_run_keeps_your_changes(mac):
         ("brew-go", "could not install: go"),
         ("pnpm", "building the interface failed"),
         ("go", "building the panel failed"),
+        ("start", "the new panel program does not start"),
         ("mkcert", "panel site was not created"),
         ("launchctl", "Domain does not support specified action"),
         ("nginx", "nginx refuses its configuration"),
@@ -312,25 +316,128 @@ def test_missing_prerequisites_stop_before_anything_is_written(mac, break_, mess
     assert not mac.root.exists() and not (mac.home / "Library").exists()
 
 
-@pytest.mark.parametrize(("arm", "message"), [("0", "needs a Mac with Apple Silicon"), ("1", "Rosetta")])
-def test_an_intel_mac_or_a_rosetta_terminal_is_told_the_real_reason(mac, arm, message):
+@pytest.mark.parametrize(("arm", "message"), [("0", "this Mac has an Intel processor"), ("1", "Rosetta")])
+@pytest.mark.parametrize("brew", [True, False])
+def test_an_intel_mac_or_a_rosetta_terminal_is_told_the_real_reason(mac, arm, message, brew):
     """Homebrew di Mac Intel ada di /usr/local: "install Homebrew" menyuruh pengguna memasang yang sudah ia punya."""
     script(mac.prefix / "bin/uname", '[ "$1" = -m ] && echo x86_64 || echo Darwin')
     script(mac.prefix / "bin/sysctl", f"echo {arm}")
-    if arm == "0":
+    if not brew:
         (mac.prefix / "bin/brew").unlink()
     assert mac.run("--yes") == 1
-    assert message in mac.out and "https://brew.sh" not in mac.out and not mac.root.exists()
+    assert message in mac.out and "https://brew.sh" not in mac.out and "Plan" not in mac.out and not mac.root.exists()
+    assert not any(c.startswith("brew") for c in mac.calls())
 
 
-def test_admin_account_is_retried_and_a_failure_is_not_swallowed(mac):
-    (mac.stub / "pwfail").write_text("1")
-    assert mac.run("--yes", stdin="y\npemilik\n", tty=True) == 0, mac.out
-    assert "at least 12 characters" in mac.out and "User dibuat: pemilik" in mac.out and "NOT created" not in mac.out
+NODE_NEEDS = "^20.19.0 || >=22.12.0"
+
+
+@pytest.mark.parametrize(
+    ("node", "fits"),
+    [
+        ("18.20.8", False),
+        ("20.18.3", False),
+        ("20.19.0", True),
+        ("20.20.1", True),
+        ("21.7.3", False),
+        ("22.11.0", False),
+        ("22.12.0", True),
+        ("22.9.0", False),
+        ("24.0.1", True),
+        ("100.0.0", True),
+        ("nightly", True),
+    ],
+)
+def test_a_node_that_is_too_old_is_named_before_anything_changes(mac, node, fits):
+    """Vite would only complain during the build, after packages were installed. The requirement comes from the lockfile, it is not written again in the installer."""
+    (mac.src / "ui/pnpm-lock.yaml").write_text((REPO / "ui/pnpm-lock.yaml").read_text())
+    for name in ("node", "pnpm"):
+        script(mac.prefix / "bin" / name, f'[ "$1" = -v ] && echo v{node}\n{POOL[name]}')
+    before = mac.state()
+    assert mac.run("--dry-run") == 0 and (f"Node {node} : too old" in mac.out) != fits
+    if fits:
+        mac.ok()
+        return
+    assert mac.run("--yes") == 1
+    assert f"Node {node} is too old" in mac.out and NODE_NEEDS in mac.out and "brew upgrade node" in mac.out and "mise use -g node@lts" in mac.out
+    assert mac.state() == before and not mac.root.exists()
+
+
+def test_node_only_in_mise_also_runs_a_homebrew_pnpm(mac):
+    """pnpm from Homebrew does not bring node: outside mise it stops with "env: node: No such file or directory"."""
+    (mac.src / "ui/pnpm-lock.yaml").write_text((REPO / "ui/pnpm-lock.yaml").read_text())
+    script(mac.prefix / "bin/mise", '[ "$1" = which ] && { [ "$2" = node ]; exit; }\n[ "$1 $2" = "exec --" ] || exit 1; shift 2; [ "$1" = node ] && { echo v24.1.0; exit; }; IN_MISE=1 "$@"')
+    script(mac.stub / "pool/pnpm", '[ "${IN_MISE:-}" = 1 ] || { echo "env: node: No such file or directory" >&2; exit 127; }\n' + POOL["pnpm"])
+    mac.ok()
+    assert "brew install pnpm" in mac.calls() and "brew install node" not in mac.calls()
+
+
+def test_admin_account_a_wrong_name_is_asked_again_and_a_failure_is_not_swallowed(mac):
+    """`panel user add` itself explains a rejected password and asks again (cmd/panel/enrol_test.go)."""
+    assert mac.run("--yes", stdin="y\n1abc\nAdmin\npemilik\n", tty=True) == 0, mac.out
+    assert mac.out.count("Not accepted: 3-32 characters") == 2 and "User created: pemilik" in mac.out and "NOT created" not in mac.out
+    assert "OK    admin account" in mac.out and mac.out.rstrip().split("\n")[-1] != "" and "Open https://panel.lab" in mac.out
     (mac.stub / "users").unlink()
-    (mac.stub / "pwfail").write_text("9")
-    assert mac.run("--yes", stdin="y\npemilik\n", tty=True) == 0, mac.out
-    assert "The admin account was NOT created" in mac.out and "panel user add pemilik" in mac.out.split("Steps left for you")[1]
+    for typed, why in (("y\nx\nx\nx\n", "No account was created"), ("y\npemilik\n", "The admin account was NOT created")):
+        (mac.stub / "pwfail").touch()
+        assert mac.run("--yes", stdin=typed, tty=True) == 0, mac.out
+        todo = mac.out.split("TODO  admin account")[1].split("\n")[1]
+        assert why in mac.out and todo.endswith("/panel user add <name> --lang en")
+        assert "Create the admin account (TODO above), then open https://panel.lab" in mac.out
+
+
+ID_WORDS = re.compile(
+    r"\b(ada|agar|akan|akun|anda|atau|bahasa|bawaan|belum|berhasil|berjalan|biner|buat|bukan|catatan|coba|dan|dari|daftar|dengan|dibuat|dibatalkan|dihapus|dimuat|dipakai|ditandatangani|diubah|gagal|"
+    r"harus|izin|jadi|jalan|jalankan|jika|juga|karena|karakter|kata|kunci|lagi|lama|lewat|nama|oleh|pada|pakai|panggil|paling|pasang|perlu|sandi|sebagai|selesai|semua|sertifikat|sudah|supaya|tanpa|tetap|"
+    r"tidak|tampil|tiap|ulang|ulangi|untuk|yang)\b",
+    re.I,
+)
+
+
+@pytest.mark.parametrize("fail", ["", "mkcert", "keychain", "launchctl", "nginx", "panel", "start", "go", "pnpm"])
+def test_the_whole_installer_speaks_english(mac, fail):
+    """Indonesian sentences from sign.sh, addsite.sh and the panel binary used to slip in between the English output."""
+    outs = [(mac.run("--yes", fail=fail), mac.out)[1]]
+    outs.append((mac.run(stdin="y\nn\ny\npemilik\n", tty=True, fail=fail), mac.out)[1])
+    for out in outs:
+        found = [ln for ln in out.replace(str(mac.tmp), "").split("\n") if ID_WORDS.search(ln.replace("orang-lain", ""))]
+        assert not found, "\n".join(found)
+
+
+def test_the_sentences_translated_for_the_panel_site_still_exist():
+    """install.sh translates what addsite.sh refuses. A sentence that changes over there would pass untranslated."""
+    add, inst = (REPO / "cli/addsite.sh").read_text(), (REPO / "install.sh").read_text()
+    left = [m for m in re.findall(r"s/\^(.*?)\$?/[^/]*/'", inst.split("site_text() {")[1].split("\n}")[0])]
+    assert len(left) == 4
+    for s in left:
+        for part in re.split(r"\(\.\*\)", s):
+            assert part.strip() in add, part
+
+
+def test_running_again_to_update_lists_only_what_is_left(mac):
+    """Running the installer again is how the panel is updated: the summary does not repeat the steps of a first install."""
+    first = mac.ok()
+    assert "lab restore plan" in first and "lab setup stack" in first
+    (mac.stub / "users").write_text("pemilik              admin\n")
+    (mac.prefix / "opt/php@8.4").mkdir()
+    out = mac.ok()
+    assert "Steps left for you" not in out and "lab restore plan" not in out and "lab setup stack" not in out
+    assert out.rstrip().endswith("MacPanel v0.0.0-stub (commit abc1234) is running.\nOpen https://panel.lab")
+    assert mac.run("--yes", fail="go") == 1 and "The panel you already have keeps running" in mac.out and "not installed yet" not in mac.out
+
+
+def test_the_build_is_stamped_with_the_nearest_release(mac):
+    mac.ok()
+    assert (mac.stub / "ldflags").read_text().strip() == "", "without git the binary says dev"
+    git = lambda *a: subprocess.run(["/usr/bin/git", "-C", str(mac.src), "-c", "user.name=u", "-c", "user.email=u@example.com", *a], check=True, capture_output=True)
+    git("init", "-q")
+    (mac.src / ".gitignore").write_text("panel\nfwhelper\nui/dist\n")
+    git("add", ".")
+    git("commit", "-qm", "release")
+    git("tag", "-am", "release", "v9.8.7")
+    mac.ok()
+    flags = (mac.stub / "ldflags").read_text()
+    assert "internal/version.Version=v9.8.7 -X" in flags, "installing must not by itself make the code look modified (-dirty): " + flags
 
 
 def test_dry_run_and_no_terminal_change_nothing(mac):
@@ -413,9 +520,11 @@ def test_recommended_failure_does_not_hide_a_working_panel(mac):
     assert "Run again: lab setup stack --php none --db none --yes" in out
 
 
-def test_interactive_question_offers_the_stack(mac):
+def test_interactive_question_offers_the_stack_and_says_what_no_means(mac):
     assert mac.run(stdin="y\nn\n") == 0, mac.out
     assert "Usual stack:" not in mac.out and "lab setup stack" in mac.out
+    asked = mac.out.split("Also install the usual stack")[0]
+    assert "you cannot create PHP sites or databases" in asked and "With N you can still add it later: lab setup stack" in asked
 
 
 def test_every_lab_command_the_installer_prints_exists():

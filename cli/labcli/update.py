@@ -99,7 +99,8 @@ def mise_json(*args):
     return json.loads(r.stdout or "{}")
 
 
-def collect(with_net=True):
+def collect(with_net=True, seen=None):
+    """(items, pins, sources that could not be read). seen: a dict that gets "panel", the MacPanel version that was compared with the latest one."""
     errors = []
     try:
         items, pins = collect_brew()
@@ -121,23 +122,26 @@ def collect(with_net=True):
                 errors.append(f"npm:{folder.name}")
             else:
                 items += uc.npm_items(folder.name, res, set(NPM_APPS))
-        p = uc.fetch_panel(OPS / "panel")
+        p = uc.fetch_panel(OPS / "panel", f"http://127.0.0.1:{svcmod.BY_ID['panel']['port']}/healthz")
         if p is None:
             if (OPS / "panel/.git").exists():
                 errors.append("panel")
         else:
             items += uc.panel_item(*p)
+            if seen is not None:
+                seen["panel"] = p[0]
     return items, sorted(pins), errors
 
 
 def check(a):
-    items, pins, errors = collect()
+    seen = {}
+    items, pins, errors = collect(seen=seen)
     if getattr(a, "json", False):
         from labcli import autoupdate  # di sini karena autoupdate mengimpor modul ini
 
         g = brew_graph()
         autoupdate.annotate(items, g, autoupdate.service_names(g))
-        print(json.dumps(dict(checked=int(time.time()), pins=pins, items=items, errors=errors, counts=uc.summarize(items))))
+        print(json.dumps(dict(checked=int(time.time()), pins=pins, items=items, errors=errors, panel=seen.get("panel", ""), counts=uc.summarize(items))))
         return
 
     def head(title, rows, key):
@@ -165,7 +169,12 @@ def check(a):
     for i in npm:
         print(f"  {i['name']:18} {i['from']} -> {i['to']}  {'(MAYOR)' if i['major'] else ''}")
     pn = [i for i in items if i["kind"] == "panel"]
-    print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: {PANEL_UPDATE}" if pn else "MacPanel: terbaru")
+    if pn:
+        print(f"MacPanel: {pn[0]['behind']} commit baru ({pn[0]['from']} -> {pn[0]['to']}). Perbarui: {PANEL_UPDATE}")
+    elif seen:
+        print(f"MacPanel: terbaru ({seen['panel']})")
+    else:
+        print("MacPanel:", "TIDAK TERBACA" if "panel" in errors else "tidak bisa diperiksa, dipasang tanpa git")
     if errors:
         print("Gagal diperiksa:", ", ".join(errors))
     print("Pin aktif:", ", ".join(pins) or "-")

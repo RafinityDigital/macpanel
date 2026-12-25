@@ -28,21 +28,23 @@ panel settings set session-idle 15|30|60|240|720   # minutes
 - The panel signs out on its own after 30 minutes without use, and at most 12 hours after sign-in. Admins can change the time on the **Security** page.
 - One minute before that, a warning appears with a **Stay signed in** button. Typing or clicking in another panel tab counts as use. Running jobs are not interrupted, and after you sign in again the page you had open comes back.
 - With 2FA on, a TOTP code (Google Authenticator or similar) is requested at login. Each code can only be used once.
-- During initial setup, the TOTP key and 10 recovery codes are shown **once**. Keep them somewhere safe (a password manager). Each recovery code is valid only once.
+- During initial setup, a QR code with the 2FA key and 10 recovery codes are shown **once**. Keep the recovery codes somewhere safe (a password manager). Each recovery code is valid only once.
 
 ## Turning 2FA on and off
 In **My profile**, the *Two-step verification (2FA)* card:
 - **Turning off** requires your password and a current 6-digit code (or one recovery code). All other sessions are signed out and all trusted devices are revoked. After that, the account signs in with only a username and password.
-- **Turning on** asks for your password again, creates a new TOTP key, then asks for one code to confirm the authenticator app is set up correctly. Once active, 10 new recovery codes are shown **once**; the old codes no longer work.
+- **Turning on** asks for your password again, then shows a QR code with a new key. Scan it with the authenticator app on your phone, then type the 6-digit code that appears there. Once active, 10 new recovery codes are shown **once**; the old codes no longer work.
+- **The panel is open on the same phone** as the app, so there is nothing to scan: press **Copy** next to the key, then choose "Enter a setup key" (time-based type) in the app.
 - Turning off 2FA lowers security. It is only recommended if access to the panel is already restricted to a private network and you accept the risk.
 
 From Terminal on this Mac:
 ```
 alias panel=~/MacPanel/server/panel/panel
 panel user 2fa off <name>
-panel user 2fa on <name>       # shows the TOTP key and recovery codes once
+panel user 2fa on <name>       # shows a QR code, the key, and recovery codes once
 panel user passwd <name>       # change the password; all sessions are revoked
 ```
+The QR code in Terminal needs a window that is wide enough; a narrow window shows only the key. Add `--lang en` for output in English.
 
 ## Trusted devices
 On a full login, tick **Trust this device**. That device then only needs a username and password for 30 days.
@@ -104,7 +106,7 @@ panel user reset <name>        # temporary password, shown once
 panel user remove <name>
 panel audit verify
 ```
-Adding an account shows the TOTP key and recovery codes only once. Change your own password in **My profile**.
+Adding an account shows a QR code, the key, and recovery codes only once. Change your own password in **My profile**.
 
 ## Activity log
 The **Activity** menu records every action: who, what, when, and from which IP. Records are cryptographically linked so that silent changes or deletions can be detected.

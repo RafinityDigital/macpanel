@@ -422,6 +422,7 @@ const ops: Record<string, string> = {
   "ops.up.n.manual": "Manual lewat terminal",
   "ops.up.n.deploy": "Lewat Terminal",
   "ops.up.panelHow": "MacPanel diperbarui lewat Terminal di Mac ini:",
+  "ops.up.panelOk": "MacPanel {version} sudah versi terbaru.",
   "ops.up.n.newseries": "Dipasang berdampingan",
   "ops.up.n.major": "Versi mayor",
   "ops.up.checked": "Diperiksa {time}. Pin aktif: {pins}.",

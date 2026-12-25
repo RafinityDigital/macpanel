@@ -9,6 +9,7 @@ const valid = (v: unknown): v is Pref => v === "system" || v === "light" || v ==
 
 let serverDefault: Pref = "system";
 let panelName = "MacPanel";
+let version = ""; // the server sends it to signed-in users only
 
 function stored(): Pref | null {
   const v = localStorage.getItem(KEY);
@@ -95,10 +96,11 @@ export function hasDevicePref(): boolean {
   return stored() !== null;
 }
 
-export function setPublicSettings(d: { name?: string; theme?: string }) {
+export function setPublicSettings(d: { name?: string; theme?: string; version?: string }) {
   if (typeof d.name === "string" && d.name) {
     panelName = d.name;
   }
+  if (typeof d.version === "string") version = d.version;
   if (valid(d.theme)) serverDefault = d.theme;
   applyTheme(currentPref());
   emit();
@@ -125,6 +127,8 @@ export const useHasDeviceSkin = () => useSyncExternalStore(subscribe, hasDeviceS
 export const useAccent = () => useSyncExternalStore(subscribe, currentAccent);
 export const useThemePref = () => useSyncExternalStore(subscribe, currentPref);
 export const usePanelName = () => useSyncExternalStore(subscribe, () => panelName);
+/** "" = not known yet (not signed in, or no answer from the server). */
+export const usePanelVersion = () => useSyncExternalStore(subscribe, () => version);
 export const useServerTheme = () => useSyncExternalStore(subscribe, () => serverDefault);
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {

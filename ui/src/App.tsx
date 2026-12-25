@@ -5,7 +5,7 @@ import { followMoved, takeQuiet } from "./route";
 import { ApiError, UNAUTH, api, errText, get, post, setCsrf, setStepUpHandler } from "./api";
 import { Skeleton, Alert, Chip, Field, Modal, PageHead, sentence, statusTone } from "./ui";
 import ErrorBoundary from "./ErrorBoundary";
-import { setDevicePref, useAccent, usePanelName, useSkin, useThemePref } from "./settings";
+import { loadPublicSettings, setDevicePref, useAccent, usePanelName, usePanelVersion, useSkin, useThemePref } from "./settings";
 import { BrandMark, useFavicon } from "./features/appearance/logo";
 import { t, useLang, useT, type Key } from "./i18n";
 import GlobalSearch from "./features/search/Search";
@@ -328,6 +328,9 @@ function NotFound() {
 function Shell({ role, onLogout }: { user: string; role: string; onLogout: () => void }) {
   const t = useT();
   const panelName = usePanelName();
+  const version = usePanelVersion();
+  // The request made at page load can come before the login form, and its answer then has no version.
+  useEffect(() => { void loadPublicSettings(); }, []);
   const look = `${useSkin()}|${useAccent()}|${useThemePref()}`;
   useFavicon(look);
   const theme = useTheme();
@@ -434,6 +437,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
             {collapsed ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
             <span className="side-text">{t(collapsed ? "common.expand.short" : "common.collapse")}</span>
           </button>
+          {version && <a className="side-ver mono" href="#/pengaturan/tentang" title={version} aria-label={t("common.version", { v: version })} onClick={() => setSheet(false)}>{version}</a>}
         </div>
       </nav>
       <div className="col" inert={sheet}>
