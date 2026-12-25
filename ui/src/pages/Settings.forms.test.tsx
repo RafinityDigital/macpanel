@@ -133,6 +133,7 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
       fireEvent.change(screen.getByPlaceholderText("mis. agen-ci"), { target: { value: "uji" } });
       fireEvent.click(screen.getByRole("button", { name: "Buat token" }));
       await screen.findByText("mp_baru");
+      await waitFor(() => expect(document.activeElement?.textContent).toBe("Salin token")); // the dialog listens to keys from here on
     };
     const esc = () => fireEvent.keyDown(document, { key: "Escape" });
 
@@ -148,7 +149,6 @@ describe("Pengaturan: isian yang belum disimpan tidak hilang", () => {
     it("sudah disalin: langsung menutup", async () => {
       Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true });
       await make();
-      expect(document.activeElement?.textContent).toBe("Salin token");
       fireEvent.click(screen.getByRole("button", { name: "Salin token" }));
       await screen.findByText(/disalin/);
       esc();
