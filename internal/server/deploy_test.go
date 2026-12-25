@@ -104,7 +104,7 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 		t.Errorf("debounce: %d %s", w.Code, w.Body.String())
 	}
 	o.App.BG.Wait() // push yang tertunda selesai dulu
-	o.Now = o.Now.Add(time.Minute)
+	o.Advance(time.Minute)
 	push = `{"ref":"refs/heads/main","after":"3333333333333333333333333333333333333333"}`
 	good = testenv.Sign(sec, push)
 	if w := o.Hook("demo", push, good, "push", "ok3", "1.1.1.1"); w.Code != 202 || !strings.Contains(w.Body.String(), `"job"`) {
@@ -118,7 +118,7 @@ func TestWebhookReceiverSecurity(t *testing.T) {
 	// dinonaktifkan: seragam 404 walau tanda tangan benar
 	o.Stepup()
 	o.Post("/api/sites/demo/hook", `{"enabled":false,"branch":"main","steps":["git_pull"]}`)
-	o.Now = o.Now.Add(time.Minute)
+	o.Advance(time.Minute)
 	if w := o.Hook("demo", push, good, "push", "ok4", "1.1.1.9"); w.Code != 404 {
 		t.Errorf("nonaktif: %d", w.Code)
 	}

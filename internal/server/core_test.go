@@ -79,7 +79,7 @@ func TestLockout(t *testing.T) {
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"kata-sandi-panjang-123"}`, "", "", nil); w.Code != 429 {
 		t.Fatalf("password BENAR saat terkunci harus 429, dapat %d", w.Code)
 	}
-	e.Now = e.Now.Add(core.LockWindow + time.Second)
+	e.Advance(core.LockWindow + time.Second)
 	if w := e.Do("POST", "/api/auth/login", `{"name":"admin","password":"kata-sandi-panjang-123"}`, "", "", nil); w.Code != 200 {
 		t.Fatalf("setelah jendela lewat harus bisa login: %d", w.Code)
 	}

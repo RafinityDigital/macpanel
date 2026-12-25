@@ -27,6 +27,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -474,10 +475,15 @@ type env struct {
 	App    *core.App
 	h      http.Handler
 	Secret []byte
-	Now    time.Time
+	clock  atomic.Int64 // jam tiruan, UnixNano; lihat Now
 	Codes  []string
 	Dbp    string
 }
+
+// Now, SetNow, Advance: jam tiruan panel. Pekerjaan latar ikut membacanya, jadi tidak boleh berupa medan biasa (data race).
+func (e *env) Now() time.Time          { return time.Unix(0, e.clock.Load()) }
+func (e *env) SetNow(t time.Time)      { e.clock.Store(t.UnixNano()) }
+func (e *env) Advance(d time.Duration) { e.clock.Add(int64(d)) }
 
 // adminHash: sandi admin tes dengan argon2id murah. Parameternya tersimpan di hash, jadi login tes tetap lewat VerifyPassword yang asli.
 var adminHash = func() string {
@@ -492,9 +498,10 @@ func NewEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, Now: time.Unix(1_800_000_000, 0), Dbp: dbp}
+	e := &env{t: t, Dbp: dbp}
+	e.SetNow(time.Unix(1_800_000_000, 0))
 	e.App = server.NewApp(st, TestKey, core.Config{Origins: []string{"https://panel.lab"}})
-	e.App.Now = func() time.Time { return e.Now }
+	e.App.Now = e.Now
 	e.h = server.Handler(e.App)
 	e.Secret = crypto.NewTOTPSecret()
 	enc, _ := crypto.Seal(TestKey, e.Secret)
@@ -548,7 +555,7 @@ func CsrfOf(w *httptest.ResponseRecorder) string {
 }
 
 func (e *env) Code(offset int) string {
-	return crypto.TotpAt(e.Secret, e.Now.Unix()/30+int64(offset))
+	return crypto.TotpAt(e.Secret, e.Now().Unix()/30+int64(offset))
 }
 
 func (e *env) Login(code string) (cookie, csrf string, w *httptest.ResponseRecorder) {

@@ -110,7 +110,7 @@ func TestDBRestoreGuards(t *testing.T) {
 	if !strings.Contains(o.Calls(), "CALL:[db][restore][tokoku][--engine][mysql][--file]["+good+"]") {
 		t.Fatalf("argv: %s", o.Calls())
 	}
-	o.Now = o.Now.Add(store.StepupTTL + time.Second)
+	o.Advance(store.StepupTTL + time.Second)
 	if c, _ := o.Post("/api/db/mysql/tokoku/restore", body(good)); c != 403 {
 		t.Fatalf("step-up kedaluwarsa harus 403: %d", c)
 	}

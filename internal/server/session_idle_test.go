@@ -32,13 +32,13 @@ func TestSessionIdleNeedsAdminPasswordAndAKnownChoice(t *testing.T) {
 		t.Errorf("token API boleh mengubah lama sesi: %d", c)
 	}
 	// akun hanya-baca
-	if !o.App.Store.CreateAccount("tamu", "x", []byte{0}, "viewer", o.Now.Unix()) {
+	if !o.App.Store.CreateAccount("tamu", "x", []byte{0}, "viewer", o.Now().Unix()) {
 		t.Fatal("akun")
 	}
 	u := o.App.Store.GetUser("tamu")
 	_, _ = o.App.Store.DB.Exec("UPDATE users SET must_change=0 WHERE id=?", u.ID)
-	ck, ss := o.App.Store.NewSession(u.ID, "full", o.Now)
-	o.App.Store.SetStepUp(ss.ID, o.Now.Add(time.Hour))
+	ck, ss := o.App.Store.NewSession(u.ID, "full", o.Now())
+	o.App.Store.SetStepUp(ss.ID, o.Now().Add(time.Hour))
 	if c, b := o.As(ck, ss.CSRF, "POST", idlePath, `{"minutes":60}`); c != 403 {
 		t.Errorf("akun hanya-baca: %d %s", c, b)
 	}
@@ -57,12 +57,12 @@ func TestSessionIdleNeedsAdminPasswordAndAKnownChoice(t *testing.T) {
 // Batas baru berlaku untuk sesi yang sedang berjalan, di akun mana pun, dan UI membacanya dari jawaban mana saja.
 func TestSessionIdleAppliesToRunningSessionsOfEveryAccount(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	if !o.App.Store.CreateAccount("tamu", "x", []byte{0}, "viewer", o.Now.Unix()) {
+	if !o.App.Store.CreateAccount("tamu", "x", []byte{0}, "viewer", o.Now().Unix()) {
 		t.Fatal("akun")
 	}
 	u := o.App.Store.GetUser("tamu")
 	_, _ = o.App.Store.DB.Exec("UPDATE users SET must_change=0 WHERE id=?", u.ID)
-	guest, _ := o.App.Store.NewSession(u.ID, "full", o.Now)
+	guest, _ := o.App.Store.NewSession(u.ID, "full", o.Now())
 	idle := func(ck string, sec int) (int, string, string) {
 		w := o.Do("GET", "/api/me/sessions", "", ck, "", map[string]string{"X-Idle": strconv.Itoa(sec)})
 		return w.Code, w.Header().Get("X-Idle-Limit"), w.Body.String()
@@ -74,7 +74,7 @@ func TestSessionIdleAppliesToRunningSessionsOfEveryAccount(t *testing.T) {
 	if c, b := o.Post(idlePath, `{"minutes":15}`); c != 200 {
 		t.Fatalf("simpan: %d %s", c, b)
 	}
-	o.Now = o.Now.Add(14 * time.Minute)
+	o.Advance(14 * time.Minute)
 	c, lim, body := idle(guest, 14*60)
 	var got struct {
 		Idle    int   `json:"idle_minutes"`
@@ -83,7 +83,7 @@ func TestSessionIdleAppliesToRunningSessionsOfEveryAccount(t *testing.T) {
 	if json.Unmarshal([]byte(body), &got) != nil || c != 200 || lim != "900" || got.Idle != 15 || len(got.Choices) != len(store.IdleChoices) {
 		t.Fatalf("batas baru tidak terlihat sesi lain: %d %q %s", c, lim, body)
 	}
-	o.Now = o.Now.Add(time.Minute)
+	o.Advance(time.Minute)
 	if c, _, _ := idle(guest, 15*60); c != 401 {
 		t.Fatalf("sesi akun lain tidak berakhir pada batas baru: %d", c)
 	}
@@ -95,18 +95,18 @@ func TestTwelveHourIdleStillEndsAtTheAbsoluteLimit(t *testing.T) {
 	if c, b := o.Post(idlePath, `{"minutes":720}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
-	start := o.Now
-	for o.Now.Sub(start) < store.AbsTTL-time.Hour {
-		o.Now = o.Now.Add(time.Hour)
+	start := o.Now()
+	for o.Now().Sub(start) < store.AbsTTL-time.Hour {
+		o.Advance(time.Hour)
 		w := o.Do("GET", "/api/me", "", o.Cookie, "", nil)
 		if w.Code != 200 {
-			t.Fatalf("berakhir setelah %s", o.Now.Sub(start))
+			t.Fatalf("berakhir setelah %s", o.Now().Sub(start))
 		}
-		if left := w.Header().Get("X-Session-Left"); left != strconv.Itoa(int((store.AbsTTL - o.Now.Sub(start)).Seconds())) {
-			t.Fatalf("sisa sesi setelah %s: %q", o.Now.Sub(start), left)
+		if left := w.Header().Get("X-Session-Left"); left != strconv.Itoa(int((store.AbsTTL - o.Now().Sub(start)).Seconds())) {
+			t.Fatalf("sisa sesi setelah %s: %q", o.Now().Sub(start), left)
 		}
 	}
-	o.Now = start.Add(store.AbsTTL)
+	o.SetNow(start.Add(store.AbsTTL))
 	if w := o.Do("GET", "/api/me", "", o.Cookie, "", nil); w.Code != 401 {
 		t.Fatalf("batas mutlak: %d", w.Code)
 	}

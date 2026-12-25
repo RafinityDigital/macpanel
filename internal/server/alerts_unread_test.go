@@ -57,8 +57,8 @@ func TestUnreadableServiceListIsNotARecovery(t *testing.T) {
 		t.Fatalf("%d %s", c, b)
 	}
 	tick := func() {
-		o.Now = o.Now.Add(61 * time.Second)
-		overview.NotifyTick(o.App, o.Now)
+		o.Advance(61 * time.Second)
+		overview.NotifyTick(o.App, o.Now())
 	}
 	tick()
 	touch(t, up, false)
@@ -148,37 +148,37 @@ func TestRestartDoesNotForgetAConfirmedExposure(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	f := newFakeNtfy(t)
 	overview.SetNotifyHTTP(o.App, f.srv.Client(), true)
-	snap := exposure.Snapshot{At: o.Now.Unix(), Listeners: []exposure.Listener{openRedis()}}
-	exposure.SetFetch(o.App, func() (exposure.Snapshot, error) { snap.At = o.Now.Unix(); return snap, nil })
-	in := exposure.Inputs{Snap: &snap, Counts: map[string]int{exposure.Key(snap.Listeners[0]): exposure.ConfirmSamples}, Now: o.Now}
+	snap := exposure.Snapshot{At: o.Now().Unix(), Listeners: []exposure.Listener{openRedis()}}
+	exposure.SetFetch(o.App, func() (exposure.Snapshot, error) { snap.At = o.Now().Unix(); return snap, nil })
+	in := exposure.Inputs{Snap: &snap, Counts: map[string]int{exposure.Key(snap.Listeners[0]): exposure.ConfirmSamples}, Now: o.Now()}
 	fs := exposure.Findings(in)
 	if len(fs) != 1 {
 		t.Fatalf("prasyarat: %+v", fs)
 	}
 	id := fs[0].ID
 	// Keadaan yang ditinggalkan proses sebelumnya.
-	o.App.Store.TrackAlerts(o.Now.Unix(), []store.AlertNow{openAlert(overview.Alert{ID: id, Level: "bad", Title: fs[0].Title, Detail: fs[0].Detail})})
-	o.App.Store.SetSetting("notify_state", `{"`+id+`":{"level":"bad","title":"Redis","seen":9,"sent_at":`+testenv.Itoa(o.Now.Unix())+`}}`)
+	o.App.Store.TrackAlerts(o.Now().Unix(), []store.AlertNow{openAlert(overview.Alert{ID: id, Level: "bad", Title: fs[0].Title, Detail: fs[0].Detail})})
+	o.App.Store.SetSetting("notify_state", `{"`+id+`":{"level":"bad","title":"Redis","seen":9,"sent_at":`+testenv.Itoa(o.Now().Unix())+`}}`)
 	o.Stepup()
 	if c, b := o.Post("/api/notify", `{"server":"`+f.srv.URL+`","topic":"`+topic+`","min":"bad"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
 	o.App.Store.SetSetting("notify_enabled", "1") // sudah aktif sebelum panel dimulai ulang
 	step := func() {
-		o.Now = o.Now.Add(61 * time.Second)
-		overview.NotifyTick(o.App, o.Now)
+		o.Advance(61 * time.Second)
+		overview.NotifyTick(o.App, o.Now())
 	}
 	step() // sampel pertama belum ada sama sekali
 	if ids := alertIDs(t, o); ids[id] == "" || f.n() != 0 {
 		t.Fatalf("belum diperiksa bukan berarti tertutup: %v, %d pesan %+v", ids, f.n(), f.last())
 	}
-	exposure.Sample(o.App, o.Now)
+	exposure.Sample(o.App, o.Now())
 	step() // satu sampel: masih terbuka, belum dua kali
 	if ids := alertIDs(t, o); ids[id] == "" || f.n() != 0 {
 		t.Fatalf("masih terlihat terbuka: %v, %d pesan %+v", ids, f.n(), f.last())
 	}
 	snap.Listeners = nil
-	exposure.Sample(o.App, o.Now)
+	exposure.Sample(o.App, o.Now())
 	step()
 	if ids := alertIDs(t, o); ids[id] != "" || f.n() != 1 || !strings.HasPrefix(f.last().Title, "MacPanel pulih:") {
 		t.Fatalf("yang benar-benar tertutup harus hilang: %v %d %+v", ids, f.n(), f.last())
@@ -189,10 +189,10 @@ func TestMarkingAnExposureAsNormalClearsItAtOnce(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	l := openRedis()
 	exposure.SetFetch(o.App, func() (exposure.Snapshot, error) {
-		return exposure.Snapshot{At: o.Now.Unix(), Listeners: []exposure.Listener{l}}, nil
+		return exposure.Snapshot{At: o.Now().Unix(), Listeners: []exposure.Listener{l}}, nil
 	})
-	exposure.Sample(o.App, o.Now)
-	exposure.Sample(o.App, o.Now)
+	exposure.Sample(o.App, o.Now())
+	exposure.Sample(o.App, o.Now())
 	if len(alertIDs(t, o)) < 2 { // backup + paparan
 		t.Fatal("prasyarat: paparan harus tampil")
 	}
@@ -200,7 +200,7 @@ func TestMarkingAnExposureAsNormalClearsItAtOnce(t *testing.T) {
 	if c, b := o.Post("/api/exposure/allow", `{"entry":"`+exposure.Key(l)+`"}`); c != 200 {
 		t.Fatalf("%d %s", c, b)
 	}
-	o.Now = o.Now.Add(overview.AlertsTTL + time.Second)
+	o.Advance(overview.AlertsTTL + time.Second)
 	for id := range alertIDs(t, o) {
 		if strings.HasPrefix(id, "exposure") {
 			t.Fatalf("yang ditandai wajar tidak boleh dipertahankan: %s", id)
@@ -214,19 +214,19 @@ func TestRestartKeepsTheSwapHoldAlertWhileItStillHolds(t *testing.T) {
 	swap, press := 4000.0, 20.0
 	hardware.SetFetch(o.App, func() (hardware.Snapshot, error) {
 		s := goodSnap(40)
-		s.At = o.Now.Unix()
+		s.At = o.Now().Unix()
 		s.Mem = &hardware.Mem{SwapUsedMB: &swap, PressurePct: &press}
 		return s, nil
 	}, nil)
-	o.App.Store.TrackAlerts(o.Now.Unix(), []store.AlertNow{openAlert(overview.Alert{ID: "hw-swaphold", Level: "warn", Title: "Swap", Detail: "x"})})
-	hardware.Sample(o.App, o.Now)
+	o.App.Store.TrackAlerts(o.Now().Unix(), []store.AlertNow{openAlert(overview.Alert{ID: "hw-swaphold", Level: "warn", Title: "Swap", Detail: "x"})})
+	hardware.Sample(o.App, o.Now())
 	ids := alertIDs(t, o)
 	if ids["hw-swaphold"] == "" || ids["hw-swap"] != "" {
 		t.Fatalf("satu peringatan swap, yang lama: %v", ids)
 	}
 	swap = 0
-	o.Now = o.Now.Add(overview.AlertsTTL + time.Second)
-	hardware.Sample(o.App, o.Now)
+	o.Advance(overview.AlertsTTL + time.Second)
+	hardware.Sample(o.App, o.Now())
 	if ids := alertIDs(t, o); ids["hw-swaphold"] != "" {
 		t.Fatalf("swap kosong: %v", ids)
 	}
@@ -242,7 +242,7 @@ func TestMonitorsThatNeverSampledSayso(t *testing.T) {
 			t.Fatalf("panel baru dimulai, belum waktunya: %v", ids)
 		}
 	}
-	o.Now = o.Now.Add(16 * time.Minute)
+	o.Advance(16 * time.Minute)
 	ids = alertIDs(t, o)
 	for _, id := range stale {
 		if ids[id] != "sampel terakhir 16 menit lalu" {

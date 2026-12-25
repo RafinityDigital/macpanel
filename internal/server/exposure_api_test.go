@@ -118,7 +118,7 @@ func TestExposureAPIAllowRevokeFlowAffectsAlertsImmediately(t *testing.T) {
 	exposure.Sample(o.App, now)
 	exposure.Sample(o.App, now.Add(5*time.Minute))
 	alerts := func() string {
-		o.Now = o.Now.Add(31 * time.Second)
+		o.Advance(31 * time.Second)
 		return o.Do("GET", "/api/alerts", "", o.Cookie, "", nil).Body.String()
 	}
 	v := getExp(t, o, o.Cookie, o.Csrf)

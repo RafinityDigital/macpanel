@@ -35,12 +35,13 @@ case "$1 $2" in
 esac`
 
 type secEnv struct {
-	app   *core.App
-	home  string
-	now   *time.Time
-	code  func(int) string
-	calls func() string
-	h     http.Handler
+	app     *core.App
+	home    string
+	now     func() time.Time
+	advance func(time.Duration)
+	code    func(int) string
+	calls   func() string
+	h       http.Handler
 }
 
 func newSecEnv(t *testing.T) *secEnv {
@@ -49,7 +50,7 @@ func newSecEnv(t *testing.T) *secEnv {
 	o.App.NginxDir = filepath.Join(o.Home, "nginx")
 	o.App.TLD = "lab"
 	os.MkdirAll(filepath.Join(o.App.NginxDir, "snippets"), 0o755)
-	return &secEnv{app: o.App, home: o.Home, now: &o.Now, code: o.Code, calls: o.Calls, h: server.Handler(o.App)}
+	return &secEnv{app: o.App, home: o.Home, now: o.Now, advance: o.Advance, code: o.Code, calls: o.Calls, h: server.Handler(o.App)}
 }
 
 // do: permintaan dengan IP klien dan User-Agent pilihan (lewat nginx di loopback: X-Forwarded-For).
@@ -73,7 +74,7 @@ func (s *secEnv) do(method, path, body, cookie, csrf, ip, ua string) *httptest.R
 // login lengkap (kata sandi + TOTP) dari ip/ua tertentu; waktu dimajukan supaya kode TOTP baru.
 func (s *secEnv) login(t *testing.T, ip, ua string) (string, string) {
 	t.Helper()
-	*s.now = (*s.now).Add(31 * time.Second)
+	s.advance(31 * time.Second)
 	w1 := s.do("POST", "/api/auth/login", testenv.LoginBody, "", "", ip, ua)
 	if w1.Code != 200 {
 		t.Fatalf("login: %d %s", w1.Code, w1.Body)
@@ -213,18 +214,18 @@ func TestSessionsOtherUserAndTokenCannotTouch(t *testing.T) {
 	s := newSecEnv(t)
 	ck, cs := s.login(t, "100.64.0.20", uaLinux)
 	st := s.app.Store
-	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "viewer", (*s.now).Unix()) {
+	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "viewer", s.now().Unix()) {
 		t.Fatal("buat akun")
 	}
 	u := st.GetUser("budi")
-	_, other := st.NewSession(u.ID, "full", (*s.now))
+	_, other := st.NewSession(u.ID, "full", s.now())
 	var rowid int64
 	st.DB.QueryRow("SELECT rowid FROM sessions WHERE id=?", other.ID).Scan(&rowid)
 	s.stepup(t, ck, cs, "100.64.0.20")
 	if w := s.do("POST", "/api/me/sessions/revoke", `{"id":`+strconv.FormatInt(rowid, 10)+`}`, ck, cs, "100.64.0.20", ""); w.Code != 404 {
 		t.Fatalf("sesi akun lain tidak boleh disentuh: %d", w.Code)
 	}
-	if st.GetSession("x", (*s.now), 0) != nil {
+	if st.GetSession("x", s.now(), 0) != nil {
 		t.Fatal("tak terduga")
 	}
 	var n int
@@ -270,7 +271,7 @@ func (s *secEnv) logins(t *testing.T, ck, q string) loginsResp {
 func TestLoginHistoryResultsFilterAndScope(t *testing.T) {
 	s := newSecEnv(t)
 	st := s.app.Store
-	old := (*s.now).Add(-100 * 24 * time.Hour)
+	old := s.now().Add(-100 * 24 * time.Hour)
 	st.Audit("admin", "login_ok", "Firefox · Linux", "100.64.0.20", old) // di luar 90 hari
 	ck, cs := s.login(t, "100.64.0.20", uaLinux)
 	s.do("POST", "/api/auth/login", `{"name":"admin","password":"salah-salah-salah"}`, "", "", "100.64.0.30", uaIPhone)
@@ -360,11 +361,11 @@ func TestNewDeviceLoginAlertOncePerDevice(t *testing.T) {
 		t.Fatal("ack tidak menghapus peringatan")
 	}
 	// Setelah 24 jam peringatan hilang sendiri.
-	st.NoteLogin("admin", "100.64.0.40", "", (*s.now))
+	st.NoteLogin("admin", "100.64.0.40", "", s.now())
 	if len(auth.LoginFindings(auth.LoginInputsNow(s.app))) != 1 {
 		t.Fatal("login baru kedua")
 	}
-	*s.now = (*s.now).Add(store.LoginNewWindow + time.Minute)
+	s.advance(store.LoginNewWindow + time.Minute)
 	if f := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(f) != 0 {
 		t.Fatalf("peringatan lama masih tampil: %+v", f)
 	}
@@ -418,7 +419,7 @@ func TestLoginFailureFindings(t *testing.T) {
 	if !hasAudit(s.actions(), "login_locked|Safari · macOS") || !hasAudit(s.actions(), "login_fail|Safari · macOS") {
 		t.Fatalf("audit gagal/terkunci tanpa browser: %v", s.actions())
 	}
-	*s.now = (*s.now).Add(16 * time.Minute)
+	s.advance(16 * time.Minute)
 	if fs := auth.LoginFindings(auth.LoginInputsNow(s.app)); len(fs) != 0 {
 		t.Fatalf("peringatan harus hilang setelah jendela: %+v", fs)
 	}

@@ -27,7 +27,7 @@ func TestHWThresholdsAPIRoundTripAndEffectOnAlerts(t *testing.T) {
 	hardware.SetFetch(o.App, func() (hardware.Snapshot, error) { return goodSnap(80), nil }, nil)
 	hardware.Sample(o.App, o.App.Now())
 	alerts := func() string {
-		o.Now = o.Now.Add(31 * time.Second)
+		o.Advance(31 * time.Second)
 		return o.Do("GET", "/api/alerts", "", o.Cookie, "", nil).Body.String()
 	}
 	if strings.Contains(alerts(), "hw-temp-cpu") {

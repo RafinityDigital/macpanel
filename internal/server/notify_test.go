@@ -75,10 +75,10 @@ func setupNotify(t *testing.T, min string) (*nenv, func(cpu float64) time.Time, 
 	}
 	tick := func(cpu float64) time.Time {
 		temp = cpu
-		o.Now = o.Now.Add(61 * time.Second)
-		hardware.Sample(o.App, o.Now)
-		overview.NotifyTick(o.App, o.Now)
-		return o.Now
+		o.Advance(61 * time.Second)
+		hardware.Sample(o.App, o.Now())
+		overview.NotifyTick(o.App, o.Now())
+		return o.Now()
 	}
 	get := func() map[string]any {
 		var m map[string]any

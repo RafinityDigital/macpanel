@@ -120,7 +120,7 @@ func TestNetmonTailscaleDownRaisesAlertOnlyAfterTwoSamples(t *testing.T) {
 		t.Fatal("satu sampel tidak boleh memicu alert")
 	}
 	netmon.Sample(o.App, base)
-	o.Now = o.Now.Add(31 * time.Second) // lewati cache alert 30 detik
+	o.Advance(31 * time.Second) // lewati cache alert 30 detik
 	if got := alerts()["net-tailscale"]; got != "bad" {
 		t.Fatalf("dua sampel Tailscale mati berturut-turut harus memicu alert 'bad', dapat %q", got)
 	}

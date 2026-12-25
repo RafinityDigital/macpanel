@@ -276,7 +276,7 @@ func TestLockedLoginsDoNotFloodTheAuditLog(t *testing.T) {
 	if n := countAudit(e.App, "login_locked"); n == 0 || n > core.MaxPerUser {
 		t.Fatalf("%d baris login_locked dari satu IP dalam satu jendela, harus 1-%d", n, core.MaxPerUser)
 	}
-	e.Now = e.Now.Add(core.LockWindow + time.Second)
+	e.Advance(core.LockWindow + time.Second)
 	for i := 0; i < 8; i++ {
 		e.Do("POST", "/api/auth/login", wrongLogin, "", "", nil)
 	}

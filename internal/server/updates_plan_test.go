@@ -97,7 +97,7 @@ func TestUpdateApplyPartialStatus(t *testing.T) {
 	// Kode 3 pada aksi lain tetap gagal (arti 'sebagian' hanya untuk aksi yang mendukungnya).
 	os.WriteFile(filepath.Join(o.Home, "exit3"), nil, 0o644)
 	defer os.Remove(filepath.Join(o.Home, "exit3"))
-	o.Now = o.Now.Add(store.StepupTTL + time.Second)
+	o.Advance(store.StepupTTL + time.Second)
 	o.Stepup()
 	c, b = o.Post("/api/updates/pin", `{"name":"composer","pin":true}`)
 	if c != 202 {

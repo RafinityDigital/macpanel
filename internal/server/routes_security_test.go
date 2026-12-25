@@ -315,7 +315,7 @@ var stepUpElsewhere = map[string]string{
 func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.Store.CreateAccount("budi", "x", []byte("x"), "viewer", 1)
-	job := o.App.Store.AddJob("admin", "uji", "ok", "", 0, o.Now)
+	job := o.App.Store.AddJob("admin", "uji", "ok", "", 0, o.Now())
 	names := map[string]string{"{engine}": "mysql", "{id}": "nginx", "{version}": "8.3", "{tool}": "node", "{user}": "alice", "{project}": "proj", "{name}": "demo", "{kind}": "worker", "{action}": "restart"}
 	fill := strings.NewReplacer("{ID12}", "0123456789ab", "{WWW}", o.App.Wwwroot, "{NGINX}", o.App.NginxDir, "{JOB}", testenv.Itoa(job), "{SHA}", crypto.Sha256hex(o.SiteConf("api")))
 	for _, rt := range server.Routes() {

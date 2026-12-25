@@ -59,12 +59,12 @@ func TestAPartlyFailedCheckIsRetriedSoon(t *testing.T) {
 	if _, b := o.GetJSON("/api/updates"); !strings.Contains(b, `"homebrew"`) {
 		t.Fatalf("dalam 2 menit hasilnya dipakai ulang, tidak memeriksa jaringan tiap klik: %s", b)
 	}
-	o.Now = o.Now.Add(3 * time.Minute)
+	o.Advance(3 * time.Minute)
 	if _, b := o.GetJSON("/api/updates"); strings.Contains(b, `"homebrew"`) {
 		t.Fatalf("setelah jaringan kembali: %s", b)
 	}
 	put(`{"items":[],"pins":[],"errors":["mise"]}`)
-	o.Now = o.Now.Add(20 * time.Minute)
+	o.Advance(20 * time.Minute)
 	if _, b := o.GetJSON("/api/updates"); strings.Contains(b, `"mise"`) {
 		t.Fatalf("hasil utuh tetap dipakai 30 menit: %s", b)
 	}

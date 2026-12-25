@@ -36,16 +36,16 @@ func TestSwapHoldAlertNamesHolderAndLinksToMemoryCard(t *testing.T) {
 		}
 		return m
 	}
-	start := o.Now
+	start := o.Now()
 	for d := time.Duration(0); d < hardware.SwapHoldFor; d += hardware.SampleEvery {
 		hardware.Sample(o.App, start.Add(d))
 	}
-	o.Now = start.Add(hardware.SwapHoldFor - time.Second)
+	o.SetNow(start.Add(hardware.SwapHoldFor - time.Second))
 	if _, ok := get()["hw-swaphold"]; ok {
 		t.Fatal("sebelum 30 menit tidak boleh ada peringatan")
 	}
 	hardware.Sample(o.App, start.Add(hardware.SwapHoldFor))
-	o.Now = start.Add(hardware.SwapHoldFor + time.Minute) // lewat AlertsTTL: dihitung ulang
+	o.SetNow(start.Add(hardware.SwapHoldFor + time.Minute)) // lewat AlertsTTL: dihitung ulang
 	a, ok := get()["hw-swaphold"]
 	if !ok || a.Level != "warn" || a.Link != "#/sistem/memori/swap" || a.Code != "hw.swaphold" || a.Args["name"] != "MySQL 8.4" || a.Args["mb"] != "401" {
 		t.Fatalf("peringatan swap tertinggal: %+v", a)

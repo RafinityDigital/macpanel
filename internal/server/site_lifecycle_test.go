@@ -110,7 +110,7 @@ func TestWebhookResumeIsBounded(t *testing.T) {
 				tc.between(o, o.App)
 			}
 			b := restarted(o.App)
-			now := o.Now.Add(tc.later)
+			now := o.Now().Add(tc.later)
 			b.Now = func() time.Time { return now }
 			deploy.HookHandler(b)
 			b.BG.Wait()

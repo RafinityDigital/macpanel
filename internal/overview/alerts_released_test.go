@@ -11,7 +11,7 @@ import (
 
 func TestDiskImagesAndReleasedDisksAreNotVanishedDisks(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	at := o.Now.Unix() - 60
+	at := o.Now().Unix() - 60
 	o.App.Store.AddVols(at, []store.VolPoint{
 		{Mount: "/Volumes/Img", Name: "Img", Kind: "image", Total: 10, Used: 1},
 		{Mount: "/Volumes/Lepas", Name: "Lepas", Kind: "external", Total: 10, Used: 1},

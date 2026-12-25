@@ -12,7 +12,7 @@ func TestAChangeThatWasNotSavedIsNotReportedAsSaved(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.Stepup()
 	st, uid := o.App.Store, o.App.Store.GetUser("admin").ID
-	st.AddTrusted(uid, "ponsel hilang", o.Now)
+	st.AddTrusted(uid, "ponsel hilang", o.Now())
 	if _, err := st.DB.Exec("PRAGMA query_only=1"); err != nil {
 		t.Fatal(err)
 	}
@@ -30,7 +30,7 @@ func TestAChangeThatWasNotSavedIsNotReportedAsSaved(t *testing.T) {
 			t.Errorf("%s %s: %d %s", c[0], c[1], code, b)
 		}
 	}
-	if n := len(st.ListTrusted(uid, "", o.Now)); n != 1 {
+	if n := len(st.ListTrusted(uid, "", o.Now())); n != 1 {
 		t.Fatalf("persiapan tes salah, perangkat seharusnya masih ada: %d", n)
 	}
 }

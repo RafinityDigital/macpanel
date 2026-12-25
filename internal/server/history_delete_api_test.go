@@ -99,18 +99,18 @@ func TestJobDeleteManyFailedOrDone(t *testing.T) {
 func TestAuditPruneBeforeKeepsChainValidAndLogsItself(t *testing.T) {
 	o := testenv.NewOpsEnv(t, testenv.FakeSys)
 	st := o.App.Store
-	old := o.Now.Add(-40 * 24 * time.Hour)
+	old := o.Now().Add(-40 * 24 * time.Hour)
 	for i := 0; i < 5; i++ {
 		st.Audit("a", "lama", "x", "127.0.0.1", old)
 	}
-	recent := o.Now.Add(-time.Hour)
+	recent := o.Now().Add(-time.Hour)
 	st.Audit("a", "baru", "y", "127.0.0.1", recent)
-	cut := strconv.FormatInt(o.Now.Add(-30*24*time.Hour).Unix(), 10)
+	cut := strconv.FormatInt(o.Now().Add(-30*24*time.Hour).Unix(), 10)
 	if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/audit/prune", `{"before":`+cut+`}`); code != 403 {
 		t.Fatalf("tanpa step-up harus 403, dapat %d", code)
 	}
 	o.Stepup()
-	future := strconv.FormatInt(o.Now.Add(time.Hour).Unix(), 10)
+	future := strconv.FormatInt(o.Now().Add(time.Hour).Unix(), 10)
 	for _, b := range []string{`{}`, `{"before":0}`, `{"before":-5}`, `{"before":` + future + `}`, `{"before":"1"}`} {
 		if code, _ := o.As(o.Cookie, o.Csrf, "POST", "/api/audit/prune", b); code != 400 {
 			t.Errorf("harus 400: %s -> %d", b, code)

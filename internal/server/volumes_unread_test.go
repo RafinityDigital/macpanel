@@ -27,14 +27,14 @@ func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T
 	}
 	alerts := func() string { _, b := o.GetJSON("/api/alerts"); return b }
 
-	system.SampleVolumes(o.App, o.Now)
+	system.SampleVolumes(o.App, o.Now())
 	first := lastSeen()
 	if err := os.WriteFile(stuck, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for i := 0; i < 3; i++ {
-		o.Now = o.Now.Add(3 * time.Minute)
-		system.SampleVolumes(o.App, o.Now)
+		o.Advance(3 * time.Minute)
+		system.SampleVolumes(o.App, o.Now())
 	}
 	if got := lastSeen(); got != first {
 		t.Fatalf("daftar lama dicatat sebagai pengukuran baru: %d, seharusnya %d", got, first)
@@ -42,14 +42,14 @@ func TestADiskListThatCannotBeReadIsNotANewMeasurementAndIsReported(t *testing.T
 	if b := alerts(); strings.Contains(b, "Daftar disk") {
 		t.Fatalf("gagal sebentar belum perlu diperingatkan: %s", b)
 	}
-	o.Now = o.Now.Add(10 * time.Minute)
+	o.Advance(10 * time.Minute)
 	if b := alerts(); !strings.Contains(b, `"id":"disks-unread"`) || strings.Contains(b, `"id":"vol-gone-`) {
 		t.Fatalf("setelah 19 menit gagal: %s", b)
 	}
 	if err := os.Remove(stuck); err != nil {
 		t.Fatal(err)
 	}
-	o.Now = o.Now.Add(2 * time.Minute)
+	o.Advance(2 * time.Minute)
 	if b := alerts(); strings.Contains(b, "disks-unread") {
 		t.Fatalf("terbaca lagi: %s", b)
 	}

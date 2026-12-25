@@ -178,7 +178,7 @@ func TestChangeOwnPassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	const old, nw = "kata-sandi-panjang-123", "sandi-baru-yang-panjang-456"
 	// sesi kedua milik user yang sama harus dicabut
-	o.Now = o.Now.Add(31 * time.Second)
+	o.Advance(31 * time.Second)
 	c2, _, w := o.Login(o.Code(0))
 	if w.Code != 200 {
 		t.Fatalf("login kedua: %d", w.Code)
@@ -362,7 +362,7 @@ func TestWebhookManageAndSecretOnce(t *testing.T) {
 	if c != 200 || len(out.Secret) != 64 || out.Secret == sec {
 		t.Fatalf("rotate: %d %s", c, b)
 	}
-	o.Now = o.Now.Add(time.Minute)
+	o.Advance(time.Minute)
 	body := `{"ref":"refs/heads/deploy"}`
 	if w := o.Hook("demo", body, testenv.Sign(sec, body), "push", "d2", "1.2.3.4"); w.Code != 404 {
 		t.Errorf("secret lama harus ditolak: %d", w.Code)
@@ -454,11 +454,11 @@ func TestStepUpUsesPasswordNotTOTP(t *testing.T) {
 	if !strings.Contains(me(), `"stepup":true`) {
 		t.Fatal("step-up harus aktif")
 	}
-	e.Now = e.Now.Add(14 * time.Minute)
+	e.Advance(14 * time.Minute)
 	if !strings.Contains(me(), `"stepup":true`) {
 		t.Fatal("harus masih aktif di menit ke-14")
 	}
-	e.Now = e.Now.Add(2 * time.Minute)
+	e.Advance(2 * time.Minute)
 	if !strings.Contains(me(), `"stepup":false`) {
 		t.Fatal("harus habis setelah 15 menit")
 	}
@@ -1305,7 +1305,7 @@ func TestAuthUserCapAndEnvBackupRetention(t *testing.T) {
 	env := filepath.Join(o.Home, "Developer/proj/.env")
 	os.WriteFile(env, []byte("V=0\n"), 0o600)
 	for i := 1; i <= 6; i++ {
-		o.Now = o.Now.Add(2 * time.Second) // nama cadangan memakai detik
+		o.Advance(2 * time.Second) // nama cadangan memakai detik
 		if c, b := o.Post("/api/sites/demo/env", `{"content":"V=`+string(rune('0'+i))+`\n"}`); c != 200 {
 			t.Fatalf("simpan %d: %d %s", i, c, b)
 		}
@@ -1927,14 +1927,14 @@ func TestSSLInfoAndRenew(t *testing.T) {
 	if b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"exists":false`) {
 		t.Fatalf("tanpa sertifikat: %s", b)
 	}
-	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now.Add(10*24*time.Hour))
+	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now().Add(10*24*time.Hour))
 	b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String()
 	for _, s := range []string{`"exists":true`, `"days_left":10`, `"demo.lab"`, `"expired":false`, "Let's Encrypt tidak berlaku"} {
 		if !strings.Contains(b, s) {
 			t.Errorf("SSL info tanpa %s: %s", s, b)
 		}
 	}
-	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now.Add(-48*time.Hour))
+	testenv.WriteCert(t, o.App.CertDir, "demo.lab", o.Now().Add(-48*time.Hour))
 	if b := o.Do("GET", "/api/sites/demo/ssl", "", o.Cookie, "", nil).Body.String(); !strings.Contains(b, `"expired":true`) {
 		t.Fatalf("kedaluwarsa tidak terdeteksi: %s", b)
 	}

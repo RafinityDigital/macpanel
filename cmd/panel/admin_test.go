@@ -41,7 +41,7 @@ func TestTheLastAdminCannotBeRemovedFromTheTerminal(t *testing.T) {
 	if out, ok := panelCLI(t, e.Dbp, "", "user", "remove", "tidak-ada"); ok || !strings.Contains(out, "user tidak ada") {
 		t.Fatalf("nama yang salah: ok=%v %s", ok, out)
 	}
-	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "admin", e.Now.Unix()) {
+	if !st.CreateAccount("budi", crypto.HashPassword("kata-sandi-budi-123"), []byte{}, "admin", e.Now().Unix()) {
 		t.Fatal("persiapan")
 	}
 	for _, a := range [][]string{{"user", "role", "admin", "viewer"}, {"user", "remove", "admin"}} {
