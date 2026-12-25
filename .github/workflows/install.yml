@@ -15,8 +15,9 @@ on:
 permissions:
   contents: read
 
+# Per event: while the repo is private a push only makes a skipped run, and that must not cancel one that was started by hand.
 concurrency:
-  group: install-${{ github.ref }}
+  group: install-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

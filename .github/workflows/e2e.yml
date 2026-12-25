@@ -17,8 +17,9 @@ on:
 permissions:
   contents: read
 
+# Per event: while the repo is private a push only makes a skipped run, and that must not cancel one that was started by hand.
 concurrency:
-  group: e2e-${{ github.ref }}
+  group: e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
