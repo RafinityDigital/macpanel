@@ -142,7 +142,7 @@ def launchctl(env):
 @pytest.fixture
 def stopped(env, monkeypatch):
     """Layanan dimatikan pemilik (tidak dimuat di launchd). kickstart gagal; port hanya menjawab saat job dimuat."""
-    st = {"loaded": False, "sehat": True}
+    st = {"loaded": False, "sehat": True, "off": False}
     real = update.sh
 
     def sh(cmd, **kw):
@@ -152,7 +152,11 @@ def stopped(env, monkeypatch):
             return r
         if c[1] == "kickstart" and not st["loaded"]:
             return SimpleNamespace(stdout="", stderr="Could not find service", returncode=113)
+        if c[1] in ("enable", "disable"):
+            st["off"] = c[1] == "disable"
         if c[1] == "bootstrap":
+            if st["off"]:  # launchd menolak memuat label yang ditandai mati
+                return SimpleNamespace(stdout="", stderr="Bootstrap failed: 5: Input/output error", returncode=5)
             st["loaded"] = True
         if c[1] == "bootout":
             st["loaded"] = False
@@ -162,6 +166,7 @@ def stopped(env, monkeypatch):
 
     monkeypatch.setattr(update, "sh", sh)
     monkeypatch.setattr(update.svcmod, "launchd_loaded", lambda label: st["loaded"])
+    monkeypatch.setattr(update.svcmod, "launchd_disabled", lambda label: st["off"])
     monkeypatch.setattr(update, "_alive", lambda port, wait=45: st["loaded"] and st["sehat"])
     return st
 
@@ -172,6 +177,18 @@ def test_upgrade_of_a_stopped_npm_app_succeeds_and_leaves_it_stopped(env, stoppe
     assert stopped["loaded"] is False, "layanan yang dimatikan pemilik tetap mati"
     assert launchctl(env) == ["bootstrap", "bootout"], "dinyalakan sebentar hanya untuk uji sehat"
     assert "tetap dimatikan" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sehat", [True, False])
+def test_upgrade_keeps_the_stop_mark_that_survives_a_restart(env, stopped, sehat):
+    stopped.update(off=True, sehat=sehat)
+    if sehat:
+        update.apply(args("npm:9router"))
+        assert launchctl(env) == ["enable", "bootstrap", "disable", "bootout"], "tanda mati dipasang lagi sebelum uji sehat, bukan sesudahnya"
+    else:
+        with pytest.raises(SystemExit):
+            update.apply(args("npm:9router"))
+    assert (stopped["loaded"], stopped["off"]) == (False, True), "layanan yang di-Stop tetap mati, juga sesudah Mac dimulai ulang"
 
 
 def test_unhealthy_upgrade_of_a_stopped_npm_app_is_rolled_back_and_left_stopped(env, stopped, capsys):

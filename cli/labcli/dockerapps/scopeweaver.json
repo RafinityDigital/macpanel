@@ -37,11 +37,11 @@
     "# LLM lewat 9Router di Mac ini (host.docker.internal = Mac dari dalam container). Untuk layanan lain, ganti BASE_URL",
     "SCOPEWEAVER_LLM_PROVIDER=openai",
     "SCOPEWEAVER_LLM_BASE_URL=http://host.docker.internal:20128/v1",
-    "# Wajib diisi sendiri: nama model dan API key dari dashboard layanan itu (jangan kirim lewat chat), lalu: lab docker compose up scopeweaver",
+    "# Wajib diisi sendiri: nama model dan API key dari dashboard layanan itu, lalu: lab docker compose up scopeweaver",
     "SCOPEWEAVER_LLM_MODEL=",
     "OPENAI_API_KEY="
   ],
   "category": "developer",
   "ram_mb": 350,
-  "notes": "Agar bisa memakai model, isi API key 9Router di berkas .env aplikasi (OPENAI_API_KEY), lalu jalankan ulang lewat tab Proyek Compose. Jangan kirim kunci lewat chat."
+  "notes": "Agar bisa memakai model, isi nama model (SCOPEWEAVER_LLM_MODEL) dan API key (OPENAI_API_KEY) di berkas .env aplikasi, lalu jalankan ulang lewat tab Proyek Compose. Bawaannya 9Router di Mac ini; untuk layanan lain, ganti juga SCOPEWEAVER_LLM_BASE_URL."
 }

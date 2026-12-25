@@ -180,6 +180,24 @@ def _isolate_docker_datadisk(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_launchctl(request, monkeypatch):
+    """Di Linux /bin/launchctl tidak ada; di Mac dibuat terasa sama. Tanpa ini tes yang lupa menggantinya lulus di Mac
+    sambil menanyai, atau lebih buruk mengubah, layanan mesin ini, dan baru merah di CI."""
+    if request.node.get_closest_marker("macos") or request.node.get_closest_marker("live"):
+        return
+    real = subprocess.Popen
+
+    class Popen(real):
+        def __init__(self, args, *a, **k):
+            first = args if isinstance(args, (str, bytes)) else next(iter(args), "")
+            if str(first) == "/bin/launchctl":
+                raise FileNotFoundError(2, "No such file or directory", "/bin/launchctl")
+            super().__init__(args, *a, **k)
+
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+
+
+@pytest.fixture(autouse=True)
 def _no_launchd_wait(monkeypatch):
     """Helper muat-ulang LaunchAgent menunggu/mengulang dengan jeda nyata; di tes jeda ditiadakan supaya tetap cepat."""
     from labcli import launchd

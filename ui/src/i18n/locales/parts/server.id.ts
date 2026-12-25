@@ -182,7 +182,7 @@ const server: Record<string, string> = {
   "docker.app.adguard-home.d": "Pemblokir iklan dan pelacak tingkat DNS dengan dasbor. Di panel ini hanya antarmuka web dan DNS uji di 127.0.0.1:5300; tidak mengganti DNS Mac.",
   "docker.app.adguard-home.n": "Pada langkah pertama wizard, ubah port Admin Web Interface menjadi 3000 (bukan 80), lalu selesaikan wizard. Port DNS 53 sengaja tidak dipublikasikan.",
   "docker.app.scopeweaver.d": "Konsol eksplorasi keamanan multi-agen (Go, Next.js, PostgreSQL). Hanya untuk menguji sistem milik sendiri atau yang Anda punya izin tertulis.",
-  "docker.app.scopeweaver.n": "Agar bisa memakai model, isi API key 9Router di berkas .env aplikasi (OPENAI_API_KEY), lalu jalankan ulang lewat tab Proyek Compose. Jangan kirim kunci lewat chat.",
+  "docker.app.scopeweaver.n": "Agar bisa memakai model, isi nama model (SCOPEWEAVER_LLM_MODEL) dan API key (OPENAI_API_KEY) di berkas .env aplikasi, lalu jalankan ulang lewat tab Proyek Compose. Bawaannya 9Router di Mac ini; untuk layanan lain, ganti juga SCOPEWEAVER_LLM_BASE_URL.",
   "docker.app.pgadmin.d": "Antarmuka web untuk PostgreSQL: jelajah tabel, jalankan query, kelola role.",
   "docker.app.pgadmin.n": "Login memakai PGADMIN_DEFAULT_EMAIL dan PGADMIN_DEFAULT_PASSWORD di berkas .env aplikasi. Saat menambah server, host: host.docker.internal, port 5432.",
   "docker.app.phpmyadmin.d": "Antarmuka web klasik untuk MariaDB dan MySQL: tabel, query, impor dan ekspor.",

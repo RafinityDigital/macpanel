@@ -60,6 +60,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(update.uc, "read_npm_outdated", lambda npm, folder: state["outdated"])
     monkeypatch.setattr(update, "_alive", lambda port, wait=45: state["alive"])
     monkeypatch.setattr(update.svcmod, "launchd_loaded", lambda label: True)  # layanan sedang berjalan (yang dimatikan: test_update_reads.py)
+    monkeypatch.setattr(update.svcmod, "launchd_disabled", lambda label: False)
     monkeypatch.setattr(update, "backup_state", lambda: dict(ok=True, loc="", last=int(time.time()) + 5))
     return SimpleNamespace(app=app, calls=calls, state=state, root=root, data=data)
 

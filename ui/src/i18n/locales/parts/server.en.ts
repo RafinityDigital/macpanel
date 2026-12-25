@@ -182,7 +182,7 @@ const server: Record<string, string> = {
   "docker.app.adguard-home.d": "Ad and tracker blocker at the DNS level, with a dashboard. In this panel it is only the web interface plus a test DNS at 127.0.0.1:5300; it does not replace the Mac's DNS.",
   "docker.app.adguard-home.n": "In the wizard's first step, change the Admin Web Interface port to 3000 (not 80), then finish the wizard. DNS port 53 is intentionally not published.",
   "docker.app.scopeweaver.d": "Multi-agent security exploration console (Go, Next.js, PostgreSQL). Only for testing systems you own or have written permission to test.",
-  "docker.app.scopeweaver.n": "To use models, put the 9Router API key in the app's .env file (OPENAI_API_KEY), then restart it from the Compose projects tab. Do not send the key over chat.",
+  "docker.app.scopeweaver.n": "To use models, put the model name (SCOPEWEAVER_LLM_MODEL) and the API key (OPENAI_API_KEY) in the app's .env file, then restart it from the Compose projects tab. It points to 9Router on this Mac; for another service, change SCOPEWEAVER_LLM_BASE_URL as well.",
   "docker.app.pgadmin.d": "Web interface for PostgreSQL: browse tables, run queries, manage roles.",
   "docker.app.pgadmin.n": "Sign in with PGADMIN_DEFAULT_EMAIL and PGADMIN_DEFAULT_PASSWORD from the app's .env file. When adding a server, use host: host.docker.internal, port 5432.",
   "docker.app.phpmyadmin.d": "Classic web interface for MariaDB and MySQL: tables, queries, import and export.",
