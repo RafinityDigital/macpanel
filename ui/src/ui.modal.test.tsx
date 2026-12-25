@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { useState } from "react";
 import { ConfirmDialog, Modal } from "./ui";
 import { setLang } from "./i18n";
+import { setRole } from "./role";
 
 afterEach(cleanup);
 
@@ -141,5 +142,20 @@ describe("Modal: keyboard tidak pernah lepas", () => {
     fireEvent.click(opener);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
     expect(document.activeElement).toBe(document.getElementById("main"));
+  });
+});
+
+describe("ConfirmDialog for a read-only account", () => {
+  afterEach(() => setRole("admin"));
+
+  it("says that the action would be refused, and asks for nothing", () => {
+    setLang("en");
+    setRole("viewer");
+    render(<ConfirmDialog title="Delete" body="The site goes." word="shop" verb="Delete site" onConfirm={() => Promise.reject(new Error("never called"))} onClose={() => {}} />);
+    expect(screen.getByText(/This account is read-only/)).toBeTruthy();
+    expect(screen.getByText("The site goes.")).toBeTruthy();
+    expect(document.querySelector("input")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete site" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close" })).toBeTruthy();
   });
 });

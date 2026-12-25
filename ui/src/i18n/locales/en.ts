@@ -115,6 +115,7 @@ const en: Record<string, string> = {
   "state.retry": "Try again",
   "state.nodata": "No data yet.",
   "confirm.type": "Type “{word}” to continue",
+  "confirm.readOnly": "This account is read-only, so this action would be refused. Ask an admin to do it.",
   "common.processing": "Processing…",
   "list.all": "All",
   "list.prev": "Previous",

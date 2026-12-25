@@ -3,6 +3,7 @@ import { ScrollRow, TabIcon } from "./tabicons";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Info, LoaderCircle, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { errText } from "./api";
+import { getRole } from "./role";
 import { newOrder } from "./order";
 import { useRefreshable } from "./refresh";
 import { EmptyState, type EmptyProps } from "./features/ui/EmptyState";
@@ -332,6 +333,7 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const readOnly = getRole() === "viewer"; // the server refuses every action behind this dialog, so say so before anything is typed
   const submit = async () => {
     setBusy(true);
     setErr("");
@@ -347,9 +349,13 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
     <Modal title={title} onClose={onClose}>
       <div className="stack">
         <div>{body}</div>
-        <Field label={t("confirm.type", { word })}>
-          {(id) => <input id={id} data-autofocus className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
-        </Field>
+        {readOnly ? (
+          <Alert tone="warn">{t("confirm.readOnly")}</Alert>
+        ) : (
+          <Field label={t("confirm.type", { word })}>
+            {(id) => <input id={id} data-autofocus className="mono" placeholder={word} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} />}
+          </Field>
+        )}
         {err && (
           <p className="alert alert-bad pre" role="alert">
             {err}
@@ -357,11 +363,13 @@ export function ConfirmDialog({ title, body, word, verb, blocked, onConfirm, onC
         )}
         <div className="row-end">
           <button className="btn" onClick={onClose}>
-            {t("common.cancel")}
+            {readOnly ? t("common.close") : t("common.cancel")}
           </button>
-          <button className="btn btn-danger" disabled={typed !== word || busy || !!blocked} onClick={submit}>
-            {busy ? t("common.processing") : verb}
-          </button>
+          {!readOnly && (
+            <button className="btn btn-danger" disabled={typed !== word || busy || !!blocked} onClick={submit}>
+              {busy ? t("common.processing") : verb}
+            </button>
+          )}
         </div>
       </div>
     </Modal>

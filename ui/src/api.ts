@@ -15,11 +15,7 @@ export class ApiError extends Error {
 }
 
 export const UNAUTH = "panel:unauth";
-let role = "admin";
-export const setRole = (r: string) => {
-  role = r || "admin";
-};
-export const getRole = () => role;
+export { getRole, setRole } from "./role";
 let csrf = "";
 /** Naik tiap kali masuk. Permintaan yang dikirim dengan cookie sebelumnya boleh terlambat dijawab 401; itu bukan tentang sesi yang sekarang. */
 let signIns = 0;

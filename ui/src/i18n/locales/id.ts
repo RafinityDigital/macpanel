@@ -116,6 +116,7 @@ const id: Record<string, string> = {
   "state.retry": "Coba lagi",
   "state.nodata": "Belum ada data.",
   "confirm.type": "Ketik “{word}” untuk melanjutkan",
+  "confirm.readOnly": "Akun ini hanya-baca, jadi aksi ini akan ditolak. Minta admin untuk melakukannya.",
   "common.processing": "Memproses…",
   "list.all": "Semua",
   "list.prev": "Sebelumnya",
