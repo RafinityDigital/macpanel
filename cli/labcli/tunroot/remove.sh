@@ -1,7 +1,7 @@
 #!/bin/bash
-# MacPanel, mode "Semua aplikasi": hentikan lalu hapus semua yang dipasang install.sh.
+# MacPanel, "All apps" mode: stop it, then delete everything install.sh installed.
 #   sudo /bin/bash @DIR@/remove.sh
-# Yang dihapus hanya @DIR@ dan @PLIST@.
+# Only @DIR@ and @PLIST@ are deleted.
 set -u
 export LC_ALL=C PATH="@PATH@" HOME=/var/root
 unset BASH_ENV ENV CDPATH

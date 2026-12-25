@@ -1,7 +1,7 @@
 #!/bin/bash
-# MacPanel, mode "Semua aplikasi": hentikan darurat. Tidak butuh panel, internet, atau Tailscale.
+# MacPanel, "All apps" mode: emergency stop. Needs no panel, internet or Tailscale.
 #   sudo /bin/bash @DIR@/stop.sh
-# Mode ini tidak menyala lagi sendiri, juga sesudah Mac dimulai ulang; layanannya baru dimuat lagi saat itu atau saat dipasang ulang.
+# The mode does not turn on again by itself, not even after the Mac restarts; its service is only loaded again then, or when it is reinstalled.
 set -u
 export LC_ALL=C PATH="@PATH@" HOME=/var/root
 unset BASH_ENV ENV CDPATH
@@ -12,11 +12,11 @@ rm -f "$DIR/run/kept"
 launchctl bootout system/@LABEL@ 2>/dev/null
 for _ in {1..35}; do launchctl print system/@LABEL@ >/dev/null 2>&1 || break; sleep 1; done
 pkill -KILL -U 0 -x macpanel-tun
-# Rute kita, juga bila catatannya hilang. Rute TUN sendiri hilang bersama prosesnya.
+# Our routes, also when their record is lost. The TUN's own routes disappear with its process.
 for f in pass fence; do
   if [ -f "$DIR/run/$f" ]; then
     while IFS= read -r line; do
-      # shellcheck disable=SC2086  # tiap kata satu argumen; berkasnya hanya ditulis root
+      # shellcheck disable=SC2086  # each word is one argument; only root writes this file
       route -n delete ${line#-reject } >/dev/null 2>&1
     done <"$DIR/run/$f"
     rm -f "$DIR/run/$f"

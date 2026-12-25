@@ -1,14 +1,14 @@
 #!/bin/bash
-# MacPanel, mode "Semua aplikasi": pemasangan. Baca dulu, lalu jalankan:
-#   sudo /bin/bash <berkas ini>
+# MacPanel, "All apps" mode: installation. Read it first, then run:
+#   sudo /bin/bash <this file>
 #
-# Yang dilakukan:
-#   1. menyalin mihomo @VERSION@ (dari Homebrew di Mac ini, atau paket resmi Homebrew bila berbeda) ke folder milik root, dan HANYA menerimanya
-#      bila sidik jari SHA-256-nya sama dengan yang tertulis di bawah;
-#   2. menulis tiga skrip root yang isinya ada di berkas ini: tun.sh (pengawas), stop.sh (hentikan darurat), remove.sh (hapus);
-#   3. mendaftarkan LaunchDaemon @LABEL@.
-# Yang TIDAK dilakukan: menyalakan mode ini, atau mengubah rute, DNS, dan proxy. Itu baru terjadi lewat percobaan yang Anda mulai dari panel.
-# Menghapus: sudo /bin/bash @DIR@/remove.sh
+# What it does:
+#   1. copies mihomo @VERSION@ (from Homebrew on this Mac, or Homebrew's official package when that one differs) to a folder owned by root, and
+#      ONLY accepts it when its SHA-256 fingerprint is the one written below;
+#   2. writes three root scripts whose content is in this file: tun.sh (supervisor), stop.sh (emergency stop), remove.sh (delete);
+#   3. registers the LaunchDaemon @LABEL@.
+# What it does NOT do: turn the mode on, or change routes, DNS and the proxy. That only happens in a trial you start from the panel.
+# To remove it: sudo /bin/bash @DIR@/remove.sh
 set -eu
 export LC_ALL=C PATH="@PATH@" HOME=/var/root
 unset BASH_ENV ENV CDPATH
@@ -25,7 +25,7 @@ PARENT=$(dirname "$DIR")
 [ ! -L "$PARENT" ] && [ "$(stat -f %u "$PARENT")" = 0 ] && [ $((0$(stat -f %Lp "$PARENT") & 022)) = 0 ] || stop "$PARENT bukan milik root atau bisa ditulis akun lain"
 [ ! -L "$DIR" ] || stop "$DIR berupa symlink"
 
-# Sidik jari paket resmi Homebrew untuk mihomo @VERSION@: paketnya, lalu program di dalamnya. Diperbarui bersama rilis MacPanel.
+# Fingerprints of Homebrew's official mihomo @VERSION@ package: the package, then the program inside it. Updated together with MacPanel releases.
 case "$(sw_vers -productVersion | cut -d. -f1)" in
 @PINS@
   *) stop "versi macOS ini belum punya sidik jari mihomo yang diperiksa" ;;
@@ -35,7 +35,7 @@ STAGE=$(mktemp -d "$PARENT/.macpanel-tun.XXXXXX")
 trap 'rm -rf "$STAGE"' EXIT
 sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
 
-# Program di folder Homebrew bisa ditulis akun biasa, jadi yang diperiksa dan dipakai adalah SALINANNYA, bukan aslinya.
+# A normal account can write to programs in the Homebrew folder, so what is checked and used is the COPY, not the original.
 LOCAL="@LOCAL@"
 if [ -f "$LOCAL" ]; then head -c 200000000 "$LOCAL" >"$STAGE/macpanel-tun" || true; fi
 if [ ! -s "$STAGE/macpanel-tun" ] || [ "$(sha "$STAGE/macpanel-tun")" != "$BIN" ]; then
@@ -70,7 +70,7 @@ chown -R root:wheel "$STAGE"
 chmod 755 "$STAGE" "$STAGE/box" "$STAGE/macpanel-tun" "$STAGE/tun.sh" "$STAGE/stop.sh" "$STAGE/remove.sh"
 chmod 700 "$STAGE/run"
 chmod 644 "$STAGE/core.sha256" "$STAGE/version" "$STAGE/events.log" "$STAGE/box/status.json" "$STAGE/daemon.plist"
-# Satu-satunya berkas yang boleh ditulis akun Anda. Foldernya milik root, jadi berkasnya tidak bisa diganti, hanya diisi.
+# The only file your account may write to. Its folder belongs to root, so the file cannot be replaced, only filled in.
 chown "$OWNER" "$STAGE/box/request"
 chmod 600 "$STAGE/box/request"
 

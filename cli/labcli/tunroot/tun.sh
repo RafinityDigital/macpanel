@@ -1,60 +1,60 @@
 #!/bin/bash
-# MacPanel, mode "Semua aplikasi": satu-satunya program root-nya (selain inti mihomo yang dijalankannya).
+# MacPanel, "All apps" mode: its only program that runs as root (besides the mihomo core it starts).
 #
-# Tugasnya hanya: membuat antarmuka TUN, meneruskan semua aplikasi ke SATU port SOCKS milik panel di 127.0.0.1, dan mengembalikan
-# semuanya. Bila WARP sendiri yang memegang rute (link 2), tidak ada TUN: tugasnya tinggal pagar mode ketat dan mengawasi rutenya. Program ini tidak memegang akun, password, atau alamat server; itu tetap di mihomo milik akun Anda.
+# All it does: create a TUN interface, send every app to ONE SOCKS port of the panel on 127.0.0.1, and put everything back. When WARP itself holds
+# the routes (link 2) there is no TUN: what is left is the strict-mode fence and watching the routes. It holds no account, password or server address; those stay in the mihomo of your own account.
 #
-# Masukan dari akun biasa hanya berkas box/request: foldernya milik root, jadi berkasnya tidak bisa diganti symlink atau pipa, dan isinya
-# harus cocok seluruhnya dengan pola di parse_request. Selain itu tidak ada yang dibaca, apalagi dijalankan, dari folder yang bisa ditulis akun biasa.
+# The only input from a normal account is the file box/request: its folder belongs to root, so the file cannot be swapped for a symlink or a pipe,
+# and its whole content must match the patterns in parse_request. Nothing else is read, let alone run, from a folder a normal account can write to.
 #
-# Dipanggil launchd:  tun.sh run     Pemeriksaan tanpa menyalakan apa pun:  sudo tun.sh check
+# Started by launchd:  tun.sh run     Check without turning anything on:  sudo tun.sh check
 set -u
 export LC_ALL=C PATH="@PATH@" HOME=/var/root
 unset BASH_ENV ENV CDPATH
 umask 022
 
 DIR="@DIR@"
-RUN="$DIR/run"         # 0700, hanya root
-BOX="$DIR/box"         # request (ditulis akun biasa), status.json (ditulis root)
+RUN="$DIR/run"         # 0700, root only
+BOX="$DIR/box"         # request (written by a normal account), status.json (written by root)
 CORE="$DIR/macpanel-tun"
 IF=utun233
-CHECK_PORT=40399       # port sementara untuk pemeriksaan; di luar jatah port koneksi
-FUSE=@FUSE@            # detik tambahan sebelum pengaman kedua memutus sendiri
-TRIAL=@TRIAL@          # detik; percobaan yang tidak dikonfirmasi berakhir sendiri
-GRACE=@GRACE@          # detik koneksi boleh diam sebelum dianggap mati (sama dengan penjaga proxy sistem)
-PROBE_EVERY=@PROBE@    # detik antara dua uji koneksi
-SETTLE=@SETTLE@        # detik menunggu rute dan DNS kembali seperti semula
+CHECK_PORT=40399       # temporary port for the check; outside the range used for connections
+FUSE=@FUSE@            # extra seconds before the second safety switch cuts it off by itself
+TRIAL=@TRIAL@          # seconds; a trial that is not confirmed ends by itself
+GRACE=@GRACE@          # seconds a connection may stay silent before it counts as dead (same as the system proxy guard)
+PROBE_EVERY=@PROBE@    # seconds between two connection tests
+SETTLE=@SETTLE@        # seconds to wait for routes and DNS to return to how they were
 URLS="https://www.gstatic.com/generate_204 https://cp.cloudflare.com/generate_204"
 NETS="10.0.0.0/8 172.16.0.0/12 192.168.0.0/16"
 WARP_PORT=40000
-WARP_NETS="162.159.192.0/21 2606:4700:100::/46" # pintu masuk Cloudflare WARP, bukan situs
+WARP_NETS="162.159.192.0/21 2606:4700:100::/46" # entry points of Cloudflare WARP, not websites
 
-HANG=@HANG@            # detik tanpa kabar sebelum layanan ini dianggap macet
+HANG=@HANG@            # seconds without a sign of life before this service counts as stuck
 
-KEPT=false # yang gagal adalah mode yang sudah dipertahankan, bukan percobaan
-AFTER_WARP=0 # WARP yang baru dilepas butuh beberapa detik untuk mencabut rutenya: berapa kali setengah detik ditunggu
-LINK=0     # 0 = UDP ditolak, 1 = UDP ikut lewat koneksi, 2 = WARP memegang rute sendiri (TCP dan UDP)
+KEPT=false # what failed is a mode that was already kept, not a trial
+AFTER_WARP=0 # a WARP that was just released needs a few seconds to withdraw its routes: how many half seconds we waited
+LINK=0     # 0 = UDP is refused, 1 = UDP goes through the connection as well, 2 = WARP holds the routes itself (TCP and UDP)
 PHASE="" STATE=off REASON="" PORT=0 STRICT=0 NONCE="" CHANGED="" SINCE=0
 CORE_PID="" FUSE_PID="" PROBE_PID="" UP=0 GW4="" GW6="" TS_IF=""
 WHY="" BAD=0 GOOD=0 ANSWERS=true CRASHES=0 RETRY=0 T=0 LEFT=0
 EP=()
 
-# Perintah sistem dengan batas waktu; kode 142 = kehabisan waktu. Terbukti 2026-12-24: `route -n get` menunggu jawaban kernel yang tidak pernah
-# datang, dan seluruh layanan ikut berhenti.
+# System commands with a time limit; exit code 142 = out of time. Seen on 2026-12-24: `route -n get` waited for a kernel answer that never came,
+# and the whole service stopped with it.
 lim() { /usr/bin/perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 
 log() { echo "$(date '+%F %T') $*" >>"$DIR/events.log"; }
 
 # ---------------------------------------------------------------- status
 
-status() { # status.json diganti utuh; pembacanya tidak pernah melihat separuh isi
+status() { # status.json is replaced as a whole; its reader never sees half of it
   cat >"$RUN/status.new" <<EOF
 {"v":1,"state":"$STATE","reason":"$REASON","port":$PORT,"strict":$([ "$STRICT" = 1 ] && echo true || echo false),"answers":$ANSWERS,"left":$LEFT,"since":$SINCE,"beat":$(date +%s),"nonce":"$NONCE","changed":"$CHANGED","kept":$KEPT,"link":$LINK}
 EOF
   chmod 644 "$RUN/status.new" && mv -f "$RUN/status.new" "$BOX/status.json"
 }
 
-to() { # to KEADAAN [ALASAN]
+to() { # to STATE [REASON]
   if [ "$STATE/$REASON" != "$1/${2:-}" ]; then
     SINCE=$(date +%s)
     log "$1 ${2:-}"
@@ -63,9 +63,9 @@ to() { # to KEADAAN [ALASAN]
   status
 }
 
-# ---------------------------------------------------------------- permintaan
+# ---------------------------------------------------------------- requests
 
-valid_ip() { # hanya alamat publik: jalan langsung ke alamat pribadi atau tailnet akan membelokkan lalu lintas Tailscale ke router rumah
+valid_ip() { # public addresses only: a direct route to a private or tailnet address would send Tailscale traffic to the home router
   local o='(0|[1-9][0-9]{0,2})' p a b
   if [[ $1 =~ ^$o\.$o\.$o\.$o$ ]]; then
     for p in 1 2 3 4; do [ "${BASH_REMATCH[$p]}" -le 255 ] || return 1; done
@@ -76,12 +76,12 @@ valid_ip() { # hanya alamat publik: jalan langsung ke alamat pribadi atau tailne
       100.*) [ "$b" -lt 64 ] || [ "$b" -gt 127 ] ;;
       172.*) [ "$b" -lt 16 ] || [ "$b" -gt 31 ] ;;
     esac
-  else # IPv6 hanya bentuk penuh dan hanya alamat publik (2000::/3)
+  else # IPv6 only in full form, and only public addresses (2000::/3)
     [[ $1 =~ ^[23][0-9a-f]{3}(:[0-9a-f]{4}){7}$ ]]
   fi
 }
 
-# Bentuk berkas:  v2 <nonce> <detik> <aksi> <port> <ketat> <link>  lalu paling banyak 32 baris "ep <ip>", lalu "end".
+# File format:  v2 <nonce> <seconds> <action> <port> <strict> <link>  then at most 32 lines "ep <ip>", then "end".
 parse_request() {
   local f=$1 line n=0 done=0
   R_EP=()
@@ -105,7 +105,7 @@ parse_request() {
   [ "$R_LINK" != 2 ] || [ "$R_PORT" = $WARP_PORT ]
 }
 
-take_request() { # 0 = ada permintaan baru yang sah dan segar
+take_request() { # 0 = there is a new, valid and fresh request
   local age
   head -c 4097 "$BOX/request" >"$RUN/req" 2>/dev/null || return 1
   [ -s "$RUN/req" ] || return 1
@@ -113,21 +113,21 @@ take_request() { # 0 = ada permintaan baru yang sah dan segar
   cp "$RUN/req" "$RUN/req.last"
   parse_request "$RUN/req" || return 1
   age=$(($(date +%s) - R_TIME))
-  [ $age -ge -5 ] && [ $age -le 60 ] || return 1 # permintaan lama tidak boleh hidup lagi, misalnya sesudah Mac dimulai ulang
+  [ $age -ge -5 ] && [ $age -le 60 ] || return 1 # an old request must not come back to life, for example after the Mac restarts
 }
 
 adopt() { PORT=$R_PORT STRICT=$R_STRICT LINK=$R_LINK EP=(${R_EP[@]+"${R_EP[@]}"}); }
 
-save_kept() { # hanya sesudah percobaan dikonfirmasi; berkas inilah yang membuat mode ini menyala lagi saat boot
+save_kept() { # only after the trial is confirmed; this file is what turns the mode on again at boot
   { echo "v2 0000000000000000 1000000000 set $PORT $STRICT $LINK"; for ip in ${EP[@]+"${EP[@]}"}; do echo "ep $ip"; done; echo end; } >"$RUN/kept.new"
   mv -f "$RUN/kept.new" "$RUN/kept"
 }
 
-# ---------------------------------------------------------------- pemeriksaan
+# ---------------------------------------------------------------- checks
 
 root_only() { [ ! -L "$1" ] && [ "$(stat -f %u "$1")" = 0 ] && [ $((0$(stat -f %Lp "$1") & 022)) = 0 ]; }
 
-trusted() { # semua yang dijalankan root milik root, tidak bisa ditulis yang lain, dan intinya masih sama dengan saat dipasang
+trusted() { # everything root runs belongs to root, cannot be written by anyone else, and the core is still the one that was installed
   local p want
   for p in "$DIR" "$RUN" "$BOX" "$CORE" "$DIR/tun.sh" "$DIR/core.sha256"; do root_only "$p" || return 1; done
   want=$(cat "$DIR/core.sha256")
@@ -137,15 +137,15 @@ trusted() { # semua yang dijalankan root milik root, tidak bisa ditulis yang lai
 as_nobody() { sudo -n -u nobody "$@"; }
 http() { as_nobody curl -q -s -o /dev/null -w '%{http_code}' "$@" 2>/dev/null; }
 reach() {
-  local u by=(--socks5-hostname "127.0.0.1:$PORT") # $1 = batas detik per alamat
+  local u by=(--socks5-hostname "127.0.0.1:$PORT") # $1 = seconds allowed per address
   if [ "$LINK" = 2 ]; then
-    on_tun || return 1 # tanpa rute WARP jawaban apa pun datang dari jalur biasa
+    on_tun || return 1 # without WARP's routes any answer comes from the normal path
     by=(--noproxy '*')
   fi
   for u in $URLS; do [ "$(http -m "${1:-6}" "${by[@]}" "$u")" = 204 ] && return 0; done
   return 1
 }
-through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi satu uji yang langsung gagal belum berarti apa-apa
+through() { # right after the routes move macOS refuses connections for a moment, so one test that fails at once does not mean anything yet
   local u code rc end=$((SECONDS + 2 * SETTLE))
   while :; do
     for u in $URLS; do
@@ -160,10 +160,10 @@ through() { # tepat sesudah rute berpindah macOS menolak sambungan sesaat, jadi 
   return 1
 }
 
-# Tanda I = rute khusus antarmuka (juga yang ditambahkan pass_up); yang dicari di sini rute bawaan utama.
+# Flag I = a route tied to an interface (also those added by pass_up); what is looked for here is the main default route.
 def4() { lim 5 netstat -rn -f inet | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
 def6() { lim 5 netstat -rn -f inet6 | awk '$1 == "default" && $3 !~ /I/ && $4 ~ /^(en|bridge)[0-9]+$/ { print $2 " " $4; exit }'; }
-via() { # antarmuka untuk alamat ini; kosong = tidak ada rute, "?" = tidak terjawab, yang tidak boleh dikira tidak ada rute
+via() { # the interface for this address; empty = no route, "?" = no answer, which must not be mistaken for no route
   local out rc _
   for _ in 1 2 3; do
     out=$(lim 2 route -n get "$@" 2>/dev/null)
@@ -172,9 +172,9 @@ via() { # antarmuka untuk alamat ini; kosong = tidak ada rute, "?" = tidak terja
   done
   if [ $rc = 142 ]; then echo "?"; else echo "$out" | awk '$1 == "interface:" { print $2 }'; fi
 }
-on_tun() { # IPv4 lewat TUN, dan IPv6 tidak punya jalan keluar
+on_tun() { # IPv4 goes through the TUN, and IPv6 has no way out
   local i
-  if [ "$LINK" = 2 ]; then # rute milik WARP: antarmuka utun lain, dan IPv6 lewat yang sama atau tidak ada
+  if [ "$LINK" = 2 ]; then # the routes are WARP's: a different utun interface, and IPv6 through the same one or not at all
     i=$(via 1.1.1.1)
     case $i in "$IF" | "$TS_IF") return 1 ;; utun*) ;; *) return 1 ;; esac
     case $(via -inet6 2606:4700:4700::1111) in "" | lo0 | "$i") return 0 ;; *) return 1 ;; esac
@@ -183,11 +183,11 @@ on_tun() { # IPv4 lewat TUN, dan IPv6 tidak punya jalan keluar
   case $(via -inet6 2606:4700:4700::1111) in "" | lo0) return 0 ;; *) return 1 ;; esac
 }
 dns() { lim 5 scutil --dns | awk '$1 ~ /^nameserver/ { print $3 }' | sort -u; }
-alive() { [ "$LINK" = 2 ] || running; } # WARP bukan proses kita; hidup matinya terlihat dari rutenya
+alive() { [ "$LINK" = 2 ] || running; } # WARP is not our process; whether it is alive shows from its routes
 running() { [ -n "$CORE_PID" ] && jobs -rp | grep -qx "$CORE_PID"; }
 
-# Inti harus bisa mengenali aplikasi pemilik sambungan milik akun LAIN; tanpa itu lalu lintas VPN Anda sendiri dan Tailscale bisa masuk
-# lingkaran. Dibuktikan dulu di 127.0.0.1, tanpa TUN: hanya curl yang boleh lewat, jadi jawaban apa pun berarti curl dikenali.
+# The core must be able to tell which app owns a connection from ANOTHER account; without that your own VPN traffic and Tailscale could end up in a
+# loop. Proven first on 127.0.0.1, without a TUN: only curl is let through, so any answer at all means curl was recognized.
 sees_apps() {
   local pid code=000 i
   mkdir -p "$RUN/check"
@@ -207,9 +207,9 @@ EOF
   [ "${code:-000}" != 000 ]
 }
 
-# ---------------------------------------------------------------- rute
+# ---------------------------------------------------------------- routes
 
-# Hanya rute yang benar-benar kita tambahkan yang dicatat, supaya rute orang lain tidak pernah terhapus. $1 = berkas catatan, sisanya argumen route(8).
+# Only routes we really added are recorded, so somebody else's routes are never deleted. $1 = record file, the rest are route(8) arguments.
 add_route() {
   local list=$1 out
   shift
@@ -222,14 +222,14 @@ drop_routes() {
   local line
   [ -f "$RUN/$1" ] || return 0
   while IFS= read -r line; do
-    # shellcheck disable=SC2086  # tiap kata adalah satu argumen, dan isinya hanya dari add_route
+    # shellcheck disable=SC2086  # each word is one argument, and the content only comes from add_route
     route -n delete ${line#-reject } >/dev/null 2>&1
   done <"$RUN/$1"
   rm -f "$RUN/$1"
 }
 
-# Pagar mode ketat: rute penolak yang lebih umum daripada rute TUN tetapi lebih khusus daripada rute bawaan. Selama TUN hidup ia tidak terpakai;
-# begitu inti mati dan rute TUN hilang, kernel langsung menolak lalu lintas alih-alih mengirimnya lewat router.
+# The strict-mode fence: reject routes that are wider than the TUN routes but narrower than the default route. While the TUN is up they are unused;
+# as soon as the core dies and the TUN routes vanish, the kernel refuses the traffic instead of sending it through the router.
 fence_up() {
   [ -f "$RUN/fence" ] && [ "$(wc -l <"$RUN/fence")" -eq 4 ] && return 0
   drop_routes fence
@@ -239,8 +239,8 @@ fence_up() {
   return 1
 }
 
-# Jalan langsung lewat router untuk server VPN yang dipakai (cegah lingkaran) dan jaringan pribadi (supaya tidak ikut kena pagar).
-# Yang masih dipakai tidak pernah dicabut: sekejap tanpa jalan cukup untuk memutus WARP dan Tailscale, dan pulihnya bisa puluhan detik.
+# Direct routes through the router for the VPN server in use (prevents a loop) and for private networks (so the fence does not stop them).
+# One that is still in use is never withdrawn: a moment without it is enough to drop WARP and Tailscale, and recovery can take tens of seconds.
 pass_up() {
   local line
   pass_list >"$RUN/pass.want"
@@ -248,34 +248,34 @@ pass_up() {
     cp "$RUN/pass" "$RUN/pass.old"
     while IFS= read -r line; do
       grep -qxF -e "$line" "$RUN/pass.want" && continue
-      # shellcheck disable=SC2086  # tiap kata adalah satu argumen, dan isinya hanya dari add_route
+      # shellcheck disable=SC2086  # each word is one argument, and the content only comes from add_route
       route -n delete ${line#-reject } >/dev/null 2>&1
       grep -vxF -e "$line" "$RUN/pass" >"$RUN/pass.new"
       mv -f "$RUN/pass.new" "$RUN/pass"
     done <"$RUN/pass.old"
   fi
   while IFS= read -r line; do
-    # Yang sudah tercatat tetap dicoba: macOS menghapus rutenya saat jaringan hilang. Bila masih ada, route(8) menolak dan tidak ada yang berubah.
+    # One that is already recorded is still tried: macOS deletes its routes when the network goes away. If it is still there, route(8) refuses and nothing changes.
     # shellcheck disable=SC2086
     if [ -f "$RUN/pass" ] && grep -qxF -e "$line" "$RUN/pass"; then route -n add $line >/dev/null 2>&1; else add_route pass $line; fi
   done <"$RUN/pass.want"
   return 0
 }
 
-pass_list() { # satu rute per baris, argumen route(8)
+pass_list() { # one route per line, route(8) arguments
   local ip g4=${GW4% *} g6=${GW6% *}
-  # IPv6 ditolak oleh rute, bukan oleh inti: inti baru bisa menolak SESUDAH sambungan diterima, sehingga aplikasi mengira IPv6 jalan dan tidak
-  # beralih ke IPv4. WARP membawa IPv6 sendiri.
+  # IPv6 is refused by routes, not by the core: the core can only refuse AFTER it accepted a connection, so apps would think IPv6 works and not
+  # fall back to IPv4. WARP carries IPv6 itself.
   [ "$LINK" = 2 ] || echo "-reject -inet6 -net 2000::/3 ::1"
-  [ -z "$g6" ] || echo "-inet6 -ifscope ${GW6#* } default $g6" # untuk Tailscale dan VPN, yang mengikat diri ke antarmuka
+  [ -z "$g6" ] || echo "-inet6 -ifscope ${GW6#* } default $g6" # for Tailscale and VPNs, which bind themselves to an interface
   if [ "$STRICT" = 1 ] && [ -n "$g4" ]; then
-    # Pagar juga menolak sambungan yang diikat ke antarmuka: inti, Tailscale, dan VPN Anda memakai cara itu untuk keluar langsung. Rute bawaan
-    # khusus antarmuka hanya dipakai sambungan seperti itu; aplikasi biasa tetap kena pagar.
+    # The fence also refuses connections bound to an interface, which is how the core, Tailscale and your VPN get out directly. A default route tied
+    # to an interface is only used by such connections; normal apps still hit the fence.
     echo "-inet -ifscope ${GW4#* } default $g4"
     for ip in $NETS; do echo "-inet -net $ip $g4"; done
   fi
-  # Sambungan WARP yang sudah terbuka terikat ke alamat asalnya; bila rutenya pindah ke TUN, ia putus dan butuh belasan detik untuk pulih. Juga
-  # selama koneksi lain yang dipilih, supaya pindah ke WARP tidak dimulai dari sambungan yang mati.
+  # An open WARP connection is tied to the address it started from; if its route moves to the TUN it drops and needs over ten seconds to recover. Also while
+  # another connection is selected, so that switching to WARP does not start from a dead connection.
   for ip in $WARP_NETS; do
     case $ip in
       *:*) [ -z "$g6" ] || echo "-inet6 -net $ip $g6" ;;
@@ -290,11 +290,11 @@ pass_list() { # satu rute per baris, argumen route(8)
   done
 }
 
-# ---------------------------------------------------------------- inti
+# ---------------------------------------------------------------- core
 
-# Urutan aturan: yang tidak boleh masuk VPN dulu; lalu semua DNS biasa ke internet, juga milik macOS dan dnsmasq, dijawab lewat koneksi. DNS
-# terenkripsi (dnscrypt-proxy) ikut aturan terakhir. Terbukti 2026-12-24: selama keduanya jalan langsung, operator jaringan membelokkannya. UDP lain
-# ikut lewat koneksi bila terbukti membawanya, selain itu ditolak, bukan dibocorkan; sisanya (IPv4; IPv6 sudah ditolak rute) ke koneksi yang dipilih. Satu-satunya nilai dari luar adalah nomor port yang sudah diperiksa.
+# Order of the rules: first what must never enter the VPN; then all plain DNS to the internet, also from macOS and dnsmasq, is answered through the
+# connection. Encrypted DNS (dnscrypt-proxy) follows the last rule. Seen on 2026-12-24: while both went out directly, the network operator redirected
+# them. Other UDP goes through the connection when that is proven to carry it, otherwise it is refused, not leaked; the rest (IPv4; routes already refuse IPv6) goes to the selected connection. The only value from outside is the port number, which was checked.
 write_config() {
   local udp=false no_udp='"NETWORK,UDP,REJECT", '
   [ "$LINK" = 1 ] && udp=true no_udp=""
@@ -335,7 +335,7 @@ core_down() {
   CORE_PID=""
 }
 
-# Pengaman kedua untuk percobaan: proses terpisah, jadi tetap bekerja walau putaran utama macet.
+# Second safety switch for the trial: a separate process, so it still works when the main loop is stuck.
 fuse_up() {
   local pid=$CORE_PID
   (sleep $((TRIAL + FUSE)); drop_routes fence; drop_routes pass; [ -z "$pid" ] || kill -9 "$pid") >/dev/null 2>&1 &
@@ -348,30 +348,30 @@ fuse_down() {
 
 snapshot() { def4 >"$RUN/before.route4"; def6 >"$RUN/before.route6"; dns >"$RUN/before.dns"; }
 
-compare() { # CHANGED = apa yang berbeda dari sebelum dinyalakan: "", "route", "dns", atau "route dns"
+compare() { # CHANGED = what differs from before it was turned on: "", "route", "dns", or "route dns"
   local i gw
   [ -f "$RUN/before.dns" ] || return 0
   for ((i = 0; i <= SETTLE; i++)); do
     CHANGED=""
     [ "$(def4)" = "$(cat "$RUN/before.route4")" ] && [ "$(def6)" = "$(cat "$RUN/before.route6")" ] || CHANGED=route
-    # DNS milik WARP baru kembali sesudah `lab` memindahkan modenya, yaitu setelah ini.
+    # WARP's DNS only returns after `lab` has switched its mode, which happens after this.
     [ "$LINK" = 2 ] || [ "$(dns)" = "$(cat "$RUN/before.dns")" ] || CHANGED="${CHANGED:+$CHANGED }dns"
     [ -z "$CHANGED" ] && break
     [ "$i" -lt "$SETTLE" ] && sleep 1
   done
   gw=$(cut -d' ' -f1 "$RUN/before.route4")
-  if [ -z "$(def4)" ] && [ -n "$gw" ]; then # rute bawaan hilang sama sekali: pasang lagi yang tercatat
+  if [ -z "$(def4)" ] && [ -n "$gw" ]; then # the default route is gone altogether: put the recorded one back
     route -n add default "$gw" >/dev/null 2>&1
     log "rute bawaan dipasang lagi"
   fi
   [ -n "$CHANGED" ] && log "berbeda dari sebelum dinyalakan: $CHANGED"
-  rm -f "$RUN/before.dns" "$RUN/before.route6" # pembanding hanya berlaku untuk satu kali menyala
+  rm -f "$RUN/before.dns" "$RUN/before.route6" # this comparison only holds for one time being on
   return 0
 }
 
-# Menyalakan. Mencetak tidak ada; WHY = kode alasan bila gagal. Pagar dan jalan langsung lebih dulu, supaya tidak ada celah.
-# dnscrypt-proxy memegang satu sambungan panjang; sesudah rutenya pindah sambungan itu mati dan DNS diam 10-20 detik (terukur 2026-12-24).
-# Hanya dimulai ulang lewat launchd milik penggunanya; bila tidak berjalan, tidak ada yang dilakukan.
+# Turning on. Prints nothing; WHY = reason code when it fails. The fence and the direct routes come first, so there is no gap.
+# dnscrypt-proxy holds one long connection; after the routes move that connection is dead and DNS stays silent for 10-20 seconds (measured 2026-12-24).
+# It is only restarted through its owner's launchd; when it is not running, nothing is done.
 fresh_dns() {
   local pid uid
   pid=$(pgrep -x dnscrypt-proxy | head -1)
@@ -400,7 +400,7 @@ rise() {
   WHY=process_unseen
   if [ "$LINK" != 2 ]; then sees_apps || return 1; fi
   GW4=$d4 GW6=$(def6) TS_IF=$(via 100.100.100.100)
-  pass_up # sebelum pagar, supaya sambungan WARP dan Tailscale yang sudah terbuka tidak sempat ditolak
+  pass_up # before the fence, so that open WARP and Tailscale connections are never refused
   WHY=fence
   if [ "$STRICT" = 1 ]; then fence_up || return 1; fi
   WHY=dead
@@ -408,21 +408,21 @@ rise() {
   t0=$SECONDS
   for ((i = 0; LINK == 2 ? SECONDS - t0 < 40 : i < 40; i++)); do
     alive || return 1
-    # Rute WARP bisa muncul beberapa detik sebelum terowongannya meneruskan apa pun.
+    # WARP's routes can appear a few seconds before its tunnel forwards anything.
     on_tun && { [ "$LINK" != 2 ] || reach 3; } && break
-    [ "$STATE" = starting ] && status # tetap memberi kabar selama menunggu WARP
+    [ "$STATE" = starting ] && status # keep reporting while waiting for WARP
     sleep 0.5
   done
   on_tun || return 1
   WHY=tailscale_moved
-  # Tanpa Tailscale alamat itu lewat router biasa, dan pagar boleh menutupnya.
+  # Without Tailscale that address goes through the normal router, and the fence may close it.
   case $TS_IF in utun*) [ "$(via 100.100.100.100)" = "$TS_IF" ] || return 1 ;; esac
   [ "$STRICT" = 1 ] || drop_routes fence
   UP=1 BAD=0 GOOD=0 ANSWERS=true WHY=""
   fresh_dns
 }
 
-fall() { # hanya inti; pagar mode ketat tetap berdiri
+fall() { # only the core; the strict-mode fence stays up
   core_down
   UP=0
 }
@@ -436,7 +436,7 @@ lower() {
   [ $was = 0 ] || fresh_dns
 }
 
-finish() { # finish KEADAAN ALASAN: semua dikembalikan dan tidak menyala lagi sendiri
+finish() { # finish STATE REASON: everything is put back and it does not turn on again by itself
   rm -f "$RUN/kept"
   lower
   compare
@@ -446,9 +446,9 @@ finish() { # finish KEADAAN ALASAN: semua dikembalikan dan tidak menyala lagi se
   exit 0
 }
 
-# ---------------------------------------------------------------- putaran utama
+# ---------------------------------------------------------------- main loop
 
-probe() { # satu uji pada satu waktu, di latar, supaya batas waktu percobaan tidak pernah menunggu jaringan
+probe() { # one test at a time, in the background, so the trial's time limit never waits for the network
   local r
   if [ -f "$RUN/probe" ]; then
     r=$(cat "$RUN/probe")
@@ -461,7 +461,7 @@ probe() { # satu uji pada satu waktu, di latar, supaya batas waktu percobaan tid
   PROBE_PID=$!
 }
 
-retry() { # menyala lagi sesudah inti mati atau gagal: mode ketat terus mencoba sambil menahan, selain itu menyerah sesudah tiga kali
+retry() { # turning on again after the core died or failed: strict mode keeps trying while it holds traffic back, otherwise it gives up after three times
   CRASHES=$((CRASHES + 1))
   RETRY=$((T + (CRASHES > 5 ? 60 : 5)))
   if [ "$STRICT" = 1 ]; then
@@ -470,12 +470,12 @@ retry() { # menyala lagi sesudah inti mati atau gagal: mode ketat terus mencoba 
   elif [ $CRASHES -ge 3 ]; then
     finish failed "$1"
   else
-    drop_routes pass # aplikasi keluar biasa selama menunggu, termasuk lewat IPv6
+    drop_routes pass # apps go out normally while waiting, also over IPv6
     to waiting "$1"
   fi
 }
 
-lost() { # WARP melepas rutenya. Ia menyambung lagi sendiri; di sini hanya ditahan (mode ketat) atau ditunggu
+lost() { # WARP let go of its routes. It reconnects by itself; here we only hold traffic back (strict mode) or wait
   if [ "$STRICT" = 1 ]; then
     fence_up || finish failed fence
     fall
@@ -490,9 +490,9 @@ lost() { # WARP melepas rutenya. Ia menyambung lagi sendiri; di sini hanya ditah
 
 not_up() { fall; if [ "$LINK" = 2 ] && [ "$WHY" = dead ]; then lost; else retry "$WHY"; fi; }
 
-settle_kept() { # keadaan mode yang sudah dikonfirmasi, sesudah tiap langkah
+settle_kept() { # the state of a confirmed mode, after each step
   if [ $UP = 0 ]; then
-    [ "$REASON" = dead ] && { [ $GOOD -ge 2 ] || return 0; } # menunggu koneksi pulih sebelum dinyalakan lagi
+    [ "$REASON" = dead ] && { [ $GOOD -ge 2 ] || return 0; } # wait for the connection to recover before turning on again
     [ $T -ge $RETRY ] || return 0
     if rise; then to on; else not_up; fi
   elif [ $BAD != 0 ] && [ $((SECONDS - BAD)) -ge "$GRACE" ] && [ "$STRICT" = 0 ]; then
@@ -521,10 +521,10 @@ request() {
     set)
       [ "$PHASE" = kept ] || return 0
       NONCE=$R_NONCE
-      # Mode ketat (lama atau baru): pagar berdiri sepanjang pergantian, jadi tidak ada lalu lintas yang lolos di tengahnya.
+      # Strict mode (old or new): the fence stays up during the whole switch, so no traffic slips through in between.
       if [ "$STRICT" = 1 ] || [ "$R_STRICT" = 1 ]; then fence_up || finish failed fence; fi
       fall
-      if [ "$LINK" = 2 ] || [ "$R_LINK" = 2 ]; then to starting; fi # rute berpindah tangan dengan WARP: bisa belasan detik
+      if [ "$LINK" = 2 ] || [ "$R_LINK" = 2 ]; then to starting; fi # the routes change hands with WARP: this can take over ten seconds
       if [ "$LINK" = 2 ]; then AFTER_WARP=40; else AFTER_WARP=0; fi
       adopt
       save_kept
@@ -542,7 +542,7 @@ loop() {
     T=$((T + 1))
     if take_request; then request; fi
     if [ "$PHASE" = trial ]; then
-      used=$((SECONDS - start)) # jam bisa mundur, hitungan putaran tidak: yang lebih besar yang dipakai
+      used=$((SECONDS - start)) # the clock can go back, the loop count cannot: the larger one is used
       [ $T -gt $used ] && used=$T
       LEFT=$((TRIAL - used))
       [ $LEFT -gt 0 ] || finish off timeout
@@ -556,11 +556,11 @@ loop() {
       if ! on_tun && [ "$LINK" = 2 ]; then
         [ "$PHASE" = trial ] && finish failed dead
         lost
-      elif ! on_tun; then # VPN lain mengambil alih rutenya
+      elif ! on_tun; then # another VPN took over the routes
         [ "$PHASE" = trial ] && finish failed other_vpn
         fall
         retry other_vpn
-      elif [ "$(def4)/$(def6)" != "$GW4/$GW6" ]; then # pindah atau putus jaringan: jalan langsung mengikuti router yang baru, juga bila kembali ke router yang sama
+      elif [ "$(def4)/$(def6)" != "$GW4/$GW6" ]; then # the network changed or dropped: the direct routes follow the new router, also when it is the same router again
         GW4=$(def4) GW6=$(def6)
         [ -z "$GW4" ] || pass_up
       fi
@@ -569,15 +569,15 @@ loop() {
     if [ "$PHASE" = kept ]; then
       settle_kept
     elif [ $BAD != 0 ]; then
-      ANSWERS=false # mode ketat: tetap menahan sampai batas waktu percobaan
+      ANSWERS=false # strict mode: keep holding traffic back until the trial ends
       [ "$STRICT" = 0 ] && [ $((SECONDS - BAD)) -ge "$GRACE" ] && finish failed dead
     fi
     [ $((T % 2)) = 0 ] && status
   done
 }
 
-# Putaran utama yang tidak memberi kabar selama HANG detik dimatikan; launchd menyalakannya lagi dan mode yang sudah dipertahankan dilanjutkan.
-# Diperiksa dua kali, supaya Mac yang baru bangun dari tidur tidak dikira macet.
+# A main loop that gives no sign of life for HANG seconds is killed; launchd starts it again and a mode that was kept continues.
+# Checked twice, so that a Mac that just woke from sleep is not mistaken for a stuck one.
 watch_up() {
   (
     n=0
@@ -596,17 +596,17 @@ run() {
   local boot
   [ "$(id -u)" = 0 ] || { echo "harus dijalankan root (launchd)" >&2; exit 1; }
   root_only "$DIR" && root_only "$RUN" && root_only "$BOX" || exit 0
-  # Dimatikan launchd (shutdown, bongkar): kembalikan jaringan, tetapi jangan lupakan pilihan yang sudah dikonfirmasi.
+  # Stopped by launchd (shutdown, unload): put the network back, but do not forget the choice that was confirmed.
   trap 'lower; compare; LEFT=0; to off interrupted; exit 0' TERM INT HUP
   tail -n 300 "$DIR/events.log" >"$RUN/log.new" 2>/dev/null && cat "$RUN/log.new" >"$DIR/events.log"
   rm -f "$RUN/probe"
   touch "$BOX/status.json"
   watch_up
-  # Rute tidak bertahan melewati reboot, catatannya bertahan. Sesudah mati listrik catatan lama tidak boleh dikira pagar yang masih berdiri.
+  # Routes do not survive a reboot, their records do. After a power cut an old record must not be mistaken for a fence that is still up.
   boot=$(sysctl -n kern.bootsessionuuid)
   [ "$(cat "$RUN/boot" 2>/dev/null)" = "$boot" ] || rm -f "$RUN/fence" "$RUN/pass" "$RUN/before.dns"
   echo "$boot" >"$RUN/boot"
-  pkill -KILL -U 0 -x macpanel-tun # sisa proses sebelumnya
+  pkill -KILL -U 0 -x macpanel-tun # a process left over from before
   drop_routes pass
   if [ -f "$RUN/kept" ] && parse_request "$RUN/kept"; then
     adopt
@@ -620,7 +620,7 @@ run() {
     case $R_ACT in
       off) NONCE=$R_NONCE; finish off stopped ;;
       trial)
-        rm -f "$RUN/kept" # mulai dari awal; yang lama tidak boleh menyala lagi bila percobaan ini gagal
+        rm -f "$RUN/kept" # start from scratch; the old one must not turn on again when this trial fails
         drop_routes fence
         adopt
         NONCE=$R_NONCE PHASE=trial LEFT=$TRIAL
@@ -629,7 +629,7 @@ run() {
         rise || finish failed "$WHY"
         fuse_up
         through || finish failed no_internet
-        fuse_down # dihitung lagi dari sini, supaya lamanya pengujian tidak memotong waktu percobaan
+        fuse_down # counted again from here, so that the test itself does not eat into the trial time
         fuse_up
         to trial
         loop
@@ -637,7 +637,7 @@ run() {
     esac
   fi
   if [ "$PHASE" = kept ]; then
-    if [ "$STRICT" = 1 ]; then # pagar paling dulu: pemeriksaan di rise() makan beberapa detik
+    if [ "$STRICT" = 1 ]; then # the fence first: the checks in rise() take a few seconds
       [ -f "$RUN/fence" ] || snapshot
       fence_up || finish failed fence
       if rise; then to on; else not_up; fi
@@ -647,7 +647,7 @@ run() {
     fi
     loop
   fi
-  # Tidak ada yang diminta dan tidak ada yang dikonfirmasi: tidak menyalakan apa pun.
+  # Nothing was requested and nothing was confirmed: turn nothing on.
   case "$(cat "$BOX/status.json" 2>/dev/null)" in
     *'"state":"off"'* | *'"state":"failed"'*) ;;
     *) to off interrupted ;;
