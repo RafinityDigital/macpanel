@@ -9,7 +9,16 @@ All database servers listen only on `127.0.0.1`; none are exposed to the network
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Loopback only; password optional (see the Redis section) |
 
-An engine that is not installed yet can be installed with `lab setup db mariadb` (also `mysql`, `pgsql`); existing data is not overwritten.
+## Installing a database engine or Redis
+An engine that is missing has an **Install** button on this page, and under **Apps**. One engine is enough to start.
+
+The dialog names the download size (read from Homebrew), the disk space, the port, and whether existing data is used again. If another program is using the port, its name is shown there and nothing is downloaded. Quit that program, then press **Check again**.
+
+The installation runs in the background and the engine shows as soon as it finishes. The root password is random. Existing data is not overwritten. If it stops midway, the message names the last step; press **Install** again to continue.
+
+From Terminal: `lab setup db mariadb` (also `mysql`, `pgsql`) and `lab setup redis`.
+
+## Connecting from your app
 
 Clients that connect via `localhost` use the `/tmp/mysql.sock` socket, which points to MariaDB. For MySQL, use `127.0.0.1` with port 3307.
 

@@ -32,11 +32,12 @@ The default Studio style in light and dark, with made-up demo data.
 **Runtimes and data**
 - **PHP:** 8.2 and newer side by side, PECL extensions with on/off switches, FPM pool settings, a default version for the terminal, Composer.
 - **Other runtimes:** Node, Go, Python and pnpm via mise.
-- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): create, dump, restore, extra users with limited privileges, root passwords, and server settings for MariaDB and MySQL. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser and settings.
+- **Databases:** MariaDB (3306), MySQL (3307) and PostgreSQL (5432): install, create, dump, restore, extra users with limited privileges, root passwords, and server settings for MariaDB and MySQL. Major version changes are rehearsed on a copy first and roll back on failure. Redis browser and settings.
 - **Workers and cron:** a supervisor and crontab replacement on launchd. Task types Shell, PHP, Node, Python and URL; schedules from every N minutes to 5-field cron.
 - **Docker (optional):** Colima with an app catalog, containers, images and Compose projects. A policy rejects privileged containers, host networking, `docker.sock` and ports outside `127.0.0.1`.
 
 **The Mac itself**
+- **First steps:** a "Start here" card and an Installation health page list what is left to set up on this Mac, with the reason and the next step.
 - **Monitoring:** CPU, GPU, memory, disk, temperatures, fans, power, bandwidth and connectivity with 7 days of history. Alerts in the panel and, optionally, on your phone through ntfy.
 - **Network:** which services are open to the home network, port blocking, SSH login check, `.lab` DNS check, encrypted DNS, Tailscale status.
 - **Proxy:** send traffic through a Trojan/VLESS/VMess/Shadowsocks/Hysteria2 account or subscription, Tor, Cloudflare WARP or your own proxy, for apps that follow the macOS proxy or for all apps. Strict mode holds traffic when the connection dies.

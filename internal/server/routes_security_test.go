@@ -223,7 +223,7 @@ var noStepUp = map[string]string{
 	"/api/auth/login": "masuk", "/api/auth/totp": "masuk", "/api/auth/logout": "keluar", "/api/auth/stepup": "verifikasi itu sendiri",
 	"/api/me/2fa/enable": "didahului setup yang meminta kata sandi", "/api/me/2fa/disable": "meminta kata sandi dan kode sekaligus",
 	"/api/me/tokens/revoke": "mengurangi akses", "/api/me/devices/revoke": "mengurangi akses", "/api/me/lang": "tampilan", "/api/me/profile": "tampilan",
-	"/api/settings": "nama dan tema", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
+	"/api/settings": "nama dan tema", "/api/setup/card": "tampilan", "/api/security/new-logins/ack": "tanda sudah dilihat", "/api/alerts/read": "tanda sudah dilihat",
 
 	"/api/sites": "menambah", "/api/sites/{name}/settings": "pengaturan terstruktur, divalidasi", "/api/sites/{name}/public/off": "menutup akses",
 	"/api/sites/new": "menambah", "/api/deploy/key": "membuat kunci sekali; yang dijawab hanya kunci publiknya", "/api/deploy/host/check": "membaca",
@@ -355,7 +355,7 @@ func TestStepUpRoutesRunNothingWithoutThePassword(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
 	o.App.Store.CreateAccount("budi", "x", []byte("x"), "viewer", 1)
 	job := o.App.Store.AddJob("admin", "uji", "ok", "", 0, o.Now())
-	names := map[string]string{"{engine}": "mysql", "{id}": "nginx", "{version}": "8.3", "{tool}": "node", "{user}": "alice", "{project}": "proj", "{name}": "demo", "{kind}": "worker", "{action}": "restart"}
+	names := map[string]string{"{engine}": "mysql", "{id}": "nginx", "{version}": "8.3", "{tool}": "node", "{user}": "alice", "{project}": "proj", "{name}": "demo", "{kind}": "worker", "{action}": "restart", "{part}": "redis"}
 	fill := strings.NewReplacer("{ID12}", "0123456789ab", "{WWW}", o.App.Wwwroot, "{NGINX}", o.App.NginxDir, "{JOB}", testenv.Itoa(job), "{SHA}", crypto.Sha256hex(o.SiteConf("api")))
 	for _, rt := range server.Routes() {
 		if rt.Method == "GET" || noStepUp[rt.Path] != "" || stepUpElsewhere[rt.Path] != "" {

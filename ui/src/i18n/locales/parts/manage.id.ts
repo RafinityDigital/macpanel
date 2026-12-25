@@ -32,7 +32,6 @@ const manage: Record<string, string> = {
   "manage.db.down.t": "{engine} tidak berjalan",
   "manage.db.down.d": "Daftar databasenya tidak bisa dibaca selama server berhenti. Datanya tetap ada; nyalakan servernya untuk melihatnya.",
   "manage.db.missing.t": "{engine} belum terpasang",
-  "manage.db.missing.d": "Belum ada server {engine} di Mac ini. Statusnya ada di halaman Aplikasi.",
   "manage.db.openApps": "Buka Aplikasi",
   "manage.db.created": "Database {name} dibuat. Kata sandinya ada di tombol Akses.",
   "manage.db.noneUp": "Belum ada server database yang berjalan. Status tiap server, dan tombol untuk menyalakannya, ada di halaman Aplikasi.",

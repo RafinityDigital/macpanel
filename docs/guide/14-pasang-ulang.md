@@ -27,7 +27,7 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 3. Masuk ke GitHub, lalu ambil dan jalankan pemasang dengan perintah di bawah daftar ini. Repo MacPanel privat: tanpa masuk dengan akun yang punya akses, GitHub menjawab "not found". Pada `gh auth login` pilih GitHub.com, HTTPS, dan masuk lewat browser. Siapkan kata sandi dan 2FA GitHub Anda di luar Mac lama.
 4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
-6. Setelah baris TODO dikerjakan, periksa lagi dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
+6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
 Perintah untuk langkah 3:
 ```

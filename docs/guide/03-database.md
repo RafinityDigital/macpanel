@@ -9,7 +9,16 @@ Semua server database mendengarkan hanya di `127.0.0.1`; tidak ada yang terbuka 
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Hanya loopback; kata sandi opsional (lihat bagian Redis) |
 
-Mesin yang belum terpasang bisa dipasang dengan `lab setup db mariadb` (juga `mysql`, `pgsql`); data yang sudah ada tidak ditimpa.
+## Memasang mesin database atau Redis
+Mesin yang belum ada punya tombol **Pasang** di halaman ini, juga di **Aplikasi**. Satu mesin sudah cukup untuk mulai.
+
+Dialognya menyebut besar unduhan (dibaca dari Homebrew), ruang disk, port, dan apakah data lama dipakai lagi. Bila portnya sedang dipakai program lain, nama programnya tertulis di sana dan tidak ada yang diunduh. Tutup program itu, lalu tekan **Periksa lagi**.
+
+Pemasangan berjalan di latar belakang dan mesinnya tampil begitu selesai. Kata sandi root dibuat acak. Data yang sudah ada tidak ditimpa. Bila berhenti di tengah, pesannya menyebut langkah terakhir; tekan **Pasang** lagi untuk melanjutkan.
+
+Dari Terminal: `lab setup db mariadb` (juga `mysql`, `pgsql`) dan `lab setup redis`.
+
+## Menyambung dari aplikasi
 
 Klien yang terhubung lewat `localhost` memakai socket `/tmp/mysql.sock` yang menunjuk ke MariaDB. Untuk MySQL gunakan `127.0.0.1` dengan port 3307.
 

@@ -9,6 +9,9 @@ import { LogDialog } from "../features/logs/LogView";
 import { splitLog } from "../features/logs/model";
 import { useBusy, useJobActive } from "../features/manage/busy";
 import { PageNote } from "../features/manage/PageNote";
+import InstallDialog from "../features/setup/InstallDialog";
+import { InstallButton } from "../features/setup/Missing";
+import { PART_OF_SVC, useAfterInstall, type Part } from "../features/setup/model";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT, type Key } from "../i18n";
 import { svcDesc } from "../serverText";
@@ -50,6 +53,8 @@ export default function Apps({ sub = "" }: { sub?: string }) {
   const jobActive = useJobActive();
   const [confirm, setConfirm] = useState<{ s: ServiceInfo; act: "stop" | "restart" | "remove" } | null>(null);
   const [log, setLog] = useState<ServiceInfo | null>(null);
+  const [part, setPart] = useState<Part | null>(null);
+  useAfterInstall(() => void reload());
 
   const [facet, setFacet] = useState("all");
   const all = data?.services ?? [];
@@ -83,6 +88,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
     <>
       <PageHead title={t("apps.title")} desc={t("apps.desc")} />
       <PageNote note={note} onClose={() => setNote(null)} />
+      {part && <InstallDialog part={part} onClose={() => setPart(null)} onEnd={setNote} />}
       {bad.length > 0 && <Alert tone="warn">{t("apps.down", { names: bad.map((b) => b.label).join(", ") })}</Alert>}
       <FacetBar facets={facets.map((f) => ({ ...f, label: t(f.label as Key) }))} value={active} onChange={setFacet} label={t("apps.filter.label")} />
       <State loading={loading && !data} error={error} stale={!!data} empty={!!data && groups.length === 0} emptyState={active !== "all" ? searchEmpty(t, "", () => setFacet("all")) : { kind: "start", icon: Boxes, title: t("empty.apps.t"), desc: t("empty.apps.d") }} onRetry={reload}>
@@ -133,7 +139,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
                             </>
                           )}
                           {s.installed && !s.ctl && <span className="small muted">{t("apps.external")}</span>}
-                          {!s.installed && !s.optional && <span className="small muted">{t("apps.noInstall")}</span>}
+                          {!s.installed && !s.optional && (s.id in PART_OF_SVC ? <InstallButton svc={s.id} label={s.label} onPick={setPart} /> : <span className="small muted">{t("apps.noInstall")}</span>)}
                           {s.installed && s.has_log && (
                             <button className="btn btn-sm" onClick={() => setLog(s)}>
                               <ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {s.label}</span>

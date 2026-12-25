@@ -10,6 +10,7 @@ import { alertDetail, alertTitle } from "../serverText";
 import HealthCard from "../features/hardware/HealthCard";
 import MemBreakdown from "../features/overview/MemBreakdown";
 import { CpuDetail, MemTop, NetHourTotals, physSeries } from "../features/overview/KpiDetail";
+import StartCard from "../features/setup/StartCard";
 import { useState } from "react";
 import { decimalSep, useT } from "../i18n";
 import { ScrollRow } from "../tabicons";
@@ -137,6 +138,7 @@ export default function Overview() {
 
   return (
     <>
+      <StartCard />
       {hero}
       <nav aria-label={t("ov.quick")}>
         <ScrollRow className="qa" role="list" activeKey="" prevLabel={t("ov.quick.prev")} nextLabel={t("ov.quick.next")}>

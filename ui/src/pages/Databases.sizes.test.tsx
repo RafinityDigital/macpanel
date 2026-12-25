@@ -20,7 +20,7 @@ vi.mock("../api", () => ({
   fmtTime: String,
 }));
 vi.mock("../data", () => ({ useServices: () => ({ data: { services: [] }, loading: false, error: "", reload: () => {} }) }));
-vi.mock("../jobs", () => ({ trackJob: () => {} }));
+vi.mock("../jobs", () => ({ trackJob: () => {}, useTrackedJobs: () => [], isActive: () => false }));
 vi.mock("./DbUsers", () => ({ RootPasswords: () => null }));
 vi.mock("./DbConfig", () => ({ default: () => null }));
 vi.mock("./DbAccess", () => ({ default: () => null }));

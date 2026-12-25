@@ -409,6 +409,8 @@ const ops: Record<string, string> = {
   "ops.in.portHint": "Empty = picked automatically (3100-3999). The app only listens on 127.0.0.1.",
   "ops.in.portPh": "auto",
   "ops.in.portTitle": "Port 1024-65535 or empty",
+  "ops.in.noDbYet": "Laravel and WordPress need MariaDB or MySQL, and neither is installed on this Mac yet.",
+  "ops.in.goDb": "Open Databases to install one",
   "ops.in.noDb": "Laravel and WordPress need MariaDB or MySQL to be running. The Apps page shows their status and the button to start them.",
   "ops.in.database": "Database",
   "ops.in.phpVersion": "PHP version",

@@ -820,7 +820,7 @@ def _apply(a):
         if tool not in TOOLS:
             die("tool mise tidak dikenal")
         if not Path(MISE).exists():
-            die("mise belum terpasang: brew install mise")
+            die("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise")
         if a.dry_run:
             print("dry-run:", MISE, "upgrade", tool)
             return

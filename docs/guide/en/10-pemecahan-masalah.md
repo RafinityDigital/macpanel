@@ -5,7 +5,7 @@
 2. Make sure DNS for the `.lab` domain points to this Mac (Split DNS). Check with `dig panel.lab`.
 3. Certificate warning: install and trust the local CA (mkcert) on your device. The steps for iPhone and iPad are in the Websites chapter.
 4. A **403** response means you are accessing from outside the private network, or your device is not in the list **Devices allowed to open the panel** (Security page).
-5. A **502** response means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem.
+5. A **502** response means nginx is running but the panel does not answer. In Terminal on the Mac, run `lab setup check --lang en`; it names the part that has a problem. If the panel still opens, the same list is in **Settings**, on the **Installation health** card, with the reason and the next step for each part.
 
 ## The panel is not running
 The easiest way: run `./install.sh --yes` again from `~/MacPanel/server/panel`. The installer rebuilds the panel, starts it, and then checks every piece. Your data and settings are not touched.

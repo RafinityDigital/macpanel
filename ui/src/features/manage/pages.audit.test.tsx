@@ -49,10 +49,10 @@ it("Ringkasan: tanpa layanan terpasang tidak mengaku semuanya berjalan", async (
 });
 
 it("Aplikasi: layanan yang tidak bisa dipasang dari panel mengatakannya, bukan baris tanpa tombol", async () => {
-  gets["/api/services"] = { services: [svc("mysql", "not_installed"), svc("memcached", "not_installed", true)] };
+  gets["/api/services"] = { services: [svc("netdata", "not_installed"), svc("memcached", "not_installed", true)] };
   render(<Apps sub="" />);
-  await waitFor(() => expect(document.getElementById("app-mysql")).toBeTruthy());
-  expect(document.getElementById("app-mysql")!.textContent).toContain(t("apps.noInstall"));
+  await waitFor(() => expect(document.getElementById("app-netdata")).toBeTruthy());
+  expect(document.getElementById("app-netdata")!.textContent).toContain(t("apps.noInstall"));
   expect(document.getElementById("app-memcached")!.textContent).not.toContain(t("apps.noInstall"));
 });
 

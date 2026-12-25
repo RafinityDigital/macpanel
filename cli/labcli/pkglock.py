@@ -48,3 +48,18 @@ def hold(what):
         if not got:
             die(f"pekerjaan paket lain sedang berjalan ({owner() or 'tidak diketahui'}); coba lagi setelah selesai")
         yield
+
+
+def held():
+    """Who holds the lock when another process has it, "" when it is free. Only looks: the holder's note is not replaced."""
+    try:
+        fd = os.open(PATH, os.O_RDONLY)
+    except OSError:
+        return ""
+    try:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return ""
+    except OSError:
+        return owner() or "?"
+    finally:
+        os.close(fd)

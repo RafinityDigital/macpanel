@@ -6,7 +6,11 @@ import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, useLoad } fro
 import PhpManage from "./PhpManage";
 import { PhpVersions, type PhpDefault } from "../features/php/PhpVersions";
 import { useNoteExpire } from "../features/ui/useExpire";
+import { useLanding } from "../features/ui/useLanding";
 import { useBusy, useJobActive } from "../features/manage/busy";
+import InstallDialog from "../features/setup/InstallDialog";
+import { MissingPart } from "../features/setup/Missing";
+import { useAfterInstall } from "../features/setup/model";
 import { useT } from "../i18n";
 
 interface PHP {
@@ -29,10 +33,13 @@ const TOOLS = [
   { id: "pnpm", label: "pnpm", sample: "12" },
 ];
 
-export default function Runtimes() {
+export default function Runtimes({ sub = "" }: { sub?: string }) {
   const t = useT();
+  useLanding(sub, sub === "composer" || sub === "mise"); // links from the "Start here" card
   const php = useLoad(() => get<{ php: PHP[] }>("/api/php"));
-  const rt = useLoad(() => get<{ runtimes: RT[] }>("/api/runtime"));
+  const rt = useLoad(() => get<{ runtimes: RT[]; missing?: boolean }>("/api/runtime"));
+  const [addMise, setAddMise] = useState(false);
+  useAfterInstall(() => void rt.reload());
   // FPM butuh beberapa detik untuk naik setelah pemasangan; periksa ulang sampai aktif agar tidak menampilkan "mati" yang basi.
   const fpmDown = !!php.data?.php.some((p) => p.installed && !p.fpm);
   useEffect(() => {
@@ -159,7 +166,7 @@ export default function Runtimes() {
           </ul>
         </State>
       </Card>
-      <Card title="Composer">
+      <Card title={<span id="composer" className="swap-anchor">Composer</span>}>
         <State loading={comp.loading && !comp.data} error={comp.error} stale={!!comp.data} onRetry={comp.reload}>
           <div className="list">
             <div className="list-row">
@@ -186,7 +193,9 @@ export default function Runtimes() {
           </div>
         </State>
       </Card>
-      {TOOLS.map((tl) => {
+      {rt.data?.missing && <MissingPart part="mise" heading={TOOLS.map((x) => x.label).join(", ")} title={t("setup.mise.t")} desc={t("setup.mise.d")} onPick={() => setAddMise(true)} />}
+      {addMise && <InstallDialog part="mise" onClose={() => setAddMise(false)} onEnd={setNote} />}
+      {!rt.data?.missing && TOOLS.map((tl) => {
         const items = rt.data?.runtimes.filter((r) => r.tool === tl.id) ?? [];
         return (
           <Card key={tl.id} title={tl.label}>

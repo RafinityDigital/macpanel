@@ -52,7 +52,7 @@ var operateRoutes = map[string][]string{
 	"/api/tasks/{kind}/{name}/restart": nil, "/api/services/{id}/{action}": {"start"},
 	"/api/docker/power": {"start"}, "/api/docker/containers/{id}/{action}": {"start", "stop", "restart"},
 	"/api/packages/remove/preview": nil, "/api/packages/autoremove/preview": nil, "/api/sys/disk/recount": nil,
-	"/api/domain/check": nil, "/api/doh/test": nil, "/api/firewall/confirm": nil,
+	"/api/domain/check": nil, "/api/doh/test": nil, "/api/firewall/confirm": nil, "/api/setup/card": nil,
 	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
 }
 

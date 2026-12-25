@@ -15,7 +15,7 @@ EN = {
     "db.env tidak terbaca": "db.env could not be read",
     "format versi tidak valid": "invalid version format",
     "brew install {a} gagal; tidak ada yang diubah": "brew install {a} failed; nothing was changed",
-    "kredensial root database belum ada ({a}); pasang database dulu: lab setup db mariadb|mysql|pgsql": "the database root credentials are missing ({a}); install a database first: lab setup db mariadb|mysql|pgsql",
+    "kredensial root database belum ada ({a}); pasang mesinnya di halaman Database, atau jalankan lab setup db mariadb|mysql|pgsql": "the database root credentials are missing ({a}); install an engine on the Databases page, or run lab setup db mariadb|mysql|pgsql",
     "kata sandi root PostgreSQL tidak ada di db.env": "the PostgreSQL root password is not in db.env",
     "baris {a} memuat perintah klien MySQL yang tidak diizinkan (shell/berkas)": "line {a} contains a MySQL client command that is not allowed (shell or file)",
     "baris {a} memuat meta-perintah psql yang tidak diizinkan (mis. shell atau copy berkas)": "line {a} contains a psql meta-command that is not allowed (e.g. shell or file copy)",
@@ -24,5 +24,8 @@ EN = {
     "{a} tidak selesai dalam {b} menit": "{a} did not finish within {b} min",
     "brew install {a} gagal; tidak ada yang diubah. Pesan brew: {b}": "brew install {a} failed; nothing was changed. Message from brew: {b}",
     "versi psql ini terlalu lama untuk memuat dump dengan aman. Perbarui PostgreSQL, lalu ulangi": "this psql version is too old to load a dump safely. Update PostgreSQL, then try again",
+    "{a} sudah terpasang": "{a} is already installed",
+    "memasang {a} (percobaan {b}/{c})...": "installing {a} (attempt {b}/{c})...",
+    "cluster kosong bawaan post_install dibuang": "the empty cluster that post_install created was removed",
 }
 translate = translator(EN)

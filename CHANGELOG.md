@@ -31,6 +31,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Long actions run in the background, with progress and results under **Jobs** in the top bar. Alerts can be marked as read and keep a 30-day history.
 - One suffix for all local sites, `.lab` by default, can be changed under **Settings > Local domain**.
 - `./install.sh --with recommended` also installs PHP, a database, Redis and runtimes. Every run ends with a check of each piece, which you can repeat with `lab setup check --lang en`.
+- MariaDB, MySQL, PostgreSQL, Redis and mise can be installed from the panel. Before anything is downloaded you see the size, the disk space and the port, and which program is in the way if that port is taken. An install that fails says how far it got, and trying again continues from there.
+- **Start here** on the Overview lists what is left to do on a new Mac, with a button for each step, until everything is done or you close it. **Settings > Installation health** shows every part with the reason and the next step, and the guide has a quick start for your first Laravel site.
 
 ### Changed
 - There are seven styles instead of four, and Studio is the new default. A style you picked earlier stays.

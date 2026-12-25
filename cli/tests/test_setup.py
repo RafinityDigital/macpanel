@@ -167,13 +167,30 @@ def test_stack_only_plans_without_yes_and_reports_every_failure(box, monkeypatch
 
 def test_check_exit_code_follows_the_panel_not_the_todo_items(monkeypatch, capsys):
     a = types.SimpleNamespace(wait=0, json=False)
-    rows = [("answers", "must", True, "panel", ""), ("dns", "todo", False, "dns", "perintah")]
+    rows = [("answers", "must", True, "panel", "", ""), ("dns", "todo", False, "dns", "perintah", "sebab")]
     monkeypatch.setattr(S, "checks", lambda w: rows)
-    assert S.check(a) == 0 and "-> perintah" in capsys.readouterr().out
-    rows.append(("https", "must", False, "https", "lihat"))
+    assert S.check(a) == 0 and "dns (sebab)\n        -> perintah" in capsys.readouterr().out
+    rows.append(("https", "must", False, "https", "lihat", ""))
     assert S.check(a) == 1 and "BELUM bisa dipakai: https" in capsys.readouterr().out
     a.json = True
     assert S.check(a) == 1 and '"ok": false' in capsys.readouterr().out
+
+
+def serve(i, data, port, run, prefix):
+    """The engine's own server on this data, with the configuration file we write. The caller stops it."""
+    if i.eng == "pgsql":
+        argv = [i.bin + "postgres", "-D", str(data), "-p", str(port), "-k", run.run]
+    else:
+        cnf = prefix / ("etc/mariadb/my.cnf" if i.eng == "mariadb" else "etc/my.cnf")
+        argv = [
+            i.bin + ("mariadbd" if i.eng == "mariadb" else "mysqld"),
+            f"--defaults-file={cnf}",
+            f"--basedir={i.bin.removesuffix('/bin/')}",
+            f"--datadir={data}",
+            f"--port={port}",
+            f"--socket={run.run}/s",
+        ]
+    return subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, **sw.LOCALE})
 
 
 @pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="biner database asli; set MACPANEL_DB_INTEGRATION=1")
@@ -189,19 +206,7 @@ def test_real_server_starts_from_the_new_data_with_our_configuration(tmp_path, m
     S.init_data(eng, ver, data, "sandi-uji-123456")
     assert S.root_keys() == {sw.ROOT_KEY[eng]: "sandi-uji-123456"}
     i = sw.Inst(eng, ver, str(data), port, "sandi-uji-123456")
-    if eng == "pgsql":
-        argv = [i.bin + "postgres", "-D", str(data), "-p", str(port), "-k", run.run]
-    else:
-        cnf = tmp_path / ("etc/mariadb/my.cnf" if eng == "mariadb" else "etc/my.cnf")
-        argv = [
-            i.bin + ("mariadbd" if eng == "mariadb" else "mysqld"),
-            f"--defaults-file={cnf}",
-            f"--basedir={i.bin.removesuffix('/bin/')}",
-            f"--datadir={data}",
-            f"--port={port}",
-            f"--socket={run.run}/s",
-        ]
-    p = subprocess.Popen(argv, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, **sw.LOCALE})
+    p = serve(i, data, port, run, tmp_path)
     try:
         ask = sw.pg_cli if eng == "pgsql" else sw.my_cli
         for _ in range(60):
@@ -217,4 +222,39 @@ def test_real_server_starts_from_the_new_data_with_our_configuration(tmp_path, m
     finally:
         p.terminate()
         p.wait(60)
+        sw.destroy_temp(run)
+
+
+@pytest.mark.skipif(os.environ.get("MACPANEL_DB_INTEGRATION") != "1", reason="real database binaries; set MACPANEL_DB_INTEGRATION=1")
+@pytest.mark.parametrize("eng", list(dbver.DEFAULTS))
+def test_real_engine_is_set_up_from_nothing_then_continued_with_its_own_data(tmp_path, monkeypatch, capsys, eng):
+    """The whole `lab setup db` with real binaries, in temporary folders and on a free port. Only brew and launchctl are left out: serve() stands in for them."""
+    port, run, servers = sw.free_port(), sw.new_temp(eng, "1"), []
+    for n, p in {"PREFIX": ".", "LAUNCH": "LaunchAgents", "LOGS": "Logs", "CRED": "cred"}.items():
+        monkeypatch.setattr(S, n, tmp_path / p)
+    monkeypatch.setattr(dbver, "VAR", str(tmp_path / "var"))
+    monkeypatch.setenv("MACPANEL_DB_VERSIONS", str(tmp_path / "versions.json"))
+    monkeypatch.setitem(sw.LIVE_PORT, eng, port)
+    monkeypatch.setattr(sw, "install_formula", lambda *a, **k: None)
+    (tmp_path / "etc").mkdir()
+    ask = lambda sql: (sw.pg_cli if eng == "pgsql" else sw.my_cli)(sw.Inst(eng, dbver.active(eng), "", port, S.root_keys()[sw.ROOT_KEY[eng]]), sql, check=False)
+    monkeypatch.setattr(S, "answers", lambda e: bool(servers) and servers[-1].poll() is None and ask("SELECT 1").returncode == 0)
+    monkeypatch.setattr(S, "start_db", lambda e, ver, data: servers.append(serve(sw.Inst(e, ver, str(data), port, ""), data, port, run, tmp_path)))
+    try:
+        S.setup_db(eng)
+        out, keys = capsys.readouterr().out, S.root_keys()
+        assert "[1/3]" in out and "[2/3] menyiapkan data baru" in out and f"127.0.0.1:{port}" in out and ask("CREATE DATABASE toko").returncode == 0
+        S.setup_db(eng)
+        assert "sudah berjalan" in capsys.readouterr().out and len(servers) == 1
+        servers[-1].terminate()
+        servers[-1].wait(60)
+        S.setup_db(eng)
+        names = ask("SELECT datname FROM pg_database" if eng == "pgsql" else "SHOW DATABASES").stdout.split()
+        assert "[2/3] memakai data yang sudah ada" in capsys.readouterr().out and "toko" in names and S.root_keys() == keys
+        assert not list((tmp_path / "var").glob("*.setup-*")), "no temporary data folder is left behind"
+    finally:
+        for p in servers:
+            if p.poll() is None:
+                p.terminate()
+                p.wait(60)
         sw.destroy_temp(run)
