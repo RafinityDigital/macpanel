@@ -158,15 +158,18 @@ class Download:
                 sleep(min(backoff * attempt, 15))
                 continue
             have = self.part.stat().st_size if self.part.exists() else 0
+            if self.total is None and have > 0:  # the server states no size and closed cleanly: treat it as complete
+                self._set(total=have)
             if self.total is not None and have == self.total:
-                return self._finish()
+                try:
+                    return self._finish()
+                except FileNotFoundError:  # `lab proxy purge` between the last byte and the rename: download it again, or the clients wait forever
+                    self._set(have=0, gen=self.gen + 1)
+                    continue
             if self.total is not None and have > self.total:
                 self.part.unlink(missing_ok=True)
                 self._set(have=0, gen=self.gen + 1)
                 continue
-            if self.total is None and have > 0:  # the server states no size and closed cleanly: treat it as complete
-                self._set(total=have)
-                return self._finish()
             sleep(min(backoff * attempt, 15))
         self._set(error=f"gagal setelah {max_attempts} percobaan")
         return False

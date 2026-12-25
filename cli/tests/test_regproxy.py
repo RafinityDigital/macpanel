@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -257,6 +258,9 @@ def test_purged_cache_is_downloaded_again(stack, tmp_path):
     """`lab proxy purge` while the proxy runs (it always runs when enabled). A package downloaded before was then waited for forever: npm hung."""
     up, _, base = stack(cuts=0)
     assert fetch(f"{base}/pk/-/pk-1.0.0.tgz") == BODY
+    end = time.monotonic() + 10  # the client has every byte slightly before the proxy checks and renames the file
+    while list((tmp_path / "c/files").glob("*.part")) and time.monotonic() < end:
+        time.sleep(0.01)
     shutil.rmtree(tmp_path / "c/files")
     assert fetch(f"{base}/pk/-/pk-1.0.0.tgz", timeout=6) == BODY
     assert len(up.requests) == 2
@@ -268,6 +272,26 @@ def test_purge_during_a_download_restarts_it(tmp_path):
         d = P.Download(f"{up.base}/pk/-/pk-1.0.0.tgz", tmp_path / "files/x", SHA512)
         assert d.run(max_attempts=5, sleep=lambda s: shutil.rmtree(tmp_path / "files", ignore_errors=True)) is True, d.error
         assert (tmp_path / "files/x").read_bytes() == BODY
+    finally:
+        up.close()
+
+
+@pytest.mark.parametrize("integrity", [SHA512, None], ids=["checked", "unchecked"])  # SHA512 is random: not in the test name
+def test_purge_between_the_last_byte_and_the_rename_restarts_it(tmp_path, monkeypatch, integrity):
+    """The thread died there with an exception: neither done nor failed, so every client waited for this package until the proxy restarted."""
+    up, real, purged = Upstream(cuts=0), P.Download._finish, []
+
+    def finish(self):
+        if not purged:
+            purged.append(1)
+            shutil.rmtree(tmp_path / "files")
+        return real(self)
+
+    monkeypatch.setattr(P.Download, "_finish", finish)
+    try:
+        d = P.Download(f"{up.base}/pk/-/pk-1.0.0.tgz", tmp_path / "files/x", integrity)
+        assert d.run(max_attempts=5, sleep=lambda s: None) is True, d.error
+        assert d.done and (tmp_path / "files/x").read_bytes() == BODY and len(up.requests) == 2
     finally:
         up.close()
 
