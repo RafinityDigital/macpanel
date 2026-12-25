@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import pytest
-from labcli import apache, core, firewall, nginx, projects
+from labcli import apache, core, firewall, nginx, projects, tun
 
 REPO = Path(__file__).resolve().parents[2]
 
@@ -38,6 +38,11 @@ def test_firewall_guards_the_same_ports():
     assert ports(helper, r"ProtectedAny\s*=\s*map\[int\]string\{(\d+):") == set(firewall.PROTECTED)
     assert ports(helper, r"ProtectedNone = map\[int\]string\{(.*?)\n\t\}") == set(firewall.PROTECTED_NONE)
     assert int(source(helper, r"\nconst Version = (\d+)")) == firewall.HELPER_VERSION
+
+
+def test_the_panel_judges_the_all_apps_service_by_the_same_times():
+    assert int(source("internal/warp/tun.go", r"const tunSilent = (\d+) \* time\.Second")) == tun.STALE_S
+    assert int(source("internal/warp/outage.go", r"const tunSetupMax = (\d+) \* time\.Minute")) * 60 == tun.SETUP_S
 
 
 def test_git_address_rules():

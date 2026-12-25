@@ -23,9 +23,51 @@ func writeWarpState(t *testing.T, home, body string) {
 	}
 }
 
+// fakeTun: the All apps coverage of this machine must not decide the result of a test.
+func fakeTun(t *testing.T) {
+	t.Helper()
+	old := warp.TunStatusFile
+	t.Cleanup(func() { warp.TunStatusFile = old })
+	warp.TunStatusFile = filepath.Join(t.TempDir(), "status.json")
+}
+
+// While All apps coverage is on, every app goes where it sends them, so "apps go out without a proxy" is not true (2026-12-25: this alert stayed for hours).
+func TestNoSystemProxyAlertWhileAllAppsAreCovered(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	fakeTun(t)
+	now := o.App.Now()
+	off := now.Add(-2 * time.Hour).Unix()
+	guard := fmt.Sprintf(`{"services":{},"strict":false,"guard":{"auto_off":{"at":%d}},"last_off":{"off_at":%d}}`, off, off)
+	held := fmt.Sprintf(`{"services":{},"strict":true,"held":{"at":%d}}`, off)
+	for _, c := range []struct {
+		name, warp, state string
+		age               time.Duration
+		want              bool
+	}{
+		{"on", guard, "on", 0, false},
+		{"during a trial", guard, "trial", 0, false},
+		{"holding has its own alert", guard, "held", 0, false},
+		{"waiting has its own alert", guard, "waiting", 0, false},
+		{"off", guard, "off", 0, true},
+		{"failed", guard, "failed", 0, true},
+		{"no report for a minute", guard, "on", time.Minute, true},
+		{"strict mode still cuts off apps that follow the system proxy", held, "on", 0, true},
+	} {
+		writeWarpState(t, o.Home, c.warp)
+		body := fmt.Sprintf(`{"state":%q,"since":%d,"beat":%d,"kept":true}`, c.state, off, now.Add(-c.age).Unix())
+		if err := os.WriteFile(warp.TunStatusFile, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := warp.OutageNow(o.App) != nil; got != c.want {
+			t.Errorf("%s: outage=%v, should be %v", c.name, got, c.want)
+		}
+	}
+}
+
 // A system proxy that the guard turned off and that is not on again must show up as an alert in /api/alerts; once it is on again (on_at is set) or its record
 // is damaged, there is no such alert.
 func TestAlertsWarnWhileSystemProxyIsOffByGuard(t *testing.T) {
+	fakeTun(t)
 	cases := []struct {
 		name, body string
 		want       bool
@@ -69,6 +111,7 @@ func TestOutageInTheFutureIsIgnored(t *testing.T) {
 
 // Strict mode that is holding traffic is also an alert on every page, with a different sentence than "turned off by the guard".
 func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
+	fakeTun(t)
 	o := testenv.NewOpsEnv(t, "")
 	writeWarpState(t, o.Home, fmt.Sprintf(`{"services":{},"strict":true,"held":{"at":%d}}`, o.App.Now().Add(-time.Hour).Unix()))
 	if _, out := o.GetJSON("/api/alerts"); !strings.Contains(out, `"code":"warp.held"`) || strings.Contains(out, `"warp.autooff"`) {
@@ -83,9 +126,7 @@ func TestAlertsWarnWhileStrictModeHoldsTraffic(t *testing.T) {
 // States of the All apps coverage that the user needs to know about appear on every page; normal states and a damaged file do not.
 func TestAlertsForAllAppsCoverage(t *testing.T) {
 	o := testenv.NewOpsEnv(t, "")
-	old := warp.TunStatusFile
-	t.Cleanup(func() { warp.TunStatusFile = old })
-	warp.TunStatusFile = filepath.Join(t.TempDir(), "status.json")
+	fakeTun(t)
 	now := o.App.Now()
 	for state, code := range map[string]string{"held": "tun.held", "waiting": "tun.waiting", "failed": "tun.failed", "on": "", "trial": "", "off": "", "<b>": ""} {
 		if err := os.WriteFile(warp.TunStatusFile, []byte(fmt.Sprintf(`{"state":%q,"since":%d,"kept":true}`, state, now.Unix()-60)), 0o600); err != nil {

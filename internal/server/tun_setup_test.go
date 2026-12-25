@@ -16,9 +16,7 @@ import (
 // Setting up again while it is on stops the VPN. If it does not come back on, that must be visible on every page: a browser on the same Mac is disconnected
 // when the route changes, so the error response may never arrive.
 func TestAlertsWhenSettingUpAgainLeftAllAppsOff(t *testing.T) {
-	old := warp.TunStatusFile
-	t.Cleanup(func() { warp.TunStatusFile = old })
-	warp.TunStatusFile = filepath.Join(t.TempDir(), "status.json")
+	fakeTun(t)
 	for _, c := range []struct {
 		name, note string
 		ago        time.Duration
@@ -57,6 +55,7 @@ func TestAlertsWhenSettingUpAgainLeftAllAppsOff(t *testing.T) {
 
 // Both outages can happen at the same time; one must not hide the other.
 func TestBothOutagesAreShown(t *testing.T) {
+	fakeTun(t)
 	o := testenv.NewOpsEnv(t, "")
 	at := o.App.Now().Add(-time.Hour).Unix()
 	writeWarpState(t, o.Home, fmt.Sprintf(`{"services":{},"last_off":{"off_at":%d}}`, at))

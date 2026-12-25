@@ -1232,6 +1232,38 @@ def test_moving_between_connections_moves_warp_with_it(full, monkeypatch):
     assert tun.sync(udp=True) is True and asked[-1].split("\n")[0].endswith(" set 40200 0 0")
 
 
+@pytest.fixture
+def leaving(full, monkeypatch):
+    """All apps are on through a VPN and the system proxy is on as well; WARP is chosen next. `bad` = what the root side answers for WARP."""
+    full.bad = ("on", "")
+
+    def write(text):
+        _, nonce, _, _, port, strict, link = text.split("\n")[0].split(" ")
+        write_status(*(full.bad if port == "40000" else ("on", "")), nonce=nonce, port=int(port), strict=strict == "1", link=int(link))
+
+    monkeypatch.setattr(tun, "_write", write)
+    monkeypatch.setattr(tun.time, "sleep", lambda s: None)
+    monkeypatch.setattr(P, "alive", lambda port, timeout=2.0: True)
+    monkeypatch.setattr(warp, "sysproxy_info", lambda run=None: {"enabled": "off" not in full.sys, "services": []})
+    monkeypatch.setattr(warp, "sysproxy_on", lambda run=None, *a, **k: full.sys.append(f"on {P.active_id()}"))
+    P.save({**P.load(), "active": "a"})
+    write_status("on", port=40200, link=1)
+    return full
+
+
+def test_moving_to_warp_turns_the_system_proxy_off_instead_of_pointing_it_at_a_port_that_goes_away(leaving):
+    """2026-12-25: it was moved to port 40000, which closed a second later. Browsers hung until the guard gave up on it, or for good in strict mode."""
+    assert P.switch_to("warp") is True
+    assert leaving.sys == ["off"] and leaving.mode == "warp" and P.active_id() == "warp"
+
+
+def test_a_move_to_warp_that_fails_leaves_the_system_proxy_on_the_old_connection(leaving):
+    leaving.bad = ("waiting", "tun_failed")
+    with pytest.raises(P.SourceError):
+        P.switch_to("warp")
+    assert leaving.sys[-1] == "on a" and "on warp" not in leaving.sys and P.active_id() == "a" and leaving.mode == "proxy"
+
+
 def test_the_guard_returns_warp_when_nobody_else_does(full):
     now = time.time()
     warpfull.save({"on": True, "at": now - 300, "listed_at": now})

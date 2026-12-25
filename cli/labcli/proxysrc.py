@@ -631,13 +631,14 @@ def switch_to(sid):
     reg = load()
     before, s = reg["active"], reg["sources"].get(sid)
     on, full = warp.sysproxy_info()["enabled"], _tun().carrying()
+    portless = full and sid == "warp"  # its full tunnel has no proxy port: the system proxy is turned off once all apps have moved (tun.sync), not pointed there
     # A test that the old connection also holds back proves nothing: even a healthy connection would fail. This one is tested once its server has a route.
     late = bool(s) and sid != before and full and _tun().in_the_way()
     if s and sid != before and (on or full) and not late and ready(sid, reg, s["port"]):  # use_source explains one that is not ready yet
         _prove(sid, s, full)
     use_source(sid)
     try:
-        if on:
+        if on and not portless:
             warp.sysproxy_on()
         moved = _tun().follow() or on
         if late:

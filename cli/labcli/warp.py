@@ -704,6 +704,19 @@ def _glog(msg):
     print(time.strftime("%F %T"), msg, flush=True)
 
 
+def _no_port_to_guard(run, state_path):
+    """All apps coverage runs WARP as a full tunnel. That has no proxy port, so a port that does not answer is not a dead connection: the system proxy goes off for
+    good, without a record of an outage and without a plan to turn it back on. Also clears the record that an older version left behind."""
+    if sysproxy_info(run)["enabled"]:  # logged first: removing the guard ends this process
+        _glog("semua aplikasi sudah lewat terowongan Cloudflare WARP: proxy sistem tidak dipakai dan dimatikan")
+    try:
+        sysproxy_off(run, state_path)
+    except WarpError as e:
+        _glog("gagal mematikan proxy sistem: " + str(e))
+        return "waiting"
+    return "idle"
+
+
 def guard_once(run=None, state_path=None, now=None):
     """Called every GUARD_INTERVAL s by the LaunchAgent. The system proxy is on but the active connection does not serve: wait GUARD_GRACE s (WARP's local
     proxy often refuses for a moment and then recovers by itself); if it still fails, turn the system proxy off so that the internet does not die with it
@@ -714,6 +727,9 @@ def guard_once(run=None, state_path=None, now=None):
 
     run = run or _run
     now = time.time() if now is None else now
+
+    if proxysrc.active_id() == "warp" and _full_is_ours() and warp_info(run)["full"]:
+        return _no_port_to_guard(run, state_path)
 
     def serving():
         sid, port = active_source(run)

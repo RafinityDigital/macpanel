@@ -1822,7 +1822,9 @@ For an account or subscription, "serving" means the server in use answers a smal
 
 The guard keeps running, and once the connection has served steadily for **30 seconds** the system proxy is turned back on automatically (for up to 12 hours; after that, turn it on yourself from the Status card). The automatic restore is canceled if you turn the system proxy off yourself, disconnect WARP while WARP is the chosen connection, or remove the chosen connection.
 
-While the guard has the proxy off, a warning shows in the alert bell on every page. For 6 hours after it comes back, the Status card says from when to when the proxy was off. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
+**All apps** over WARP does not use the system proxy, because WARP's full tunnel has no proxy port. When you move there, the system proxy is turned off without an alert.
+
+While the guard has the proxy off, a warning shows in the alert bell on every page, unless **All apps** is on. For 6 hours after it comes back, the Status card says from when to when the proxy was off. Apps that were open while the proxy was off, browsers above all, may keep using direct connections: close and reopen them. Events are written to `~/Library/Logs/macminiops-warp-guard.log` (events only, no routine lines).
 
 ## Strict mode
 

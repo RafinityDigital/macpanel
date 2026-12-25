@@ -54,6 +54,9 @@ func tunLostAt(a *core.App) time.Time {
 // OutageNow returns nil when there is no record, when the record is closed (the proxy is on again), or when the file cannot be read.
 func OutageNow(a *core.App) *Outage {
 	o := sysproxyOutage(a)
+	if o != nil && !o.Held && tunCovers(a.Now()) { // no app depends on the system proxy then, so its being off is not an outage
+		o = nil
+	}
 	if at := tunLostAt(a); !at.IsZero() {
 		if o == nil {
 			o = &Outage{}

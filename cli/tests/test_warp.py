@@ -1051,6 +1051,55 @@ def test_disconnect_after_guard_auto_off_cancels_the_restore_plan_and_the_alert(
     assert all(not v["on"] for v in f.svc.values())
 
 
+# ----------------------------------------------------------------- All apps through WARP: no proxy port
+
+
+@pytest.fixture
+def tunnel(env, monkeypatch):
+    """The system proxy was on, and then All apps coverage made WARP a full tunnel: connected, but nothing listens on its proxy port."""
+    f, st, _ = env
+    W.sysproxy_on(run=f, state_path=st)
+    f.mode = "Warp"
+    monkeypatch.setattr(W, "_full_is_ours", lambda: True)
+    return env
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_guard_does_not_take_the_full_tunnel_for_a_dead_connection(tunnel, capsys, strict):
+    """2026-12-25: 45 seconds after moving to WARP it recorded an outage, and the alert stayed for hours although every app went through WARP."""
+    f, st, g = tunnel
+    W.set_strict(strict, st)
+    assert W.guard_once(run=f, state_path=st, now=T0) == "idle"
+    assert all(not s["on"] for s in f.svc.values()), "a proxy without a port cuts off the browser, in strict mode for good"
+    assert W.load_state(st) == {"services": {}, "strict": strict} and g["removed"] == 1
+    assert "proxy sistem tidak dipakai" in capsys.readouterr().out
+    assert W.guard_once(run=f, state_path=st, now=T0 + 3600) == "idle" and capsys.readouterr().out == ""
+
+
+def test_guard_clears_the_false_outage_an_older_version_left_behind(tunnel, capsys):
+    f, st, g = tunnel
+    W.sysproxy_off(run=f, state_path=st)
+    st.write_text('{"services": {}, "strict": false, "guard": {"auto_off": {"at": %d}}, "last_off": {"off_at": %d}}' % (T0, T0))
+    g["removed"] = 0
+    assert W.guard_once(run=f, state_path=st, now=T0 + 3600) == "idle"
+    assert W.load_state(st) == {"services": {}, "strict": False} and g["removed"] == 1 and capsys.readouterr().out == ""
+
+
+def test_guard_tries_again_when_the_proxy_without_a_port_cannot_be_turned_off(tunnel, capsys):
+    f, st, g = tunnel
+    bad = _broken(f, "-setsocksfirewallproxy", "-setsocksfirewallproxystate")
+    assert W.guard_once(run=bad, state_path=st, now=T0) == "waiting" and g["removed"] == 0
+    assert "gagal mematikan proxy sistem" in capsys.readouterr().out
+    assert W.guard_once(run=f, state_path=st, now=T0 + 15) == "idle" and all(not s["on"] for s in f.svc.values())
+
+
+def test_a_full_tunnel_that_is_not_ours_is_still_guarded(tunnel, monkeypatch):
+    """Turned on in the WARP app: All apps coverage does not manage it, so the usual rules stay."""
+    f, st, _ = tunnel
+    monkeypatch.setattr(W, "_full_is_ours", lambda: False)
+    assert W.guard_once(run=f, state_path=st, now=T0) == "waiting"
+
+
 # ----------------------------------------------------------------- strict mode
 
 

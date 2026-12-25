@@ -424,6 +424,12 @@ def _tried(st):
     return st
 
 
+def _drop_sysproxy(run=None):
+    """WARP as a full tunnel has no proxy port, and all apps already go through it. A system proxy that stays on would cut off the apps that follow it."""
+    if warp._carries_sysproxy(run):
+        warp.sysproxy_off(run)
+
+
 def _trial_warp(run=None):
     """WARP uses its own full tunnel. Whatever fails, WARP goes back to Proxy mode."""
     remote = warpfull.tailscale_online()
@@ -432,8 +438,7 @@ def _trial_warp(run=None):
         st = _tried(send("trial", warp.PROXY_PORT, warp.is_strict(), endpoints("warp", P.load()), link=2, then=lambda: warpfull.up(run)))
         if remote and not warpfull.wait_tailscale():
             raise fail("tailscale_lost")
-        if warp._carries_sysproxy(run):  # the WARP proxy port is gone; all apps already go through its tunnel
-            warp.sysproxy_off(run)
+        _drop_sysproxy(run)
         return raw_status() or st
     except warp.WarpError:
         with contextlib.suppress(warp.WarpError):
@@ -499,6 +504,8 @@ def sync(run=None, udp=False):
     elif was == 2 and link != 2:
         then = lambda: warpfull.restore(run)  # noqa: E731
     send("set", port, strict, endpoints(sid, P.load()), link=link, then=then)
+    if link == 2:
+        _drop_sysproxy(run)
     return True
 
 

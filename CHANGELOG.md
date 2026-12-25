@@ -11,6 +11,7 @@ What changed for people who use the panel, newest version first.
 
 ### Fixed
 - Two dumps of the same database within one second no longer replace each other.
+- Moving to WARP while **All apps** is on no longer cuts off the browser for up to a minute, and no longer leaves an alert that the system proxy was turned off.
 
 ## 0.2.0 (25 December 2026)
 

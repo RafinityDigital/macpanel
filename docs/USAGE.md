@@ -1822,7 +1822,9 @@ Untuk akun atau langganan, "melayani" berarti server yang dipakai menjawab uji k
 
 Penjaga tetap berjalan, dan begitu koneksi melayani stabil **30 detik** proxy sistem dinyalakan lagi otomatis (paling lama 12 jam, setelah itu nyalakan sendiri dari kartu Status). Nyala ulang otomatis dibatalkan bila Anda mematikan proxy sistem sendiri, memutus WARP saat WARP yang dipilih, atau menghapus koneksi yang dipilih.
 
-Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman. Selama 6 jam setelah menyala lagi, kartu Status menyebut dari jam berapa sampai jam berapa proxy itu mati. Aplikasi yang sudah terbuka selama proxy mati, terutama browser, bisa tetap memakai koneksi langsung: tutup lalu buka lagi aplikasinya. Kejadian tercatat di `~/Library/Logs/macminiops-warp-guard.log` (hanya kejadian, tidak ada baris rutin).
+Cakupan **Semua aplikasi** lewat WARP tidak memakai proxy sistem, karena terowongan penuh WARP tidak punya port proxy. Saat Anda pindah ke sana, proxy sistem dimatikan tanpa peringatan.
+
+Selama proxy dimatikan penjaga, peringatan muncul di lonceng semua halaman, kecuali bila **Semua aplikasi** menyala. Selama 6 jam setelah menyala lagi, kartu Status menyebut dari jam berapa sampai jam berapa proxy itu mati. Aplikasi yang sudah terbuka selama proxy mati, terutama browser, bisa tetap memakai koneksi langsung: tutup lalu buka lagi aplikasinya. Kejadian tercatat di `~/Library/Logs/macminiops-warp-guard.log` (hanya kejadian, tidak ada baris rutin).
 
 ## Mode ketat
 

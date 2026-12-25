@@ -63,18 +63,42 @@ func TunAction(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Se
 	a.Record(w, ss, a.ClientIP(r), "tun_"+act, "-", res)
 }
 
-// TunFindings: the confirmed mode is holding all apps, is paused, or has failed. The file is small and owned by root.
-func TunFindings(now time.Time) []Finding {
+// tunSilent mirrors STALE_S in tun.py: a service that has not reported for this long says nothing about where the traffic goes.
+const tunSilent = 30 * time.Second
+
+type tunReport struct {
+	State string `json:"state"`
+	Since int64  `json:"since"`
+	Beat  int64  `json:"beat"`
+	Kept  bool   `json:"kept"`
+}
+
+func readTun() (st tunReport, ok bool) {
 	b, err := os.ReadFile(TunStatusFile)
 	if err != nil || len(b) > 1<<14 {
-		return nil
+		return st, false
 	}
-	var st struct {
-		State string `json:"state"`
-		Since int64  `json:"since"`
-		Kept  bool   `json:"kept"`
+	ok = json.Unmarshal(b, &st) == nil
+	return st, ok
+}
+
+// tunCovers: All apps coverage decides where every app goes. That includes holding the traffic and waiting for the connection, which have alerts of their own.
+func tunCovers(now time.Time) bool {
+	st, ok := readTun()
+	if !ok || now.Sub(time.Unix(st.Beat, 0)).Abs() > tunSilent {
+		return false
 	}
-	if json.Unmarshal(b, &st) != nil || st.Since <= 0 || st.Since > now.Unix()+60 {
+	switch st.State {
+	case "starting", "trial", "on", "held", "waiting":
+		return true
+	}
+	return false
+}
+
+// TunFindings: the confirmed mode is holding all apps, is paused, or has failed. The file is small and owned by root.
+func TunFindings(now time.Time) []Finding {
+	st, ok := readTun()
+	if !ok || st.Since <= 0 || st.Since > now.Unix()+60 {
 		return nil
 	}
 	t := time.Unix(st.Since, 0).Format("2006-01-02 15:04")
