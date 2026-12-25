@@ -256,6 +256,7 @@ def run_step(step, d, v, run=None):
     return rc == 0
 
 
+LOCKS = HOME / ".config/macminiops/deploy"
 LOCK_WAIT = 120  # seconds
 
 
@@ -263,7 +264,7 @@ LOCK_WAIT = 120  # seconds
 def only_one(name):
     """One deploy per site: two git/composer/npm runs at the same time in one folder damage each other, and the panel, the webhook and the terminal do not
     know about each other. flock is released by itself when the process dies."""
-    p = HOME / ".config/macminiops/deploy" / f"{name}.lock"
+    p = LOCKS / f"{name}.lock"
     p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("w") as f:
         for i in range(LOCK_WAIT + 1):

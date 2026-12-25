@@ -252,6 +252,15 @@ def _no_launchd_wait(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolate_locks(tmp_path, monkeypatch):
+    """A test that holds a real lock makes a real deploy or restore on this machine wait, or fail."""
+    from labcli import deploy, restoreplan
+
+    monkeypatch.setattr(deploy, "LOCKS", tmp_path / "deploy-locks")
+    monkeypatch.setattr(restoreplan, "STATE", tmp_path / "restore-state")
+
+
+@pytest.fixture(autouse=True)
 def _isolate_backup_catchup(tmp_path, monkeypatch):
     """Tests must not write the record or install the LaunchAgent of the backup catch-up on this machine."""
     from labcli import backupcatch
