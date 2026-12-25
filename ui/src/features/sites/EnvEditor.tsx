@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { errText, get, post } from "../../api";
 import { Alert, Card, OUTSIDE_ROOT, OutsideNotice } from "../../ui";
 import { useT } from "../../i18n";
@@ -19,7 +19,8 @@ export function EnvEditor({ name, onDirty }: { name: string; onDirty?: (d: boole
   const [outside, setOutside] = useState(false);
   const dirty = state === "open" && content !== saved;
   const tooBig = new TextEncoder().encode(content).length > MAX;
-  useEffect(() => {
+  // A layout effect: once the page says "Saved", another tab must open without a question. A normal effect runs a moment later.
+  useLayoutEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);

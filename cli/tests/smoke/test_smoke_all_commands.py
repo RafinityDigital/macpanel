@@ -44,7 +44,8 @@ DUMMY = {
 
 # Crashes that only appear because of the fakes (empty subprocess output), not in real conditions. A reason is required.
 KNOWN = {
-    "appinstall laravel smoketest": "membaca JSON 'lab db creds' (subprocess tiruan mengembalikan teks kosong); rc!=0 sudah ditangani need()",
+    "appinstall laravel smoketest": "reads the JSON of 'lab db creds', and the fake subprocess answers with empty text; need() handles a failing command",
+    "php install 8.4": "the fake brew installs nothing, so the FPM folder that Homebrew creates is missing on a Mac without this PHP",
 }
 
 
@@ -77,12 +78,14 @@ CASES = [argv_for(pre, p) for pre, p in leaves(cli.build_parser()) if pre]
 
 
 def profile(tmp):
-    py = os.path.realpath(sys.executable)
+    base = os.path.realpath(sys.base_prefix)
+    # The Python of Homebrew and python.org starts itself again as an app inside its framework.
+    py = (os.path.realpath(sys.executable), sys.executable, f"{base}/Resources/Python.app/Contents/MacOS/Python")
     return f"""(version 1)
 (allow default)
 (deny network*)
 (deny process-exec)
-(allow process-exec (literal "{py}") (literal "{sys.executable}"))
+(allow process-exec {" ".join(f'(literal "{p}")' for p in py)})
 (deny file-write*)
 (allow file-write* (subpath "{tmp}") (subpath "/private/var/folders") (literal "/dev/null") (literal "/dev/tty") (subpath "/dev/fd"))
 """
@@ -92,7 +95,7 @@ def profile(tmp):
 @pytest.mark.parametrize("seeded", [False, True], ids=["empty", "installed"])
 @pytest.mark.parametrize("argv", CASES, ids=[" ".join(c) for c in CASES])
 def test_command_does_not_crash(tmp_path, argv, seeded):
-    """`kosong` = a new machine without configuration; `terpasang` = the basic files exist (fake DB credentials, TLD), so that deeper paths are tested too."""
+    """`empty` = a new machine without configuration; `installed` = the basic files exist (fake DB credentials, TLD), so that deeper paths are tested too."""
     tmp = os.path.realpath(tmp_path)
     home = Path(tmp) / "home"
     (home / "MacPanel/server/scripts").mkdir(parents=True)

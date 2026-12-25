@@ -59,6 +59,7 @@ class _Cp:
 def test_unparsable_build_cache_size_is_uncertain_not_a_crash(env, monkeypatch, reclaim):
     """`docker system df` with a number that is not recognized: it used to give bytes=None, and the whole `lab clean scan` crashed while sorting."""
     h, r, cat = env
+    monkeypatch.setattr(clean, "present", lambda e: True)  # also on a Mac without Docker
     monkeypatch.setattr(clean, "docker_ready", lambda: True)
     monkeypatch.setattr(clean, "sh", lambda cmd, **kw: _Cp('{"Type":"Build Cache","Reclaimable":%s}\n' % reclaim) if cmd[:3] == ["docker", "system", "df"] else _Cp())
     assert clean.docker_build_cache_bytes() == (0, False)

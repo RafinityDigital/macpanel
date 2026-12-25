@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { confNote } from "../manage/text";
 import { History } from "lucide-react";
 import { errText, fmtTime, get, post } from "../../api";
@@ -19,7 +19,8 @@ export function ConfigEditor({ name, system, onSaved, onDirty }: { name: string;
   const [msg, setMsg] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(msg, () => setMsg(null));
   const dirty = !!base && text !== base.content;
-  useEffect(() => {
+  // A layout effect: once the page says "Saved", another tab must open without a question. A normal effect runs a moment later.
+  useLayoutEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);

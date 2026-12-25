@@ -140,6 +140,8 @@ def site_remove(name):
 
 
 def apache(a):
+    if a.act in ("config", "site-add") and not Path(HTTPD).exists():
+        die("Apache belum terpasang (lab app install httpd)")
     if a.act == "config":
         write_conf()
         r = check()

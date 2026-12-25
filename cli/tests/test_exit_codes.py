@@ -232,15 +232,14 @@ def test_main_forwards_handler_result_to_exit(monkeypatch):
     assert run_with(True) == 0, "bool is not an exit code: a handler must return int"
 
 
-def run(*a):
-    return subprocess.run([sys.executable, LAB, *a], capture_output=True, text=True, timeout=60)
+def run(*a, home=None):
+    env = {**os.environ, "HOME": str(home), "MACPANEL_HOME": f"{home}/MacPanel"} if home else None
+    return subprocess.run([sys.executable, LAB, *a], capture_output=True, text=True, timeout=60, env=env)
 
 
 def test_failures_exit_nonzero():
     r = run("firewall", "block", "22", "--dry-run")  # port 22 is protected
     assert r.returncode == 1 and "dilindungi" in r.stderr
-    r = run("uninstall", "--level", "3")  # without --backup-dir
-    assert r.returncode == 1
 
 
 def test_success_exits_zero():
@@ -248,5 +247,7 @@ def test_success_exits_zero():
 
 
 @pytest.mark.macos  # the uninstall plan reads the Keychain through /usr/bin/security
-def test_uninstall_plan_exits_zero():
-    assert run("uninstall", "--level", "1").returncode == 0
+def test_uninstall_plan_exits_zero(tmp_path):
+    (tmp_path / "MacPanel/server").mkdir(parents=True)
+    r = run("uninstall", "--level", "1", home=tmp_path)
+    assert r.returncode == 0, r.stderr

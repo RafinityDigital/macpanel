@@ -296,6 +296,17 @@ def test_launchd_disabled_does_not_match_label_prefix(monkeypatch):
 # ---------------------------------------------------------------- status from port/socket
 
 
+def test_brew_that_cannot_be_started_leaves_the_state_unknown(monkeypatch):
+    """The installation health goes on with the other checks; it used to stop there without showing anything."""
+
+    def refuse(cmd, **kw):
+        raise PermissionError(1, "Operation not permitted", cmd[0])
+
+    monkeypatch.setattr(sv, "sh", refuse)
+    assert sv.brew_status() == {}
+    assert sv.switched_off(sv.BY_ID["redis"]) is False
+
+
 def _snap(monkeypatch, tmp_path, up, brew_status="[]", versions="nginx 1.0\nredis 8.0\nmailpit 1.2\n"):
     monkeypatch.setattr(sv, "LAUNCH", tmp_path)
     monkeypatch.setattr(sv, "probe", up)

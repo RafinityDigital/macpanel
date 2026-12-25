@@ -1,5 +1,6 @@
 import os
 import subprocess
+from types import SimpleNamespace
 
 import pytest
 from labcli import apache
@@ -40,6 +41,15 @@ def test_conf_is_loopback_only_and_denies_by_default():
     assert "Require all denied" in c and "TraceEnable Off" in c and "ServerTokens Prod" in c
     assert c.count("LoadModule") == len(apache.MODULES)
     assert str(apache.SITES) in c
+
+
+@pytest.mark.parametrize("act", ["config", "site-add"])
+def test_without_apache_nothing_is_written(tmp_path, monkeypatch, capsys, act):
+    monkeypatch.setattr(apache, "HTTPD", str(tmp_path / "missing/httpd"))
+    monkeypatch.setattr(apache, "write_conf", lambda: pytest.fail("the configuration of a program that is not there was written"))
+    with pytest.raises(SystemExit) as e:
+        apache.apache(SimpleNamespace(act=act, name="shop", host="shop.lab", dir="/srv/shop", php=None))
+    assert e.value.code and "lab app install httpd" in f"{e.value.code}{capsys.readouterr().err}"
 
 
 def test_site_add_rolls_back_when_config_invalid(tmp_path, monkeypatch):

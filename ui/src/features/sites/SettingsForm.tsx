@@ -1,5 +1,5 @@
 import { normalizeHosts } from "./hosts";
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Plus, Route, Trash2 } from "lucide-react";
 import { errText, post } from "../../api";
 import { Alert, Card, Chip, EmptyState, Field, Tag } from "../../ui";
@@ -25,7 +25,8 @@ export function SettingsForm({ name, kind, initial, system, section, onSaved, on
   useNoteExpire(msg, () => setMsg(null));
   const [saved, setSaved] = useState(m);
   const dirty = JSON.stringify(m) !== JSON.stringify(saved);
-  useEffect(() => {
+  // A layout effect: once the page says "Saved", another tab must open without a question. A normal effect runs a moment later.
+  useLayoutEffect(() => {
     onDirty?.(dirty);
     return () => onDirty?.(false);
   }, [dirty, onDirty]);

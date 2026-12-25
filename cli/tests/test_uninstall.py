@@ -816,11 +816,14 @@ def test_backup_verification_failure_aborts_before_any_delete(tmp_path, monkeypa
 
 
 @pytest.mark.macos
-def test_exit_code_reflects_failure():
+def test_exit_code_reflects_failure(tmp_path):
     import subprocess as sp
     import sys
 
-    r = sp.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "lab"), "uninstall", "--level", "3"], capture_output=True, text=True)
+    (tmp_path / "MacPanel/server").mkdir(parents=True)
+    env = {**os.environ, "HOME": str(tmp_path), "MACPANEL_HOME": str(tmp_path / "MacPanel")}
+    lab = os.path.join(os.path.dirname(__file__), "..", "lab")
+    r = sp.run([sys.executable, lab, "uninstall", "--level", "3"], capture_output=True, text=True, env=env)
     assert r.returncode == 1 and "wajib" in r.stderr
 
 

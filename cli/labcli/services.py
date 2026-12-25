@@ -168,8 +168,9 @@ def brew_versions():
 
 
 def brew_status():
-    r = sh([BREW, "services", "list", "--json"])
+    """{} when brew gives no answer or cannot be started at all: then the state is unknown, and the caller goes on with the rest."""
     try:
+        r = sh([BREW, "services", "list", "--json"])
         return {x["name"]: x.get("status") for x in json.loads(r.stdout or "[]")}
     except Exception:
         return {}

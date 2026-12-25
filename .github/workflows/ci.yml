@@ -18,7 +18,7 @@ env:
 
 jobs:
   go:
-    # Mac runners are free for public repos and expensive for private ones: automatic once this repo is public, manual while it is private (gh workflow run ci).
+    # Mac runners are free for a public repo and expensive for a private one, so a private copy starts this job by hand (gh workflow run ci).
     # `make check` on a Mac is still required before a push.
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
@@ -60,7 +60,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uvx "ruff@$RUFF" check cli cli/lab cli/panelctl .github/e2e && uvx "ruff@$RUFF" format --check cli cli/lab cli/panelctl .github/e2e
-      - run: uv run --with pytest python -m pytest cli/tests -q
+      - run: uv run --with pytest --with pytest-xdist python -m pytest cli/tests -q -n auto
       - run: make sh-check
   hygiene:
     runs-on: ubuntu-latest
