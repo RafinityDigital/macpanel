@@ -56,14 +56,14 @@ func TestPushDictRefusesWhatItCannotRead(t *testing.T) {
 		return map[string]string{"a.id.ts": "  \"alert.x.t\": \"a\",\n" + reasons(), "a.en.ts": "  \"alert.x.t\": \"b\",\n" + reasons()}
 	}
 	for name, change := range map[string]func(map[string]string){
-		"baris bersambung":  func(m map[string]string) { m["a.en.ts"] = "  \"alert.x.t\":\n    \"b\",\n" + reasons() },
-		"kunci hanya di id": func(m map[string]string) { m["b.id.ts"] = "  \"push.z\": \"z\",\n"; m["b.en.ts"] = "" },
-		"kunci ganda":       func(m map[string]string) { m["b.en.ts"] = "  \"alert.x.t\": \"c\",\n" },
+		"baris bersambung": func(m map[string]string) { m["a.en.ts"] = "  \"alert.x.t\":\n    \"b\",\n" + reasons() },
+		"key only in id":   func(m map[string]string) { m["b.id.ts"] = "  \"push.z\": \"z\",\n"; m["b.en.ts"] = "" },
+		"duplicate key":    func(m map[string]string) { m["b.en.ts"] = "  \"alert.x.t\": \"c\",\n" },
 		"alasan hilang": func(m map[string]string) {
 			m["a.id.ts"] = "  \"alert.x.t\": \"a\",\n"
 			m["a.en.ts"] = "  \"alert.x.t\": \"b\",\n"
 		},
-		"tidak ada berkas sama sekali": func(m map[string]string) { clear(m) },
+		"no files at all": func(m map[string]string) { clear(m) },
 	} {
 		m := base()
 		change(m)

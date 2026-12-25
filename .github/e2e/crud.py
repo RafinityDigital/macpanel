@@ -2,9 +2,9 @@
 """End-to-end test of MacPanel on a disposable machine: sign in, token, then really create, change and delete through the panel API.
 
 Do NOT run this on a Mac that is in use. The script deletes sites, databases, workers, cron jobs and project folders, so it refuses to run outside a GitHub
-runner. `--tiruan URL` is only for trying out the script itself against a test server.
+runner. `--mock URL` is only for trying out the script itself against a test server.
 
-Every check looks at the real effect (a page opens, a file is added, a process is gone), not only at the API response. The site and the worker named `tetap`
+Every check looks at the real effect (a page opens, a file is added, a process is gone), not only at the API response. The site and the worker named `stays`
 are left behind on purpose for the uninstall step in e2e.yml.
 """
 
@@ -31,336 +31,336 @@ from pathlib import Path
 
 WWW = Path(os.environ.get("MACPANEL_HOME", Path.home() / "MacPanel")) / "wwwroot"
 NONCE = secrets.token_hex(8)
-SELESAI = {"ok", "gagal", "timeout", "terputus", "sebagian"}
+FINISHED = {"ok", "gagal", "timeout", "terputus", "sebagian"}  # the job states of the API
 
 
-class Gagal(Exception):
+class Failed(Exception):
     pass
 
 
-class Aplikasi(SimpleHTTPRequestHandler):
+class App(SimpleHTTPRequestHandler):
     """A small app behind a reverse proxy."""
 
     def log_message(self, format, *args):
         pass
 
 
-def pastikan(syarat, pesan):
-    if not syarat:
-        raise Gagal(pesan)
-    print(f"  ok  {pesan}", flush=True)
+def check(condition, message):
+    if not condition:
+        raise Failed(message)
+    print(f"  ok  {message}", flush=True)
 
 
-def tunggu(fungsi, pesan, detik=30, jeda=1.0):
-    akhir = time.monotonic() + detik
-    while not fungsi():
-        if time.monotonic() > akhir:
-            raise Gagal(f"{pesan} (ditunggu {detik} dtk)")
-        time.sleep(jeda)
-    print(f"  ok  {pesan}", flush=True)
+def wait_for(done, message, seconds=30, pause=1.0):
+    end = time.monotonic() + seconds
+    while not done():
+        if time.monotonic() > end:
+            raise Failed(f"{message} (waited {seconds} s)")
+        time.sleep(pause)
+    print(f"  ok  {message}", flush=True)
 
 
-def totp(rahasia):
-    kunci = base64.b32decode(rahasia + "=" * (-len(rahasia) % 8))
-    h = hmac.new(kunci, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
+def totp(secret):
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    h = hmac.new(key, struct.pack(">Q", int(time.time()) // 30), hashlib.sha1).digest()
     o = h[-1] & 15
     return f"{(struct.unpack('>I', h[o : o + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
 
 
-class Mesin:
+class Machine:
     """All requests go to 127.0.0.1 with the right host name, so they do not depend on the runner's DNS."""
 
-    def __init__(self, tld, tiruan=None):
+    def __init__(self, tld, mock=None):
         self.tld, self.port, self.ctx = tld, 443, None
-        if tiruan:
-            self.port = int(tiruan.rsplit(":", 1)[1])
+        if mock:
+            self.port = int(mock.rsplit(":", 1)[1])
         else:
             ca = Path(subprocess.run(["mkcert", "-CAROOT"], capture_output=True, text=True, check=True).stdout.strip()) / "rootCA.pem"
             self.ctx = ssl.create_default_context(cafile=str(ca))
 
-    def minta(self, nama, metode, jalur, isi=None, kepala=None):
-        host = f"{nama}.{self.tld}"
-        sok = socket.create_connection(("127.0.0.1", self.port), 200)
+    def request(self, name, method, path, body=None, headers=None):
+        host = f"{name}.{self.tld}"
+        sock = socket.create_connection(("127.0.0.1", self.port), 200)
         try:
             if self.ctx:
-                sok = self.ctx.wrap_socket(sok, server_hostname=host)
-            k = http.client.HTTPConnection(host)
-            k.sock = sok
-            k.request(metode, jalur, isi, {"Connection": "close", **(kepala or {})})
-            r = k.getresponse()
+                sock = self.ctx.wrap_socket(sock, server_hostname=host)
+            c = http.client.HTTPConnection(host)
+            c.sock = sock
+            c.request(method, path, body, {"Connection": "close", **(headers or {})})
+            r = c.getresponse()
             return r.status, r.headers, r.read().decode(errors="replace")
         finally:
-            sok.close()
+            sock.close()
 
-    def halaman(self, nama):
+    def page(self, name):
         """The page content, or '' when the site is not served (nginx refuses unknown names)."""
         try:
-            kode, _, isi = self.minta(nama, "GET", "/")
+            code, _, body = self.request(name, "GET", "/")
         except (OSError, http.client.HTTPException):
             return ""
-        return isi if kode == 200 else ""
+        return body if code == 200 else ""
 
 
 class Panel:
-    def __init__(self, mesin, token=None):
-        self.mesin, self.token, self.kue, self.csrf = mesin, token, "", ""
+    def __init__(self, machine, token=None):
+        self.machine, self.token, self.cookie, self.csrf = machine, token, "", ""
 
-    def __call__(self, metode, jalur, isi=None, **ganti):
-        kepala = {"Accept": "application/json", "Content-Type": "application/json", "Origin": f"https://panel.{self.mesin.tld}"}
+    def __call__(self, method, path, body=None, **extra):
+        headers = {"Accept": "application/json", "Content-Type": "application/json", "Origin": f"https://panel.{self.machine.tld}"}
         if self.token:
-            kepala["Authorization"] = "Bearer " + self.token
-        if self.kue:
-            kepala["Cookie"] = self.kue
+            headers["Authorization"] = "Bearer " + self.token
+        if self.cookie:
+            headers["Cookie"] = self.cookie
         if self.csrf:
-            kepala["X-CSRF-Token"] = self.csrf
-        kepala = {k: v for k, v in {**kepala, **ganti.get("kepala", {})}.items() if v}
-        kode, h, teks = self.mesin.minta("panel", metode, jalur, None if metode == "GET" else json.dumps(isi or {}), kepala)
+            headers["X-CSRF-Token"] = self.csrf
+        headers = {k: v for k, v in {**headers, **extra.get("headers", {})}.items() if v}
+        code, h, text = self.machine.request("panel", method, path, None if method == "GET" else json.dumps(body or {}), headers)
         for c in h.get_all("Set-Cookie") or []:
-            self.kue = c.split(";", 1)[0]
+            self.cookie = c.split(";", 1)[0]
         try:
-            data = json.loads(teks) if teks.strip() else {}
+            data = json.loads(text) if text.strip() else {}
         except ValueError:
-            data = {"mentah": teks[:300]}
+            data = {"raw": text[:300]}
         if isinstance(data, dict) and data.get("csrf"):
             self.csrf = data["csrf"]
-        return kode, data
+        return code, data
 
-    def wajib(self, metode, jalur, isi=None):
+    def must(self, method, path, body=None):
         """An action that must succeed. One that runs in the background (202) is awaited until it finishes, also while it is still queued."""
-        kode, d = self(metode, jalur, isi)
-        if kode == 202:
-            akhir, nomor = time.monotonic() + 1500, d["job"]
-            while d.get("status") not in SELESAI:
-                if time.monotonic() > akhir:
-                    raise Gagal(f"{metode} {jalur}: pekerjaan {nomor} tidak selesai")
+        code, d = self(method, path, body)
+        if code == 202:
+            end, job = time.monotonic() + 1500, d["job"]
+            while d.get("status") not in FINISHED:
+                if time.monotonic() > end:
+                    raise Failed(f"{method} {path}: job {job} does not finish")
                 time.sleep(1)
-                k, baru = self("GET", f"/api/jobs/{nomor}")
-                d = baru if k == 200 else d
-        if kode not in (200, 202) or d.get("status", "ok") != "ok":
-            raise Gagal(f"{metode} {jalur}: {kode} {json.dumps(d, ensure_ascii=False)[-1500:]}")
+                k, latest = self("GET", f"/api/jobs/{job}")
+                d = latest if k == 200 else d
+        if code not in (200, 202) or d.get("status", "ok") != "ok":
+            raise Failed(f"{method} {path}: {code} {json.dumps(d, ensure_ascii=False)[-1500:]}")
         return d
 
-    def ditolak(self, kode, metode, jalur, isi, pesan):
-        k, d = self(metode, jalur, isi)
-        pastikan(k == kode, f"{pesan} ({kode})" if k == kode else f"{pesan}: harusnya {kode}, dapat {k} {str(d)[:200]}")
+    def refused(self, code, method, path, body, message):
+        k, d = self(method, path, body)
+        check(k == code, f"{message} ({code})" if k == code else f"{message}: expected {code}, got {k} {str(d)[:200]}")
 
 
-def masuk(mesin, nama, sandi, rahasia):
-    print("== Masuk, sesi, dan token", flush=True)
-    tamu = Panel(mesin)
-    pastikan(tamu("GET", "/api/sites")[0] == 401, "tanpa sesi ditolak")
-    pastikan(Panel(mesin)("POST", "/api/auth/login", {"name": nama, "password": sandi + "x"})[0] == 401, "kata sandi salah ditolak")
-    p = Panel(mesin)
-    kode, d = p("POST", "/api/auth/login", {"name": nama, "password": sandi})
-    pastikan(kode == 200 and d.get("need_totp"), "kata sandi benar meminta kode 2FA")
-    pastikan(p("GET", "/api/sites")[0] == 401, "belum masuk sebelum kode 2FA")
-    kode, d = p("POST", "/api/auth/totp", {"code": totp(rahasia)})
-    pastikan(kode == 200 and d.get("ok"), "kode 2FA diterima (kunci Keychain terbaca)")
-    kode, d = p("GET", "/api/me")
-    pastikan(kode == 200 and d.get("user") == nama, "sesi milik akun yang benar")
-    kode, _ = p("POST", "/api/me/lang", {"lang": "id"}, kepala={"X-CSRF-Token": ""})
-    pastikan(kode == 403, "tanpa token CSRF ditolak")
-    baru = {"name": "e2e", "scope": "full", "days": 1}
-    p.ditolak(403, "POST", "/api/me/tokens", baru, "membuat token butuh kata sandi ulang")
-    p.wajib("POST", "/api/auth/stepup", {"password": sandi})
-    token = {s: p.wajib("POST", "/api/me/tokens", {**baru, "name": "e2e " + s, "scope": s}) for s in ("read", "operate", "full")}
-    baca, ubah, penuh = (Panel(mesin, token[s]["token"]) for s in ("read", "operate", "full"))
-    pastikan(baca("GET", "/api/sites")[0] == 200, "token read bisa membaca")
-    baca.ditolak(403, "POST", "/api/sites", {"name": "x", "target": "3000"}, "token read tidak bisa mengubah")
-    ubah.ditolak(403, "POST", "/api/sites/tetap/remove", {"confirm": "tetap"}, "token operate tidak bisa menghapus")
-    penuh.ditolak(403, "GET", "/api/me/tokens", None, "token tidak bisa membaca daftar token")
-    return p, penuh, token["full"]["id"]
+def sign_in(machine, name, password, secret):
+    print("== Sign-in, session and tokens", flush=True)
+    guest = Panel(machine)
+    check(guest("GET", "/api/sites")[0] == 401, "refused without a session")
+    check(Panel(machine)("POST", "/api/auth/login", {"name": name, "password": password + "x"})[0] == 401, "a wrong password is refused")
+    p = Panel(machine)
+    code, d = p("POST", "/api/auth/login", {"name": name, "password": password})
+    check(code == 200 and d.get("need_totp"), "the right password asks for the 2FA code")
+    check(p("GET", "/api/sites")[0] == 401, "not signed in before the 2FA code")
+    code, d = p("POST", "/api/auth/totp", {"code": totp(secret)})
+    check(code == 200 and d.get("ok"), "the 2FA code is accepted (the Keychain key can be read)")
+    code, d = p("GET", "/api/me")
+    check(code == 200 and d.get("user") == name, "the session belongs to the right account")
+    code, _ = p("POST", "/api/me/lang", {"lang": "id"}, headers={"X-CSRF-Token": ""})
+    check(code == 403, "refused without the CSRF token")
+    new = {"name": "e2e", "scope": "full", "days": 1}
+    p.refused(403, "POST", "/api/me/tokens", new, "creating a token needs the password again")
+    p.must("POST", "/api/auth/stepup", {"password": password})
+    token = {s: p.must("POST", "/api/me/tokens", {**new, "name": "e2e " + s, "scope": s}) for s in ("read", "operate", "full")}
+    read, operate, full = (Panel(machine, token[s]["token"]) for s in ("read", "operate", "full"))
+    check(read("GET", "/api/sites")[0] == 200, "a read token can read")
+    read.refused(403, "POST", "/api/sites", {"name": "x", "target": "3000"}, "a read token cannot change anything")
+    operate.refused(403, "POST", "/api/sites/stays/remove", {"confirm": "stays"}, "an operate token cannot delete")
+    full.refused(403, "GET", "/api/me/tokens", None, "a token cannot read the list of tokens")
+    return p, full, token["full"]["id"]
 
 
-def folder(nama, berkas, isi):
-    d = WWW / nama
+def folder(name, file, content):
+    d = WWW / name
     d.mkdir(parents=True, exist_ok=True)
-    (d / berkas).write_text(isi)
+    (d / file).write_text(content)
     return str(d)
 
 
-def situs(mesin, api, php):
-    print("== Situs", flush=True)
-    daftar = lambda: {s["name"]: s for s in api.wajib("GET", "/api/sites")["sites"]}  # noqa: E731
-    for n in ("toko", "toko-2", "tetap"):
-        api.wajib("POST", "/api/sites", {"name": n, "target": folder(n, "index.html", f"{n} {NONCE}")})
-        tunggu(lambda n=n: f"{n} {NONCE}" in mesin.halaman(n), f"situs statis {n} terbuka lewat HTTPS")
-    api.wajib("POST", "/api/sites/toko/disable")
-    tunggu(lambda: not mesin.halaman("toko"), "situs yang dijeda tidak dilayani")
-    pastikan(NONCE in mesin.halaman("toko-2"), "menjeda toko tidak menyentuh toko-2")
-    pastikan(daftar()["toko"]["enabled"] is False, "daftar menandai toko dijeda")
-    api.wajib("POST", "/api/sites/toko/enable")
-    tunggu(lambda: NONCE in mesin.halaman("toko"), "situs yang diaktifkan lagi terbuka")
+def sites(machine, api, php):
+    print("== Sites", flush=True)
+    listed = lambda: {s["name"]: s for s in api.must("GET", "/api/sites")["sites"]}  # noqa: E731
+    for n in ("shop", "shop-2", "stays"):
+        api.must("POST", "/api/sites", {"name": n, "target": folder(n, "index.html", f"{n} {NONCE}")})
+        wait_for(lambda n=n: f"{n} {NONCE}" in machine.page(n), f"the static site {n} opens over HTTPS")
+    api.must("POST", "/api/sites/shop/disable")
+    wait_for(lambda: not machine.page("shop"), "a paused site is not served")
+    check(NONCE in machine.page("shop-2"), "pausing shop leaves shop-2 alone")
+    check(listed()["shop"]["enabled"] is False, "the list shows shop as paused")
+    api.must("POST", "/api/sites/shop/enable")
+    wait_for(lambda: NONCE in machine.page("shop"), "a site that is turned on again opens")
     if php:
-        api.wajib("POST", "/api/sites", {"name": "coba-php", "target": folder("coba-php", "index.php", "<?php echo 'php ', 6 * 7;"), "php": php})
-        tunggu(lambda: "php 42" in mesin.halaman("coba-php"), f"PHP {php} benar-benar dijalankan")
-        api.wajib("POST", "/api/sites/coba-php/remove", {"confirm": "coba-php"})
-    belakang = ThreadingHTTPServer(("127.0.0.1", 0), partial(Aplikasi, directory=str(WWW / "toko")))
-    threading.Thread(target=belakang.serve_forever, daemon=True).start()
-    api.wajib("POST", "/api/sites", {"name": "terusan", "target": str(belakang.server_address[1])})
-    tunggu(lambda: NONCE in mesin.halaman("terusan"), "reverse proxy meneruskan ke port aplikasi")
-    api.wajib("POST", "/api/sites/terusan/remove", {"confirm": "terusan"})
-    belakang.shutdown()
-    api.ditolak(400, "POST", "/api/sites/toko/remove", {"confirm": "toko-2"}, "hapus dengan nama ulang yang salah ditolak")
-    api.ditolak(400, "POST", "/api/sites/panel/remove", {"confirm": "panel"}, "situs panel tidak bisa dihapus")
-    api.wajib("POST", "/api/sites/toko/remove", {"confirm": "toko"})
-    tunggu(lambda: not mesin.halaman("toko"), "situs yang dihapus tidak dilayani")
-    ada = daftar()
-    pastikan("toko" not in ada and {"toko-2", "tetap"} <= set(ada), "hanya toko yang hilang dari daftar")
-    pastikan(NONCE in mesin.halaman("toko-2"), "toko-2 tetap terbuka")
-    pastikan((WWW / "toko/index.html").exists(), "folder proyek tidak ikut terhapus")
-    api.wajib("POST", "/api/sites/toko-2/remove", {"confirm": "toko-2"})
+        api.must("POST", "/api/sites", {"name": "try-php", "target": folder("try-php", "index.php", "<?php echo 'php ', 6 * 7;"), "php": php})
+        wait_for(lambda: "php 42" in machine.page("try-php"), f"PHP {php} really runs")
+        api.must("POST", "/api/sites/try-php/remove", {"confirm": "try-php"})
+    backend = ThreadingHTTPServer(("127.0.0.1", 0), partial(App, directory=str(WWW / "shop")))
+    threading.Thread(target=backend.serve_forever, daemon=True).start()
+    api.must("POST", "/api/sites", {"name": "proxied", "target": str(backend.server_address[1])})
+    wait_for(lambda: NONCE in machine.page("proxied"), "the reverse proxy forwards to the port of the app")
+    api.must("POST", "/api/sites/proxied/remove", {"confirm": "proxied"})
+    backend.shutdown()
+    api.refused(400, "POST", "/api/sites/shop/remove", {"confirm": "shop-2"}, "deleting with the wrong name typed is refused")
+    api.refused(400, "POST", "/api/sites/panel/remove", {"confirm": "panel"}, "the site of the panel cannot be deleted")
+    api.must("POST", "/api/sites/shop/remove", {"confirm": "shop"})
+    wait_for(lambda: not machine.page("shop"), "a deleted site is not served")
+    present = listed()
+    check("shop" not in present and {"shop-2", "stays"} <= set(present), "only shop is gone from the list")
+    check(NONCE in machine.page("shop-2"), "shop-2 still opens")
+    check((WWW / "shop/index.html").exists(), "the project folder is not deleted")
+    api.must("POST", "/api/sites/shop-2/remove", {"confirm": "shop-2"})
 
 
 def install_parts(api, engines):
     """The install buttons of the panel. A missing part is really downloaded; one that is already there must keep running with its data."""
     print("== Install from the panel, and installation health", flush=True)
-    plan = lambda part: api.wajib("GET", f"/api/setup/plan/{part}?lang=en")  # noqa: E731
+    plan = lambda part: api.must("GET", f"/api/setup/plan/{part}?lang=en")  # noqa: E731
     if engines:
-        api.wajib("POST", f"/api/db/{engines[0]}/install", {"lang": "en"})
-        api.wajib("POST", "/api/db", {"name": "sebelum", "engine": engines[0]})
+        api.must("POST", f"/api/db/{engines[0]}/install", {"lang": "en"})
+        api.must("POST", "/api/db", {"name": "earlier", "engine": engines[0]})
     for part in (*engines, "redis", "mise"):
-        api.wajib("POST", f"/api/setup/{part}/install" if part in ("redis", "mise") else f"/api/db/{part}/install", {"lang": "en"})
-        pastikan(plan(part)["ready"], f"{part} is installed and answers after installing it from the panel")
+        api.must("POST", f"/api/setup/{part}/install" if part in ("redis", "mise") else f"/api/db/{part}/install", {"lang": "en"})
+        check(plan(part)["ready"], f"{part} is installed and answers after installing it from the panel")
     if engines:
-        pastikan("sebelum" in api.wajib("GET", "/api/db")["databases"][engines[0]], "installing again does not touch existing databases")
-        api.wajib("POST", f"/api/db/{engines[0]}/sebelum/drop", {"confirm": "sebelum"})
-    rows = {r["id"]: r for r in api.wajib("GET", "/api/setup/check?fresh=1&lang=en")["checks"]}
+        check("earlier" in api.must("GET", "/api/db")["databases"][engines[0]], "installing again does not touch existing databases")
+        api.must("POST", f"/api/db/{engines[0]}/earlier/drop", {"confirm": "earlier"})
+    rows = {r["id"]: r for r in api.must("GET", "/api/setup/check?fresh=1&lang=en")["checks"]}
     failing = [r["what"] for r in rows.values() if r["level"] == "must" and not r["ok"]]
-    pastikan(not failing, f"installation health: nothing the panel needs is failing {failing or ''}".rstrip())
-    pastikan(all(rows[p]["ok"] for p in (*engines, "redis", "mise", "database")), "installation health sees every installed part")
-    api.wajib("POST", "/api/setup/card", {"hidden": True})
-    pastikan(api.wajib("GET", "/api/setup/check?card=1&lang=en")["hidden"] is True, "the closed Start here card stays closed")
+    check(not failing, f"installation health: nothing the panel needs is failing {failing or ''}".rstrip())
+    check(all(rows[p]["ok"] for p in (*engines, "redis", "mise", "database")), "installation health sees every installed part")
+    api.must("POST", "/api/setup/card", {"hidden": True})
+    check(api.must("GET", "/api/setup/check?card=1&lang=en")["hidden"] is True, "the closed Start here card stays closed")
 
 
-def database(api, mesin_db):
-    for eng in mesin_db:
+def databases(api, engines):
+    for eng in engines:
         print(f"== Database {eng}", flush=True)
-        ada = lambda: set(api.wajib("GET", "/api/db")["databases"][eng])  # noqa: E731, B023
-        for n in ("toko", "toko_2"):
-            api.wajib("POST", "/api/db", {"name": n, "engine": eng})
-        pastikan({"toko", "toko_2"} <= ada(), "database baru ada di daftar")
-        k, _ = api("POST", "/api/db", {"name": "toko", "engine": eng})
-        pastikan(k == 422, "membuat nama yang sudah ada ditolak")
-        api.wajib("POST", f"/api/db/{eng}/toko/dump")
-        pastikan(api.wajib("GET", f"/api/db/{eng}/toko/dumps").get("dumps"), "dump tersimpan")
-        api.ditolak(400, "POST", f"/api/db/{eng}/toko/drop", {"confirm": "toko_2"}, "hapus dengan nama ulang yang salah ditolak")
-        api.wajib("POST", f"/api/db/{eng}/toko/drop", {"confirm": "toko"})
-        pastikan("toko" not in ada() and "toko_2" in ada(), "hanya toko yang terhapus, toko_2 tetap")
-        api.wajib("POST", f"/api/db/{eng}/toko_2/drop", {"confirm": "toko_2"})
+        present = lambda: set(api.must("GET", "/api/db")["databases"][eng])  # noqa: E731, B023
+        for n in ("shop", "shop_2"):
+            api.must("POST", "/api/db", {"name": n, "engine": eng})
+        check({"shop", "shop_2"} <= present(), "the new databases are in the list")
+        k, _ = api("POST", "/api/db", {"name": "shop", "engine": eng})
+        check(k == 422, "creating a name that exists is refused")
+        api.must("POST", f"/api/db/{eng}/shop/dump")
+        check(api.must("GET", f"/api/db/{eng}/shop/dumps").get("dumps"), "the dump is saved")
+        api.refused(400, "POST", f"/api/db/{eng}/shop/drop", {"confirm": "shop_2"}, "deleting with the wrong name typed is refused")
+        api.must("POST", f"/api/db/{eng}/shop/drop", {"confirm": "shop"})
+        check("shop" not in present() and "shop_2" in present(), "only shop is deleted, shop_2 stays")
+        api.must("POST", f"/api/db/{eng}/shop_2/drop", {"confirm": "shop_2"})
 
 
-def baris(f):
+def lines(f):
     return len(f.read_text().splitlines()) if f.exists() else 0
 
 
-def tugas(api):
-    print("== Worker dan cron", flush=True)
-    d = Path(folder("tugas", "baca.txt", "uji"))
-    detak = lambda n: {"name": n, "type": "shell", "dir": str(d), "script": f"while :; do date >> {n}.log; sleep 1; done"}  # noqa: E731
-    for n in ("kerja", "kerja-2", "tetap"):
-        api.wajib("POST", "/api/tasks/worker", detak(n))
-        tunggu(lambda n=n: baris(d / f"{n}.log") >= 2, f"worker {n} berjalan")
-    satu = lambda n: next((t for t in api.wajib("GET", "/api/tasks/worker")["tasks"] if t["name"] == n), None)  # noqa: E731
-    lama = satu("kerja")["pid"]
-    pastikan(lama.isdigit(), "daftar menampilkan PID worker")
-    os.kill(int(lama), 9)
-    tunggu(lambda: satu("kerja")["pid"] not in (lama, "-", ""), "worker yang mati dinyalakan lagi oleh launchd", 60)
-    api.ditolak(400, "POST", "/api/tasks/worker/kerja/remove", {"confirm": "kerja-2"}, "hapus dengan nama ulang yang salah ditolak")
-    api.wajib("POST", "/api/tasks/worker/kerja/remove", {"confirm": "kerja"})
+def tasks(api):
+    print("== Workers and cron", flush=True)
+    d = Path(folder("tasks", "read.txt", "test"))
+    ticking = lambda n: {"name": n, "type": "shell", "dir": str(d), "script": f"while :; do date >> {n}.log; sleep 1; done"}  # noqa: E731
+    for n in ("work", "work-2", "stays"):
+        api.must("POST", "/api/tasks/worker", ticking(n))
+        wait_for(lambda n=n: lines(d / f"{n}.log") >= 2, f"the worker {n} runs")
+    one = lambda n: next((t for t in api.must("GET", "/api/tasks/worker")["tasks"] if t["name"] == n), None)  # noqa: E731
+    old = one("work")["pid"]
+    check(old.isdigit(), "the list shows the PID of a worker")
+    os.kill(int(old), 9)
+    wait_for(lambda: one("work")["pid"] not in (old, "-", ""), "launchd starts a worker that died again", 60)
+    api.refused(400, "POST", "/api/tasks/worker/work/remove", {"confirm": "work-2"}, "deleting with the wrong name typed is refused")
+    api.must("POST", "/api/tasks/worker/work/remove", {"confirm": "work"})
     time.sleep(3)
-    berhenti, lain = baris(d / "kerja.log"), baris(d / "kerja-2.log")
+    stopped, other = lines(d / "work.log"), lines(d / "work-2.log")
     time.sleep(4)
-    pastikan(baris(d / "kerja.log") == berhenti, "worker yang dihapus benar-benar berhenti")
-    pastikan(baris(d / "kerja-2.log") > lain and satu("kerja") is None, "kerja-2 tetap berjalan, kerja hilang dari daftar")
-    api.wajib("POST", "/api/tasks/worker/kerja-2/remove", {"confirm": "kerja-2"})
-    api.wajib("POST", "/api/tasks/job", {"name": "tiap-menit", "type": "shell", "dir": str(d), "script": "date >> cron.log", "every": "1m"})
-    tunggu(lambda: baris(d / "cron.log") >= 1, "cron tiap menit benar-benar jalan", 150, 2)
-    api.wajib("POST", "/api/tasks/job/tiap-menit/remove", {"confirm": "tiap-menit"})
-    api.ditolak(400, "POST", "/api/tasks/worker", {**detak("luar"), "dir": "/etc"}, "folder di luar wwwroot ditolak")
+    check(lines(d / "work.log") == stopped, "a deleted worker really stops")
+    check(lines(d / "work-2.log") > other and one("work") is None, "work-2 keeps running, work is gone from the list")
+    api.must("POST", "/api/tasks/worker/work-2/remove", {"confirm": "work-2"})
+    api.must("POST", "/api/tasks/job", {"name": "every-minute", "type": "shell", "dir": str(d), "script": "date >> cron.log", "every": "1m"})
+    wait_for(lambda: lines(d / "cron.log") >= 1, "a cron job for every minute really runs", 150, 2)
+    api.must("POST", "/api/tasks/job/every-minute/remove", {"confirm": "every-minute"})
+    api.refused(400, "POST", "/api/tasks/worker", {**ticking("outside"), "dir": "/etc"}, "a folder outside wwwroot is refused")
 
 
-def pulih(mesin, sesi, api, sandi, eng, kunci):
-    print("== Backup, hapus, lalu pulihkan dari panel", flush=True)
-    d = Path(folder("pulih", "index.html", f"pulih {NONCE}"))
-    (d / ".env").write_text("CATATAN=uji\n")
-    api.wajib("POST", "/api/sites", {"name": "pulih", "target": str(d)})
-    api.wajib("POST", "/api/tasks/job", {"name": "pulih", "type": "shell", "dir": str(d), "script": "date >> cron.log", "every": "1h"})
+def restore(machine, session, api, password, eng, key):
+    print("== Back up, delete, then restore from the panel", flush=True)
+    d = Path(folder("restored", "index.html", f"restored {NONCE}"))
+    (d / ".env").write_text("NOTE=test\n")
+    api.must("POST", "/api/sites", {"name": "restored", "target": str(d)})
+    api.must("POST", "/api/tasks/job", {"name": "restored", "type": "shell", "dir": str(d), "script": "date >> cron.log", "every": "1h"})
     if eng:
-        api.wajib("POST", "/api/db", {"name": "pulih", "engine": eng, "env": str(d / ".env")})
+        api.must("POST", "/api/db", {"name": "restored", "engine": eng, "env": str(d / ".env")})
     env = (d / ".env").read_text()
-    lama = {b["name"] for b in api.wajib("GET", "/api/backups")["backups"]}
-    api.wajib("POST", "/api/backups/run")
-    baru = [b for b in api.wajib("GET", "/api/backups")["backups"] if b["name"] not in lama]
-    pastikan(len(baru) == 1 and baru[0]["size"] > 0, "backup baru ada di daftar dan tidak kosong")
-    api.wajib("POST", "/api/tasks/job/pulih/remove", {"confirm": "pulih"})
-    api.wajib("POST", "/api/sites/pulih/remove", {"confirm": "pulih"})
+    old = {b["name"] for b in api.must("GET", "/api/backups")["backups"]}
+    api.must("POST", "/api/backups/run")
+    new = [b for b in api.must("GET", "/api/backups")["backups"] if b["name"] not in old]
+    check(len(new) == 1 and new[0]["size"] > 0, "the new backup is in the list and is not empty")
+    api.must("POST", "/api/tasks/job/restored/remove", {"confirm": "restored"})
+    api.must("POST", "/api/sites/restored/remove", {"confirm": "restored"})
     if eng:
-        api.wajib("POST", f"/api/db/{eng}/pulih/drop", {"confirm": "pulih"})
+        api.must("POST", f"/api/db/{eng}/restored/drop", {"confirm": "restored"})
     shutil.rmtree(d)
-    pastikan(not mesin.halaman("pulih"), "situs, database, cron, dan foldernya sudah hilang")
-    isi = {"loc": baru[0]["loc"], "name": baru[0]["name"], "key": kunci, "sites": ["pulih"], "tasks": ["com.lab.job.pulih"]}
+    check(not machine.page("restored"), "the site, database, cron job and folder are gone")
+    body = {"loc": new[0]["loc"], "name": new[0]["name"], "key": key, "sites": ["restored"], "tasks": ["com.lab.job.restored"]}
     if eng:
-        isi["dbs"] = [f"{eng}:pulih"]
-    api.ditolak(403, "POST", "/api/restore/run", isi, "pemulihan tidak tersedia lewat token")
-    sesi.wajib("POST", "/api/auth/stepup", {"password": sandi})
-    sesi.wajib("POST", "/api/restore/run", isi)
-    tunggu(lambda: f"pulih {NONCE}" in mesin.halaman("pulih"), "situs yang dipulihkan terbuka lagi")
-    pastikan((d / ".env").exists() and (d / ".env").read_text() == env, ".env kembali persis seperti sebelum dihapus")
+        body["dbs"] = [f"{eng}:restored"]
+    api.refused(403, "POST", "/api/restore/run", body, "a token cannot restore")
+    session.must("POST", "/api/auth/stepup", {"password": password})
+    session.must("POST", "/api/restore/run", body)
+    wait_for(lambda: f"restored {NONCE}" in machine.page("restored"), "the restored site opens again")
+    check((d / ".env").exists() and (d / ".env").read_text() == env, ".env is back exactly as it was")
     if eng:
-        pastikan("pulih" in api.wajib("GET", "/api/db")["databases"][eng], "database kembali")
-    cron = {t["name"]: t["status"] for t in api.wajib("GET", "/api/tasks/job")["tasks"]}
-    pastikan(cron.get("pulih") == "nonaktif", "cron kembali dalam keadaan mati")
-    api.wajib("POST", "/api/tasks/job/pulih/enable")
-    cron = {t["name"]: t["status"] for t in api.wajib("GET", "/api/tasks/job")["tasks"]}
-    pastikan(cron.get("pulih") == "terjadwal", "cron bisa dinyalakan lagi")
-    api.wajib("POST", "/api/tasks/job/pulih/remove", {"confirm": "pulih"})
-    api.wajib("POST", "/api/sites/pulih/remove", {"confirm": "pulih"})
+        check("restored" in api.must("GET", "/api/db")["databases"][eng], "the database is back")
+    cron = {t["name"]: t["status"] for t in api.must("GET", "/api/tasks/job")["tasks"]}
+    check(cron.get("restored") == "nonaktif", "the cron job is back and turned off")
+    api.must("POST", "/api/tasks/job/restored/enable")
+    cron = {t["name"]: t["status"] for t in api.must("GET", "/api/tasks/job")["tasks"]}
+    check(cron.get("restored") == "terjadwal", "the cron job can be turned on again")
+    api.must("POST", "/api/tasks/job/restored/remove", {"confirm": "restored"})
+    api.must("POST", "/api/sites/restored/remove", {"confirm": "restored"})
 
 
-def keluar(mesin, sesi, api, nomor):
-    print("== Cabut akses", flush=True)
-    sesi.wajib("POST", "/api/me/tokens/revoke", {"id": nomor})
-    pastikan(api("GET", "/api/sites")[0] == 401, "token yang dicabut langsung mati")
-    sesi.wajib("POST", "/api/auth/logout")
-    pastikan(sesi("GET", "/api/me")[0] == 401, "sesi mati setelah keluar")
+def sign_out(machine, session, api, token_id):
+    print("== Take access away", flush=True)
+    session.must("POST", "/api/me/tokens/revoke", {"id": token_id})
+    check(api("GET", "/api/sites")[0] == 401, "a revoked token stops working at once")
+    session.must("POST", "/api/auth/logout")
+    check(session("GET", "/api/me")[0] == 401, "the session is dead after signing out")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--akun", required=True, help="berkas keluaran `panel user add` (berisi kunci 2FA)")
-    ap.add_argument("--sandi", required=True, help="berkas berisi kata sandi akun itu")
-    ap.add_argument("--kunci-age", help="berkas age-keygen untuk membuka .env di backup")
-    ap.add_argument("--db", default="", help="mesin database yang terpasang, dipisah koma")
-    ap.add_argument("--php", default="", help="versi PHP yang terpasang")
+    ap.add_argument("--account-file", required=True, help="file with the output of `panel user add` (contains the 2FA key)")
+    ap.add_argument("--password-file", required=True, help="file with the password of that account")
+    ap.add_argument("--age-key-file", help="age-keygen file that opens the .env files in the backup")
+    ap.add_argument("--db", default="", help="the installed database engines, separated by commas")
+    ap.add_argument("--php", default="", help="the installed PHP version")
     ap.add_argument("--tld", default="lab")
-    ap.add_argument("--tiruan", metavar="URL", help=argparse.SUPPRESS)
+    ap.add_argument("--mock", metavar="URL", help=argparse.SUPPRESS)
     a = ap.parse_args()
-    if a.tiruan:
-        if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", a.tiruan) or a.tiruan.endswith(":9100"):
-            sys.exit("--tiruan hanya menerima server uji di 127.0.0.1, bukan panel sungguhan")
+    if a.mock:
+        if not re.fullmatch(r"http://127\.0\.0\.1:[0-9]+", a.mock) or a.mock.endswith(":9100"):
+            sys.exit("--mock accepts only a test server on 127.0.0.1, not a real panel")
     elif os.environ.get("RUNNER_ENVIRONMENT") != "github-hosted":
-        sys.exit("ditolak: skrip ini menghapus situs dan database. Hanya boleh berjalan di runner GitHub sekali pakai.")
-    akun = Path(a.akun).read_text()
-    nama = re.search(r"^User dibuat: (\S+)", akun, re.M)
-    rahasia = re.search(r"secret=([A-Z2-7]+)", akun)
-    if not nama or not rahasia:
-        sys.exit(f"{a.akun}: bukan keluaran `panel user add`")
-    sandi = Path(a.sandi).read_text().strip()
-    mesin_db = [x for x in a.db.split(",") if x]
-    mesin = Mesin(a.tld, a.tiruan)
+        sys.exit("refused: this script deletes sites and databases. It may only run on a disposable GitHub runner.")
+    account = Path(a.account_file).read_text()
+    name = re.search(r"^User dibuat: (\S+)", account, re.M)
+    secret = re.search(r"secret=([A-Z2-7]+)", account)
+    if not name or not secret:
+        sys.exit(f"{a.account_file}: not the output of `panel user add`")
+    password = Path(a.password_file).read_text().strip()
+    engines = [x for x in a.db.split(",") if x]
+    machine = Machine(a.tld, a.mock)
     try:
-        sesi, api, nomor = masuk(mesin, nama[1], sandi, rahasia[1])
-        situs(mesin, api, a.php)
-        install_parts(api, mesin_db)
-        database(api, mesin_db)
-        tugas(api)
-        pulih(mesin, sesi, api, sandi, mesin_db[0] if mesin_db else "", Path(a.kunci_age).read_text() if a.kunci_age else "")
-        keluar(mesin, sesi, api, nomor)
-    except Gagal as e:
-        print(f"GAGAL: {e}", file=sys.stderr)
+        session, api, token_id = sign_in(machine, name[1], password, secret[1])
+        sites(machine, api, a.php)
+        install_parts(api, engines)
+        databases(api, engines)
+        tasks(api)
+        restore(machine, session, api, password, engines[0] if engines else "", Path(a.age_key_file).read_text() if a.age_key_file else "")
+        sign_out(machine, session, api, token_id)
+    except Failed as e:
+        print(f"FAILED: {e}", file=sys.stderr)
         return 1
-    print("SEMUA LULUS")
+    print("ALL PASSED")
     return 0
 
 

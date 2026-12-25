@@ -76,7 +76,7 @@ def audit_width(w, h, out_path, user="uitesta", pages=PAGES, theme=None, touch=N
                 js(f"location.hash='#/{p}'")
                 time.sleep(3)
                 if not js("!!document.querySelector('.app')"):
-                    raise RuntimeError("bukan halaman panel")
+                    raise RuntimeError("not a page of the panel")
                 res[key] = js(A)
                 break
             except Exception as e:
@@ -87,7 +87,7 @@ def audit_width(w, h, out_path, user="uitesta", pages=PAGES, theme=None, touch=N
 
 
 def summarize(path):
-    """Number of findings per kind (TUMPUK, LUBER, ...), to compare the JSON from before and after."""
+    """Number of findings per kind (OVERLAP, OVERFLOW, ...), to compare the JSON from before and after."""
     from collections import Counter
     c = Counter(str(x).split(" ")[0] for v in json.load(open(path)).values() for x in v)
     return dict(sorted(c.items()))

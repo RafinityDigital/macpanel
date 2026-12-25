@@ -225,7 +225,7 @@ cat > "$AGENT.new" <<EOF
   <key>WorkingDirectory</key><string>$(xml "$PANEL")</string>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$BREWP/bin:/usr/bin:/bin</string><key>HOME</key><string>$(xml "$HOME")</string>$ROOTENV</dict>
   <key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>30</integer>
-  <!-- Tanpa ProcessType=Background: prioritas Background membuat semua perintah lab dari panel ~3,5x lebih lambat. -->
+  <!-- No ProcessType=Background: with it, every lab command that the panel starts takes about 3.5 times as long. -->
   <key>StandardOutPath</key><string>$(xml "$LOGS")/panel.log</string><key>StandardErrorPath</key><string>$(xml "$LOGS")/panel.log</string>
 </dict></plist>
 EOF

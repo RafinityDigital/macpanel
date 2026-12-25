@@ -9,7 +9,7 @@ repos:
         pass_filenames: false
         files: '\.go$'
       - id: secrets
-        name: cek rahasia dan data pribadi
+        name: secrets and private data
         entry: bash scripts/check-secrets.sh
         language: system
         pass_filenames: false

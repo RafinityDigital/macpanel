@@ -2,7 +2,7 @@
 
 package overview
 
-// pushTexts: bahasa -> kunci kamus UI -> kalimat.
+// pushTexts: language -> key in the UI dictionary -> sentence.
 var pushTexts = map[string]map[string]string{
 	"en": {
 		"alert.autoupdate.failed.d":               "{name} failed to update. Automatic installs stopped until you check it.",

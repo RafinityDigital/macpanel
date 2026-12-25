@@ -34,7 +34,7 @@
           for (const b of rs[j]) {
             const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
             const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-            if (w > 2 && h > 2) out.push(`TUMPUK ${name(kids[i])} x ${name(kids[j])} (${Math.round(w)}x${Math.round(h)})`);
+            if (w > 2 && h > 2) out.push(`OVERLAP ${name(kids[i])} x ${name(kids[j])} (${Math.round(w)}x${Math.round(h)})`);
           }
   }
   // 2) content that overflows its box
@@ -45,12 +45,12 @@
     if (el.scrollWidth > el.clientWidth + allow && el.clientWidth > 0) {
       const s = getComputedStyle(el);
       if (s.textOverflow === "ellipsis") continue;
-      out.push(`LUBER ${name(el)} (${el.scrollWidth}>${el.clientWidth})`);
+      out.push(`OVERFLOW ${name(el)} (${el.scrollWidth}>${el.clientWidth})`);
     }
   }
   // 3) a page that grows sideways
   const pageW = Math.max(document.documentElement.scrollWidth, innerWidth);
-  if (pageW > VW + 1) out.push(`HALAMAN-LEBAR ${pageW}>${VW}`);
+  if (pageW > VW + 1) out.push(`PAGE-WIDE ${pageW}>${VW}`);
   // 4) a single word that is squeezed: a label that wraps to >2 lines in a box < 70px
   // real lines of text (Range.getClientRects), not the height of the box: a 44 px button does not mean two lines
   const lines = (el) => {
@@ -70,9 +70,9 @@
     const words = (el.innerText || "").trim().split(/\s+/).length;
     const n = lines(el);
     const lim = el.matches(".btn,.chip,th,dt,.kpi-h") ? 1 : 3;
-    if (n > lim && (el.matches(".btn,.chip,th") || words <= 3)) out.push(`TERLIPAT ${name(el)} (${n} baris, ${Math.round(el.getBoundingClientRect().width)}px)`);
+    if (n > lim && (el.matches(".btn,.chip,th") || words <= 3)) out.push(`SQUEEZED ${name(el)} (${n} lines, ${Math.round(el.getBoundingClientRect().width)}px)`);
   }
-  // 5) elements outside the screen (e.g. a cut-off button in the top bar); body overflow-x:hidden hides them from `HALAMAN-LEBAR`
+  // 5) elements outside the screen (e.g. a cut-off button in the top bar); body overflow-x:hidden hides them from `PAGE-WIDE`
   const fixedPop = ".proc-pop,.pmenu-pop,.scrim,.side,.tray,.sr,[aria-hidden=true]";
   let offN = 0;
   for (const el of document.querySelectorAll("header *, .main *")) {
@@ -84,7 +84,7 @@
     }
     if (scrolled) continue;
     const r = el.getBoundingClientRect();
-    if ((r.right > VW + 1 || r.left < -1) && offN++ < 8) out.push(`KELUAR-LAYAR ${name(el)} (${Math.round(r.left)}..${Math.round(r.right)} dari ${VW})`);
+    if ((r.right > VW + 1 || r.left < -1) && offN++ < 8) out.push(`OFF-SCREEN ${name(el)} (${Math.round(r.left)}..${Math.round(r.right)} of ${VW})`);
   }
   // 6) stacked tables (.tbl-stack on a phone): the content of a row must line up with the content of the card (same left/right padding)
   for (const tr of document.querySelectorAll(".tbl-stack tbody tr")) {
@@ -98,7 +98,7 @@
     if (!kids.length) continue;
     const l = Math.min(...kids.map((k) => k.left)), r = Math.max(...kids.map((k) => k.right));
     const tl = tr.getBoundingClientRect();
-    if (Math.abs(l - inL) > 2 || r > inR + 2 || Math.abs(tl.right - inR) > 2) out.push(`INSET ${name(tr)} (isi ${Math.round(l)}..${Math.round(r)}, baris ..${Math.round(tl.right)}, kartu ${Math.round(inL)}..${Math.round(inR)})`);
+    if (Math.abs(l - inL) > 2 || r > inR + 2 || Math.abs(tl.right - inR) > 2) out.push(`INSET ${name(tr)} (content ${Math.round(l)}..${Math.round(r)}, row ..${Math.round(tl.right)}, card ${Math.round(inL)}..${Math.round(inR)})`);
   }
   // 7) data-label labels must use the UI font (not mono) even when the cell is .mono
   for (const td of document.querySelectorAll("td[data-label]")) {
@@ -117,13 +117,13 @@
       }
     };
     for (const ss of document.styleSheets) { try { scan(ss.cssRules, true); } catch { /* cross-origin */ } }
-    if (sticky.length) out.push(`HOVER-SENTUH ${sticky.length} aturan :hover aktif, mis. ${sticky.slice(0, 3).join(" | ")}`);
+    if (sticky.length) out.push(`STICKY-HOVER ${sticky.length} active :hover rules, e.g. ${sticky.slice(0, 3).join(" | ")}`);
     // touch targets < 44 px and inputs < 16 px (Safari zooms the page on focus)
     const small = [...root.querySelectorAll("button, .btn, [role=tab], select, input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden])")]
       .filter((e) => vis(e) && !e.closest(".sr,[aria-hidden=true]") && e.getBoundingClientRect().height < 43.5 && !e.classList.contains("switch") && !e.closest("label"));
-    for (const e of small.slice(0, 8)) out.push(`TARGET-KECIL ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);
+    for (const e of small.slice(0, 8)) out.push(`SMALL-TARGET ${name(e)} (${Math.round(e.getBoundingClientRect().height)}px)`);
     const zoom = [...document.querySelectorAll("input, select, textarea")].filter((e) => vis(e) && !/checkbox|radio|color|range|hidden/.test(e.type) && parseFloat(getComputedStyle(e).fontSize) < 16);
-    if (zoom.length) out.push(`INPUT-ZOOM ${zoom.length} kolom < 16px, mis. ${name(zoom[0])} (${getComputedStyle(zoom[0]).fontSize})`);
+    if (zoom.length) out.push(`INPUT-ZOOM ${zoom.length} fields < 16px, e.g. ${name(zoom[0])} (${getComputedStyle(zoom[0]).fontSize})`);
   }
   return [...new Set(out)].slice(0, 60);
 })()

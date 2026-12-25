@@ -56,9 +56,9 @@ func main() {
 			fmt.Fprintln(os.Stderr, "genapi:", err)
 			os.Exit(2)
 		}
-		fmt.Printf("ditulis: %s\n", name)
+		fmt.Printf("written: %s\n", name)
 	}
-	fmt.Printf("%d operasi API, %d pesan galat\n", len(ops), len(core.ErrTexts))
+	fmt.Printf("%d API operations, %d server messages\n", len(ops), len(core.ErrTexts))
 	if bad {
 		os.Exit(1)
 	}

@@ -4,7 +4,7 @@
 useDefault = true
 
 [[allowlists]]
-description = "sandi dan id rekaan di tes Go"
+description = "made-up passwords and ids in the Go tests"
 regexes = ['''^0123456789ab$''', '''^sandi-[a-z0-9-]+$''', '''^PwAcak[A-Za-z0-9]*$''']
 
 # gitleaks only knows the older private keys of age. These are what age-keygen makes now.

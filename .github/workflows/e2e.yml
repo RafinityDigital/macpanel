@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       db:
-        description: Mesin database yang diuji
+        description: Database engines to test
         type: choice
         options: ["mariadb,pgsql,mysql", mariadb, pgsql, mysql]
         default: "mariadb,pgsql,mysql"
@@ -17,14 +17,14 @@ on:
 permissions:
   contents: read
 
-# Per event: while the repo is private a push only makes a skipped run, and that must not cancel one that was started by hand.
+# Per event: a push must not cancel a run that was started by hand.
 concurrency:
   group: e2e-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   e2e:
-    # Mac runners are free for public repos and expensive for private ones: automatic once this repo is public, manual while it is private.
+    # Mac runners are free for a public repo and expensive for a private one, so a private copy starts this job by hand.
     if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: macos-latest
     timeout-minutes: 60
@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - name: The runner is clean before the installation
-        run: bash .github/e2e/sisa.sh
+        run: bash .github/e2e/leftovers.sh
       - name: Install from scratch
         run: ./install.sh --yes --with recommended --php "$PHP" --db "${DB%%,*}"
       - name: The other database engines
@@ -47,22 +47,22 @@ jobs:
       - name: Admin account with 2FA, and the backup key
         run: |
           umask 077
-          openssl rand -hex 16 > "$RUNNER_TEMP/sandi"
-          ~/MacPanel/server/panel/panel user add ci-admin --password-stdin < "$RUNNER_TEMP/sandi" > "$RUNNER_TEMP/akun"
+          openssl rand -hex 16 > "$RUNNER_TEMP/password"
+          ~/MacPanel/server/panel/panel user add ci-admin --password-stdin < "$RUNNER_TEMP/password" > "$RUNNER_TEMP/account"
           brew install age
-          age-keygen -o "$RUNNER_TEMP/kunci" 2> /dev/null
-          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/kunci")"
+          age-keygen -o "$RUNNER_TEMP/age-key" 2> /dev/null
+          lab backup dest set --age-recipient "$(age-keygen -y "$RUNNER_TEMP/age-key")"
       - name: CRUD through the panel API
-        run: python3 .github/e2e/crud.py --akun "$RUNNER_TEMP/akun" --sandi "$RUNNER_TEMP/sandi" --kunci-age "$RUNNER_TEMP/kunci" --db "$DB" --php "$PHP"
+        run: python3 .github/e2e/crud.py --account-file "$RUNNER_TEMP/account" --password-file "$RUNNER_TEMP/password" --age-key-file "$RUNNER_TEMP/age-key" --db "$DB" --php "$PHP"
       - name: The audit chain is intact after all of that
         run: ~/MacPanel/server/panel/panel audit verify
       - name: Remove only the panel (level 1), sites and workers keep running
         run: |
           lab uninstall --level 1 --apply --yes --lang en
-          if curl -fsS -m 5 http://127.0.0.1:9100/healthz; then echo 'panel masih menjawab'; exit 1; fi  # set -e ignores a `!` in the middle of a script
-          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve tetap.lab:443:127.0.0.1 https://tetap.lab/ | grep '^tetap '
-          a=$(wc -l < ~/MacPanel/wwwroot/tugas/tetap.log); sleep 5
-          [ "$(wc -l < ~/MacPanel/wwwroot/tugas/tetap.log)" -gt "$a" ]
+          if curl -fsS -m 5 http://127.0.0.1:9100/healthz; then echo 'the panel still answers'; exit 1; fi  # set -e ignores a `!` in the middle of a script
+          curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve stays.lab:443:127.0.0.1 https://stays.lab/ | grep '^stays '
+          a=$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log); sleep 5
+          [ "$(wc -l < ~/MacPanel/wwwroot/tasks/stays.log)" -gt "$a" ]
       - name: Install again on top of it
         run: |
           ./install.sh --yes
@@ -71,13 +71,13 @@ jobs:
       - name: Remove everything (level 3) with a final backup
         timeout-minutes: 15
         run: |
-          lab uninstall --level 3 --apply --lang en --backup-dir "$RUNNER_TEMP/akhir" --confirm-host "$(hostname -s)"
-          cd "$RUNNER_TEMP"/akhir/macpanel-final-*
+          lab uninstall --level 3 --apply --lang en --backup-dir "$RUNNER_TEMP/final" --confirm-host "$(hostname -s)"
+          cd "$RUNNER_TEMP"/final/macpanel-final-*
           test -s MANIFEST.json
-          tar -tzf wwwroot.tar.gz | grep 'tetap/index.html'
-          tar -tzf server.tar.gz | grep 'saved-agents/com.lab.worker.tetap.plist'
+          tar -tzf wwwroot.tar.gz | grep 'stays/index.html'
+          tar -tzf server.tar.gz | grep 'saved-agents/com.lab.worker.stays.plist'
       - name: Nothing is left behind
-        run: bash "$GITHUB_WORKSPACE/.github/e2e/sisa.sh"
+        run: bash "$GITHUB_WORKSPACE/.github/e2e/leftovers.sh"
       - name: Logs when something failed
         if: failure()
         run: |
