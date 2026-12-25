@@ -5,6 +5,8 @@ import type { GetUrl } from "../api.gen";
 import { trackJob } from "../jobs";
 import { useServices } from "../data";
 import { FacetBar, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { LogDialog } from "../features/logs/LogView";
+import { splitLog } from "../features/logs/model";
 import { useBusy, useJobActive } from "../features/manage/busy";
 import { ctrState } from "../features/manage/text";
 import type { Facet } from "../features/list/paging";
@@ -47,7 +49,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
   const jobActive = useJobActive();
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   useNoteExpire(note, () => setNote(null));
-  const [logOf, setLogOf] = useState<{ title: string; url: GetUrl } | null>(null);
+  const [logOf, setLogOf] = useState<{ title: string; file: string; url: (n: number) => GetUrl } | null>(null);
   const [rm, setRm] = useState<{ kind: "ctr" | "img"; ref: string } | null>(null);
   const [pull, setPull] = useState(false);
   const st = ov.data?.status;
@@ -213,7 +215,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                     <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "start")}><Play size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {c.name}</span></button>
                                   )}
                                   <button className="btn btn-sm" disabled={busy.has(c.name)} onClick={() => void act(c, "restart")}><RotateCw size={16} aria-hidden="true" /> {t("apps.restart")}<span className="sr"> {c.name}</span></button>
-                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), url: `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=200` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>
+                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("apps.logTitle", { name: c.name }), file: c.name, url: (n) => `/api/docker/containers/${encodeURIComponent(c.name)}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {c.name}</span></button>
                                   <button className="btn btn-sm btn-danger-ghost" disabled={busy.has(c.name)} onClick={() => setRm({ kind: "ctr", ref: c.name })}><Trash2 size={16} aria-hidden="true" /> {t("apps.remove")}<span className="sr"> {c.name}</span></button>
                                 </div>
                               </td>
@@ -256,7 +258,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
                                 <div className="row">
                                   <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "up")}><ArrowUp size={16} aria-hidden="true" /> {t("dev.docker.run")}<span className="sr"> {p.name}</span></button>
                                   <button className="btn btn-sm" disabled={projBusy(p)} onClick={() => void compose(p, "down")}><ArrowDown size={16} aria-hidden="true" /> {t("apps.stop")}<span className="sr"> {p.name}</span></button>
-                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), url: `/api/docker/compose/${p.name}/logs?n=200` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>
+                                  <button className="btn btn-sm" onClick={() => setLogOf({ title: t("dev.docker.projLog", { name: p.name }), file: p.name, url: (n) => `/api/docker/compose/${p.name}/logs?n=${n}` })}><ScrollText size={16} aria-hidden="true" /> {t("apps.log")}<span className="sr"> {p.name}</span></button>
                                 </div>
                               </td>
                             </tr>
@@ -316,7 +318,7 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
         {st?.installed && <Autostart on={auto} busy={autoBusy} onChange={setAuto} />}
         {st?.installed && <DataLocation />}
       </State>
-      {logOf && <LogDialog title={logOf.title} url={logOf.url} onClose={() => setLogOf(null)} />}
+      {logOf && <LogDialog title={logOf.title} file={logOf.file} follow load={async (n) => splitLog((await get<{ log: string }>(logOf.url(n))).log)} onClose={() => setLogOf(null)} />}
       {pull && <PullDialog onClose={() => setPull(false)} onDone={ov.reload} />}
       {rm && (
         <ConfirmDialog
@@ -335,19 +337,6 @@ export default function Docker({ goto }: { goto?: (id: string) => void }) {
         />
       )}
     </>
-  );
-}
-
-function LogDialog({ title, url, onClose }: { title: string; url: GetUrl; onClose: () => void }) {
-  const t = useT();
-  const { data, error, loading, reload } = usePoll(() => get<{ log: string }>(url), 5000);
-  return (
-    <Modal title={title} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
-        <pre className="logbox mono">{data?.log}</pre>
-      </State>
-      <div className="row-end"><button className="btn" onClick={onClose}>{t("common.close")}</button></div>
-    </Modal>
   );
 }
 

@@ -3,7 +3,7 @@ import { fmtTime } from "../../api";
 import { useT } from "../../i18n";
 import { fmtAgo } from "../../lib";
 import { Card, Chip } from "../../ui";
-import { backupHealth, INTERNAL, locLabel, SECRETS, type HealthRow } from "./model";
+import { backupHealth, INTERNAL, locLabel, SECRETS, SECRETS_ID, SECRETS_URL, type HealthRow, type SecretsMode } from "./model";
 
 export interface BackupCfg {
   time: string;
@@ -15,13 +15,16 @@ export interface BackupCfg {
 }
 
 const TONE = { ok: "ok", same: "warn", late: "warn", part: "warn", off: "warn", none: "bad" } as const;
+/** Why the latest backup has no secrets. The key may have been set after that backup was made, so "not set" is not always true. */
+const NO_SECRETS = { off: "ops.bks.secretsOff", noage: "ops.bks.secretsNoAge", broken: "ops.bks.secretsBroken", on: "ops.bks.secretsLater" } as const;
 const ENGINE: Record<string, string> = { pgsql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB" };
 
 /**
  * Jawaban pertama halaman Backup: kapan backup utuh terakhir, di disk mana, apakah disknya terpasang, dan apakah jadwalnya masih jalan.
  * `copied`: ada salinan terbaru di disk lain, jadi backup di disk internal bukan satu-satunya.
+ * `secrets`: the state of the secrets key now; null = not read yet, or it could not be read.
  */
-export default function BackupStatus({ rows, cfg, copied, onRecheck }: { rows: HealthRow[]; cfg: BackupCfg | null; copied: boolean; onRecheck: () => void }) {
+export default function BackupStatus({ rows, cfg, copied, secrets, onRecheck }: { rows: HealthRow[]; cfg: BackupCfg | null; copied: boolean; secrets: SecretsMode | null; onRecheck: () => void }) {
   const t = useT();
   const { last, readable, late } = backupHealth(rows, cfg);
   const skipped = last?.skipped ?? [];
@@ -54,7 +57,13 @@ export default function BackupStatus({ rows, cfg, copied, onRecheck }: { rows: H
             <div>
               <dt>{t("ops.bks.secrets")}</dt>
               <dd>
-                {last.files.includes(SECRETS) ? t("ops.bks.secretsOn") : <>{t("ops.bks.secretsOff")} <a href="#/dokumen/05-backup">{t("ops.bks.secretsHow")}</a></>}
+                {last.files.includes(SECRETS) ? t("ops.bks.secretsOn") : (
+                  <>
+                    {t(secrets ? NO_SECRETS[secrets] : "ops.bks.secretsNot")}{" "}
+                    {/* The address may already be this one (link pressed twice); the browser then does not move, so scroll here too. */}
+                    {secrets !== "on" && <a href={SECRETS_URL} onClick={() => document.getElementById(SECRETS_ID)?.scrollIntoView?.({ block: "start" })}>{t(secrets === "off" ? "ops.bks.secretsHow" : "ops.bks.secretsGo")}</a>}
+                  </>
+                )}
               </dd>
             </div>
           </>

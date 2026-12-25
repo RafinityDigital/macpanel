@@ -73,9 +73,16 @@ Klik nama situs untuk membuka tab:
 | SSL | Masa berlaku sertifikat dan tombol **Terbitkan ulang sertifikat** |
 | Publik | Akses publik sementara (lihat di bawah) |
 | Config nginx | Editor konfigurasi dengan riwayat versi dan uji sebelum diterapkan |
-| Log | Log akses dan error |
+| Log | Log akses dan error nginx, log aplikasinya, dan error PHP (lihat di bawah) |
 
 Situs sistem tidak punya tab Deploy dan Publik. Tombol **Kloning** ada di bagian atas halaman situs; tombol jeda ada di daftar situs.
+
+Tab **Log** hanya menawarkan jenis yang dimiliki situs itu:
+- **Akses nginx** dan **Error nginx** ada di semua situs.
+- **Aplikasi** adalah berkas terbaru di `storage/logs` (Laravel) atau `wp-content/debug.log` (WordPress, bila `WP_DEBUG_LOG` menyala). Folder log yang berupa symlink ke luar folder proyek tidak dibuka.
+- **PHP** memuat error PHP milik situs itu dari log versi PHP yang dipakainya.
+
+Log aplikasi dan PHP hanya terbuka untuk admin, karena isinya bisa memuat data pengunjung. Kata sandi dan token yang dikenali disamarkan. Untuk Go, Python, dan Next.js, lognya ada di **Worker dan cron**.
 
 Situs Apache belum punya formulir di tab Umum, Domain, Akses, dan Rewrite. Atur lewat `.htaccess` di folder proyek. Untuk mengganti folder atau versi PHP-nya, hapus situsnya lalu tambahkan lagi dengan nama yang sama; folder proyek tidak ikut terhapus.
 

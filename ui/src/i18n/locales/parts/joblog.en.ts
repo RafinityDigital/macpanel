@@ -40,7 +40,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.secrets_ok": "secrets.tar.gz.age OK ({n} files; only the holder of the age private key can open it)",
   "joblog.backup.secrets_ok.one": "secrets.tar.gz.age OK ({n} file; only the holder of the age private key can open it)",
   "joblog.backup.secrets_failed": "warning: the secrets could not be encrypted",
-  "joblog.backup.no_age_key": "SKIPPED: no age public key is set (lab backup dest set --age-recipient age1...). Secrets are not in this backup.",
+  "joblog.backup.no_age_key": "SKIPPED: no age public key is set, so secrets are not in this backup. Set one under Backups > Secrets in backups",
   "joblog.backup.location_ok": "OK location: {a} (checksum verified)",
   "joblog.backup.offsite_ok": "OK offsite: {a} (checksum verified)",
   "joblog.backup.prune_failed": "warning: automatic cleanup failed",

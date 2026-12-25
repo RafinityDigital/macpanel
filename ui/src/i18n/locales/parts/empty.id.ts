@@ -61,6 +61,8 @@ const m: Record<string, string> = {
   "empty.auth.d": "Tambahkan pengguna di bawah untuk mengunci situs ini dengan nama dan kata sandi.",
   "empty.slog.access.t": "Belum ada log akses",
   "empty.slog.access.d": "Log per situs aktif setelah pengaturan situs disimpan lewat panel.",
+  "empty.slog.app.t": "Log aplikasi masih kosong",
+  "empty.slog.app.d": "Aplikasinya belum menulis galat apa pun. Untuk Laravel, periksa LOG_CHANNEL di .env bila galatnya tidak pernah muncul di sini.",
   "empty.traffic.d": "Statistik muncul setelah situs dikunjungi dan log aksesnya terisi.",
   "empty.rw.d": "Aturan rewrite mengarahkan alamat lama ke alamat baru.",
   "empty.ssl.d": "Sertifikat membuat situs bisa dibuka lewat HTTPS tanpa peringatan.",

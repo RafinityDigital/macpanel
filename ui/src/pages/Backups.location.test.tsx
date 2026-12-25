@@ -23,6 +23,7 @@ vi.mock("../api", () => ({
     if (u === "/api/backups") return list;
     if (u === "/api/backups/locations") return locsReply;
     if (u === "/api/backups/config") return { time: "02:30", keep: 4, days: 0, extra_days: 0, enabled: true, every_days: 7 };
+    if (u === "/api/backups/secrets") return { key: "", ok: false, installed: true };
     if (u === "/api/backups/extras") return { db: { count: 0, kb: 0, oldest: 0 }, restore: { count: 0, kb: 0, oldest: 0 }, retired: { kb: 0, note: "" } };
     return {};
   },
@@ -31,6 +32,7 @@ vi.mock("../api", () => ({
     return { job: 7 };
   },
   errText: (e: unknown) => String(e),
+  getRole: () => "admin",
   fmtTime: (n: number) => `t${n}`,
 }));
 vi.mock("../jobs", async (orig) => ({ ...(await orig<typeof import("../jobs")>()), trackJob: (_i: number, _l: string, cb: (j: { status: string; output: string }) => void) => { jobCb = cb; } }));

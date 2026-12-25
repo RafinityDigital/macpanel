@@ -23,7 +23,7 @@ If the second command answers `Input/output error`, the old panel has not finish
 - **Proxy site**: no app answers on that port. Go, Python, and Next.js projects from Quick install are run from **Workers and cron**; containers from the **Docker** page.
 - **Apache site**: Apache is not running. Check the **Apps** menu.
 
-**500** means the app itself failed. The cause is in the site's **Log** tab, or in the app's own log (Laravel: `storage/logs/laravel.log`).
+**500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
 

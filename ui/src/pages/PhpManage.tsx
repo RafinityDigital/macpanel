@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Download, Puzzle, RefreshCw, ScrollText, Trash2 } from "lucide-react";
+import { Download, Puzzle, RefreshCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { trackJob } from "../jobs";
 import { jobFail } from "../features/php/reason";
 import { Alert, ConfirmDialog, Field, Modal, State, TabPanel, Tabs, Tag, searchEmpty, useLoad } from "../ui";
+import { LogView } from "../features/logs/LogView";
+import { splitLog } from "../features/logs/model";
 import { useJobActive } from "../features/manage/busy";
 import { cfgHint } from "../features/manage/text";
 import { t, useT } from "../i18n";
@@ -246,7 +248,7 @@ function Settings({ v }: { v: string }) {
 
 function Fpm({ v }: { v: string }) {
   const t = useT();
-  const log = useLoad(() => get<{ log: string }>(`/api/services/php-${v}/logs?n=80`), [v]);
+  const [rev, setRev] = useState(0); // goes up after FPM restarts, so its log is read again
   const [restart, setRestart] = useState(false);
   const [note, setNote] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   return (
@@ -257,11 +259,8 @@ function Fpm({ v }: { v: string }) {
           <RefreshCw size={18} aria-hidden="true" />
           {t("dev.php.restartFpm", { v })}
         </button>
-        <button className="btn" onClick={log.reload} disabled={log.loading}>{t("dev.php.reloadLog")}</button>
       </div>
-      <State loading={log.loading && !log.data} error={log.error} stale={!!log.data} empty={!!log.data && !log.data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={log.reload}>
-        <pre className="logbox" tabIndex={0} aria-label={t("dev.php.fpmLog", { v })}>{log.data?.log}</pre>
-      </State>
+      <LogView key={`${v} ${rev}`} label={t("dev.php.fpmLog", { v })} file={`php-fpm-${v}`} load={async (n) => splitLog((await get<{ log: string }>(`/api/services/php-${v}/logs?n=${n}`)).log)} />
       {restart && (
         <ConfirmDialog
           title={t("dev.php.restartFpm", { v })}
@@ -271,7 +270,7 @@ function Fpm({ v }: { v: string }) {
           onConfirm={async () => {
             await post(`/api/services/php-${v}/restart`, {});
             setNote({ tone: "ok", text: t("dev.php.restarted", { v }) });
-            log.reload();
+            setRev((r) => r + 1);
           }}
           onClose={() => setRestart(false)}
         />

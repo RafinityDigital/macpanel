@@ -186,6 +186,36 @@ func TestOperateTokenRunsOnlyTheListedActions(t *testing.T) {
 	}
 }
 
+// App and PHP logs can hold visitor data. A read token (agents, monitoring) only gets the nginx logs, and the route list says so.
+func TestReadTokenGetsOnlyTheNginxLogs(t *testing.T) {
+	o := testenv.NewOpsEnv(t, "")
+	logs := filepath.Join(o.Home, "Developer/proj/storage/logs")
+	if err := os.MkdirAll(logs, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(logs, "laravel.log"), []byte("isi-log-aplikasi\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	o.Stepup()
+	_, only := core.TokenScope("GET", "/api/sites/{name}/logs")
+	for _, scope := range []string{"read", "operate", "full"} {
+		tok, _ := o.MkToken(scope)
+		for _, kind := range []string{"access", "error", "app", "php"} {
+			code, body := o.Bearer("GET", "/api/sites/demo/logs?kind="+kind, "", tok)
+			want := 200
+			if scope != "full" && !slices.Contains(only, kind) {
+				want = 403
+			}
+			if code != want || kind == "app" && (code == 200) != strings.Contains(body, "isi-log-aplikasi") {
+				t.Errorf("%s token, %s log: %d %s", scope, kind, code, body)
+			}
+		}
+	}
+	if _, body := o.GetJSON("/api/routes"); !strings.Contains(body, `"path":"/api/sites/{name}/logs","min_scope":"read","min_actions":["access","error"]`) {
+		t.Error("GET /api/routes does not mention the limit on site logs")
+	}
+}
+
 // Rute pengubah tanpa verifikasi kata sandi ulang. Setiap rute POST lain harus sampai ke RequireStepUp (langsung atau lewat RunSudo).
 // Menambah baris di sini berarti menyatakan dengan sadar bahwa aksinya boleh dijalankan dari sesi yang ditinggal terbuka dan oleh token
 // tingkat operate.
@@ -268,6 +298,7 @@ var stepUpSamples = map[string]string{
 	"/api/accounts/{name}/remove":                   `/api/accounts/budi/remove {"confirm":"budi"}`,
 	"/api/db/{engine}/{name}/dbusers":               `/api/db/mysql/proj/dbusers {"user":"alice","privs":"ro","password":""}`,
 	"/api/db/{engine}/{name}/dbusers/{user}/remove": `/api/db/mysql/proj/dbusers/alice/remove {"confirm":"alice"}`,
+	"/api/backups/secrets":                          `/api/backups/secrets {"recipient":""}`,
 	"/api/backups/location":                         `/api/backups/location {"loc":"internal"}`,
 	"/api/backups/move":                             `/api/backups/move {"names":["20260101-000000"]}`,
 	"/api/backups/location/forget":                  `/api/backups/location/forget {"loc":"/Volumes/Data/backup"}`,

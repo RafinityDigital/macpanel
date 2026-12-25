@@ -14,7 +14,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET) |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
@@ -58,7 +58,7 @@ Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, a
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
 
 ## Direct HTTP
-Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there; the other actions on the route need `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
+Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there (for site logs: the `kind` values); the rest of the route needs `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
 
 Example:
 ```

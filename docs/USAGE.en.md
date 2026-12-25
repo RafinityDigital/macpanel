@@ -161,9 +161,16 @@ Click a site name to open its tabs:
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
-| Log | Access and error logs |
+| Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
 System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+
+The **Log** tab only offers the kinds that site has:
+- **nginx access** and **nginx errors** are there for every site.
+- **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
+- **PHP** holds that site's PHP errors from the log of the PHP version it uses.
+
+The app and PHP logs are for admins only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 
@@ -334,7 +341,7 @@ The **Workers and cron** menu replaces Supervisor and crontab, and runs on top o
 - **Cron**: scheduled tasks: every N minutes or hours, daily, weekly, monthly, when the Mac starts (after login), or a 5-field cron expression.
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
 - Tasks restored from a backup are saved turned off until you press **Turn on**.
-- The log for each worker and cron job can be viewed from the same page (the **Log** button).
+- The log for each worker and cron job can be viewed from the same page (the **Log** button). The viewer is the same everywhere in the panel: filter by word, the last 100 or 500 lines, **Follow** to reload every 3 seconds, copy, and download.
 - **Last result** says **Succeeded** or **Failed** with the exit code. The **Last run failed** filter lists the cron jobs to check, and **Run now** runs a cron job outside its schedule.
 - The **Type and command** column shows the task type (icon) and its short command, for example `php artisan schedule:run`; hover to see the full path.
 
@@ -364,12 +371,19 @@ Every backup contains:
 Deliberately not included: SSH private keys, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Encrypted secrets (optional, strongly recommended)
-Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open:
+Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):
 
-1. On a device you trust (not the Mac): `age-keygen -o age-key.txt`. Keep that file somewhere safe outside this Mac. Do not send its contents to anyone, including in chat.
-2. Take the `Public key: age1...` line (the public key is safe to share), then: `lab backup dest set --age-recipient age1...`.
-3. To restore: `age -d -i age-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
-4. Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
+1. On another computer (not this Mac), install `age`, then run `age-keygen -o backup-key.txt`. Keep the contents of that file in a password manager or another safe place outside this Mac. That is the private key: do not send its contents to anyone, including in chat.
+2. Copy the `Public key: age1...` line (the public key is safe to share), paste it into the card, and press **Save key**. A private key pasted by mistake is refused in the browser and never sent. A public key with missing or changed letters is refused too.
+3. If the `age` program is not on this Mac yet, the card offers **Install age**. Until it is installed, secrets are left out of backups.
+4. Press **Run a backup now**. The backups you already have still lack the secrets.
+
+Once it is on:
+- **Change key**: the backups you already have stay locked with the old key. Keep the old private key for as long as you keep those backups.
+- **Turn off**: the next backup has no secrets. The backups you already have do not change.
+- **Restoring**: the **Restore from backup** page takes the private key. From Terminal: `age -d -i backup-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
+- Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
+- From Terminal: `lab backup dest set --age-recipient age1...` (an empty string turns it off) and `lab backup dest install-age`.
 
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
@@ -1150,7 +1164,7 @@ lab backup run | list | prune | delete | ls | extract
 lab backup config get|set                    # schedule and retention
 lab backup extras info|db|restore [--days N] [--dry-run]   # old dumps and extracted files: their size, or delete those older than N days
 lab backup loc list|set|move|forget           # single backup location (internal or /Volumes/<disk>), move old backups
-lab backup dest status|set|clear              # offsite destination (--dir /Volumes/<disk>/...) and age public key (--age-recipient age1...)
+lab backup dest status|set|clear|install-age  # offsite destination (--dir /Volumes/<disk>/...), age public key (--age-recipient age1..., empty = turn off), and installing age
 lab update check [--json]                    # grouped: runtimes, services, apps, tools, libraries, panel
 lab update plan <target> [--json]            # plan (read-only): requested, dependents upgraded along, pins removed temporarily, services restarted, skipped
 lab update apply <package> [--allow-pinned] [--allow-major] [--no-backup] [--dry-run]   # target: formula, mise:<tool>, npm:<app>, lib:all; --allow-major for npm (data backed up), CLI tools, and libraries skipped only for a major version; exit code 3 = partial success
@@ -1285,7 +1299,7 @@ If the second command answers `Input/output error`, the old panel has not finish
 - **Proxy site**: no app answers on that port. Go, Python, and Next.js projects from Quick install are run from **Workers and cron**; containers from the **Docker** page.
 - **Apache site**: Apache is not running. Check the **Apps** menu.
 
-**500** means the app itself failed. The cause is in the site's **Log** tab, or in the app's own log (Laravel: `storage/logs/laravel.log`).
+**500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
 
@@ -1337,7 +1351,7 @@ A token is shown **once** and only its hash is stored. It is valid for 1 to 365 
 
 | Level | Allowed |
 |---|---|
-| `read` | Read only (GET) |
+| `read` | Read only (GET). A site's app and PHP logs (`kind=app`, `kind=php`) need `full`, because they can hold visitor data |
 | `operate` | Read, plus actions that do not require re-verification: add sites and databases, change site settings, resume a site, make a dump, install a PHP or runtime version, start a service or container, restart a worker |
 | `full` | Everything above, plus actions that require re-verification: deploy, delete, pause a site, stop or restart a service, change config, install apps, run backups, install updates. Deletions must include `confirm` containing the target name |
 
@@ -1381,7 +1395,7 @@ Output is always JSON; the exit code is 0 on success, 1 if rejected or failed, a
 From another computer, these commands work only if that device is on the same private network and can resolve `panel.lab`.
 
 ## Direct HTTP
-Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there; the other actions on the route need `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
+Send the header `Authorization: Bearer <token>` to `https://panel.lab/api/...`. No cookie or CSRF token is needed. `GET /api/routes` returns the list of endpoints. Its `min_scope` field names the token level a route needs. When `min_actions` is present, that level covers only the actions listed there (for site logs: the `kind` values); the rest of the route needs `full`. Background actions (install, backup, deploy) respond with `202` and a `job`; track it at `GET /api/jobs/<id>`.
 
 Example:
 ```

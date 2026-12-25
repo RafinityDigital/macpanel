@@ -35,6 +35,15 @@ export const isWhole = (r: { files: string[] }): boolean => r.files.includes("SH
 
 /** Arsip .env dan kata sandi, terenkripsi. Hanya ada bila kunci publik age sudah diatur. */
 export const SECRETS = "secrets.tar.gz.age";
+/** The Secrets in backups card on the Backups page, and its address. */
+export const SECRETS_ID = "bk-rahasia";
+export const SECRETS_URL = "#/backup/rahasia";
+
+/** GET /api/backups/secrets. `key` is shortened; empty = not set. `ok`: the stored key is intact. `installed`: the age program is on this Mac. */
+export interface SecretsState { key: string; ok: boolean; installed: boolean }
+export type SecretsMode = "off" | "broken" | "noage" | "on";
+/** Only "on" means the next backup includes the secrets. */
+export const secretsMode = (s: SecretsState): SecretsMode => (!s.key ? "off" : !s.ok ? "broken" : !s.installed ? "noage" : "on");
 /** Berkas yang ditulis cli/backup.sh -> isinya dalam kata yang dikenal pengguna. Berawalan "ops." = kunci i18n, selain itu nama produk. */
 const MAIN: Record<string, string> = {
   "postgres-all.sql.gz": "PostgreSQL",

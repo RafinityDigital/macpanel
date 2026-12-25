@@ -563,6 +563,11 @@ textarea.mono { width: 100%; }
 .sched-note { display: grid; gap: var(--s1); }
 .bks-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); margin-top: var(--s3); }
 .bks-note p { flex: 1 1 280px; margin: 0; }
+/* Secrets in backups card. */
+.bksec-run { margin-top: 0; }
+.bksec-steps li > .small { margin: var(--s1) 0 0; display: inline-block; }
+.bksec-steps li > p.small { margin: 0; display: block; }
+.bksec-key { min-height: 88px; overflow-wrap: anywhere; }
 /* Satu tombol per baris: kolom aksinya tidak perlu lebar bawaan, sisanya untuk jalur dan isi. */
 .bk-table td.cell-end { min-width: 0; }
 .bk-pick { display: none; }
@@ -845,6 +850,18 @@ textarea.mono { width: 100%; }
 
 /* Dialog log: jarak antara kotak log dan tombol */
 .log-actions { margin-top: var(--s3); }
+/* Shared log viewer (features/logs): filtering above the box, actions below it. Sized by its own width, since it sits in cards and in dialogs. */
+.logv { container: logv / inline-size; display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+.logv .logbox { max-height: min(420px, 50vh); }
+.logv-find { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2); align-items: end; }
+.logv-find > .field:first-child { max-width: 420px; }
+.logv-kind { width: auto; max-width: 100%; }
+.logv-file { overflow-wrap: anywhere; }
+.logv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+@container logv (max-width: 400px) {
+  .logv-find { grid-template-columns: minmax(0, 1fr); } .logv .logbox { max-height: min(420px, 36vh); }
+  .logv-bar .row { width: 100%; } .logv-bar .row .btn { flex: 1 1 auto; }
+}
 
 /* Dokumentasi: navigasi berikon, artikel, daftar isi, pager. Kolomnya mengikuti lebar isi halaman, bukan lebar layar: menu samping bisa diciutkan. */
 .docs-layout { grid-template-columns: 280px minmax(0, 1fr); }

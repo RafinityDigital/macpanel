@@ -74,7 +74,7 @@ const lab: Record<string, string> = {
   "lab.backupdest.found_symlink_connect_disk_create": "{a} tidak ditemukan atau berupa symlink; colok disk dan buat folder dulu",
   "lab.backupdest.mounted_volume": "{a} bukan volume yang sedang terpasang",
   "lab.backupdest.user_cannot_write": "{a} tidak bisa ditulis oleh user ini",
-  "lab.backupdest.invalid_age_public_key_must": "kunci publik age tidak valid (harus berawalan age1). Jangan masukkan kunci PRIVAT (AGE-SECRET-KEY-...)",
+  "lab.backupdest.age_cannot_use_key": "program age di Mac ini tidak bisa memakai kunci itu. Perbarui age di halaman Pembaruan, lalu coba lagi",
   "lab.backupdest.give_dir_age_recipient": "beri --dir dan/atau --age-recipient",
   "lab.backuploc.agent_runs_when_disk_plugged": "agen pemicu saat disk dicolok gagal dipasang: {a}",
   "lab.backuploc.location_must_internal_folder_under": "lokasi harus 'internal' atau folder di bawah /Volumes/<nama disk> (maks 4 tingkat, tanpa '..')",

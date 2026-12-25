@@ -1,0 +1,107 @@
+[
+ {
+  "what": "X25519, the example in the age README",
+  "key": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+  "problem": ""
+ },
+ {
+  "what": "post-quantum, the age-keygen default since 1.4",
+  "key": "age1pq1yfyzzpajfyk6kk5m2qeg0kr7l9tjt0ygw6t2nn0qufffz279fhnelvckgyp0wejslwslv5afsujsn4exwxtyq3xskcdx832jusyym3kukr8pc4dlhp4ykky7qgqkd5pfn3llvm2qpxuwy92gcc6gdcfxjyn4y78xewtvh9svmhvmqjls3vj9pqw42lyd7hz2xfgeu93u5nltyt4gpxm9kkrp7yjksz0cvuz0c3g4zyh2z9xgptuert2958eu59pacgq3d2yu905zr23pzkdfvdus7ug6975knlty686kjn0ngcger9t565g9272g5hfq8lx2zk35rv4gk5m32p9mzdxcnzm5wxm4k43n6akwgcek8x7xyxpz50jn54n389j7xgnqa66sr0sgsqq4f2p2wgm77wvf0tze8y68v8k6qjut5972prmj2znnvuwre8jewsvnyar66n2ff7e83djkgwvefwcwn5a4jhc85s5pt3ckq950xd7l5439kky3ukcp5kszd9ruc5vs0wdkd8wtv7gz45j949vtq5w97wv5rlfkpukjt7fgqud7688wwju0draxpggzj6meqht58rqw36wdpmxtc50c0tqmvq5kjjsc8se73gg6hn9zd2t5029mqwlxrj7ykzf6l376raujg6l3zu3wg2ryk3xzwx9ussaxr0gkk7vwd2usmqg9cchc90hse8pr8y205zdlxaugwg6qg93n3x06uyaf8u6t2aktevu2t97p38a3tzf28yml72cmf60nvhh4vlqj3zf2zcsk0z7t98z5dl95zmkm9j7q8eg3aktx8v5hd9dgs2zsrjayv2ql9fd2v25ecqslzh5q43hnnuqusg2yhm6sg6akv55h3xttcj9hdhfxa8qp34vage3nfdzhl52z4mepyfxzeny7t0j6k3fuewz27cfyff5qqdr3gv4pqn8djquxqc5rsq0rdvnwkljfs6hl04tmshzut983427rkhgku5hakmxyk0sncmp5d3nt2dsmhps9udgackqxv6jc9e9gy8wggsn80qcvx2fu0dfy9hcstwhmzv973zt956q4mvjr2hnxxsa7rnrlmpy25cr96ju4qvwp88wr4s3hd7drlwpvgcxy5r3q5vp8fq9w09fgu7rj6w4cfwltr9r7geemhancv4ay06pgqryvxt0lq3ra65mw6z9scgjf4s772rhwmfx4k6py3a49fs0rjlwgwu09rzar8j5lupjk6ptfdgy00r0j0t9h2s2sevw2srxyy69us6w2cwgglapnzy9zc683tp7w57su6fxyf6y0nmzukpjt0ysyvcnt3dwnnevhqpzylw9zwm8f898crxa3fys53eetzkcnp7c3ytv6rtr9u24juv22rz6yw0n5wre5uq2zh6dsucgjc9gvn8krrqphqeqc3jtecynxlqupt4assp4qasqwfy2ku8wqw0ng50q9yzcns44kaer90zcjw89gzc2z55qmmdr8l6q0x5t4zyn9dmhayvs08qwvc4668vsfs5pkje3pwdrvyyeq99y8anju3qhsvudgt3g92de582z3hhpfey090lhly438ywq48zvqt49m6z6h3dfudx0dsrzeyhy8e2fpw5tvr0agqq7wrwcuqpn88ty3e9y4j6cgpyp9pxtdaefec6am7lag2vxtkfp4xggrjj6nyw280pv4q9rpdts3cdj5yp57l0yhmfgvn526wrfhtvxrg36ljqxpsptrzv7vn8wp22q0eatyqjf9hzsrsw8gtyudwxe7eu5gwext0yukjup52mlkepwmzsggzs39trhfklmvqfhu9vljhmrfyp95f85xkq8narvscmkjak0xrt7t0lury0h8z2dkmz4cx3z6nz3kr80s3yl49mtx5p5z5krmx5ttgr2vp2yqfnqc7vllpcmkyuehdau7",
+  "problem": ""
+ },
+ {
+  "what": "private key",
+  "key": "AGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+  "problem": "private"
+ },
+ {
+  "what": "post-quantum private key",
+  "key": "AGE-SECRET-KEY-PQ-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ",
+  "problem": "private"
+ },
+ {
+  "what": "private key in lowercase",
+  "key": "age-secret-key-1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+  "problem": "private"
+ },
+ {
+  "what": "the whole key file",
+  "key": "# created: 2026-01-01T00:00:00Z\n# public key: age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\nAGE-SECRET-KEY-1QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ\n",
+  "problem": "private"
+ },
+ {
+  "what": "SSH private key",
+  "key": "-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n",
+  "problem": "private"
+ },
+ {
+  "what": "empty",
+  "key": "",
+  "problem": "shape"
+ },
+ {
+  "what": "SSH public key",
+  "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5",
+  "problem": "shape"
+ },
+ {
+  "what": "uppercase",
+  "key": "AGE1QL3Z7HJY54PW3HYWW5AYYFG7ZQGVC7W3J2ELW8ZMRJ2KG5SFN9AQMCAC8P",
+  "problem": "shape"
+ },
+ {
+  "what": "a command after it",
+  "key": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p;id",
+  "problem": "shape"
+ },
+ {
+  "what": "a newline after it",
+  "key": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\n",
+  "problem": "shape"
+ },
+ {
+  "what": "only the prefix",
+  "key": "age1",
+  "problem": "shape"
+ },
+ {
+  "what": "too short",
+  "key": "age1short",
+  "problem": "broken"
+ },
+ {
+  "what": "one letter changed",
+  "key": "age1ql3z7hjy54pw3hywq5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+  "problem": "broken"
+ },
+ {
+  "what": "one letter missing",
+  "key": "age1ql3z7hjy54pw3hyww5ayyfg7zqvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+  "problem": "broken"
+ },
+ {
+  "what": "two letters swapped",
+  "key": "age1ql3z7hyj54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p",
+  "problem": "broken"
+ },
+ {
+  "what": "a letter outside the alphabet",
+  "key": "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8b",
+  "problem": "broken"
+ },
+ {
+  "what": "right shape, wrong checksum",
+  "key": "age1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+  "problem": "broken"
+ },
+ {
+  "what": "post-quantum, cut off while copying",
+  "key": "age1pq1yfyzzpajfyk6kk5m2qeg0kr7l9tjt0ygw6t2nn0qufffz279fhnelvckgyp0wejslwslv5afsujsn4exwxtyq3xskcdx832jusyym3kukr8pc4dlhp4ykky7qgqkd5pfn3llvm2qpxuwy92gcc6gdcfxjyn4y78xewtvh9svmhvmqjls3vj9pqw42lyd7hz2xfgeu93u5nltyt4gpxm9kkrp7yjksz0cvuz0c3g4zyh2z9xgptuert2958eu59pacgq3d2yu905zr23pzkdfvdus7ug6975knlty686kjn0ngcger9t565g9272g5hfq8lx2zk35rv4gk5m32p9mzdxcnzm5wxm4k43n6akwgcek8x7xyxpz50jn54n389j7xgnqa66sr0sgsqq4f2p2wgm77wvf0tze8y68v8k6qjut5972prmj2znnvuwre8jewsvnyar66n2ff7e83djkgwvefwcwn5a4jhc85s5pt3ckq950xd7l5439kky3ukcp5kszd9ruc5vs0wdkd8wtv7gz45j949vtq5w97wv5rlfkpukjt7fgqud7688wwju0draxpggzj6meqht58rqw36wdpmxtc50c0tqmvq5kjjsc8se73gg6hn9zd2t5029mqwlxrj7ykzf6l376raujg6l3zu3wg2ryk3xzwx9ussaxr0gkk7vwd2usmqg9cchc90hse8pr8y205zdlxaugwg6qg93n3x06uyaf8u6t2aktevu2t97p38a3tzf28yml72cmf60nvhh4vlqj3zf2zcsk0z7t98z5dl95zmkm9j7q8eg3aktx8v5hd9dgs2zsrjayv2ql9fd2v25ecqslzh5q43hnnuqusg2yhm6sg6akv55h3xttcj9hdhfxa8qp34vage3nfdzhl52z4mepyfxzeny7t0j6k3fuewz27cfyff5qqdr3gv4pqn8djquxqc5rsq0rdvnwkljfs6hl04tmshzut9834",
+  "problem": "broken"
+ },
+ {
+  "what": "post-quantum, one letter changed",
+  "key": "age1pq1yfyzzpajfyk6kk5m2qeg0kr7l9tjt0ygw6t2nn0qufffz279fhnelvckgyp0wejslwslv5afsujsn4exwxtyq3xskcdx832jusyym3kukr8pc4dlhp4ykky7qgqkd5pfn3llvm2qpxuwy92gcc6gdcfxjyn4y78xewtvh9svmhvmqjls3vj9pqw42lyd7hz2xfgeu93u5nltyt4gpxm9kkrp7yjksz0cvuz0c3g4zyh2z9xgptuert2958eu59pacgq3d2yu905zr23pzkdfvdus7ug6975knlty686kjn0ngcger9t565g9272g5hfq8lx2zk35rv4gk5m32p9mzdxcnzm5wxm4k43n6akwgcek8x7xyxpz50jn54n389j7xgnqa66sr0sgsqq4f2p2wgm77wvf0tze8y68v8k6qjut5972prmj2znnvuwre8jewsvnyar66n2ff7e83djkgwvefwcwn5a4jhc85s5pt3ckq950xd7l5439kky3ukcp5kszd9ruc5vs0wdkd8wtv7gz45j949vtq5w97wv5rlfkpukjt7fgqud7688wwju0draxpggzj6meqht58rqw36wdpmxtc50c0tqmvq5kjjsc8se73gg6hn9zd2t5029mqwlxrj7ykzf6l376raujg6l3zu3wg2ryk3xzwx9ussaxr0gkk7vwd2usmqg9cchc90hse8pr8y205zdlxaugwg6qg93n3x06uyaf8u6t2aktevu2t97p38a3tzf28yml72cmf60nvhh4vlqj3zf2zcsk0z7t98z5dl95zmkm9j7q8eg3aktx8v5hd9dgs2zsrjayv2ql9fd2v25ecqslzh5q43hnnuqusg2yhm6sg6akv55h3xttcj9hdhfxaqqp34vage3nfdzhl52z4mepyfxzeny7t0j6k3fuewz27cfyff5qqdr3gv4pqn8djquxqc5rsq0rdvnwkljfs6hl04tmshzut983427rkhgku5hakmxyk0sncmp5d3nt2dsmhps9udgackqxv6jc9e9gy8wggsn80qcvx2fu0dfy9hcstwhmzv973zt956q4mvjr2hnxxsa7rnrlmpy25cr96ju4qvwp88wr4s3hd7drlwpvgcxy5r3q5vp8fq9w09fgu7rj6w4cfwltr9r7geemhancv4ay06pgqryvxt0lq3ra65mw6z9scgjf4s772rhwmfx4k6py3a49fs0rjlwgwu09rzar8j5lupjk6ptfdgy00r0j0t9h2s2sevw2srxyy69us6w2cwgglapnzy9zc683tp7w57su6fxyf6y0nmzukpjt0ysyvcnt3dwnnevhqpzylw9zwm8f898crxa3fys53eetzkcnp7c3ytv6rtr9u24juv22rz6yw0n5wre5uq2zh6dsucgjc9gvn8krrqphqeqc3jtecynxlqupt4assp4qasqwfy2ku8wqw0ng50q9yzcns44kaer90zcjw89gzc2z55qmmdr8l6q0x5t4zyn9dmhayvs08qwvc4668vsfs5pkje3pwdrvyyeq99y8anju3qhsvudgt3g92de582z3hhpfey090lhly438ywq48zvqt49m6z6h3dfudx0dsrzeyhy8e2fpw5tvr0agqq7wrwcuqpn88ty3e9y4j6cgpyp9pxtdaefec6am7lag2vxtkfp4xggrjj6nyw280pv4q9rpdts3cdj5yp57l0yhmfgvn526wrfhtvxrg36ljqxpsptrzv7vn8wp22q0eatyqjf9hzsrsw8gtyudwxe7eu5gwext0yukjup52mlkepwmzsggzs39trhfklmvqfhu9vljhmrfyp95f85xkq8narvscmkjak0xrt7t0lury0h8z2dkmz4cx3z6nz3kr80s3yl49mtx5p5z5krmx5ttgr2vp2yqfnqc7vllpcmkyuehdau7",
+  "problem": "broken"
+ }
+]

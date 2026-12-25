@@ -218,8 +218,10 @@ if [ -n "$AGE_RECIPIENT" ] && command -v age >/dev/null 2>&1; then
     fi
     rm -f "$PIPE"
   fi
+elif [ -n "$AGE_RECIPIENT" ]; then
+  echo "PERINGATAN: program age belum terpasang, jadi rahasia tidak ikut backup ini. Pasang dari Backup > Rahasia di backup"
 else
-  echo "  DILEWATI: kunci publik age belum diatur (lab backup dest set --age-recipient age1...). Rahasia tidak ikut backup."
+  echo "  DILEWATI: kunci publik age belum diatur, jadi rahasia tidak ikut backup. Atur dari Backup > Rahasia di backup"
 fi
 
 rm -f "$ITEMS" "$FINDERR"

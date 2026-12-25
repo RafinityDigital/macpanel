@@ -15,6 +15,7 @@ vi.mock("../api", () => ({
     if (u === "/api/backups") return { backups, active: "internal", offsite: true };
     if (u === "/api/backups/locations") return { active: "internal", locations: [] };
     if (u === "/api/backups/config") return cfg;
+    if (u === "/api/backups/secrets") return { key: "", ok: false, installed: true };
     if (u === "/api/backups/extras") return { db: { count: 0, kb: 0, oldest: 0 }, restore: { count: 0, kb: 0, oldest: 0 }, retired: { kb: 0, note: "" } };
     if (u.startsWith("/api/backups/prune-preview")) return { keep: 1, days: 0, kept: 1, remove: [{ name: "b2", reason: "melebihi 1 backup terakhir", kb: 10 }, { name: "b3", reason: "lebih tua dari 30 hari", kb: 10 }] };
     return {};
@@ -25,6 +26,7 @@ vi.mock("../api", () => ({
     return { job: 7 };
   },
   errText: (e: unknown) => String(e),
+  getRole: () => "admin",
   fmtTime: (n: number) => `t${n}`,
 }));
 vi.mock("../jobs", async (orig) => ({

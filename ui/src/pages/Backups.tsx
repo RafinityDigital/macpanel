@@ -11,7 +11,8 @@ import { CleanupCard, ExtrasCard } from "./BackupCleanup";
 import BackupStatus, { type BackupCfg } from "../features/backup/BackupStatus";
 import BrowseModal from "../features/backup/BrowseModal";
 import LocationCard, { useLocations } from "../features/backup/LocationCard";
-import { activeOf, canMove, INTERNAL, isWhole, locLabel, partsText, twinOf } from "../features/backup/model";
+import { activeOf, backupHealth, canMove, INTERNAL, isWhole, locLabel, partsText, secretsMode, twinOf } from "../features/backup/model";
+import SecretsCard, { useSecrets } from "../features/backup/SecretsCard";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT } from "../i18n";
 import { errMsg, failReason } from "../serverText";
@@ -45,10 +46,12 @@ const AGE_FACETS: Facet<{ at: number }>[] = [
   { id: "lama", label: "ops.bk.age.old", test: (r) => age(r.at) > 30 * DAY },
 ];
 
-export default function Backups() {
+/** `sub` = "rahasia" opens the page at the Secrets in backups card. */
+export default function Backups({ sub = "" }: { sub?: string }) {
   const t = useT();
   const q = useLoad(() => get<{ backups: Row[]; active: string; offsite: boolean; offsite_info?: { configured?: boolean; error?: string; dir?: string } }>("/api/backups"));
   const locs = useLocations();
+  const secrets = useSecrets();
   const act = activeOf(locs.data);
   const [moveAsk, setMoveAsk] = useState(false);
   const [mine, setBusy] = useState(false);
@@ -118,12 +121,13 @@ export default function Backups() {
       )}
       {note && <Alert tone={note.tone}>{note.text}</Alert>}
       {q.data ? (
-        <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} onRecheck={() => { void q.reload(); void locs.reload(); }} />
+        <BackupStatus rows={rows} cfg={cfg.data} copied={!!q.data.offsite} secrets={secrets.data && secretsMode(secrets.data)} onRecheck={() => { void q.reload(); void locs.reload(); }} />
       ) : (
         // Gagal dibaca harus terlihat di sini juga: kartu yang hilang mudah disangka "tidak ada masalah dengan backup".
         <Card title={t("ops.bks.title")}><State loading={q.loading} error={q.error} onRetry={q.reload}>{null}</State></Card>
       )}
       <LocationCard q={locs} legacyOffsite={q.data?.offsite_info?.configured ? (q.data.offsite_info.dir ?? "") : ""} onChanged={() => { setSel([]); q.reload(); }} />
+      <SecretsCard q={secrets} last={backupHealth(rows, cfg.data).last} focus={sub === "rahasia"} running={busy} onRun={() => void run()} />
       <Schedule q={cfg} onSaved={() => setCfgTick((n) => n + 1)} />
       <Card
         title={t("ops.bk.list")}
