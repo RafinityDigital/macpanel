@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,7 +39,10 @@ const (
 	StepupTTL   = 15 * time.Minute
 )
 
-type Store struct{ DB *sql.DB }
+type Store struct {
+	DB  *sql.DB
+	mem memJobs
+}
 
 type Session struct {
 	ID       string
@@ -67,6 +71,21 @@ type User struct {
 	Disabled   bool
 	TOTPOn     bool
 	MustChange bool
+}
+
+// migrations adds the columns that came after the first version. Each one runs at every start; "duplicate column" means that it is there already.
+func migrations() []string {
+	return slices.Concat([]string{
+		"ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE users ADD COLUMN totp_on INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE users ADD COLUMN totp_pending BLOB",
+		"ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'",
+		"ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE jobs ADD COLUMN started INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE jobs ADD COLUMN ended INTEGER NOT NULL DEFAULT 0",
+	}, HWMigrations, SessionMigrations)
 }
 
 func OpenStore(path string) (*Store, error) {
@@ -101,25 +120,12 @@ func OpenStore(path string) (*Store, error) {
 	if _, err := db.Exec(schema); err != nil {
 		return nil, err
 	}
-	for _, m := range []string{
-		"ALTER TABLE users ADD COLUMN must_change INTEGER NOT NULL DEFAULT 0",
-		"ALTER TABLE users ADD COLUMN totp_on INTEGER NOT NULL DEFAULT 1",
-		"ALTER TABLE users ADD COLUMN totp_pending BLOB",
-		"ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'",
-		"ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''",
-		"ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''",
-		"ALTER TABLE users ADD COLUMN lang TEXT NOT NULL DEFAULT ''",
-		"ALTER TABLE jobs ADD COLUMN started INTEGER NOT NULL DEFAULT 0",
-		"ALTER TABLE jobs ADD COLUMN ended INTEGER NOT NULL DEFAULT 0",
-		HWMigrations[0], HWMigrations[1], HWMigrations[2], HWMigrations[3], HWMigrations[4],
-		HWMigrations[5], HWMigrations[6], HWMigrations[7], HWMigrations[8],
-		SessionMigrations[0], SessionMigrations[1],
-	} {
+	for _, m := range migrations() {
 		if _, err := db.Exec(m); err != nil && !strings.Contains(err.Error(), "duplicate column") {
 			return nil, err
 		}
 	}
-	return &Store{db}, nil
+	return &Store{DB: db}, nil
 }
 
 func (s *Store) NewSession(uid int64, stage string, now time.Time) (string, *Session) {

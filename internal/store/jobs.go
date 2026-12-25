@@ -46,16 +46,42 @@ func CompactProgress(out string) string {
 
 // FinishJob closes a job and records when it finished. The output is compacted (see CompactProgress).
 func (s *Store) FinishJob(id int64, status string, code int, out string, now time.Time) {
-	_, _ = s.DB.Exec("UPDATE jobs SET status=?, code=?, output=?, ended=? WHERE id=?", status, code, CompactProgress(out), now.Unix(), id)
+	done := func(j *JobRow) { j.Status, j.Code, j.Output, j.Ended = status, code, CompactProgress(out), now.Unix() }
+	if !s.mem.change(id, done) {
+		j := JobRow{ID: id}
+		done(&j)
+		if s.writeResult(j) != nil {
+			if row := s.GetJob(id); row != nil {
+				done(row)
+				s.mem.put(*row)
+			}
+			return
+		}
+	}
+	s.saveMem()
 }
 
 // MarkJobStarted moves a job from antre to berjalan.
 func (s *Store) MarkJobStarted(id int64, now time.Time) {
+	if s.mem.change(id, func(j *JobRow) {
+		if j.Status == JobQueued {
+			j.Status, j.Started = JobRunning, now.Unix()
+		}
+	}) {
+		return
+	}
 	_, _ = s.DB.Exec("UPDATE jobs SET status=?, started=? WHERE id=? AND status=?", JobRunning, now.Unix(), id, JobQueued)
 }
 
 // SetJobProgress saves the interim output while the job is running. It has no effect when the job has already finished.
 func (s *Store) SetJobProgress(id int64, out string) {
+	if s.mem.change(id, func(j *JobRow) {
+		if j.Status == JobRunning {
+			j.Output = out
+		}
+	}) {
+		return
+	}
 	_, _ = s.DB.Exec("UPDATE jobs SET output=? WHERE id=? AND status=?", out, id, JobRunning)
 }
 
@@ -74,6 +100,9 @@ func scanJob(r interface{ Scan(...any) error }) (JobRow, error) {
 }
 
 func (s *Store) GetJob(id int64) *JobRow {
+	if j, ok := s.mem.get(id); ok {
+		return &j
+	}
 	j, err := scanJob(s.DB.QueryRow("SELECT "+jobCols+" FROM jobs WHERE id=?", id))
 	if err != nil {
 		return nil
@@ -83,19 +112,19 @@ func (s *Store) GetJob(id int64) *JobRow {
 
 // AddJob adds a job. berjalan: starts now; antre: not started yet; anything else counts as finished at once.
 func (s *Store) AddJob(usr, action, status, output string, code int, now time.Time) int64 {
-	var started, ended int64
+	j := JobRow{At: now.Unix(), User: usr, Action: Clean(action, 200), Status: status, Code: code, Output: CompactProgress(output)}
 	switch status {
 	case JobQueued:
 	case JobRunning:
-		started = now.Unix()
+		j.Started = now.Unix()
 	default:
-		started, ended = now.Unix(), now.Unix()
+		j.Started, j.Ended = now.Unix(), now.Unix()
 	}
-	r, err := s.DB.Exec("INSERT INTO jobs(at,usr,action,status,code,output,started,ended) VALUES(?,?,?,?,?,?,?,?)", now.Unix(), usr, Clean(action, 200), status, code, CompactProgress(output), started, ended)
+	id, err := s.insertJob(j)
 	if err != nil {
-		return 0
+		return s.mem.put(j)
 	}
-	id, _ := r.LastInsertId()
+	s.saveMem()
 	return id
 }
 
@@ -130,8 +159,14 @@ func (s *Store) ActiveJobs() []JobRow {
 	var out []JobRow
 	for rows.Next() {
 		if j, err := scanJob(rows); err == nil {
-			out = append(out, j)
+			if _, ok := s.mem.get(j.ID); !ok { // in memory: it ended, but the database could not store that
+				out = append(out, j)
+			}
 		}
+	}
+	for _, j := range s.mem.list(true) {
+		j.Output = ""
+		out = append(out, j.JobRow)
 	}
 	return out
 }
@@ -144,6 +179,9 @@ func (s *Store) JobsPage(p PageReq) (Page[JobRow], error) {
 	return paged(s, "jobs", strings.Replace(jobCols, "output", tail, 1), []string{"usr", "action", "status"}, p,
 		func(r interface{ Scan(...any) error }) (JobRow, int64, error) {
 			j, err := scanJob(r)
+			if m, ok := s.mem.get(j.ID); ok {
+				j = m
+			}
 			j.Reason, j.Output = FailReason(j.Output), ""
 			return j, j.ID, err
 		})
@@ -202,6 +240,9 @@ var JobFailedStatuses = []string{"gagal", "timeout", "terputus", JobPartial}
 
 // DeleteJob deletes one finished job. false when it does not exist or is still queued/running (its output is still being written).
 func (s *Store) DeleteJob(id int64) (bool, error) {
+	if id > memJobBase {
+		return s.mem.drop(id), nil
+	}
 	r, err := s.DB.Exec("DELETE FROM jobs WHERE id=? AND status NOT IN (?,?)", id, JobRunning, JobQueued)
 	if err != nil {
 		return false, err
