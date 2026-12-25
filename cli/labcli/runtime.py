@@ -12,6 +12,7 @@ TOOLS = ["node", "go", "python", "pnpm"]
 
 
 VER_RE = re.compile(r"latest|lts|\d+(\.\d+){0,2}")
+NO_MISE = 4  # its own exit code, so the Runtimes page offers an install button instead of an error (noMise in internal/phpruntime/runtime.go)
 
 
 def where(tool, version):
@@ -29,7 +30,7 @@ def users(tool, version):
 
 def runtime(a):
     if not Path(MISE).exists():
-        die("mise belum terpasang: brew install mise")
+        die("mise belum terpasang; pasang di halaman Runtime, atau jalankan lab setup mise", NO_MISE)
     if a.act == "list":
         sys.exit(stream([MISE, "ls"]))
     if a.tool not in TOOLS:

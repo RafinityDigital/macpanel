@@ -30,6 +30,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/redis"
 	"github.com/RafinityDigital/macpanel/internal/services"
 	"github.com/RafinityDigital/macpanel/internal/settings"
+	"github.com/RafinityDigital/macpanel/internal/setup"
 	"github.com/RafinityDigital/macpanel/internal/sites"
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/system"
@@ -102,6 +103,11 @@ func Routes() []core.Route {
 		{Method: "POST", Path: "/api/db", Level: core.Full, H: databases.DBCreate},
 		{Method: "GET", Path: "/api/db/{engine}/versions", Level: core.Full, H: databases.DBVersionList},
 		{Method: "POST", Path: "/api/db/{engine}/upgrade", Level: core.Full, H: databases.DBUpgrade},
+		{Method: "POST", Path: "/api/db/{engine}/install", Level: core.Full, H: databases.DBInstall},
+		{Method: "GET", Path: "/api/setup/check", Level: core.Full, H: setup.Check},
+		{Method: "POST", Path: "/api/setup/card", Level: core.Full, H: setup.Card},
+		{Method: "GET", Path: "/api/setup/plan/{part}", Level: core.Full, H: setup.Plan},
+		{Method: "POST", Path: "/api/setup/{part}/install", Level: core.Full, H: setup.Install},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/dump", Level: core.Full, H: databases.DBDump},
 		{Method: "POST", Path: "/api/db/{engine}/{name}/drop", Level: core.Full, H: databases.DBDrop},
 		{Method: "GET", Path: "/api/jobs", Level: core.Full, H: jobs.Jobs},

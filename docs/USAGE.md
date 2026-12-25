@@ -15,8 +15,8 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 - Ponsel atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
 
 ## Langkah pertama
-Sesudah masuk pertama kali:
-1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database dengan `lab setup db mariadb` di Terminal Mac.
+Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah berikutnya beserta tombolnya. Contoh lengkap dari panel kosong sampai situs terbuka ada di bab Mulai cepat. Urutannya:
+1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database di menu **Database**.
 2. **Situs pertama.** Di menu **Website**, pakai **Tambah situs** untuk folder yang sudah ada, atau **Pasang cepat** untuk proyek Laravel, WordPress, Go, Python, atau Next.js baru. Alamatnya `https://<nama>.lab`.
 3. **Database.** Di menu **Database**, tekan **Buat database**. Kata sandinya bisa ditulis langsung ke `.env` proyek.
 4. **Backup.** Backup harian sudah terjadwal, tetapi disimpan di disk yang sama dengan datanya. Pilih disk eksternal di halaman **Backup**, dan pasang kunci `age` supaya `.env` dan kata sandi ikut tersimpan. Caranya ada di bab Backup.
@@ -37,7 +37,7 @@ Sesudah masuk pertama kali:
 | Sistem | Backup | Jadwal, lokasi, daftar arsip, pembersihan, dan pulihkan dari backup (juga dari Mac lama) |
 | Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
 | Sistem | Aktivitas | Riwayat aksi |
-| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, cara melepas MacPanel |
+| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
@@ -85,6 +85,58 @@ Semua berada di bawah satu folder akar (bawaan `~/MacPanel`, dapat diganti denga
 Terminal web dan pengelola berkas.
 
 Panel tidak berjalan sebagai root. Beberapa fitur meminta kata sandi login Mac untuk satu langkah `sudo`: domain lokal, pengelola blokir port, Cloudflare WARP, DNS terenkripsi, dan proxy untuk semua aplikasi. Kata sandi itu dipakai sekali dan tidak disimpan. Untuk hal lain yang butuh `sudo`, panel menampilkan perintahnya dan Anda menjalankannya sendiri di Terminal.
+
+# Mulai cepat: situs Laravel pertama
+
+Dari panel yang masih kosong sampai situs Laravel terbuka di browser. Semua langkah dikerjakan dari panel, kecuali DNS dan sertifikat (langkah 3) yang memakai Terminal Mac satu kali.
+
+Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah yang sama, dan tombolnya membawa Anda ke tempatnya. Langkah yang sudah beres tidak tampil lagi, jadi ikuti saja dari yang paling atas.
+
+## 1. Pasang PHP dan Composer
+1. Buka **Runtime**.
+2. Di kartu **PHP**, tekan **Pasang** pada versi yang paling baru. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah dan di **Pekerjaan**.
+3. Di kartu **Composer**, tekan **Pasang Composer**.
+
+## 2. Pasang mesin database
+1. Buka **Database**. Selama belum ada mesin, halaman ini menampilkan kartu **Pasang mesin database**.
+2. Tekan **Pasang** pada MariaDB. Pilih MySQL bila server tujuan Anda memakai MySQL. Laravel dari **Pasang cepat** memakai salah satu dari keduanya.
+3. Dialognya menyebut besar unduhan, ruang disk, dan port yang dipakai. Tekan **Pasang MariaDB**, lalu masukkan kata sandi panel bila diminta.
+
+Begitu selesai, mesinnya langsung tampil di halaman itu. Kata sandi root dibuat acak dan disimpan di Mac ini; Anda tidak perlu mencatatnya.
+
+Bila dialog berkata port sedang dipakai, sudah ada database lain yang berjalan, misalnya dari DBngin, XAMPP, atau Docker. Tutup program yang disebut, lalu tekan **Periksa lagi**.
+
+## 3. DNS dan sertifikat (sekali saja)
+Langkah ini membuat alamat `.lab` bisa dibuka di Mac ini tanpa peringatan sertifikat.
+1. Buka **Pengaturan**, lalu tekan **Periksa** di kartu **Kesehatan pemasangan**.
+2. Pada baris **DNS untuk .lab di Mac ini** dan **Sertifikat lokal di Mac ini**, tekan **Salin**, lalu jalankan perintahnya di Terminal Mac. Kata sandi Mac Anda akan diminta.
+3. Tekan **Periksa lagi**. Kedua baris pindah ke bagian **Beres**.
+
+Bila kedua baris sudah ada di bagian **Beres**, lewati langkah ini.
+
+## 4. Buat situsnya
+1. Buka **Website**, lalu tekan **Pasang cepat**.
+2. Pilih **Laravel**, isi **Nama situs** (misalnya `toko-saya`), lalu tekan **Pasang** dan masukkan kata sandi panel bila diminta.
+3. Tunggu beberapa menit. Panel membuat folder proyek, database, berkas `.env`, tabel awal, dan situsnya. Bila gagal di tengah, semua yang baru dibuat dibersihkan, jadi nama yang sama bisa dipakai lagi.
+4. Bila dialognya dibiarkan terbuka, halaman situsnya tampil sendiri begitu selesai. Bila sudah Anda tutup, tekan **Kelola** pada situsnya di **Website**.
+5. Tekan **Buka situs**: halaman awal Laravel tampil di `https://toko-saya.lab`.
+
+Berkas proyeknya ada di `~/MacPanel/wwwroot/toko-saya`. Buka folder itu dengan editor Anda dan mulai bekerja.
+
+Sudah punya proyeknya? Pakai **Tambah situs**. Caranya ada di bab Website.
+
+## 5. Sesudah situsnya jalan
+- **Antrean dan tugas terjadwal.** Buka **Worker dan cron**. Kartu **Proyek Laravel** memeriksa kode Anda dan menawarkan **Buat scheduler** atau **Buat worker** bila memang dibutuhkan.
+- **Database.** Di halaman **Database**, tombol **Akses** menampilkan nama pengguna dan kata sandi database proyek.
+- **Backup.** Backup harian sudah terjadwal, tetapi masih di disk yang sama dengan datanya. Pilih disk lain di halaman **Backup**.
+- **Ponsel dan laptop lain.** Sambungkan Tailscale di **Sistem**, tab **Tailscale**, lalu percayai sertifikatnya di perangkat itu seperti di bab Website.
+
+## Bila ada yang gagal
+- **Pemasangan database berhenti di tengah.** Pesannya menyebut langkah terakhir dan sebabnya, misalnya koneksi internet. Tekan **Pasang** lagi: yang sudah selesai dilewati, dan data yang sudah ada tidak ditimpa.
+- **Pekerjaan paket lain sedang berjalan.** Panel mengerjakan satu pemasangan Homebrew dalam satu waktu. Tunggu sampai selesai di **Pekerjaan**, lalu tekan **Periksa lagi**.
+- **Situs tidak terbuka.** Lihat **Kesehatan pemasangan** di **Pengaturan**. Halaman itu menyebut bagian yang gagal, sebabnya, dan perintah untuk memperbaikinya.
+
+Kartu **Mulai di sini** bisa ditutup kapan saja, dan tertutup untuk semua akun dan perangkat. Kartu itu juga tidak muncul lagi begitu semuanya pernah beres. Selama masih ada yang belum beres, Anda bisa menampilkannya lagi dari **Kesehatan pemasangan**.
 
 # Website
 
@@ -213,7 +265,16 @@ Semua server database mendengarkan hanya di `127.0.0.1`; tidak ada yang terbuka 
 | PostgreSQL | 5432 | |
 | Redis | 6379 | Hanya loopback; kata sandi opsional (lihat bagian Redis) |
 
-Mesin yang belum terpasang bisa dipasang dengan `lab setup db mariadb` (juga `mysql`, `pgsql`); data yang sudah ada tidak ditimpa.
+## Memasang mesin database atau Redis
+Mesin yang belum ada punya tombol **Pasang** di halaman ini, juga di **Aplikasi**. Satu mesin sudah cukup untuk mulai.
+
+Dialognya menyebut besar unduhan (dibaca dari Homebrew), ruang disk, port, dan apakah data lama dipakai lagi. Bila portnya sedang dipakai program lain, nama programnya tertulis di sana dan tidak ada yang diunduh. Tutup program itu, lalu tekan **Periksa lagi**.
+
+Pemasangan berjalan di latar belakang dan mesinnya tampil begitu selesai. Kata sandi root dibuat acak. Data yang sudah ada tidak ditimpa. Bila berhenti di tengah, pesannya menyebut langkah terakhir; tekan **Pasang** lagi untuk melanjutkan.
+
+Dari Terminal: `lab setup db mariadb` (juga `mysql`, `pgsql`) dan `lab setup redis`.
+
+## Menyambung dari aplikasi
 
 Klien yang terhubung lewat `localhost` memakai socket `/tmp/mysql.sock` yang menunjuk ke MariaDB. Untuk MySQL gunakan `127.0.0.1` dengan port 3307.
 
@@ -328,6 +389,8 @@ Batas untuk terminal (mis. `memory_limit` bagi test suite besar) diatur dengan b
 ## Runtime
 Node, pnpm, Go, dan Python dikelola oleh `mise`. Menu ini memperlihatkan versi yang terpasang dan memungkinkan memasang versi lain atau mengubah versi default. Versi yang dipakai sebuah proyek tidak bisa dihapus. Pemasangan berjalan di latar belakang; progresnya tampil di pojok kanan bawah.
 
+Bila `mise` belum ada, halaman ini menampilkan satu kartu dengan tombol **Pasang mise** (dari Terminal: `lab setup mise`). Sesudah terpasang, kartu tiap runtime muncul di tempatnya.
+
 ## Worker dan cron
 Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di atas launchd.
 - **Worker**: proses yang selalu hidup dan dihidupkan ulang otomatis (queue Laravel, bot, dan sejenisnya). Tentukan folder kerja, perintah, versi PHP, dan jumlah proses.
@@ -424,7 +487,7 @@ Bila lokasi backup adalah disk internal, backup disimpan di disk yang sama denga
 Menu **Aplikasi** memeriksa setiap layanan langsung ke port atau socketnya, bukan dari catatan, sehingga statusnya mencerminkan keadaan nyata.
 
 ## Layanan inti
-nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log.
+nginx, PHP-FPM (tiap versi), MariaDB, MySQL, PostgreSQL, Redis, dan dnsmasq (DNS untuk domain `.lab`). Tersedia tombol mulai, hentikan, mulai ulang, dan lihat log. MariaDB, MySQL, PostgreSQL, dan Redis yang belum ada punya tombol **Pasang** (lihat bab Database).
 
 **Hentikan** berarti tetap mati, juga setelah Mac dimulai ulang, sampai Anda menekan **Mulai**. Menyimpan pengaturan dan memperbarui paket tidak menyalakan layanan yang Anda hentikan. Selama layanan inti mati, lonceng Peringatan tetap menyebutnya, juga bila Anda sendiri yang menghentikannya. Docker punya sakelar **Nyala otomatis** sendiri.
 
@@ -1134,7 +1197,9 @@ lab nginx test | reload
 lab setup check [--json]                     # periksa tiap bagian; kode keluar 1 bila panel tidak bisa dipakai
 lab setup agents | certs | workers           # jadwal backup dan rotasi log | sertifikat yang hilang | worker yang disimpan uninstall tingkat 2
 lab setup upgrade                            # terapkan perubahan rilis di luar panel (nginx, jadwal); aman diulang, dijalankan sendiri oleh ./install.sh
-lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa
+lab setup plan mariadb|mysql|pgsql|redis|mise [--json]   # sebelum memasang: besar unduhan, ruang, port, dan yang menghalangi; hanya membaca
+lab setup db mariadb|mysql|pgsql             # pasang satu database di loopback; data yang ada tidak ditimpa, dan mengulang yang gagal melanjutkannya
+lab setup redis | mise                       # pasang Redis dan jalankan di loopback | pasang mise (versi Node, Go, Python, pnpm)
 lab setup stack [--php 8.4,8.5] [--db ...] [--yes]   # PHP, database, Redis, Composer, runtime; tanpa --yes hanya rencana
 lab restore plan [backup] [--json]           # bandingkan backup dengan Mac ini (hanya baca)
 lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifest
@@ -1267,7 +1332,7 @@ Pengaman tingkat 4: akses jarak jauh berakhir setelahnya, jadi perintah menolak 
 2. Pastikan DNS untuk domain `.lab` mengarah ke Mac ini (Split DNS). Cek dengan `dig panel.lab`.
 3. Peringatan sertifikat: pasang dan percayai CA lokal (mkcert) di perangkat Anda. Langkah untuk iPhone dan iPad ada di bab Website.
 4. Respons **403** berarti Anda mengakses dari luar jaringan privat, atau perangkat Anda tidak ada di daftar **Perangkat yang boleh membuka panel** (halaman Keamanan).
-5. Respons **502** berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah.
+5. Respons **502** berarti nginx hidup tetapi panel tidak menjawab. Di Terminal Mac, jalankan `lab setup check`; ia menyebut bagian yang bermasalah. Bila panel masih bisa dibuka, daftar yang sama ada di **Pengaturan**, kartu **Kesehatan pemasangan**, lengkap dengan sebab dan langkah berikutnya.
 
 ## Panel tidak berjalan
 Cara termudah: jalankan lagi `./install.sh --yes` dari `~/MacPanel/server/panel`. Pemasang membangun ulang panel, menjalankannya, lalu memeriksa tiap bagian. Data dan pengaturan Anda tidak disentuh.
@@ -1817,7 +1882,7 @@ Bab ini untuk tiga keadaan: Mac baru, Mac yang sama setelah `lab uninstall`, dan
 3. Masuk ke GitHub, lalu ambil dan jalankan pemasang dengan perintah di bawah daftar ini. Repo MacPanel privat: tanpa masuk dengan akun yang punya akses, GitHub menjawab "not found". Pada `gh auth login` pilih GitHub.com, HTTPS, dan masuk lewat browser. Siapkan kata sandi dan 2FA GitHub Anda di luar Mac lama.
 4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
-6. Setelah baris TODO dikerjakan, periksa lagi dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
+6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
 Perintah untuk langkah 3:
 ```

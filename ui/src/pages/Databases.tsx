@@ -18,11 +18,16 @@ import { useBusy } from "../features/manage/busy";
 import { PageNote } from "../features/manage/PageNote";
 import { ENGINES, SVC_OF, engineLabels, engineOff, engineOption, usableEngine, type Engine } from "../features/db/engines";
 import { useNoteExpire } from "../features/ui/useExpire";
+import { useLanding } from "../features/ui/useLanding";
+import InstallDialog from "../features/setup/InstallDialog";
+import { EnginePicker, MissingPart, useInstallAction } from "../features/setup/Missing";
+import { PARTS, useAfterInstall, type Part } from "../features/setup/model";
 
 export { engineLabels };
 
-export default function Databases() {
+export default function Databases({ sub = "" }: { sub?: string }) {
   const t = useT();
+  useLanding(sub, sub in PARTS); // "Install ..." links from the Installation health page
   const svcs = useServices();
   const ENGINE_LABEL = engineLabels(svcs.data?.services);
   const { data, error, loading, reload } = useLoad(() => get<{ databases: Record<Engine, string[]>; system: string[] }>("/api/db"));
@@ -43,6 +48,12 @@ export default function Databases() {
   const engineState = (en: Engine) => engineOff(svcs.data?.services, en);
   const isDown = (en: Engine) => engineState(en) !== "" && (data?.databases[en] ?? []).length === 0;
   const addFrom = () => setAdding(eng === "all" ? "" : (eng as Engine));
+  const [installing, setInstalling] = useState<Part | null>(null);
+  const installAction = useInstallAction(setInstalling);
+  const present = ENGINES.filter((en) => engineState(en) !== "not_installed");
+  const noEngine = !!data && !!svcs.data && present.length === 0;
+  // A freshly installed engine shows up right away: service states and the database list are read again as soon as its job ends.
+  useAfterInstall(() => { void svcs.reload(); void reload(); });
 
   const dump = (engine: Engine, name: string) => busy.run(`${engine}/${name}`, async () => {
     setNote(null);
@@ -60,15 +71,17 @@ export default function Databases() {
       <PageHead
         title={t("db.title")}
         desc={t("db.desc")}
-        action={
+        action={noEngine ? undefined : (
           <button className="btn btn-primary" onClick={addFrom}>
             <Plus size={18} aria-hidden="true" />
             {t("db.create")}
           </button>
-        }
+        )}
       />
       <PageNote note={note} onClose={() => setNote(null)} />
       <State loading={loading && !data} error={error} stale={!!data} empty={!!data && total === 0 && !(["mariadb", "mysql", "pgsql"] as Engine[]).some(isDown)} emptyState={{ kind: "start", icon: Database, title: t("empty.db.t"), desc: t("empty.db.d"), action: { label: t("db.create"), icon: Plus, onClick: addFrom } }} onRetry={reload}>
+        {noEngine ? <EnginePicker labels={ENGINE_LABEL} onPick={setInstalling} /> : (
+        <>
         <FacetBar
           label={t("db.filter")}
           value={eng}
@@ -79,15 +92,15 @@ export default function Databases() {
           ]}
         />
         {(["mariadb", "mysql", "pgsql"] as Engine[]).filter((en) => eng === "all" || eng === en).map((en) => (
-          <Card key={en} title={ENGINE_LABEL[en]}>
+          <Card key={en} title={<span id={en} className="swap-anchor">{ENGINE_LABEL[en]}</span>}>
             {isDown(en) ? (
               <EmptyState
                 kind="off"
                 compact
                 icon={Database}
                 title={t(engineState(en) === "stopped" ? "manage.db.down.t" : "manage.db.missing.t", { engine: ENGINE_LABEL[en].split(" (")[0] })}
-                desc={t(engineState(en) === "stopped" ? "manage.db.down.d" : "manage.db.missing.d", { engine: ENGINE_LABEL[en].split(" (")[0] })}
-                action={{ label: t("manage.db.openApps"), href: `#/aplikasi/${SVC_OF[en]}` }}
+                desc={t(engineState(en) === "stopped" ? "manage.db.down.d" : `setup.pick.${en}`, { engine: ENGINE_LABEL[en].split(" (")[0] })}
+                action={engineState(en) === "stopped" ? { label: t("manage.db.openApps"), href: `#/aplikasi/${SVC_OF[en]}` } : installAction(en, ENGINE_LABEL[en].split(" (")[0])}
               />
             ) : (data?.databases[en] ?? []).filter((n) => !isSys(n)).length === 0 && !(data?.databases[en] ?? []).some(isSys) ? (
               <EmptyState kind="start" compact icon={Database} title={t("empty.db.engine", { engine: ENGINE_LABEL[en].split(" (")[0] })} action={{ label: t("db.create"), icon: Plus, onClick: () => setAdding(en) }} />
@@ -136,11 +149,14 @@ export default function Databases() {
           </Card>
         ))}
         <p className="small muted">{t("db.tip")}</p>
+        </>
+        )}
       </State>
+      {present.length > 0 && (
       <Card title={t("db.ver.cardTitle")}>
         <p className="small muted">{t("db.ver.cardHint")}</p>
         <ul className="list">
-          {ENGINES.map((en) => (
+          {present.map((en) => (
             <li key={en} className="list-row">
               <span className="mono">{ENGINE_LABEL[en].split(" (")[0]}</span>
               <button className="btn" onClick={() => setSwitching(en)}>
@@ -152,9 +168,11 @@ export default function Databases() {
           ))}
         </ul>
       </Card>
+      )}
       <RootPasswords />
       <DbConfig />
-      {svcs.data?.services.find((s) => s.id === "redis")?.state !== "not_installed" && <RedisBrowser />}
+      {svcs.data?.services.find((s) => s.id === "redis")?.state === "not_installed" ? <MissingPart part="redis" heading="Redis" title={t("setup.redis.t")} desc={t("setup.redis.d")} onPick={setInstalling} /> : <RedisBrowser />}
+      {installing && <InstallDialog part={installing} onClose={() => setInstalling(null)} onEnd={setNote} />}
       {access && <DbAccess engine={access.engine} name={access.name} onClose={() => setAccess(null)} />}
       {restoring && (
         <RestoreDialog

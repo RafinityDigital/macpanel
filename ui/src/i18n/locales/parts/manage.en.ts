@@ -30,7 +30,6 @@ const manage: Record<string, string> = {
   "manage.db.down.t": "{engine} is not running",
   "manage.db.down.d": "Its databases cannot be listed while the server is stopped. The data is still there; start the server to see it.",
   "manage.db.missing.t": "{engine} is not installed",
-  "manage.db.missing.d": "There is no {engine} server on this Mac. Its status is on the Apps page.",
   "manage.db.openApps": "Open Apps",
   "manage.db.created": "Database {name} created. Its password is under the Access button.",
   "manage.db.noneUp": "No database server is running yet. The Apps page shows the status of each server and the button to start it.",

@@ -9,8 +9,8 @@ MacPanel adalah panel web untuk mengelola Mac sebagai server pengembangan: websi
 - Ponsel atau laptop baru menampilkan peringatan sertifikat? Lihat "Membuka situs dari iPhone atau iPad" di bab Website.
 
 ## Langkah pertama
-Sesudah masuk pertama kali:
-1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database dengan `lab setup db mariadb` di Terminal Mac.
+Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menampilkan langkah berikutnya beserta tombolnya. Contoh lengkap dari panel kosong sampai situs terbuka ada di bab Mulai cepat. Urutannya:
+1. **PHP dan database.** Bila pemasang dijalankan tanpa paket yang disarankan, pasang PHP di menu **Runtime** dan mesin database di menu **Database**.
 2. **Situs pertama.** Di menu **Website**, pakai **Tambah situs** untuk folder yang sudah ada, atau **Pasang cepat** untuk proyek Laravel, WordPress, Go, Python, atau Next.js baru. Alamatnya `https://<nama>.lab`.
 3. **Database.** Di menu **Database**, tekan **Buat database**. Kata sandinya bisa ditulis langsung ke `.env` proyek.
 4. **Backup.** Backup harian sudah terjadwal, tetapi disimpan di disk yang sama dengan datanya. Pilih disk eksternal di halaman **Backup**, dan pasang kunci `age` supaya `.env` dan kata sandi ikut tersimpan. Caranya ada di bab Backup.
@@ -31,7 +31,7 @@ Sesudah masuk pertama kali:
 | Sistem | Backup | Jadwal, lokasi, daftar arsip, pembersihan, dan pulihkan dari backup (juga dari Mac lama) |
 | Sistem | Pembaruan | Pembaruan versi baru, runtime, aplikasi, alat, dan pustaka, dengan rencana sebelum konfirmasi; pembaruan otomatis (bawaan mati) |
 | Sistem | Aktivitas | Riwayat aksi |
-| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, cara melepas MacPanel |
+| Sistem | Pengaturan | Nama panel, domain lokal, tampilan, notifikasi ponsel, ambang peringatan, token API, kesehatan pemasangan, cara melepas MacPanel |
 | Sistem | Keamanan | Sesi aktif, riwayat login, perangkat tepercaya, perangkat yang boleh membuka panel |
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |

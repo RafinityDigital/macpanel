@@ -212,6 +212,27 @@ def situs(mesin, api, php):
     api.wajib("POST", "/api/sites/toko-2/remove", {"confirm": "toko-2"})
 
 
+def install_parts(api, engines):
+    """The install buttons of the panel. A missing part is really downloaded; one that is already there must keep running with its data."""
+    print("== Install from the panel, and installation health", flush=True)
+    plan = lambda part: api.wajib("GET", f"/api/setup/plan/{part}?lang=en")  # noqa: E731
+    if engines:
+        api.wajib("POST", f"/api/db/{engines[0]}/install", {"lang": "en"})
+        api.wajib("POST", "/api/db", {"name": "sebelum", "engine": engines[0]})
+    for part in (*engines, "redis", "mise"):
+        api.wajib("POST", f"/api/setup/{part}/install" if part in ("redis", "mise") else f"/api/db/{part}/install", {"lang": "en"})
+        pastikan(plan(part)["ready"], f"{part} is installed and answers after installing it from the panel")
+    if engines:
+        pastikan("sebelum" in api.wajib("GET", "/api/db")["databases"][engines[0]], "installing again does not touch existing databases")
+        api.wajib("POST", f"/api/db/{engines[0]}/sebelum/drop", {"confirm": "sebelum"})
+    rows = {r["id"]: r for r in api.wajib("GET", "/api/setup/check?fresh=1&lang=en")["checks"]}
+    failing = [r["what"] for r in rows.values() if r["level"] == "must" and not r["ok"]]
+    pastikan(not failing, f"installation health: nothing the panel needs is failing {failing or ''}".rstrip())
+    pastikan(all(rows[p]["ok"] for p in (*engines, "redis", "mise", "database")), "installation health sees every installed part")
+    api.wajib("POST", "/api/setup/card", {"hidden": True})
+    pastikan(api.wajib("GET", "/api/setup/check?card=1&lang=en")["hidden"] is True, "the closed Start here card stays closed")
+
+
 def database(api, mesin_db):
     for eng in mesin_db:
         print(f"== Database {eng}", flush=True)
@@ -331,6 +352,7 @@ def main():
     try:
         sesi, api, nomor = masuk(mesin, nama[1], sandi, rahasia[1])
         situs(mesin, api, a.php)
+        install_parts(api, mesin_db)
         database(api, mesin_db)
         tugas(api)
         pulih(mesin, sesi, api, sandi, mesin_db[0] if mesin_db else "", Path(a.kunci_age).read_text() if a.kunci_age else "")

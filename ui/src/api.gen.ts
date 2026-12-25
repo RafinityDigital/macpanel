@@ -80,6 +80,8 @@ export type GetPath =
   | `/api/services/${string}/logs`
   | "/api/settings"
   | "/api/settings/public"
+  | "/api/setup/check"
+  | `/api/setup/plan/${string}`
   | "/api/sites"
   | `/api/sites/${string}/auth`
   | `/api/sites/${string}/config`
@@ -153,6 +155,7 @@ export type PostPath =
   | "/api/clean/whitelist"
   | `/api/composer/${string}`
   | "/api/db"
+  | `/api/db/${string}/install`
   | `/api/db/${string}/upgrade`
   | `/api/db/${string}/${string}/creds`
   | `/api/db/${string}/${string}/dbusers`
@@ -237,6 +240,8 @@ export type PostPath =
   | `/api/services/${string}/autostart`
   | `/api/services/${string}/${string}`
   | "/api/settings"
+  | "/api/setup/card"
+  | `/api/setup/${string}/install`
   | "/api/sites"
   | `/api/sites/${string}/auth/users`
   | `/api/sites/${string}/auth/users/${string}/remove`

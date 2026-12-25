@@ -34,6 +34,7 @@ Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check
 | `auth` | login, TOTP, logout, step-up, `/me`, profil, bahasa, sesi, riwayat dan peringatan login, perangkat tepercaya, 2FA, token API |
 | `accounts` | manajemen akun panel (admin) |
 | `settings` | nama panel dan tema |
+| `setup` | keadaan pemasangan (kartu "Mulai di sini", halaman Kesehatan pemasangan), rencana sebelum memasang, pasang Redis dan mise (mesin database: `databases/install.go`) |
 | `sites` | situs nginx: daftar, tambah/hapus, konfigurasi dan templat, parser kebijakan nginx, basic-auth dan IP, domain tambahan, `.env`, log dan trafik, akses publik sementara, pasang cepat dan kloning |
 | `domain` | akhiran domain lokal: periksa, ganti, selesaikan, batalkan |
 | `deploy` | langkah deploy per situs dan penerima webhook GitHub (listener terpisah) |
@@ -116,7 +117,7 @@ cli/labcli/
   php*.py ext.py ini.py composer.py runtime.py            PHP dan runtime
   deploy.py install.py projects.py laravel.py             deploy, pasang cepat, proyek aplikasi
   worker.py cronspec.py launchd.py autosched.py           tugas dan jadwal di launchd
-  backup*.py restore*.py setup.py uninstall*.py           backup, pemulihan, pasang ulang, copot
+  backup*.py restore*.py setup.py preflight.py uninstall*.py   backup, pemulihan, pasang ulang, pemeriksaan sebelum memasang, copot
   update*.py autoupdate.py pkg*.py                        pembaruan dan paket Homebrew
   clean*.py memswap.py volumes.py volscan.py drives.py    disk dan memori
   docker*.py catalogsrc.py dockerapps/                    Docker dan katalog aplikasi

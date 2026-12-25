@@ -26,7 +26,7 @@ This chapter covers three situations: a new Mac, the same Mac after `lab uninsta
 3. Sign in to GitHub, then get the installer and run it with the commands below this list. The MacPanel repo is private: without signing in to an account that has access, GitHub answers "not found". In `gh auth login` choose GitHub.com, HTTPS, and sign in with the browser. Keep your GitHub password and 2FA somewhere other than the old Mac.
 4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
-6. After doing the TODO lines, check again with `lab setup check --lang en`.
+6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
 
 Commands for step 3:
 ```

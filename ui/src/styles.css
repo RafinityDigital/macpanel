@@ -1163,6 +1163,16 @@ tr.row-off td { color: var(--muted); }
 /* Aksi selalu di kanan baris (sejajar tombol kartu lain); saat terbungkus ke baris sendiri tetap rata kanan. */
 .es-compact .es-act { justify-content: flex-end; margin-top: 0; margin-left: auto; }
 .card > .es-compact, .modal .es-compact { background: transparent; }
+/* Start here and Installation health: the text on the left, its action on the right. Terminal commands always go below the text, because they are long. */
+.setup-list { list-style: none; margin: 0; padding: 0; }
+.setup-card { margin-top: var(--s5); } .setup-card + .hero { margin-top: 0; }
+.setup-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s2) var(--s3); align-items: center; padding: 12px 0; border-top: 1px solid var(--line-soft); }
+.setup-row:first-child { border-top: 0; padding-top: 0; } .setup-row:last-child { padding-bottom: 0; }
+.setup-row p { margin: 0; overflow-wrap: anywhere; }
+.setup-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); }
+.setup-row > .cmd { grid-column: 1 / -1; }
+.setup-more { align-self: flex-start; display: inline-flex; align-items: center; min-height: var(--tap); margin-block: calc(-1 * var(--s2)); }
+@media (max-width: 760px) { .setup-row { grid-template-columns: minmax(0, 1fr); } .setup-row > .btn { justify-self: start; } }
 /* Menu Peringatan di header: pakai kerangka popover Proses; badge merah bila ada yang penting, kuning bila hanya perhatian. */
 /* Teks badge = warna permukaan: putih di tema terang (warna status gelap), gelap di tema gelap (warna status terang). */
 .alert-badge.bad { background: var(--bad); color: var(--surface); }

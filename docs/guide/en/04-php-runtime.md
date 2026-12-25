@@ -23,6 +23,8 @@ Terminal limits (e.g. `memory_limit` for a large test suite) are set with an `.i
 ## Runtimes
 Node, pnpm, Go, and Python are managed by `mise`. This menu shows the installed versions and lets you install other versions or change the default. A version used by a project cannot be removed. Installation runs in the background; progress appears in the bottom-right corner.
 
+If `mise` is missing, this page shows one card with an **Install mise** button (from Terminal: `lab setup mise`). Once it is installed, a card for each runtime takes its place.
+
 ## Workers and cron
 The **Workers and cron** menu replaces Supervisor and crontab, and runs on top of launchd.
 - **Worker**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.

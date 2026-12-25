@@ -5,7 +5,10 @@
   lab setup upgrade          perubahan rilis di luar biner panel: batas tunggu nginx situs panel, jadwal lewat panel, pengejar backup terlewat
   lab setup certs            buat ulang sertifikat situs yang berkasnya hilang (mis. situs dari backup)
   lab setup workers          pasang lagi worker dan cron yang disimpan `lab uninstall --level 2`
+  lab setup plan PART        before installing one part: download size, disk space, port, and what is in the way; read-only
   lab setup db MESIN         pasang satu database, buat kata sandi root, jalankan di loopback
+  lab setup redis            install Redis and run it on loopback
+  lab setup mise             install mise, the version manager for Node, Go, Python and pnpm
   lab setup stack            PHP, database, Redis, Composer, Node/Python/Go; tanpa --yes hanya rencana
 
 Data yang sudah ada tidak pernah ditimpa. Tidak memakai sudo; langkah yang butuh sudo hanya dicetak.
@@ -17,15 +20,22 @@ import os
 import plistlib
 import re
 import secrets
+import shlex
 import shutil
 import socket
+import subprocess
+import sys
 import time
+from collections import deque
 from pathlib import Path
 
-from labcli import backup, backupcatch, dbver, launchd, pkglock
+from labcli import backup, backupcatch, dbver, launchd, pkglock, preflight, undo
 from labcli import dbswitch as sw
-from labcli.core import BREW, HOME, LABBIN, MISE, OPS, ROOT, SITES, UID, sh, stream, tld
+from labcli.core import BREW, ENV, HOME, LABBIN, OPS, PHP_BASE, PROTECTED, ROOT, SITES, UID, phps, sh, stream, tld
+from labcli.core import formula as php_formula
 from labcli.dbcore import CRED, write_env_file
+from labcli.preflight import port_open
+from labcli.redis import PORT as REDIS_PORT
 
 FAKE = os.environ.get("MACPANEL_BREW_PREFIX")
 PREFIX = Path(FAKE or "/opt/homebrew")
@@ -49,13 +59,24 @@ def t(id_, en):
     return en if LANG == "en" else id_
 
 
+NO_NET = re.compile(r"Could not resolve host|curl: \((?:5|6|7|28|35|52|56)\)|Network is (?:down|unreachable)")
+BREW_WORDS = re.compile(r"\. (?:Pesan brew|Message from brew): .*", re.S)
+
+
 def reason(e):
     """Alasan galat dalam bahasa keluaran. Modul bersama (dbswitch, dbcore, domain) menulisnya dalam bahasa Indonesia."""
-    if LANG != "en":
-        return str(e)
-    from labcli.shared_en import translate
+    text = str(e)
+    if LANG == "en":
+        from labcli.shared_en import translate
 
-    return translate(str(e)) or str(e)
+        text = translate(text) or text
+    if NO_NET.search(text):  # raw curl output does not say what to do about it; it stays in the log above
+        text = (
+            BREW_WORDS.sub("", text).rstrip(". \n")
+            + ". "
+            + t("Server unduhan Homebrew tidak terjangkau: periksa koneksi internet Mac ini", "The Homebrew download server cannot be reached: check this Mac's internet connection")
+        )
+    return text
 
 
 def tool(name, default):
@@ -427,7 +448,7 @@ def start_db(eng, ver, data):
         lc("enable", f"gui/{UID}/{label}")
         ensure_agent(label, plistlib.loads(mysql_plist(label, dbver.formula(eng, ver), data, LOGS / "mysql.log")))
         return
-    r = sh([BREW, "services", "start", dbver.formula(eng, ver)])
+    r = sh([tool("brew", BREW), "services", "start", dbver.formula(eng, ver)])
     if r.returncode:
         raise SetupError((r.stderr or r.stdout).strip()[-300:])
     if eng == "pgsql":  # postmaster.pid basi setelah mati listrik membuat PostgreSQL menolak naik
@@ -444,38 +465,46 @@ def answers(eng):
         return False
 
 
-def port_open(port):
-    with socket.socket() as s:
-        s.settimeout(0.5)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+def used_data(eng):
+    """(data folder, already in use, its root password). The empty PostgreSQL cluster that Homebrew creates does not count as in use."""
+    from labcli.dbcutdrv import fresh_pg_cluster
+
+    data, pw = data_dir(eng, dbver.active(eng)), root_keys().get(sw.ROOT_KEY[eng])
+    fresh = eng == "pgsql" and not pw and fresh_pg_cluster(data)
+    return data, data.is_dir() and any(data.iterdir()) and not fresh, pw
+
+
+def sweep(eng, ver, data):
+    """`<data>.setup-<time>` folders left by an attempt that was cut off (power loss, SIGKILL): stop its temporary server, then remove the folder."""
+    for d in sorted(data.parent.glob(f"{data.name}.setup-*")) if data.parent.is_dir() else []:
+        if re.fullmatch(r"\.setup-\d{8}-\d{6}", d.name.removeprefix(data.name)) and sw.stop_orphan(eng, ver, d):
+            shutil.rmtree(d, ignore_errors=True)
 
 
 def setup_db(eng, tries=60, sleep=time.sleep):
-    from labcli.dbcutdrv import aside, fresh_pg_cluster
+    from labcli.dbcutdrv import aside
 
     ver, name = dbver.active(eng), dbver.label(eng)
     if answers(eng):
         print(t(f"OK: {name} sudah berjalan", f"OK: {name} is already running"))
         return
-    sw.install_formula(eng, ver, log=lambda m: print("  " + m, flush=True))
-    data, pw = data_dir(eng, ver), root_keys().get(sw.ROOT_KEY[eng])
-    if eng == "pgsql" and not pw and fresh_pg_cluster(data):
-        aside(data, time.strftime("%Y%m%d-%H%M%S"), "fresh")  # cluster kosong bawaan Homebrew: tanpa kata sandi
-    used = data.is_dir() and any(data.iterdir())
-    if used and not pw:
-        raise SetupError(
-            t(
-                f"data {name} sudah ada di {data}, tetapi kata sandi root-nya tidak ada di db.env. Data tidak disentuh. Pulihkan db.env dari backup, atau pindahkan folder itu bila memang tidak dipakai",
-                f"{name} data already exists in {data} but its root password is not in db.env. The data was not touched. Restore db.env from a backup, or move that folder away if you do not need it",
-            )
-        )
+    refuse(eng)
+    step(1, 3, t(f"mengunduh dan memasang paket {dbver.formula(eng, ver)}", f"downloading and installing {dbver.formula(eng, ver)}"))
+    sw.install_formula(eng, ver, log=lambda m: print("  " + reason(m), flush=True), runner=brew_live)
+    refuse(eng)  # the download can be long: the port may be taken by now, and the new package may have brought its own data folder
+    data, used, pw = used_data(eng)
     port = sw.LIVE_PORT[eng]
-    if not used and port_open(port):
-        raise SetupError(t(f"port {port} sudah dipakai program lain; tidak ada yang diubah", f"port {port} is already used by another program; nothing was changed"))
-    write_db_config(eng, data)
-    if not used:
-        print("  " + t(f"menyiapkan data baru di {data}", f"creating a new data folder in {data}"), flush=True)
+    if used:
+        step(2, 3, t(f"memakai data yang sudah ada di {data}", f"using the existing data in {data}"))
+        write_db_config(eng, data)
+    else:
+        step(2, 3, t(f"menyiapkan data baru dan kata sandi root di {data}", f"creating new data and a root password in {data}"))
+        if data.is_dir() and any(data.iterdir()):
+            aside(data, time.strftime("%Y%m%d-%H%M%S"), "fresh")  # the empty cluster from Homebrew has no password
+        write_db_config(eng, data)
+        sweep(eng, ver, data)
         init_data(eng, ver, data, pw or secrets.token_urlsafe(18))
+    step(3, 3, t(f"menyalakan {name} dan menunggu jawabannya di port {port}", f"starting {name} and waiting for it to answer on port {port}"))
     start_db(eng, ver, data)
     for _ in range(tries):
         if answers(eng):
@@ -490,6 +519,202 @@ def setup_db(eng, tries=60, sleep=time.sleep):
     )
 
 
+# ---------------------------------------------------------------- one part: a database, Redis, or mise
+
+AT = ""  # the step now running, named in its error: the same command continues from there
+
+
+def step(i, n, what):
+    global AT
+    AT = t(f"langkah {i} dari {n} ({what})", f"step {i} of {n} ({what})")
+    print(f"[{i}/{n}] {what}", flush=True)
+
+
+def halted(why):
+    if not AT:
+        return why
+    why = why.rstrip(". \n")
+    return t(f"berhenti di {AT}: {why}. Jalankan lagi untuk melanjutkan; yang sudah selesai dilewati", f"stopped at {AT}: {why}. Run it again to continue; finished steps are skipped")
+
+
+def part(name):
+    """(label, Homebrew formula, port) of one part that can be installed on its own."""
+    if name in sw.LIVE_PORT:
+        return dbver.label(name), dbver.formula(name), sw.LIVE_PORT[name]
+    return ("Redis", "redis", REDIS_PORT) if name == "redis" else ("mise", "mise", None)
+
+
+def have(formula):
+    return (PREFIX / "opt" / formula).exists()
+
+
+def redis_answers(port=REDIS_PORT):
+    """What listens on that port really is Redis: it answers PING, asks for a password, or is still loading its data."""
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=1) as s:
+            s.sendall(b"PING\r\n")
+            return s.recv(64).startswith((b"+PONG", b"-NOAUTH", b"-LOADING"))
+    except OSError:
+        return False
+
+
+def ready(name):
+    if name in sw.LIVE_PORT:
+        return answers(name)
+    return have("redis") and redis_answers() if name == "redis" else (PREFIX / "bin/mise").exists()
+
+
+def port_text(port, who):
+    if who["name"]:
+        by = f"{who['name']} ({'' if who['name'].lower() == who['cmd'].lower() else who['cmd'] + ', '}PID {who['pid']})"
+        return t(
+            f"port {port} sedang dipakai {by}. Tutup program itu atau pindahkan ke port lain, lalu coba lagi",
+            f"port {port} is in use by {by}. Quit that program or move it to another port, then try again",
+        )
+    return t(
+        f"port {port} sedang dipakai program milik pengguna lain. Untuk melihat namanya: sudo lsof -nP -iTCP:{port} -sTCP:LISTEN",
+        f"port {port} is in use by a program of another user. To see its name: sudo lsof -nP -iTCP:{port} -sTCP:LISTEN",
+    )
+
+
+def blocks(name):
+    """[(code, reason)] that would certainly make this install fail. Checked BEFORE anything is downloaded."""
+    label, formula, port = part(name)
+    data, used, pw = used_data(name) if name in sw.LIVE_PORT else (None, False, None)
+    out = []
+    # Our own server that is still starting, or refuses the password in db.env, is not "another program": the start step waits for it and points to its log.
+    if port and (who := preflight.port_user(port, run=sh, is_open=port_open)) and not (used and pw and f"/{formula}/" in who["path"]):
+        out.append(("port", port_text(port, who)))
+    if name in sw.LIVE_PORT:
+        if used and not pw:
+            why = t(
+                f"data {label} sudah ada di {data}, tetapi kata sandi root-nya tidak ada di db.env. Data tidak disentuh. Pulihkan db.env dari backup, atau pindahkan folder itu bila memang tidak dipakai",
+                f"{label} data already exists in {data} but its root password is not in db.env. The data was not touched. Restore db.env from a backup, or move that folder away if you do not need it",
+            )
+            out.append(("data", why))
+    return out
+
+
+def refuse(name):
+    for _, why in blocks(name):
+        raise SetupError(why)
+
+
+def brew_why(lines):
+    """The one line of brew output that says why it failed: no connection, else its last `Error:`, else its last line."""
+    lines = [ln.strip() for ln in lines if ln.strip()]
+    for found in ([ln for ln in lines if NO_NET.search(ln)], [ln for ln in lines if ln.startswith("Error:")], lines):
+        if found:
+            return found[-1][:300]
+    return ""
+
+
+def brew_live(cmd):
+    """Stream brew output to the log, because a download can take minutes. The result carries only the line that explains a failure."""
+    cmd = [tool("brew", cmd[0]), *cmd[1:]]
+    tail = deque(maxlen=200)
+    with subprocess.Popen(cmd, env=dict(ENV, HOMEBREW_NO_INSTALL_CLEANUP="1"), text=True, errors="replace", stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        try:
+            for ln in p.stdout:
+                print("  " + ln.rstrip(), flush=True)
+                tail.append(ln)
+        except BaseException:  # asked to stop: stop brew too; Homebrew resumes a partial download on the next attempt
+            p.terminate()
+            raise
+    return subprocess.CompletedProcess(cmd, p.returncode, brew_why(tail), "")
+
+
+def brew_install(formula, retries=3, sleep=time.sleep):
+    if have(formula):
+        print("  " + t(f"{formula} sudah terpasang", f"{formula} is already installed"))
+        return
+    for i in range(1, retries + 1):
+        r = brew_live([BREW, "install", formula])
+        if not r.returncode:
+            return
+        if i < retries:
+            sleep(5)
+    why = r.stdout
+    text = t(f"brew install {formula} gagal; tidak ada yang diubah", f"brew install {formula} failed; nothing was changed")
+    raise SetupError(text + (t(f". Pesan brew: {why}", f". Message from brew: {why}") if why else ""))
+
+
+def setup_redis(tries=30, sleep=time.sleep):
+    if ready("redis"):
+        print(t("OK: Redis sudah berjalan", "OK: Redis is already running"))
+        return
+    refuse("redis")
+    step(1, 2, t("mengunduh dan memasang paket redis", "downloading and installing redis"))
+    brew_install("redis", sleep=sleep)
+    step(2, 2, t(f"menyalakan Redis dan menunggu jawabannya di port {REDIS_PORT}", f"starting Redis and waiting for it to answer on port {REDIS_PORT}"))
+    r = sh([tool("brew", BREW), "services", "start", "redis"])
+    if r.returncode:
+        raise SetupError((r.stderr or r.stdout).strip()[-300:])
+    for _ in range(tries):
+        if redis_answers():
+            print(t(f"OK: Redis berjalan di 127.0.0.1:{REDIS_PORT}", f"OK: Redis is running on 127.0.0.1:{REDIS_PORT}"))
+            return
+        sleep(1)
+    raise SetupError(t(f"Redis tidak menjawab di port {REDIS_PORT}; lihat lognya: lab service logs redis", f"Redis does not answer on port {REDIS_PORT}; read its log: lab service logs redis"))
+
+
+def setup_mise(sleep=time.sleep):
+    if ready("mise"):
+        print(t("OK: mise sudah terpasang", "OK: mise is already installed"))
+        return
+    step(1, 1, t("mengunduh dan memasang paket mise", "downloading and installing mise"))
+    brew_install("mise", sleep=sleep)
+    if not ready("mise"):
+        raise SetupError(t("paket mise terpasang tetapi perintahnya tidak tertaut; jalankan brew link mise", "mise is installed but its command is not linked; run brew link mise"))
+    print(t("OK: mise terpasang. Versi Node, Go, Python, dan pnpm dipasang dari halaman Runtime.", "OK: mise is installed. Install Node, Go, Python and pnpm versions from the Runtimes page."))
+
+
+def plan_of(name):
+    """What to know before installing one part. A size that cannot be read is None; empty `blocks` means it can be installed."""
+    label, formula, port = part(name)
+    done, here = ready(name), have(formula)
+    need = dict(download=0, packages=0, disk=0) if done or here else preflight.brew_need(formula, run=sh, brew=tool("brew", BREW))
+    free = shutil.disk_usage(PREFIX if PREFIX.exists() else "/").free
+    stop = [] if done else blocks(name)
+    if need["disk"] and need["disk"] > free:
+        want, left = f"{need['disk'] / 1e9:.1f} GB", f"{free / 1e9:.1f} GB"
+        stop.append(("space", t(f"ruang disk tidak cukup: butuh sekitar {want}, sisa {left}", f"not enough disk space: about {want} is needed, {left} is free")))
+    if not done and (what := pkglock.held()):
+        stop.append(
+            (
+                "busy",
+                t(f"pekerjaan paket lain sedang berjalan ({what}). Tunggu sampai selesai, lalu periksa lagi", f"another package job is running ({what}). Wait until it finishes, then check again"),
+            )
+        )
+    data = ("kept" if used_data(name)[1] else "new") if name in sw.LIVE_PORT else None
+    online = done or here or http_code("https://ghcr.io/v2/") not in ("", "000")  # the Homebrew download server; sizes can come from its cache even without internet
+    return dict(target=name, label=label, formula=formula, ready=done, installed=here, **need, free=free, port=port, data=data, online=online, blocks=[dict(code=c, text=x) for c, x in stop])
+
+
+def size_text(n):
+    return t("tidak terbaca", "unknown") if n is None else f"{n / 1e6:.0f} MB"
+
+
+def plan(a):
+    d = plan_of(a.target)
+    if a.json:
+        print(json.dumps(d))
+        return 0
+    if d["ready"]:
+        print(t(f"{d['label']} sudah terpasang.", f"{d['label']} is already installed."))
+        return 0
+    print(d["label"])
+    print("  " + t(f"unduhan    : {size_text(d['download'])} ({d['packages']} paket)", f"download   : {size_text(d['download'])} ({d['packages']} packages)"))
+    print("  " + t(f"ruang disk : {size_text(d['disk'])}, sisa {d['free'] / 1e9:.0f} GB", f"disk space : {size_text(d['disk'])}, {d['free'] / 1e9:.0f} GB free"))
+    if d["port"]:
+        print(f"  port       : 127.0.0.1:{d['port']}")
+    if not d["online"]:
+        print("  " + t("server unduhan Homebrew tidak menjawab: periksa koneksi internet Mac ini", "the Homebrew download server did not answer: check this Mac's internet connection"))
+    for b in d["blocks"]:
+        print("  " + t("BELUM BISA: ", "BLOCKED: ") + b["text"])
+    return 1 if d["blocks"] else 0
+
+
 # ---------------------------------------------------------------- tumpukan yang umum dipakai
 
 
@@ -501,10 +726,10 @@ def stack_steps(php=("8.4", "8.5"), db="mariadb", redis=True, runtimes=True):
     if db != "none":
         S.append((dbver.label(db), [LABBIN, "setup", "db", db, "--lang", LANG]))
     if redis:
-        S += [("Redis", [BREW, "install", "redis"]), (t("jalankan Redis", "start Redis"), [LABBIN, "service", "start", "redis"])]
+        S.append(("Redis", [LABBIN, "setup", "redis", "--lang", LANG]))
     if runtimes:
-        if not Path(MISE).exists():
-            S.append(("mise", [BREW, "install", "mise"]))
+        if not ready("mise"):
+            S.append(("mise", [LABBIN, "setup", "mise", "--lang", LANG]))
         S += [(f"{n} ({v})", [LABBIN, "runtime", "use", n, v]) for n, v in (("node", "lts"), ("python", "3.13"), ("go", "latest"), ("pnpm", "latest"))]
     return S
 
@@ -564,15 +789,74 @@ def users():
     return [ln.split()[0] for ln in r.stdout.splitlines() if ln.strip()] if r.returncode == 0 else []
 
 
+def set_up(eng):
+    """Set up for the panel: the package is there and its root password is known. A database you installed with brew yourself does not count yet."""
+    return have(dbver.formula(eng)) and bool(root_keys().get(sw.ROOT_KEY[eng]))
+
+
+def engine_rows(add):
+    """One engine is enough, so a missing one is only optional (`opt`). Installed but dead is for you to fix; one you stopped on purpose is fine."""
+    from labcli import services
+
+    names = [e for e in dbver.DEFAULTS if set_up(e)]
+    absent = t("opsional: hanya bila aplikasi Anda memakainya", "optional: only if your apps use it")
+    rested = t("terpasang, sedang dimatikan", "installed, turned off")
+    add("database", "todo", names, t("mesin database", "a database engine"), f"lab setup db {next(iter(dbver.DEFAULTS))}")
+    engines = [(e, dbver.label(e), dbver.SERVICE_ID[e], e in names, lambda e=e: answers(e), f"lab setup db {e}") for e in dbver.DEFAULTS]
+    for id_, label, svc, here, up, setup_it in (*engines, ("redis", "Redis", "redis", have("redis"), redis_answers, "lab setup redis")):
+        if not here:
+            add(id_, "opt", False, label, setup_it, absent)
+        elif up():
+            add(id_, "todo", True, label)
+        else:
+            off = services.switched_off(services.BY_ID[svc])
+            add(id_, "todo", off, label, f"lab service start {svc}", rested if off else "")
+
+
+def own_sites():
+    """Sites you made; the panel's own sites do not count."""
+    return {f.name.split(".conf")[0] for f in SITES.glob("*.conf*") if f.name.endswith((".conf", ".conf.disabled"))} - PROTECTED if SITES.is_dir() else set()
+
+
+def whys(zone):
+    """Why each check matters, in one sentence. A check whose reason is only known while it runs (nginx) gives its own."""
+    pairs = {
+        "packages": ("web server, sertifikat, dan DNS panel memakai paket ini", "the panel's web server, certificates and DNS use these packages"),
+        "binary": ("berkas programnya tidak ada atau tidak bisa dijalankan", "the program file is missing or cannot be run"),
+        "ui": ("tampilannya belum dibangun, jadi halaman panel kosong", "the interface was not built, so the panel page is empty"),
+        "key": ("tanpa kunci ini kode 2FA tidak bisa diperiksa, jadi tidak ada yang bisa masuk", "without it 2FA codes cannot be checked, so nobody can sign in"),
+        "agent": ("panel tidak dimuat di launchd, jadi tidak menyala sesudah Mac dimulai ulang", "launchd has not loaded the panel, so it does not start after the Mac restarts"),
+        "answers": ("program panel tidak menjawab; sebabnya ada di lognya", "the panel program does not answer; its log has the reason"),
+        "https": ("nginx mati, atau situs panel belum terpasang", "nginx is stopped, or the panel site is not installed"),
+        "admin": ("belum ada akun, jadi belum ada yang bisa masuk", "there is no account yet, so nobody can sign in"),
+        "php": ("dibutuhkan situs PHP, termasuk Laravel dan WordPress", "needed by PHP sites, including Laravel and WordPress"),
+        "composer": ("dipakai untuk membuat proyek Laravel dan memasang pustaka PHP", "used to create Laravel projects and install PHP libraries"),
+        "database": ("tempat Laravel, WordPress, dan kebanyakan aplikasi menyimpan data", "where Laravel, WordPress and most apps keep their data"),
+        "mise": ("tanpa mise, panel tidak bisa memasang versi Node, Go, Python, atau pnpm", "without mise the panel cannot install Node, Go, Python or pnpm versions"),
+        "site": ("belum ada situs buatan Anda di Mac ini", "there is no site of yours on this Mac yet"),
+        "ca": (f"browser di Mac ini memberi peringatan sertifikat di setiap situs .{zone}", f"browsers on this Mac show a certificate warning on every .{zone} site"),
+        "dns": (f"alamat yang berakhiran .{zone} belum bisa dibuka di Mac ini", f"addresses ending in .{zone} do not open on this Mac yet"),
+        "backup": ("backup harian belum dijadwalkan", "the daily backup is not scheduled"),
+        "logrotate": ("log tumbuh terus sampai memenuhi disk", "logs keep growing until the disk is full"),
+        "backup_disk": ("backup masih di disk yang sama dengan datanya; bila disk itu rusak, keduanya hilang", "backups are on the same disk as the data; if that disk fails, both are gone"),
+        "backup_secrets": ("berkas .env dan kata sandi database belum ikut di backup", "the .env files and database passwords are not in the backup yet"),
+        "tailscale": ("panel dan situs hanya bisa dibuka dari Mac ini", "the panel and the sites open only on this Mac"),
+    }
+    off = ("terpasang, tetapi tidak menjawab", "installed, but not answering")
+    return {k: t(*v) for k, v in pairs.items()} | {k: t(*off) for k in (*dbver.DEFAULTS, "redis")}
+
+
 def checks(wait=0, sleep=time.sleep):
-    """[(id, tingkat, lolos, keterangan, langkah berikutnya)]. Tingkat `must`: tanpa ini panel tidak bisa dibuka. `todo`: urusan Anda atau pelengkap."""
+    """[(id, level, ok, what, next step, reason)], in the order that makes sense to do them. Level `must`: the panel cannot be opened without it. `todo`: yours
+    to do, or something nearly everyone needs. `opt`: only if you use it. The next step is always a command."""
     from labcli import backupdest, dnscheck
 
     out = []
-    add = lambda id_, level, ok, what, fix="": out.append((id_, level, bool(ok), what, "" if ok else fix))
     zone, panel = tld(), OPS / "panel/panel"
+    known = whys(zone)
+    add = lambda id_, level, ok, what, fix="", why="": out.append((id_, level, bool(ok), what, "" if ok else fix, why or ("" if ok else known.get(id_, ""))))
     host = f"panel.{zone}"
-    again = t("jalankan install.sh lagi", "run install.sh again")
+    again = f"cd {shlex.quote(str(OPS / 'panel'))} && ./install.sh"
     missing = [f for f in CORE_FORMULAE if not (PREFIX / "opt" / f).exists()]
     add("packages", "must", not missing, t("paket Homebrew inti", "core Homebrew packages"), "brew install " + " ".join(missing))
     add("binary", "must", os.access(panel, os.X_OK), t("program panel", "panel binary"), again)
@@ -587,27 +871,32 @@ def checks(wait=0, sleep=time.sleep):
             break
         sleep(1)
         code = http_code(PANEL_URL)
-    add("answers", "must", code == "200", t("panel menjawab di 127.0.0.1:9100", "panel answers on 127.0.0.1:9100"), t("lihat", "read") + f" {LOGS / 'panel.log'}")
+    add("answers", "must", code == "200", t("panel menjawab di 127.0.0.1:9100", "panel answers on 127.0.0.1:9100"), f"tail -n 40 {LOGS / 'panel.log'}")
     try:
         r = sh([str(PREFIX / "bin/nginx"), "-t"])
         good, why = r.returncode == 0, next((ln for ln in r.stderr.splitlines() if "[emerg]" in ln), "")[-200:]
     except OSError:
-        good, why = False, "nginx?"
-    add("nginx_conf", "must", good, t("konfigurasi nginx", "nginx configuration"), why or "nginx -t")
+        good, why = False, t("nginx tidak ada di Homebrew", "nginx is missing from Homebrew")
+    add("nginx_conf", "must", good, t("konfigurasi nginx", "nginx configuration"), "nginx -t", "" if good else why)
     ca = caroot()
     trust = ["--cacert", str(ca)] if ca and ca.exists() else []
     code = http_code("--noproxy", "*", *trust, "--resolve", f"{host}:443:127.0.0.1", f"https://{host}/healthz")
-    add("https", "must", code == "200", f"https://{host} " + t("lewat nginx", "through nginx"), t("jalankan: ", "run: ") + "brew services restart nginx; lab nginx test")
+    add("https", "must", code == "200", f"https://{host} " + t("lewat nginx", "through nginx"), "brew services restart nginx; lab nginx test")
     add("admin", "todo", users(), t("akun admin", "admin account"), f"{panel} user add <{t('nama', 'name')}>")
     trusted = ca and ca.exists() and sh([tool("security", "/usr/bin/security"), "verify-cert", "-c", str(ca)]).returncode == 0
-    add("ca", "todo", trusted, t("sertifikat lokal dipercaya Mac ini", "this Mac trusts the local certificates"), "mkcert -install")
+    add("php", "todo", any(have(php_formula(v, str(PREFIX / "opt"))) for v in phps(str(PREFIX / "opt"))), "PHP", f"lab php install {PHP_BASE[-1]}")
+    add("composer", "todo", (PREFIX / "bin/composer").exists(), "Composer", "lab composer install")
+    engine_rows(add)
+    add("ca", "todo", trusted, t("sertifikat lokal di Mac ini", "local certificates on this Mac"), "mkcert -install")
     ip = dnscheck.system_lookup(host)
-    add("dns", "todo", ip and (ip.startswith("127.") or ip in dnscheck.own_ips()), t(f"nama {host} terjawab di Mac ini", f"{host} resolves on this Mac"), dns_command(zone))
+    add("dns", "todo", ip and (ip.startswith("127.") or ip in dnscheck.own_ips()), t(f"DNS untuk .{zone} di Mac ini", f"DNS for .{zone} on this Mac"), dns_command(zone))
+    add("site", "todo", own_sites(), t("situs pertama", "your first site"), f"lab site add <{t('nama', 'name')}> <folder>")
+    add("mise", "todo", (PREFIX / "bin/mise").exists(), t("mise (versi Node, Go, Python, pnpm)", "mise (Node, Go, Python, pnpm versions)"), "lab setup mise")
     for label, what in ((backup.BK_LABEL, t("jadwal backup", "backup schedule")), (LOGROTATE_LABEL, t("rotasi log", "log rotation"))):
         add(label.rsplit(".", 1)[1], "todo", (LAUNCH / f"{label}.plist").exists() and (disabled(label) or lc("print", f"gui/{UID}/{label}").returncode == 0), what, "lab setup agents")
     dest = backupdest.read_dest()
     add("backup_disk", "todo", dest["BACKUP_DIR"] or dest["OFFSITE_DIR"], t("backup ke disk lain", "backup to another disk"), 'lab backup loc set --loc "/Volumes/<disk>"')
-    add("backup_secrets", "todo", dest["AGE_RECIPIENT"], t("rahasia ikut backup, terenkripsi", "secrets are in the backup, encrypted"), "lab backup dest set --age-recipient age1...")
+    add("backup_secrets", "todo", dest["AGE_RECIPIENT"], t("rahasia di dalam backup, terenkripsi", "secrets in the backup, encrypted"), "lab backup dest set --age-recipient age1...")
     state = dnscheck.tailscale(zone)[0]
     add("tailscale", "todo", state == "running", t("Tailscale (akses dari perangkat lain)", "Tailscale (access from other devices)"), "tailscale up" if state == "stopped" else "lab tailscale install")
     return out
@@ -625,33 +914,41 @@ def check(a):
     rows = checks(a.wait)
     broken = [r for r in rows if r[1] == "must" and not r[2]]
     if a.json:
-        print(json.dumps(dict(ok=not broken, checks=[dict(id=i, level=lv, ok=ok, what=w, next=fix) for i, lv, ok, w, fix in rows])))
+        print(json.dumps(dict(ok=not broken, checks=[dict(id=i, level=lv, ok=ok, what=w, next=fix, why=why) for i, lv, ok, w, fix, why in rows])))
         return 1 if broken else 0
-    for _, level, ok, what, fix in rows:
-        mark = "OK" if ok else t("GAGAL", "FAIL") if level == "must" else t("ANDA", "TODO")
-        print(f"  {mark:6}{what}" + (f"\n        -> {fix}" if fix else ""))
+    marks = {"must": t("GAGAL", "FAIL"), "todo": t("ANDA", "TODO"), "opt": "-"}
+    for _, level, ok, what, fix, why in rows:
+        print(f"  {'OK' if ok else marks[level]:6}{what}" + (f" ({why})" if why else "") + (f"\n        -> {fix}" if fix else ""))
     if broken:
         print("\n" + t("Panel BELUM bisa dipakai: ", "The panel is NOT usable yet: ") + ", ".join(r[3] for r in broken))
         return 1
-    print("\n" + t("Panel berjalan.", "The panel is running.") + (t(" Baris ANDA perlu Anda kerjakan sendiri.", " TODO lines are for you to do.") if any(not r[2] for r in rows) else ""))
+    left = any(not r[2] and r[1] != "opt" for r in rows)
+    print("\n" + t("Panel berjalan.", "The panel is running.") + (t(" Baris ANDA perlu Anda kerjakan sendiri.", " TODO lines are for you to do.") if left else ""))
     return 0
 
 
 def setup_cmd(a):
-    global LANG
-    LANG = a.lang
+    global LANG, AT
+    LANG, AT = a.lang, ""
+    parts = {"db": lambda: setup_db(a.engine), "redis": setup_redis, "mise": setup_mise}
     try:
-        if a.act == "check":
-            return check(a)
-        if a.act == "stack":
-            return stack(a)
-        if a.act == "db":
-            with pkglock.hold(f"setup db {a.engine}"):  # memasang formula: satu kunci dengan `lab update` dan pembaruan otomatis
-                return setup_db(a.engine)
-        {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
+        if a.act in ("check", "stack", "plan"):
+            return {"check": check, "stack": stack, "plan": plan}[a.act](a)
+        if a.act not in parts:
+            {"agents": agents, "certs": certs, "workers": workers, "upgrade": upgrade}[a.act]()
+            return 0
+        # One lock with `lab update`, `lab pkg`, and automatic updates. Being asked to stop (the panel's time limit) raises SystemExit, so the temporary server
+        # and folder are cleaned up before leaving.
+        with pkglock.try_hold(f"setup {a.act} {getattr(a, 'engine', '')}".strip()) as got, undo.stoppable():
+            if not got:
+                who = pkglock.owner() or t("tidak diketahui", "unknown")
+                raise SetupError(t(f"pekerjaan paket lain sedang berjalan ({who}); coba lagi setelah selesai", f"another package job is running ({who}); try again after it finishes"))
+            parts[a.act]()
     except (SetupError, sw.SwitchError, OSError) as e:
-        import sys
-
-        print("lab:", reason(e), file=sys.stderr)
+        print("lab:", " ".join(halted(reason(e)).split()), file=sys.stderr)  # one line, because the panel shows only the line that starts with "lab:"
         return 1
+    except SystemExit:
+        if AT:
+            print("lab:", halted(t("dihentikan sebelum selesai", "it was stopped before it finished")), file=sys.stderr)
+        raise
     return 0

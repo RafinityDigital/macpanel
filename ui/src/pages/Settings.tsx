@@ -14,6 +14,7 @@ import { useLanding } from "../features/ui/useLanding";
 import { useOnceGuard } from "../features/ui/useOnceGuard";
 import { useRefocus } from "../features/ui/useRefocus";
 import UninstallCard from "../features/uninstall/UninstallCard";
+import SetupHealth, { SetupLink } from "../features/setup/SetupHealth";
 
 const THEMES: { id: Pref; key: string }[] = [
   { id: "system", key: "theme.system" },
@@ -452,6 +453,7 @@ export default function Settings({ sub = "" }: { sub?: string }) {
   const t = useT();
   useRefocus();
   useLanding("domain", sub === "domain"); // tautan #/pengaturan/domain, dari "Ubah akhiran domain" di tab DNS
+  if (sub === "pemasangan") return <SetupHealth />;
   return (
     <>
       <PageHead title={t("nav.settings")} desc={t("settings.page.desc")} />
@@ -461,6 +463,7 @@ export default function Settings({ sub = "" }: { sub?: string }) {
       <NotifyCard />
       <ThresholdsCard />
       <Card title={t("settings.me.title")} icon={CircleUserRound}><p className="small muted">{t("settings.me.text")}<a href="#/profil">{t("profile.mine")}</a>.</p></Card>
+      <SetupLink />
       <Tokens />
       <UninstallCard focus={sub === "uninstall"} />
     </>

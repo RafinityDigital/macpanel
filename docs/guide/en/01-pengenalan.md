@@ -9,8 +9,8 @@ MacPanel is a web panel for managing a Mac as a development server: websites (ng
 - A new phone or laptop shows a certificate warning? See "Opening sites from an iPhone or iPad" in the Websites chapter.
 
 ## First steps
-After your first sign-in:
-1. **PHP and a database.** If the installer ran without the recommended packages, install PHP in the **Runtimes** menu and a database engine with `lab setup db mariadb` in Terminal on the Mac.
+While something is still open, the **Start here** card at the top of the **Overview** shows the next steps with a button for each. The Quick start chapter has a full example, from an empty panel to an open site. In order:
+1. **PHP and a database.** If the installer ran without the recommended packages, install PHP in the **Runtimes** menu and a database engine in the **Databases** menu.
 2. **Your first site.** In the **Websites** menu, use **Add site** for a folder you already have, or **Quick install** for a new Laravel, WordPress, Go, Python, or Next.js project. Its address is `https://<name>.lab`.
 3. **A database.** In the **Databases** menu, press **Create database**. Its password can be written straight to the project's `.env`.
 4. **Backups.** A daily backup is already scheduled, but it is stored on the same disk as the data. Choose an external disk on the **Backups** page, and set an `age` key so that `.env` files and passwords are saved too. The Backups chapter explains how.
@@ -31,7 +31,7 @@ After your first sign-in:
 | System | Backups | Schedule, location, archive list, cleanup, and restore from backup (also from an old Mac) |
 | System | Updates | New versions, runtimes, apps, tools, and libraries, with a plan before you confirm; automatic updates (off by default) |
 | System | Activity | Action history |
-| System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, how to uninstall MacPanel |
+| System | Settings | Panel name, local domain, appearance, phone notifications, alert thresholds, API tokens, installation health, how to uninstall MacPanel |
 | System | Security | Active sessions, sign-in history, trusted devices, devices allowed to open the panel |
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |

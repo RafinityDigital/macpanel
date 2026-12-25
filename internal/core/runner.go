@@ -308,6 +308,9 @@ func (a *App) StartAsyncThen(ss *store.Session, ip, action, detail string, args 
 // CutoverLimit: ganti versi database dan pemindahan data Docker. Lewat batas, lab di-SIGKILL dan pemulihan otomatisnya tidak jalan.
 const CutoverLimit = 3 * time.Hour
 
+// InstallLimit: a database engine is a download of tens to hundreds of MB; on a slow connection LongTimeout runs out first.
+const InstallLimit = time.Hour
+
 // StartAsyncLimit = StartAsync dengan batas waktu sendiri, untuk aksi yang sah berjalan lebih lama dari LongTimeout.
 func (a *App) StartAsyncLimit(ss *store.Session, ip, action, detail string, args []string, stdin string, limit time.Duration) int64 {
 	return a.startAsync(ss, ip, action, detail, args, stdin, limit, nil)

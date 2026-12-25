@@ -663,9 +663,15 @@ def reg_setup(top):
         ("workers", "pasang lagi worker dan cron yang disimpan uninstall tingkat 2"),
     ):
         lang(s.add_parser(nm, help=hp))
+    q = s.add_parser("plan", help="sebelum memasang satu bagian: besar unduhan, ruang, port, dan yang menghalangi (hanya membaca)")
+    q.add_argument("target", choices=[*ENGINES, "redis", "mise"])
+    q.add_argument("--json", action="store_true")
+    lang(q)
     q = s.add_parser("db", help="pasang satu database di loopback dan buat kata sandi root; data yang ada tidak ditimpa")
     q.add_argument("engine", choices=ENGINES)
     lang(q)
+    lang(s.add_parser("redis", help="pasang Redis dan jalankan di loopback"))
+    lang(s.add_parser("mise", help="pasang mise, pengelola versi Node, Go, Python, dan pnpm"))
     q = s.add_parser("stack", help="PHP, database, Redis, Composer, Node/Python/Go; tanpa --yes hanya rencana")
     q.add_argument("--php", default="8.4,8.5", help="versi dipisah koma, atau none")
     q.add_argument("--db", choices=[*ENGINES, "none"], default="mariadb")

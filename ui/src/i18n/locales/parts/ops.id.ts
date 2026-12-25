@@ -366,6 +366,8 @@ const ops: Record<string, string> = {
   "ops.in.portHint": "Kosong = dipilihkan otomatis (3100-3999). Aplikasi hanya mendengarkan 127.0.0.1.",
   "ops.in.portPh": "otomatis",
   "ops.in.portTitle": "Port 1024-65535 atau kosong",
+  "ops.in.noDbYet": "Laravel dan WordPress butuh MariaDB atau MySQL, dan keduanya belum terpasang di Mac ini.",
+  "ops.in.goDb": "Buka Database untuk memasangnya",
   "ops.in.noDb": "Laravel dan WordPress butuh MariaDB atau MySQL yang berjalan. Status dan tombol untuk menyalakannya ada di halaman Aplikasi.",
   "ops.in.database": "Database",
   "ops.in.phpVersion": "Versi PHP",

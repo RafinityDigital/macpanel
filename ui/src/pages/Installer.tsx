@@ -134,7 +134,9 @@ export function InstallModal({ onClose, onDone }: { onClose: () => void; onDone:
           </>
         )}
         {noRt && <Alert tone="warn">{isApp ? t("ops.in.noRt", { tool: missing }) : t("manage.site.noPhp")} <a href="#/runtime">{t("ops.in.goRt")}</a></Alert>}
-        {noDb && <Alert tone="warn">{t("ops.in.noDb")} <a href="#/aplikasi">{t("manage.db.openApps")}</a></Alert>}
+        {noDb && (DBS.every((d) => engineOff(svcs, d as Engine) === "not_installed")
+          ? <Alert tone="warn">{t("ops.in.noDbYet")} <a href="#/database">{t("ops.in.goDb")}</a></Alert>
+          : <Alert tone="warn">{t("ops.in.noDb")} <a href="#/aplikasi">{t("manage.db.openApps")}</a></Alert>)}
         {err && <Alert>{err}</Alert>}
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{busy ? t("common.close") : t("common.cancel")}</button>

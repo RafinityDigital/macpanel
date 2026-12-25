@@ -377,8 +377,8 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "pantau": return <Monitoring />;
       case "website": return <Sites sub={route.sub} />;
       case "aplikasi": return <Apps sub={route.sub} />;
-      case "database": return <Databases />;
-      case "runtime": return <Runtimes />;
+      case "database": return <Databases sub={route.sub} />;
+      case "runtime": return <Runtimes sub={route.sub} />;
       case "docker": return <Docker goto={(id) => { location.hash = `#/${id}`; }} />;
       case "tugas": return <Tasks sub={route.sub} />;
       case "sistem": return <System sub={route.sub} />;
