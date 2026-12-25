@@ -44,7 +44,7 @@ func DockerLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Se
 		core.WriteError(w, 502, "gagal membaca log container")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.Scrub(res.Out))})
+	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.CleanLog(res.Out))})
 }
 
 func DockerContainer(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
@@ -157,5 +157,5 @@ func DockerComposeLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *s
 		core.WriteError(w, 502, "gagal membaca log proyek")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.Scrub(res.Out))})
+	core.WriteJSON(w, 200, map[string]string{"log": strings.TrimSpace(core.CleanLog(res.Out))})
 }

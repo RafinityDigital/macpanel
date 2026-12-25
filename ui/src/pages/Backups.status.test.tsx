@@ -18,12 +18,14 @@ vi.mock("../api", () => ({
     if (u === "/api/backups") { reads++; if (down) throw new Error("putus"); return { backups, active, offsite }; }
     if (u === "/api/backups/locations") return { active, locations: [] };
     if (u === "/api/backups/config") return cfg;
+    if (u === "/api/backups/secrets") return { key: "", ok: false, installed: true };
     if (u === "/api/backups/extras") return { db: { count: 0, kb: 0, oldest: 0 }, restore: { count: 0, kb: 0, oldest: 0 }, retired: { kb: 0, note: "" } };
     if (u.startsWith("/api/backups/prune-preview")) return { keep: 1, days: 0, kept: 1, remove: [{ name: "x", reason: "salinan yang terputus", kb: 10 }] };
     return {};
   },
   post: async () => ({}),
   errText: (e: unknown) => String(e),
+  getRole: () => "admin",
   fmtTime: (n: number) => `t${n}`,
 }));
 
@@ -66,7 +68,7 @@ describe("kartu Backup terakhir", () => {
     render(<Backups />);
     const c = await status();
     expect(c.textContent).toContain("Tidak ikut, karena kunci enkripsinya belum diatur");
-    expect(within(c).getByRole("link", { name: "Cara mengaturnya" }).getAttribute("href")).toBe("#/dokumen/05-backup");
+    expect(within(c).getByRole("link", { name: "Cara mengaturnya" }).getAttribute("href")).toBe("#/backup/rahasia");
     expect(screen.getByText("PostgreSQL, semua situs")).toBeTruthy();
     cleanup();
     backups = [row("a", 1, { files: ["developer.tar.gz", "secrets.tar.gz.age", "SHA256SUMS"] })];

@@ -23,7 +23,7 @@ Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai
 - **Situs Proxy**: tidak ada aplikasi yang menjawab di port itu. Proyek Go, Python, dan Next.js dari Pasang cepat dijalankan lewat **Worker dan cron**; container lewat halaman **Docker**.
 - **Situs Apache**: Apache tidak berjalan. Periksa menu **Aplikasi**.
 
-**500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs, atau di log aplikasinya (Laravel: `storage/logs/laravel.log`).
+**500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
 **403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, atau batas IP di tab **Akses** menolak Anda.
 

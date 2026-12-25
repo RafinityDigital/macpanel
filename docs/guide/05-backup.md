@@ -15,12 +15,19 @@ Setiap backup berisi:
 Yang sengaja tidak ikut: kunci privat SSH, kunci enkripsi TOTP, CA sertifikat, dan volume Docker. Cara memulihkan ada di bab Pasang ulang.
 
 ## Rahasia terenkripsi (opsional, sangat disarankan)
-Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya:
+Berkas `.env` situs, data 9Router, `db.env`, `redis.env`, kredensial database per proyek, dan koneksi proxy **tidak** ikut dalam teks biasa. Bila Anda memberi **kunci publik** `age`, semuanya dibungkus dalam satu berkas `secrets.tar.gz.age` yang hanya bisa dibuka pemegang kunci privatnya. Atur di kartu **Rahasia di backup** (halaman Backup):
 
-1. Di perangkat yang Anda percaya (bukan Mac): `age-keygen -o kunci-age.txt`. Simpan berkas itu di tempat aman di luar Mac ini. Jangan kirim isinya ke siapa pun, termasuk ke chat.
-2. Ambil baris `Public key: age1...` (kunci publik aman dibagikan), lalu: `lab backup dest set --age-recipient age1...`.
-3. Memulihkan: `age -d -i kunci-age.txt secrets.tar.gz.age | tar -xzf - -C ~`.
-4. Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
+1. Di komputer lain (bukan Mac ini), pasang `age`, lalu jalankan `age-keygen -o kunci-backup.txt`. Simpan isi berkas itu di pengelola kata sandi atau tempat aman lain di luar Mac ini. Itu kunci privatnya: jangan kirim isinya ke siapa pun, termasuk ke chat.
+2. Salin baris `Public key: age1...` (kunci publik aman dibagikan), tempel di kartu itu, lalu tekan **Simpan kunci**. Kunci privat yang salah tempel ditolak di browser dan tidak pernah dikirim. Kunci publik yang hurufnya hilang atau berubah juga ditolak.
+3. Bila program `age` belum ada di Mac ini, kartu itu menawarkan **Pasang age**. Sampai terpasang, rahasia tidak ikut backup.
+4. Tekan **Jalankan backup sekarang**. Backup yang sudah ada tetap tanpa rahasia.
+
+Setelah aktif:
+- **Ganti kunci**: backup yang sudah ada tetap terkunci dengan kunci lama. Simpan kunci privat yang lama selama backup itu masih Anda simpan.
+- **Matikan**: backup berikutnya tidak memuat rahasia. Backup yang sudah ada tidak berubah.
+- **Memulihkan**: halaman **Pulihkan dari backup** menerima kunci privatnya. Dari Terminal: `age -d -i kunci-backup.txt secrets.tar.gz.age | tar -xzf - -C ~`.
+- Opsional: simpan juga salinan kunci privat di Keychain Mac agar pemulihan cepat, lalu baca lewat `security find-generic-password -s nama-layanan -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. Salinan di Keychain tidak menggantikan salinan offline: bila Mac rusak, Keychain ikut hilang.
+- Dari Terminal: `lab backup dest set --age-recipient age1...` (teks kosong mematikannya) dan `lab backup dest install-age`.
 
 Tanpa kunci publik, langkah ini dilewati dengan pesan jelas di log; tidak ada rahasia yang disimpan dalam teks biasa.
 

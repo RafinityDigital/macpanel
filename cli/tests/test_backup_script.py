@@ -248,6 +248,14 @@ def test_a_failed_encryption_is_announced_and_leaves_no_archive(box, body):
     assert "secrets.tar.gz.age" not in names and ".secrets" not in names and "developer.tar.gz" in names
 
 
+def test_a_missing_age_program_is_not_called_a_missing_key(box):
+    """The key was already pasted in the panel. Saying "no key set" sends people back to a step they did correctly."""
+    (box.cfg / "backup-dest.conf").write_text("BACKUP_DIR=\nOFFSITE_DIR=\nAGE_RECIPIENT=age1tiruan\n")
+    r = box.run()
+    assert r.returncode == 0 and "program age belum terpasang" in r.stdout and "belum diatur" not in r.stdout
+    assert "secrets.tar.gz.age" not in os.listdir(box.staging / box.names()[0])
+
+
 def test_a_clean_backup_gives_no_warning(box):
     import socket
 

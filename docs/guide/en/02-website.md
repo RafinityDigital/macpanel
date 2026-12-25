@@ -73,9 +73,16 @@ Click a site name to open its tabs:
 | SSL | Certificate expiry and the **Reissue certificate** button |
 | Public | Temporary public access (see below) |
 | nginx config | Configuration editor with version history and a test before applying |
-| Log | Access and error logs |
+| Log | nginx access and error logs, the app's own log, and PHP errors (see below) |
 
 System sites have no Deploy and Public tabs. The **Clone** button is at the top of the site page; the pause button is in the site list.
+
+The **Log** tab only offers the kinds that site has:
+- **nginx access** and **nginx errors** are there for every site.
+- **App** is the newest file in `storage/logs` (Laravel), or `wp-content/debug.log` (WordPress, when `WP_DEBUG_LOG` is on). A log folder that is a symlink out of the project folder is not opened.
+- **PHP** holds that site's PHP errors from the log of the PHP version it uses.
+
+The app and PHP logs are for admins only, because they can hold visitor data. Passwords and tokens that are recognized are masked. For Go, Python and Next.js, the log is under **Workers and cron**.
 
 Apache sites have no form yet in the General, Domain, Access, and Rewrite tabs. Configure them with `.htaccess` in the project folder. To change the folder or PHP version, delete the site and add it again with the same name; the project folder is not deleted.
 

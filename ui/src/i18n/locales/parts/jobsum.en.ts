@@ -221,6 +221,7 @@ const jobsum: Record<string, string> = {
   "jobsum.up_tested_still_off": "{name} {from} -> {to} | answered a test on :{port}; the service stays off as before | backup {backup}",
   "jobsum.backup_db_skipped": "{name} could not be dumped, so it is not in this backup. The last backup that has it will not be deleted",
   "jobsum.backup_partial": "This backup does not include {names}. Start it from the Apps page, then run the backup again",
+  "jobsum.backup_no_age": "the age program is not installed, so secrets are not in this backup. Install it under Backups > Secrets in backups",
   "jobsum.db_settings_saved_off": "{settings} saved. {engine} is turned off, so this takes effect when it starts",
   "jobsum.php_side_off": "PHP {versions} installed side by side; FPM stays off as before",
   "jobsum.backup_location_other_disk": "the backup location {loc} is not the disk that was chosen: there is no macmini-backup folder on it. The backup was skipped. If this disk is meant for backups, choose it again under Backups > Backup location.",

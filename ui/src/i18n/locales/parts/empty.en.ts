@@ -61,6 +61,8 @@ const m: Record<string, string> = {
   "empty.auth.d": "Add a user below to lock this site with a name and password.",
   "empty.slog.access.t": "No access log yet",
   "empty.slog.access.d": "Per-site logs start after the site settings are saved through the panel.",
+  "empty.slog.app.t": "The app log is empty",
+  "empty.slog.app.d": "The app has not written any errors yet. For Laravel, check LOG_CHANNEL in .env if errors never show up here.",
   "empty.traffic.d": "Statistics appear once the site gets visits and its access log fills up.",
   "empty.rw.d": "Rewrite rules send old addresses to new ones.",
   "empty.ssl.d": "A certificate lets the site open over HTTPS without warnings.",

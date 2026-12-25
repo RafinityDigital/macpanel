@@ -356,7 +356,7 @@ func TaskLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Sess
 		core.WriteError(w, 404, "log tidak tersedia")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"name": n, "log": res.Out})
+	core.WriteJSON(w, 200, map[string]any{"name": n, "log": core.CleanLog(res.Out)})
 }
 
 // Laravel: proyek Laravel di nginx beserta saran cron scheduler / worker queue (hanya membaca; pembuatan lewat POST /api/tasks/{kind}).

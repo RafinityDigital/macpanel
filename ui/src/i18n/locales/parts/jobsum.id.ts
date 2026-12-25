@@ -221,6 +221,7 @@ const jobsum: Record<string, string> = {
   "jobsum.up_tested_still_off": "{name} {from} -> {to} | menjawab saat diuji di :{port}, layanan tetap dimatikan seperti semula | cadangan {backup}",
   "jobsum.backup_db_skipped": "{name} tidak bisa di-dump, jadi tidak ikut backup ini. Backup terakhir yang memuatnya tidak akan dihapus",
   "jobsum.backup_partial": "Backup ini tidak memuat {names}. Nyalakan dari halaman Aplikasi, lalu jalankan backup lagi",
+  "jobsum.backup_no_age": "program age belum terpasang, jadi rahasia tidak ikut backup ini. Pasang dari Backup > Rahasia di backup",
   "jobsum.db_settings_saved_off": "{settings} disimpan. {engine} sedang dimatikan, jadi baru berlaku saat dinyalakan",
   "jobsum.php_side_off": "PHP {versions} terpasang berdampingan; FPM-nya tetap mati seperti semula",
   "jobsum.backup_location_other_disk": "lokasi backup {loc} bukan disk yang dipilih: folder macmini-backup tidak ada di sana. Backup dilewati. Bila disk ini memang untuk backup, pilih lagi di Backup > Lokasi backup.",

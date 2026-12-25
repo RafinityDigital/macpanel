@@ -185,7 +185,7 @@ func ServiceLogs(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.S
 		core.WriteError(w, 404, "log tidak tersedia untuk layanan ini")
 		return
 	}
-	core.WriteJSON(w, 200, map[string]any{"id": id, "log": res.Out})
+	core.WriteJSON(w, 200, map[string]any{"id": id, "log": core.CleanLog(res.Out)})
 }
 
 func AppInstall(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, Cog, Play, Plus, RotateCw, ScrollText, Trash2 } from "lucide-react";
+import { CalendarClock, Cog, Play, Plus, RotateCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
+import { LogDialog } from "../features/logs/LogView";
+import { splitLog } from "../features/logs/model";
 import { useBusy } from "../features/manage/busy";
 import AddTask, { TypeIcon } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
@@ -9,7 +11,7 @@ import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
 import { lastResult, taskState, type Kind } from "../features/tasks/state";
 import { useNoteExpire } from "../features/ui/useExpire";
-import { Alert, Card, Chip, ConfirmDialog, Modal, PageHead, State, TabPanel, Tabs, useLoad, usePoll } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
 import { useT } from "../i18n";
 
 /** Status dari `lab worker|job list` untuk hasil pemulihan yang belum dinyalakan. */
@@ -217,27 +219,7 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
           onClose={() => setRm(null)}
         />
       )}
-      {log && <LogDialog kind={kind} name={log} onClose={() => setLog(null)} />}
+      {log && <LogDialog title={t("apps.logTitle", { name: log })} file={log} load={async (n) => splitLog((await get<{ log: string }>(`/api/tasks/${kind}/${log}/logs?n=${n}`)).log)} onClose={() => setLog(null)} />}
     </>
-  );
-}
-
-function LogDialog({ kind, name, onClose }: { kind: string; name: string; onClose: () => void }) {
-  const t = useT();
-  const { data, error, loading, reload } = useLoad(() => get<{ log: string }>(`/api/tasks/${kind}/${name}/logs?n=100`));
-  return (
-    <Modal title={t("apps.logTitle", { name })} onClose={onClose} wide>
-      <State loading={loading && !data} error={error} stale={!!data} empty={!!data && !data.log.trim()} emptyState={{ kind: "start", compact: true, icon: ScrollText, title: t("empty.log.t"), desc: t("empty.log.d") }} onRetry={reload}>
-        <pre className="logbox mono">{data?.log}</pre>
-      </State>
-      <div className="row-end log-actions">
-        <button className="btn" onClick={reload} disabled={loading}>
-          {t("common.reload")}
-        </button>
-        <button className="btn" onClick={onClose}>
-          {t("common.close")}
-        </button>
-      </div>
-    </Modal>
   );
 }

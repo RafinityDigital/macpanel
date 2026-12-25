@@ -55,6 +55,9 @@ var operateRoutes = map[string][]string{
 	"/api/warp/connect": nil, "/api/warp/disconnect": nil, "/api/warp/ip": nil, "/api/tun/{action}": {"off"}, "/api/egress/{id}/{action}": {"test", "delay"},
 }
 
+// readRoutes: reader routes where part of the content needs a "full" token. Listed is the part a "read" token may have (the kind value for site logs).
+var readRoutes = map[string][]string{"/api/sites/{name}/logs": {"access", "error"}}
+
 // TokenScope: tingkat token terendah untuk pola rute ini ("" = tertutup untuk token), dan nama aksinya bila tingkat itu hanya cukup untuk
 // sebagian aksi (sisanya butuh "full").
 func TokenScope(method, path string) (string, []string) {
@@ -62,7 +65,7 @@ func TokenScope(method, path string) (string, []string) {
 	case !TokenAllowed(method, path):
 		return "", nil
 	case method == "GET" || method == "HEAD":
-		return "read", nil
+		return "read", readRoutes[path]
 	}
 	if only, ok := operateRoutes[path]; ok {
 		return "operate", only

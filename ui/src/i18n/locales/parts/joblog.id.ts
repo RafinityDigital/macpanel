@@ -41,7 +41,7 @@ const joblog: Record<string, string> = {
   "joblog.backup.secrets_ok": "secrets.tar.gz.age OK ({n} berkas; hanya pemegang kunci privat age yang bisa membuka)",
   "joblog.backup.secrets_ok.one": "secrets.tar.gz.age OK ({n} berkas; hanya pemegang kunci privat age yang bisa membuka)",
   "joblog.backup.secrets_failed": "peringatan: enkripsi rahasia gagal",
-  "joblog.backup.no_age_key": "DILEWATI: kunci publik age belum diatur (lab backup dest set --age-recipient age1...). Rahasia tidak ikut backup.",
+  "joblog.backup.no_age_key": "DILEWATI: kunci publik age belum diatur, jadi rahasia tidak ikut backup. Atur dari Backup > Rahasia di backup",
   "joblog.backup.location_ok": "OK lokasi: {a} (checksum terverifikasi)",
   "joblog.backup.offsite_ok": "OK offsite: {a} (checksum terverifikasi)",
   "joblog.backup.prune_failed": "peringatan: pembersihan otomatis gagal",

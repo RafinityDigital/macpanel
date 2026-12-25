@@ -72,7 +72,7 @@ const lab: Record<string, string> = {
   "lab.backupdest.found_symlink_connect_disk_create": "{a} was not found or is a symlink; connect the disk and create the folder first",
   "lab.backupdest.mounted_volume": "{a} is not a mounted volume",
   "lab.backupdest.user_cannot_write": "this user cannot write to {a}",
-  "lab.backupdest.invalid_age_public_key_must": "invalid age public key (it must start with age1). Do not enter the PRIVATE key (AGE-SECRET-KEY-...)",
+  "lab.backupdest.age_cannot_use_key": "the age program on this Mac cannot use that key. Update age on the Updates page, then try again",
   "lab.backupdest.give_dir_age_recipient": "give --dir and/or --age-recipient",
   "lab.backuploc.agent_runs_when_disk_plugged": "the agent that runs when the disk is plugged in could not be installed: {a}",
   "lab.backuploc.location_must_internal_folder_under": "the location must be 'internal' or a folder under /Volumes/<disk name> (max 4 levels, no '..')",

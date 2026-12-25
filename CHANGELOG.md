@@ -17,6 +17,8 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - **System > DNS** has encrypted DNS for this Mac and your Tailscale devices, and a test that shows whether your network intercepts DNS.
 - **Restore from backup** on the Backups page: pick a backup, tick sites, databases, workers and cron jobs, read the plan, and get a result per item. It is also the way to move to a new Mac, but that has not been tried on a second machine yet.
 - Backups can go to an external disk, and a backup counts only after its checksum is verified there. `.env` files and other secrets are included only when you provide an `age` public key, and are then encrypted.
+- **Secrets in backups**, a new card on the Backups page, takes your `age` public key, installs `age` when it is missing, and offers a backup right away. Before, this only worked from Terminal. A private key pasted by mistake is refused in the browser and never sent.
+- The **Log** tab of a site also shows the app's own log (Laravel, WordPress) and its PHP errors, for admins. Every log viewer in the panel now has a filter, 100 or 500 lines, follow, copy and download.
 - **Change version** on the Databases page moves MariaDB, MySQL or PostgreSQL to a newer major version. It rehearses on a copy first, and the real switch goes back by itself when something does not match.
 - The Docker page has a catalog of apps such as Uptime Kuma, Gitea, n8n and Vaultwarden, and accepts extra catalogs from a Git repo. Docker data can move to an external disk.
 - The **Public** tab of a site opens it to the internet for a limited time through a Cloudflare Quick Tunnel.
@@ -51,6 +53,7 @@ Sites, databases and accounts stay as they are. nginx files you changed yourself
 - Updating Mailpit from the panel opened it to the home network. The panel now compares the listen addresses before and after an update, and restores or stops a service that opened up.
 - Wrong sign-in attempts sent at the same moment are all counted, and guesses from elsewhere no longer lock out your trusted devices.
 - API tokens and 2FA recovery codes are shown only once, and one click outside the dialog used to close it for good. The first click now warns you.
+- Logs of workers, cron jobs, services and containers also mask passwords and tokens inside JSON, PHP arrays and database addresses. Before, those forms were shown as they are.
 - [SECURITY.md](SECURITY.md) lists what has been reviewed, what has not, and the addresses the panel contacts by itself.
 
 ## 0.1.0 (first public release, macOS only)

@@ -382,7 +382,7 @@ function Shell({ role, onLogout }: { user: string; role: string; onLogout: () =>
       case "docker": return <Docker goto={(id) => { location.hash = `#/${id}`; }} />;
       case "tugas": return <Tasks sub={route.sub} />;
       case "sistem": return <System sub={route.sub} />;
-      case "backup": return route.sub === "pulihkan" ? <RestorePage /> : <Backups />;
+      case "backup": return route.sub === "pulihkan" ? <RestorePage /> : <Backups sub={route.sub} />;
       case "pembaruan": return <Updates key={route.sub} sub={route.sub} />;
       case "aktivitas": return <ActivityPage />;
       case "pengaturan": return <Settings sub={route.sub} />;

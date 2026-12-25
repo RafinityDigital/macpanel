@@ -5,13 +5,15 @@ import { serviceView, useServices, type ServiceInfo } from "../data";
 import { trackJob } from "../jobs";
 import { FacetBar } from "../features/list/ListTools";
 import { applyFacet, countFacets, type Facet } from "../features/list/paging";
+import { LogDialog } from "../features/logs/LogView";
+import { splitLog } from "../features/logs/model";
 import { useBusy, useJobActive } from "../features/manage/busy";
 import { PageNote } from "../features/manage/PageNote";
 import { useNoteExpire } from "../features/ui/useExpire";
 import { useT, type Key } from "../i18n";
 import { svcDesc } from "../serverText";
 import DockerDependents from "../features/docker/DockerDependents";
-import { Alert, Card, Chip, ConfirmDialog, EmptyState, Modal, PageHead, Skeleton, State, searchEmpty } from "../ui";
+import { Alert, Card, Chip, ConfirmDialog, PageHead, State, searchEmpty } from "../ui";
 
 /** Yang ikut mati atau hilang saat aplikasi opsional dihapus (cli/labcli/services.py). Tanpa ini baru ketahuan sesudah situsnya tidak bisa dibuka. */
 const RM_EFFECT: Record<string, Key> = { httpd: "apps.rm.httpd", cloudflared: "apps.rm.cloudflared", docker: "apps.rm.docker", "9router": "apps.rm.9router" };
@@ -188,42 +190,7 @@ export default function Apps({ sub = "" }: { sub?: string }) {
           onClose={() => setConfirm(null)}
         />
       )}
-      {log && <LogDialog s={log} onClose={() => setLog(null)} />}
+      {log && <LogDialog title={t("apps.logTitle", { name: log.label })} file={log.id} load={async (n) => splitLog((await get<{ log: string }>(`/api/services/${log.id}/logs?n=${n}`)).log)} onClose={() => setLog(null)} />}
     </>
-  );
-}
-
-function LogDialog({ s, onClose }: { s: ServiceInfo; onClose: () => void }) {
-  const t = useT();
-  const [data, setData] = useState<{ log: string } | null>(null);
-  const [err, setErr] = useState("");
-  const [loading, setLoading] = useState(true);
-  const load = async () => {
-    setLoading(true);
-    try {
-      setData(await get<{ log: string }>(`/api/services/${s.id}/logs?n=120`));
-      setErr("");
-    } catch (x) {
-      setErr(errText(x));
-    } finally {
-      setLoading(false);
-    }
-  };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    void load();
-  }, []);
-  return (
-    <Modal title={t("apps.logTitle", { name: s.label })} onClose={onClose} wide>
-      <div className="stack">
-        {loading && !data && <Skeleton />}
-        {err && <Alert>{err}</Alert>}
-        {data && (data.log ? <pre className="logbox mono">{data.log}</pre> : <EmptyState kind="start" compact icon={ScrollText} title={t("empty.log.t")} desc={t("empty.log.d")} />)}
-        <div className="row-end">
-          <button className="btn" onClick={load} disabled={loading}>{t("common.reload")}</button>
-          <button className="btn" onClick={onClose}>{t("common.close")}</button>
-        </div>
-      </div>
-    </Modal>
   );
 }

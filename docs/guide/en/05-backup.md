@@ -15,12 +15,19 @@ Every backup contains:
 Deliberately not included: SSH private keys, the TOTP encryption key, the certificate CA, and Docker volumes. Restoring is described in the chapter Reinstalling MacPanel.
 
 ## Encrypted secrets (optional, strongly recommended)
-Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open:
+Site `.env` files, 9Router data, `db.env`, `redis.env`, per-project database credentials and proxy connections are **not** included in plain text. If you provide an `age` **public key**, they are all wrapped in a single `secrets.tar.gz.age` file that only the holder of the private key can open. Set it up in the **Secrets in backups** card (Backups page):
 
-1. On a device you trust (not the Mac): `age-keygen -o age-key.txt`. Keep that file somewhere safe outside this Mac. Do not send its contents to anyone, including in chat.
-2. Take the `Public key: age1...` line (the public key is safe to share), then: `lab backup dest set --age-recipient age1...`.
-3. To restore: `age -d -i age-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
-4. Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
+1. On another computer (not this Mac), install `age`, then run `age-keygen -o backup-key.txt`. Keep the contents of that file in a password manager or another safe place outside this Mac. That is the private key: do not send its contents to anyone, including in chat.
+2. Copy the `Public key: age1...` line (the public key is safe to share), paste it into the card, and press **Save key**. A private key pasted by mistake is refused in the browser and never sent. A public key with missing or changed letters is refused too.
+3. If the `age` program is not on this Mac yet, the card offers **Install age**. Until it is installed, secrets are left out of backups.
+4. Press **Run a backup now**. The backups you already have still lack the secrets.
+
+Once it is on:
+- **Change key**: the backups you already have stay locked with the old key. Keep the old private key for as long as you keep those backups.
+- **Turn off**: the next backup has no secrets. The backups you already have do not change.
+- **Restoring**: the **Restore from backup** page takes the private key. From Terminal: `age -d -i backup-key.txt secrets.tar.gz.age | tar -xzf - -C ~`.
+- Optional: also keep a copy of the private key in the Mac Keychain for quick restores, then read it with `security find-generic-password -s service-name -w | age -d -i - secrets.tar.gz.age | tar -xzf - -C ~`. The Keychain copy does not replace the offline copy: if the Mac dies, the Keychain goes with it.
+- From Terminal: `lab backup dest set --age-recipient age1...` (an empty string turns it off) and `lab backup dest install-age`.
 
 Without a public key, this step is skipped with a clear message in the log; no secrets are stored in plain text.
 
