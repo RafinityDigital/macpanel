@@ -81,6 +81,9 @@ cli-live:
 
 secrets:
 	@bash scripts/check-secrets.sh
+	@if ! git rev-parse --git-dir >/dev/null 2>&1; then :; elif command -v gitleaks >/dev/null; then \
+	  gitleaks git --no-banner --redact --log-level warn --config .github/gitleaks.toml --log-opts=HEAD . && echo "gitleaks: clean"; \
+	else echo "gitleaks is not installed (brew install gitleaks), skipped: CI scans the history"; fi
 
 build: ui-build
 	$(GO) build -ldflags "$$(bash scripts/version.sh)" -o panel $(PKG)

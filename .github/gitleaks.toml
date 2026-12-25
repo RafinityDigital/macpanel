@@ -6,3 +6,18 @@ useDefault = true
 [[allowlists]]
 description = "sandi dan id rekaan di tes Go"
 regexes = ['''^0123456789ab$''', '''^sandi-[a-z0-9-]+$''', '''^PwAcak[A-Za-z0-9]*$''']
+
+# gitleaks only knows the older private keys of age. These are what age-keygen makes now.
+[[rules]]
+id = "age-secret-key-pq"
+description = "post-quantum private key of age"
+regex = '''(?i)AGE-SECRET-KEY-PQ-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}'''
+keywords = ["age-secret-key-pq-1"]
+
+[[allowlists]]
+description = "age recipients are public keys; the only private ones in the tests are a row of the letter Q"
+regexes = ['''(?i)^age1(pq1)?[0-9a-z]+''', '''(?i)^AGE-SECRET-KEY-(PQ-)?1Q+$''']
+
+[[allowlists]]
+description = "base64 of a sentence that says it is not a host key"
+regexes = ['''^QUFBQSBrdW5jaSBob3N0IHRpcnVhbiB1bnR1ayB0ZXM=$''']
