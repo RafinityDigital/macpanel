@@ -87,7 +87,7 @@ def env(monkeypatch, tmp_path):
     for k, v in dict(SITES=sites, WWW=www, AGENTS=tmp_path / "agents").items():
         monkeypatch.setattr(laravel, k, v)
     hb = tmp_path / "homebrew"
-    for k, v in dict(BREW_PREFIX=str(hb), APACHE_DIR=ops / "apache", SITES=ops / "apache/sites", CONF=ops / "apache/httpd.conf", subprocess=types.SimpleNamespace(run=rec.run)).items():
+    for k, v in dict(HTTPD=__file__, BREW_PREFIX=str(hb), APACHE_DIR=ops / "apache", SITES=ops / "apache/sites", CONF=ops / "apache/httpd.conf", subprocess=types.SimpleNamespace(run=rec.run)).items():
         monkeypatch.setattr(apache, k, v)
     for k, v in dict(OPS=ops, PHPS=VERS, formula=formula, sh=rec.sh, stream=rec.stream).items():
         monkeypatch.setattr(php, k, v)
