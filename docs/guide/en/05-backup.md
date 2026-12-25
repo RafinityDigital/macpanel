@@ -64,7 +64,23 @@ This section applies if you have not chosen a location in the **Backup location*
 - The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. When the list has changed since the preview, nothing is deleted and you are asked to run the preview again. Only files matching the dump or extraction pattern are deleted.
-- **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.
+- **Restore from backup**: for taking one site back (see below) or moving to a new Mac (the steps are in the chapter Reinstalling MacPanel). A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups.
+
+### Taking one site or database back
+For a site that broke or data that was deleted, on the same Mac:
+
+1. Open **Restore from backup**, pick a backup from before the damage, and press **Check backup**. You do not need the backup key.
+2. Sites and databases that are already here say **Already on this Mac** and are not ticked. Tick only what you want to replace. To take the code and its data back to the same moment, tick both the site and its database.
+3. Press **Show the plan**, read it, then **Restore**.
+
+- **The current version is always kept first.** The site folder moves to `backup/replaced/`, the database is dumped to `backup/db/`. If anything fails halfway, all of it is put back.
+- **What stays as it is now**: the `.env` file, the address and settings of the site, its PHP version, and the database user and password.
+- **What is not included**: files and data added after that backup was made. They are still in the kept version.
+- `node_modules` and build output are not in a backup. They are made again, or taken from the current version when the packages and build step is off.
+- Workers and cron jobs of the site are paused meanwhile, then turned on again.
+- A site that runs in Docker, and a database that was not created by the panel, cannot be replaced from here. Their row says why.
+
+The **Kept versions** card on the same page puts the previous version back with **Put back**. The two versions trade places, so you can do it again. Delete a kept version once you no longer need it: a large site folder takes up disk space.
 
 ### Browsing an archive
 **Browse** opens the contents of an archive. Files or folders you extract go to `backup/restore/` on the **Mac**, not on the computer you use to open the panel. The original files are not overwritten.

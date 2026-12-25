@@ -312,6 +312,9 @@ describe("log audit", () => {
     _add: ["worker", "job"],
     _restart: ["worker", "job"],
     _enable: ["worker", "job"],
+    _edit: ["worker", "job"],
+    restore_: ["undo", "forget"],
+    _disable: ["worker", "job"],
     _remove: ["worker", "job"],
   };
 

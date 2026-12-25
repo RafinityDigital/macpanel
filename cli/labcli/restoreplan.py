@@ -17,10 +17,12 @@ import time
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from labcli import dbver, restoredb, setup, worker
+from labcli import dbver, restoredb, setup, siteroots, sitesrc, worker
 from labcli import restorebox as box
 from labcli.core import APPS_DIR, HOME, MISE, PROTECTED, ROOT, SITES, sh, tld
 from labcli.dbcore import CRED, DBNAME_RE, RESERVED, NoEngine, exists
+from labcli.docker import COMPOSE_FILES
+from labcli.dockerapps import MARKER
 from labcli.phpenv import COMPOSER, php_home, sock_ok
 from labcli.setup import SetupError, t
 from labcli.site import SITE_NAME_PAT
@@ -286,12 +288,10 @@ def task_info(label, p, raw, paths, secret):
 
 def read(folder, key=None):
     """(info, raw). Checks the checksums of the whole backup first; writes nothing."""
-    from labcli import restore
-
     files = sorted(box.verify(folder))
     if "developer.tar.gz" not in files and not any(f in files for f in box.DUMPS.values()):
         raise SetupError(t("backup ini tidak memuat situs maupun database", "this backup contains no sites and no databases"))
-    m = restore.read_manifest(folder) if "manifest.json" in files else None
+    m = box.read_manifest(folder) if "manifest.json" in files else None
     raw = box.scan(folder)
     paths = old_paths(m, raw)
     sec = box.secrets(folder, key, raw["prefix"]) if key else {}
@@ -363,7 +363,7 @@ def read(folder, key=None):
         path=str(folder),
         checked=int(time.time()),
         manifest=bool(m),
-        skipped=[dict(engine=e, last=restore.last_with(folder, e)) for e in (m or {}).get("skipped", [])],
+        skipped=[dict(engine=e, last=box.last_with(folder, e)) for e in (m or {}).get("skipped", [])],
         config="config.tar.gz" in files,
         secrets="secrets.tar.gz.age" in files,
         unlocked=bool(key),
@@ -435,19 +435,57 @@ def result(st, kind, i, live):
     return r
 
 
-def site_block(s, st):
+def site_over(s):
+    """(on this Mac?, why it cannot be replaced) for a site of the backup."""
+    d = APPS_DIR / s["folder"] if s["folder"] else None
+    address = s["kind"] != "folder" and site_exists(s["name"])
+    if not address and not (d and os.path.lexists(d)):
+        return False, ""
+    if not d or not s["files"]:
+        return True, t("foldernya tidak ada di backup ini", "its folder is not in this backup")
+    if d.is_symlink() or (d.exists() and not d.is_dir()):
+        return True, t("foldernya di Mac ini berupa tautan", "its folder on this Mac is a link")
+    if any((d / f).exists() for f in (MARKER, *COMPOSE_FILES)):
+        return True, t("berjalan di Docker, dan datanya tidak ada di backup", "it runs in Docker, and its data is not in the backup")
+    now = sitesrc.folder_of(s["name"]) if address else None
+    if now and now != d.resolve():
+        return True, t(f"alamatnya sekarang memakai folder lain ({now.name})", f"its address now uses another folder ({now.name})")
+    return True, ""
+
+
+def php_now(s):
+    """The PHP version of a site whose address stays on this Mac: that one runs it, not the version in the backup. "" when there is no such address."""
+    f = siteroots.conf_of(s["name"]) if s["kind"] != "folder" and site_exists(s["name"]) else None
+    return siteroots.read(s["name"], f.read_text(errors="replace"))[1] if f else ""
+
+
+def db_over(d):
+    if not db_here(d) or restoredb.unfinished(d["engine"], d["name"]):
+        return False, ""
+    if not (restoredb.PROJ / f"{d['name']}.{d['engine']}.env").is_file():
+        return True, t("dibuat di luar panel, jadi isinya tidak bisa diganti dari sini", "it was not created by the panel, so its contents cannot be replaced from here")
+    return True, ""
+
+
+def refused(why):
+    return t(f"sudah ada di Mac ini dan tidak bisa diganti: {why}", f"already on this Mac and cannot be replaced: {why}")
+
+
+def site_block(s, st, done=False):
+    """(why it cannot be selected, does selecting it replace what is on this Mac)."""
     if (s["kind"] != "folder" and not re.fullmatch(SITE_NAME_PAT, s["name"])) or (s["folder"] and not FOLDER_RE.match(s["folder"])):
-        return t("nama foldernya tidak didukung", "its folder name is not supported")
+        return t("nama foldernya tidak didukung", "its folder name is not supported"), False
     if s.get("outside"):
-        return t("foldernya di luar wwwroot, jadi tidak ikut backup", "its folder is outside wwwroot, so it is not in the backup")
-    if s["folder"] and os.path.lexists(APPS_DIR / s["folder"]) and not ours(st, s["folder"]):
-        return t(f"folder wwwroot/{s['folder']} sudah ada di Mac ini", f"the folder wwwroot/{s['folder']} already exists on this Mac")
-    if s["kind"] != "folder" and site_exists(s["name"]) and not our_site(st, s["name"]):
-        return t(f"alamat {s['name']}.{tld()} sudah dipakai di Mac ini", f"the address {s['name']}.{tld()} is already used on this Mac")
-    lack = [n for n in s["needs"] if n["must"] and not n["ok"]]
-    if lack:
-        return t(f"{lack[0]['what']} belum terpasang atau belum berjalan", f"{lack[0]['what']} is not installed or not running")
-    return ""
+        return t("foldernya di luar wwwroot, jadi tidak ikut backup", "its folder is outside wwwroot, so it is not in the backup"), False
+    lack = next((n for n in s["needs"] if n["must"] and not n["ok"]), None)
+    lack = t(f"{lack['what']} belum terpasang atau belum berjalan", f"{lack['what']} is not installed or not running") if lack else ""
+    here, why = site_over(s)
+    if done:
+        return "", here and not (why or lack)
+    others = s["folder"] and os.path.lexists(APPS_DIR / s["folder"]) and not ours(st, s["folder"])
+    if here and (others or (s["kind"] != "folder" and site_exists(s["name"]) and not our_site(st, s["name"]))):
+        return (refused(why or lack), False) if why or lack else ("", True)
+    return lack, False
 
 
 def engine_up(eng, seen={}):  # noqa: B006 - remembered for one command
@@ -456,12 +494,16 @@ def engine_up(eng, seen={}):  # noqa: B006 - remembered for one command
     return seen[eng]
 
 
-def db_block(d):
+def db_block(d, done=False):
+    """Same as site_block, for a database."""
     if not DBNAME_RE.match(d["name"]) or d["name"] in RESERVED:
-        return t("nama databasenya tidak didukung untuk pemulihan otomatis", "its database name is not supported for automatic restore")
+        return t("nama databasenya tidak didukung untuk pemulihan otomatis", "its database name is not supported for automatic restore"), False
     if not engine_up(d["engine"]):
-        return t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running")
-    return t("sudah ada di Mac ini", "already exists on this Mac") if db_here(d) and not restoredb.unfinished(d["engine"], d["name"]) else ""
+        return t(f"{d['label']} belum terpasang atau belum berjalan", f"{d['label']} is not installed or not running"), False
+    here, why = db_over(d)
+    if done:
+        return "", here and not why
+    return (refused(why) if why else ""), here and not why
 
 
 def db_here(d):
@@ -488,9 +530,7 @@ def task_block(k):
 
 def missing(info):
     """What is missing from this backup, in sentences."""
-    from labcli import restore
-
-    out = [restore.skipped_text(x["engine"], x["last"]) for x in info.get("skipped", [])]  # .get: a check that was saved before the update
+    out = [box.skipped_text(x["engine"], x["last"]) for x in info.get("skipped", [])]  # .get: a check that was saved before the update
     if not info["manifest"]:
         out.append(t("Daftar paket tidak ada: backup ini dibuat MacPanel versi lama.", "No package list: this backup was made by an older MacPanel."))
     if not info["config"]:
@@ -512,17 +552,18 @@ def overlay(st):
     info, live = st["info"], running()
     out = dict(info, tld=tld(), missing=missing(info), running=live, free=free_space(), run=st.get("run"))
     out["same_home"] = info["old_root"] in (None, str(ROOT))
-    out["sites"] = [dict(s, needs=needs(s), result=result(st, "site", s["id"], live)) for s in info["sites"]]
+    sites = [dict(s, php=php_now(s) or s["php"]) for s in info["sites"]]
+    out["sites"] = [dict(s, needs=needs(s), result=result(st, "site", s["id"], live)) for s in sites]
     for s in out["sites"]:
         done = s["result"].get("status") in ("ok", "todo") and (not s["folder"] or ours(st, s["folder"])) and (s["kind"] == "folder" or site_exists(s["name"]))
         s["done"] = done and s["result"]["status"] == "ok"
-        s["blocked"] = "" if done else site_block(s, st)
+        s["blocked"], s["exists"] = site_block(s, st, done)
     out["databases"] = [dict(d, result=result(st, "db", d["id"], live)) for d in info["databases"]]
     for d in out["databases"]:
         up = engine_up(d["engine"])
         d["engine_up"] = up
         d["done"] = d["result"].get("status") == "ok" and up and db_here(d)
-        d["blocked"] = "" if d["done"] else db_block(d)
+        d["blocked"], d["exists"] = db_block(d, d["done"])
     out["tasks"] = [dict(k, result=result(st, "task", k["id"], live)) for k in info["tasks"]]
     for k in out["tasks"]:
         k["on"] = k["name"] in worker.names(k["kind"])
@@ -537,6 +578,7 @@ def free_space():
 
 
 def space_needed(info, folders, dbs):
+    """What is replaced moves aside on the same disk, so it needs no extra space."""
     size = {s["folder"]: s["size"] for s in info["sites"] if s["folder"]}
     return sum(size[f] for f in folders) + 2 * sum(d["size"] for d in info["databases"] if d["id"] in dbs) + MARGIN
 

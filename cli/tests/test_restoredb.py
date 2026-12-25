@@ -215,6 +215,61 @@ def test_a_failed_load_removes_only_what_it_created(tmp_path, engine):
     assert sw.user_dbs(b) == ["sudah_ada"] and sw.project_users(b) == [] and list(dbcore.PROJ.iterdir()) == []
 
 
+@REAL_DB
+@pytest.mark.parametrize("engine", list(dbver.DEFAULTS), indirect=True)
+def test_the_contents_go_back_to_the_backup_and_the_users_stay(tmp_path, engine, monkeypatch):
+    """The same database name on this Mac: its contents change, its own user, that password and the extra users keep working, also with a connection open."""
+    eng, a, b = engine
+    monkeypatch.setattr(db, "BK", tmp_path / "bk")
+    monkeypatch.setattr(dbusers, "USERS_F", tmp_path / "dbusers.json")
+    f = put(tmp_path, full_dump(eng, a))
+    assert db.make_db(eng, "toko", "toko", "sandi-sekarang-1") == ""
+    dbcore.write_env_file(dbcore.PROJ / f"toko.{eng}.env", db.env_values(eng, "toko", "toko", "sandi-sekarang-1"))
+    rc, err = db.load_lines(eng, "toko", dict(DB_USERNAME="toko", DB_PASSWORD="sandi-sekarang-1"), [b"CREATE TABLE baru(x int);\n", b"INSERT INTO baru VALUES (1),(2),(3);\n"])
+    assert rc == 0, err
+    if eng != "pgsql":
+        sw.my_cli(b, "ALTER DATABASE toko CHARACTER SET latin1 COLLATE latin1_swedish_ci;")
+    monkeypatch.setattr(dbusers, "read_pw", lambda a: ("sandi-tamu-222", "sandi-tamu-222"))
+    dbusers.cmd_user_add(SimpleNamespace(name="toko", engine=eng, user="tamu", privs="ro"))
+
+    def as_user(user, pw, q):
+        exe = b.bin + {"pgsql": "psql", "mariadb": "mariadb", "mysql": "mysql"}[eng]
+        tail = [f"-p{b.port}", f"-U{user}", "-dtoko", "-Atc", q] if eng == "pgsql" else [f"-P{b.port}", f"-u{user}", "-N", "-e", q, "toko"]
+        return subprocess.run([exe, "-h127.0.0.1", *tail], env={**os.environ, "MYSQL_PWD": pw, "PGPASSWORD": pw}, capture_output=True, text=True)
+
+    # an application that sits in an open transaction would make the server wait for hours before it drops anything
+    exe = b.bin + {"pgsql": "psql", "mariadb": "mariadb", "mysql": "mysql"}[eng]
+    tail = [f"-p{b.port}", "-Utoko", "-dtoko"] if eng == "pgsql" else [f"-P{b.port}", "-utoko", "toko"]
+    busy = subprocess.Popen(
+        [exe, "-h127.0.0.1", *tail], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "MYSQL_PWD": "sandi-sekarang-1", "PGPASSWORD": "sandi-sekarang-1"}
+    )
+    busy.stdin.write(b"BEGIN; SELECT * FROM baru;\n")
+    busy.stdin.flush()
+    time.sleep(0.7)
+    t0, seen = time.time(), []
+    r = D.replace_one(eng, "toko", lambda: D.lines_of(f, eng, "toko", hold_events=False), D.precheck(f, eng, "toko"), seen.append)
+    busy.stdin.close()
+    busy.wait(10)
+    assert time.time() - t0 < 30 and seen == [r["dump"]] and r["tables"] == 1 and list(sw.table_rows(b, "toko").values()) == [2]
+    assert as_user("toko", "sandi-sekarang-1", "SELECT count(*) FROM t").stdout.strip() == "2"
+    assert as_user("tamu", "sandi-tamu-222", "SELECT count(*) FROM t").stdout.strip() == "2", "an extra user keeps its rights on the new tables"
+    assert as_user("tamu", "sandi-tamu-222", "DELETE FROM t").returncode, "and gets no more than it had"
+    if eng != "pgsql":
+        assert sw.my_cli(b, "SELECT status FROM information_schema.events WHERE event_schema='toko'").stdout.strip() == "ENABLED", "this database is in use here: its schedules go on"
+        assert "latin1_swedish_ci" in sw.my_cli(b, "SELECT default_collation_name FROM information_schema.schemata WHERE schema_name='toko'").stdout
+
+    # contents that cannot be loaded: the ones of just before are back, with everything in them
+    raw, at = (PG, b"CREATE TABLE public.t") if eng == "pgsql" else (MY, b"CREATE TABLE `t`")
+    bad = put(tmp_path, raw.replace(at, b"BUKAN SQL;\n" + at))
+    with pytest.raises(SetupError, match="isi database gagal dimuat"):
+        D.replace_one(eng, "toko", lambda: D.lines_of(bad, eng, "toko"), 1)
+    assert list(sw.table_rows(b, "toko").values()) == [2] and as_user("tamu", "sandi-tamu-222", "SELECT count(*) FROM t").stdout.strip() == "2"
+
+    # and back to what it was, from the dump that was made first
+    assert D.put_back(eng, "toko", r["dump"]) == ""
+    assert as_user("toko", "sandi-sekarang-1", "SELECT count(*) FROM baru").stdout.strip() == "3" and as_user("tamu", "sandi-tamu-222", "SELECT count(*) FROM baru").stdout.strip() == "3"
+
+
 # Valid content that looks like client commands: regex patterns, Windows paths, backticks, tabs, `source`/`system`/`GRANT` at the start of a line, binary bytes.
 RICH = {
     "pgsql": r"""CREATE ROLE toko LOGIN PASSWORD 'x'; CREATE DATABASE toko OWNER toko;

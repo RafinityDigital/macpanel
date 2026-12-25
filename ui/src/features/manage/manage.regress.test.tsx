@@ -186,7 +186,7 @@ describe("Workers and cron", () => {
     render(<Tasks />);
     const row = (await screen.findByText("antrean", { selector: "td, th" })).closest("tr")!;
     expect(within(row).getByText("Running")).toBeTruthy();
-    const btn = row.querySelector("button.btn-icon") as HTMLButtonElement;
+    const btn = within(row).getByRole("button", { name: /^Restart/ }) as HTMLButtonElement;
     fireEvent.click(btn);
     await waitFor(() => expect(btn.disabled).toBe(true));
     fireEvent.click(btn);

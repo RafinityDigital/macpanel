@@ -84,15 +84,30 @@ func (a *App) RunLabTimeout(args []string, stdin string, timeout time.Duration) 
 // StopGrace: the time lab gets to clean up after itself once its time limit has run out (deleting the folder, database, and worker it has just created).
 var StopGrace = 30 * time.Second
 
-// runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs.
-func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
+func (a *App) labCmd(ctx context.Context, args []string, stdin string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, a.LabBin, args...)
 	cmd.Env = []string{"PATH=/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin", "HOME=" + a.Home, "MACPANEL_HOME=" + a.Root, "LANG=en_US.UTF-8"}
 	cmd.Dir = a.Home
 	cmd.Stdin = strings.NewReader(stdin)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return cmd
+}
+
+// LabPlain returns what lab prints without masking anything. Only for a form that must show exactly what is stored: a masked value would be saved over the real
+// one. The result must never reach a job, the audit trail or a log, and the route needs the same guards as the one for .env.
+func (a *App) LabPlain(args []string, timeout time.Duration) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := a.labCmd(ctx, args, "")
+	cmd.WaitDelay = time.Second
+	return cmd.Output()
+}
+
+// runLab: onTick (optional) is called every 2 seconds with the output so far (already scrubbed) while the command runs.
+func (a *App) runLab(args []string, stdin string, timeout time.Duration, onTick func(string)) Result {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	cmd := a.labCmd(ctx, args, stdin)
 	// SIGTERM first: lab undoes its half-finished work (cli/labcli/undo.py). What is not finished after StopGrace gets SIGKILL.
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGTERM) }
 	cmd.WaitDelay = StopGrace

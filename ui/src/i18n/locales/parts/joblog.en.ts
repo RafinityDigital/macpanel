@@ -288,7 +288,8 @@ const joblog: Record<string, string> = {
   "joblog.svc.docker2": "[2/3] compose plugin for the docker CLI",
   "joblog.svc.docker3": "[3/3] LaunchAgent colima (VM 2 CPU / 4 GB, only wwwroot is shared)",
   "joblog.sys.still_running": "SIGTERM was sent to {a} ({b}) but the process has not stopped yet; try again later",
-  "joblog.worker.never_on": "removed: {a} (was never turned on)",
+  "joblog.worker.was_off": "removed: {a} (was turned off)",
+  "joblog.worker.edit_undone": "the change was undone; the previous version is back",
   "joblog.worker.log_kept": "removed: {a} (log kept)",
   "joblog.worker.site_php": "using PHP {a}, the same as site {b}",
 

@@ -10,9 +10,9 @@ import (
 // Every finding code the server sends must have a translation of its title (.t) and detail (.d) in both UI languages; without it the alert falls back to the
 // Indonesian text in the English interface.
 func TestEveryFindingCodeHasUITranslations(t *testing.T) {
-	re := regexp.MustCompile(`"((?:hw|net|exposure|login)\.[a-z]+(?:\.[a-z]+)*)"`)
+	re := regexp.MustCompile(`"((?:hw|net|exposure|login|task)\.[a-z]+(?:\.[a-z]+)*)"`)
 	codes := map[string]bool{}
-	for _, f := range []string{"../hardware/findings.go", "../netmon/netmon.go", "../exposure/exposure.go", "../auth/loginalerts.go"} {
+	for _, f := range []string{"../hardware/findings.go", "../netmon/netmon.go", "../exposure/exposure.go", "../auth/loginalerts.go", "../tasks/watch.go"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

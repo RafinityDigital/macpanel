@@ -433,7 +433,9 @@ Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di at
 - **Worker**: proses yang selalu hidup dan dihidupkan ulang otomatis (queue Laravel, bot, dan sejenisnya). Tentukan folder kerja, perintah, versi PHP, dan jumlah proses.
 - **Cron**: tugas terjadwal: tiap N menit atau jam, harian, mingguan, bulanan, saat Mac menyala (setelah login), atau ekspresi cron 5 kolom.
 - **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
-- Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
+- **Ubah** (ikon pensil) membuka isi tugas yang sekarang: perintah atau skrip, folder, versi PHP, jumlah proses, dan jadwalnya. Hanya yang Anda ubah yang diganti; variabel lingkungannya tetap. Worker dimulai ulang sesudah disimpan. Bila versi barunya tidak bisa dimuat, yang lama dipasang lagi. Namanya tidak bisa diubah. Isi tugas hanya bisa dibuka admin, karena skripnya bisa memuat kata sandi.
+- **Jeda** menghentikan tugas, dan tetap mati juga sesudah Mac dimulai ulang, sampai Anda menekan **Nyalakan**. Yang dikembalikan dari backup juga tersimpan mati.
+- Cron yang gagal, dan worker yang terus berhenti, muncul di lonceng **Peringatan** dan dikirim ke ponsel bila notifikasinya diatur (lihat bab Pemantauan).
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**). Penampilnya sama di seluruh panel: saring menurut kata, 100 atau 500 baris terakhir, **Ikuti** untuk memuat ulang tiap 3 detik, salin, dan unduh.
 - **Hasil terakhir** menyebut **Berhasil** atau **Gagal** dengan kode keluarnya. Saringan **Jalan terakhir gagal** menampilkan cron yang perlu diperiksa, dan **Jalankan sekarang** menjalankan sebuah cron di luar jadwalnya.
 - Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat jalur lengkapnya.
@@ -513,7 +515,23 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Kartu **Backup terakhir** menyebut kapan dan di disk mana backup terakhir dibuat, jadwalnya, dan apakah `.env` dan kata sandi ikut. Keadaannya **Bisa dibaca**, **Terlambat**, **Sebagian**, **Disk tidak terpasang**, atau **Satu disk dengan datanya**.
 - Lihat daftar arsip dan ukurannya.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Bila daftarnya berubah sejak pratinjau, tidak ada yang dihapus dan pratinjaunya diminta ulang. Hanya berkas berpola dump atau ekstrak yang dihapus.
-- **Pulihkan dari backup**: untuk pindah ke Mac baru. Situs, database, worker, dan cron yang Anda centang dikembalikan sekaligus; yang sudah ada tidak ditimpa. Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda. Langkahnya ada di bab Pasang ulang.
+- **Pulihkan dari backup**: untuk mengembalikan satu situs (lihat di bawah) atau pindah ke Mac baru (langkahnya ada di bab Pasang ulang). Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda.
+
+### Mengembalikan satu situs atau database
+Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
+
+1. Buka **Pulihkan dari backup**, pilih backup dari sebelum kerusakan, lalu tekan **Periksa backup**. Kunci backup tidak diperlukan.
+2. Situs dan database yang sudah ada bertanda **Sudah ada di Mac ini** dan tidak tercentang. Centang hanya yang ingin diganti. Untuk mengembalikan kode dan datanya ke waktu yang sama, centang situs dan databasenya.
+3. Tekan **Lihat rencana**, baca, lalu **Pulihkan**.
+
+- **Versi yang sekarang selalu disimpan dulu.** Folder situsnya dipindah ke `backup/replaced/`, databasenya di-dump ke `backup/db/`. Bila gagal di tengah jalan, semuanya dipasang lagi.
+- **Yang tetap seperti sekarang**: file `.env`, alamat dan pengaturan situs, versi PHP, serta pengguna dan kata sandi database.
+- **Yang tidak ikut**: berkas dan data yang masuk sesudah backup itu dibuat. Semuanya masih ada di versi yang disimpan.
+- `node_modules` dan hasil build tidak ada di backup. Keduanya dibuat lagi, atau diambil dari versi sekarang bila langkah paket dan build dimatikan.
+- Worker dan cron situs itu dijeda selama proses, lalu dinyalakan lagi.
+- Situs yang berjalan di Docker, dan database yang dibuat di luar panel, tidak bisa diganti dari sini. Alasannya tampil di barisnya.
+
+Kartu **Versi yang disimpan** di halaman yang sama memasang kembali versi sebelumnya dengan tombol **Kembalikan**. Kedua versi bertukar tempat, jadi bisa diulang. Hapus bila sudah tidak diperlukan: folder situs yang besar memakai ruang disk.
 
 ### Menjelajahi isi arsip
 **Jelajahi** membuka isi sebuah arsip. Berkas atau folder yang Anda ekstrak masuk ke `backup/restore/` di **Mac**, bukan di komputer yang Anda pakai untuk membuka panel. Berkas aslinya tidak ditimpa.
@@ -650,6 +668,7 @@ Lonceng **Peringatan** di bilah atas berisi masalah yang sedang terjadi; tiap pe
 | Memori | Memori terpakai 95%, tekanan memori 80% (penting pada 90%), swap di atas 2 GB, atau swap di atas 1 GB yang tertinggal walau RAM bebas lebih dari 50% selama 30 menit |
 | Suhu | CPU atau GPU 85 °C (penting pada 95 °C), SSD 70 °C (penting pada 80 °C), atau macOS membatasi kecepatan CPU |
 | Layanan dan situs | Layanan mati, situs tidak menjawab atau menjawab error, situs menunggu Docker, atau sertifikat habis dalam kurang dari 14 hari |
+| Worker dan cron | Jalan terakhir sebuah cron gagal (untuk cron yang berjalan lebih dari sekali per jam: gagal dua kali berturut-turut), worker terus berhenti (terlihat di tiga dari enam menit terakhir), atau macOS tidak memuatnya. Yang dijeda tidak diperiksa |
 | Backup | Belum ada backup, backup terakhir sudah lama, backup terakhir hanya sebagian (ada database yang tidak ikut), lokasinya tidak ditemukan, atau salinan offsite bermasalah |
 | Konektivitas | Tailscale berhenti atau tidak online selama 2 menit (penting), internet terputus 3 menit, internet lambat (rata-rata di atas 300 ms), atau nama `.lab` tidak terjawab 2 menit |
 | Login | Lima percobaan gagal dalam 15 menit, login yang diblokir (penting), atau login dari perangkat baru |
@@ -1221,7 +1240,9 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
-lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
+lab worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
+lab worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
+lab worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya
 ```
 
 Tanpa `--php`, tugas PHP baru memakai versi PHP situs pemilik foldernya. Di luar folder situs dipakai PHP bawaan Homebrew. Tugas yang sudah ada tidak berubah.
@@ -1298,6 +1319,8 @@ lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifes
 lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
 lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
+lab restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
+lab restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `lab restore list`)
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
 
@@ -1445,6 +1468,9 @@ Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai
 **500** berarti aplikasinya sendiri gagal. Sebabnya ada di tab **Log** situs: pilih **Aplikasi** (Laravel: `storage/logs/laravel.log`) atau **PHP**. Untuk Go, Python, dan Next.js, buka log workernya di **Worker dan cron**.
 
 **403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, atau batas IP di tab **Akses** menolak Anda.
+
+## Situs rusak atau datanya terhapus
+Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.
 
 ## Sebuah aksi gagal atau tampak macet
 Buka **Pekerjaan** di bilah atas, lalu klik barisnya: sebabnya dan log lengkapnya ada di sana. **Antre** berarti pekerjaan lain sedang berjalan; tunggu saja. Pemasangan aman diulang.
@@ -2033,7 +2059,7 @@ Situs, database, worker, dan cron dikembalikan dari panel. Yang Anda siapkan: pa
 10. Terakhir, pilih lokasi backup. Backup Mac lama di folder yang sama ikut dihitung dalam retensi, jadi pindahkan dulu bila ingin disimpan.
 
 ### Yang dilakukan panel saat memulihkan
-- **Tidak menimpa.** Folder, alamat, database, worker, dan cron yang sudah ada di Mac ini dilewati, juga saat dijalankan ulang.
+- **Tidak menimpa.** Folder, alamat, database, worker, dan cron yang sudah ada di Mac ini dilewati, juga saat dijalankan ulang. Situs dan database yang sudah ada hanya diganti bila Anda mencentangnya sendiri, dan versi sekarang disimpan dulu; lihat "Mengembalikan satu situs atau database" di bab Backup.
 - **Backup sebagian** tetap bisa dipakai. Database yang tidak ada di dalamnya disebut namanya, beserta backup terakhir yang memuatnya.
 - **Kunci** hanya dipakai selama pemulihan. Tidak disimpan, tidak dicatat di log atau riwayat pekerjaan. Tanpa kunci, situs tetap dipulihkan tetapi tanpa `.env`, dan ditandai.
 - **Database** dibuat bersama penggunanya sendiri, dengan kata sandi lama bila tersimpan. Bila tidak, kata sandi baru dibuat dan `.env` disesuaikan; hasilnya menyebutkan itu. Jadwal di dalam database (EVENT) ikut dimatikan.

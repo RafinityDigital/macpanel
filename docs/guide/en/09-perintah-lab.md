@@ -207,7 +207,9 @@ lab worker add <name> --type shell --dir <folder> --script-stdin     # script bo
 lab job add <name> ... <one schedule>
 lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
-lab worker|job enable <name>                                        # turn on one that is saved off (after a restore)
+lab worker|job disable | enable <name>                              # pause (stays off after the Mac restarts) | turn on again, also after a restore
+lab worker|job edit <name> [the same options as add]                # only what you name changes; the old version comes back if the new one fails
+lab worker|job show <name>                                          # what the task has (JSON); of the environment only the names
 ```
 
 Without `--php`, a new PHP task uses the PHP version of the site that owns its folder. Outside a site's folder it uses the Homebrew default. Existing tasks do not change.
@@ -284,6 +286,8 @@ lab restore packages [backup] [--casks] [--yes]      # install packages from the
 lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
 lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
+lab restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
+lab restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `lab restore list`)
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
 

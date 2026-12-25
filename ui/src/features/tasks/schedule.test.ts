@@ -1,5 +1,5 @@
 import { describe as d, expect, it } from "vitest";
-import { DEFAULT_PICK, describe, nextRuns, parseCron, toBody, type Pick } from "./schedule";
+import { DEFAULT_PICK, describe, fromSpec, nextRuns, parseCron, toBody, type Pick } from "./schedule";
 
 const P = (o: Partial<Pick>): Pick => ({ ...DEFAULT_PICK, ...o });
 
@@ -82,5 +82,28 @@ d("nextRuns", () => {
     expect(r.map((x) => `${x.getMonth() + 1}/${x.getDate()}`)).toEqual(["3/31", "5/31"]);
     expect(nextRuns("@reboot")).toEqual([]);
     expect(nextRuns("bukan cron")).toEqual([]);
+  });
+});
+
+d("fromSpec: a stored schedule back into the form", () => {
+  it.each([
+    ["every 5m", "minutes", { every: "5m" }],
+    ["every 2h", "hours", { every: "2h" }],
+    ["15 * * * *", "hourly", { cron: "15 * * * *" }],
+    ["30 03 * * *", "daily", { at: "03:30" }],
+    ["@daily", "daily", { at: "00:00" }],
+    ["0 8 * * 1-5", "weekly", { cron: "0 8 * * 1,2,3,4,5" }],
+    ["5 4 15 * *", "monthly", { cron: "5 4 15 * *" }],
+    ["@reboot", "boot", { cron: "@reboot" }],
+    ["*/15 8-17 * * 1-5", "custom", { cron: "*/15 8-17 * * 1-5" }],
+    ["0 8 * 1 *", "custom", { cron: "0 8 * 1 *" }],
+    ["* * * * *", "custom", { cron: "* * * * *" }],
+  ])("%s is shown as %s and means the same when it is sent again", (spec, mode, body) => {
+    const p = fromSpec(spec);
+    expect(p?.mode).toBe(mode);
+    expect(toBody(p as Pick)).toEqual({ body });
+  });
+  it.each(["every 90s", "every 90m", "", "bukan jadwal"])("%j has no pattern in the form", (spec) => {
+    expect(fromSpec(spec)).toBeNull();
   });
 });

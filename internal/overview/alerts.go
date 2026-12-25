@@ -17,6 +17,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/sites"
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/system"
+	"github.com/RafinityDigital/macpanel/internal/tasks"
 	"github.com/RafinityDigital/macpanel/internal/updates"
 	"github.com/RafinityDigital/macpanel/internal/warp"
 )
@@ -241,6 +242,14 @@ func computeAlerts(a *core.App, src *sources, prev []Alert) []Alert {
 	}
 	for _, f := range auth.LoginFindings(auth.LoginInputsNow(a)) {
 		out = append(out, coded(Alert{ID: f.ID, Level: f.Level, Title: f.Title, Detail: f.Detail, Link: "#/keamanan"}, f.Code, f.Args))
+	}
+	found, unsure, read := tasks.Findings(a)
+	u.id(unsure...)
+	if !read {
+		u.prefix("task-")
+	}
+	for _, f := range found {
+		out = append(out, coded(Alert{ID: f.ID, Level: "bad", Title: f.Title, Detail: f.Detail, Link: f.Link}, f.Code, f.Args))
 	}
 	_, hold := updates.ReadAutoState(a.Home)
 	return nonNil(u.keep(append(out, autoAlert(hold)...), prev))

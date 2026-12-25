@@ -55,7 +55,7 @@ def mac(tmp_path, monkeypatch):
 
 
 def args(d, **kw):
-    a = dict(backup=str(d), loc="", key_stdin=False, sites="", dbs="", tasks="", pair=None, no_build=False, yes=True)
+    a = dict(backup=str(d), loc="", key_stdin=False, sites="", dbs="", tasks="", pair=None, replace="", no_build=False, yes=True)
     a.update(kw)
     return SimpleNamespace(**a)
 

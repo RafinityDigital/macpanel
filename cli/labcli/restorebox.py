@@ -1,4 +1,4 @@
-"""Read a backup safely for `lab restore`: integrity, archive contents, encrypted secrets, and extracting one site folder.
+"""Read a backup safely for `lab restore`: finding it, its manifest, integrity, archive contents, encrypted secrets, and extracting one site folder.
 
 The archive is treated as untrusted. The rules are in this one place:
   - every file that is read must be listed in SHA256SUMS and match it;
@@ -38,6 +38,84 @@ WP_DEFINE = re.compile(r"""define\(\s*['"](DB_NAME|DB_HOST|DB_USER)['"]\s*,\s*['
 
 class Unsafe(SetupError):
     """Archive contents that must not be trusted."""
+
+
+# ---------------------------------------------------------------- finding a backup, and its manifest
+
+VERSION = 1
+NAME_RE = re.compile(r"^\d{8}-\d{6}\Z")
+PKG_RE = re.compile(r"^[a-z0-9][a-z0-9@+._-]{0,80}\Z")
+PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")
+EXT_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}\Z")
+
+
+def find_backup(arg):
+    """The folder of one backup. An error when it does not exist; never guesses across locations."""
+    from labcli import backuploc as loc
+
+    if not arg:
+        names = loc.available_names()
+        if not names:
+            raise SetupError(
+                t(
+                    "belum ada backup di Mac ini. Sebut foldernya, mis. lab restore plan /Volumes/<disk>/macmini-backup",
+                    "no backup found on this Mac. Name its folder, e.g. lab restore plan /Volumes/<disk>/macmini-backup",
+                )
+            )
+        arg = names[0]
+    if NAME_RE.match(arg):
+        hit = loc.find(arg)
+        if not hit:
+            raise SetupError(t(f"backup {arg} tidak ada atau disknya tidak terpasang", f"backup {arg} does not exist or its disk is not connected"))
+        return hit[1]
+    p = Path(arg).expanduser().resolve()
+    if (p / "SHA256SUMS").is_file():
+        return p
+    for sub in (p, p / "macmini-backup", p / "backup/staging"):
+        found = sorted((d for d in sub.glob("20*") if NAME_RE.match(d.name) and (d / "SHA256SUMS").is_file()), reverse=True) if sub.is_dir() else []
+        if found:
+            return found[0]
+    raise SetupError(t(f"tidak ada backup MacPanel di {p}", f"no MacPanel backup in {p}"))
+
+
+def read_manifest(folder):
+    """The filtered manifest; None for an old backup that does not have one yet."""
+    f = folder / "manifest.json"
+    if not f.exists():
+        return None
+    try:
+        d = json.loads(f.read_text())
+        if d["manifest"] != VERSION:
+            raise SetupError(t(f"manifest versi {d['manifest']} tidak dikenal; perbarui MacPanel dulu", f"unknown manifest version {d['manifest']}; update MacPanel first"))
+        brew = d["brew"]
+        return dict(
+            d,
+            formulae=[x for x in brew["formulae"] if PKG_RE.match(x["name"])],
+            casks=[x for x in brew["casks"] if PKG_RE.match(x["name"])],
+            mise=[x for x in d["mise"] if PKG_RE.match(x["tool"])],
+            php=[dict(version=x["version"], extensions=[e for e in x["extensions"] if EXT_RE.match(e)]) for x in d["php"] if PHP_RE.match(x["version"])],
+            databases={e: v for e, v in d["databases"].items() if e in dbver.DEFAULTS and dbver.VER_RE.match(v)},
+            skipped=[e for e in DUMPS if e in (d.get("skipped") or [])],
+        )
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        raise SetupError(t(f"manifest rusak: {f}", f"damaged manifest: {f}")) from e
+
+
+def last_with(folder, eng):
+    """Name of the newest backup in the same location that contains a dump of this engine, "" when there is none."""
+    try:
+        return max((d.name for d in folder.parent.iterdir() if NAME_RE.match(d.name) and (d / DUMPS[eng]).is_file()), default="")
+    except OSError:
+        return ""
+
+
+def skipped_text(eng, last):
+    """Why this engine cannot be restored from this backup, and from which one it can."""
+    name = dbver.LABEL[eng]
+    return t(
+        f"{name} tidak ada di backup ini: mesinnya tidak bisa di-dump saat itu, biasanya karena sedang dimatikan." + (f" Backup terakhir yang memuatnya: {last}." if last else ""),
+        f"{name} is not in this backup: it could not be dumped at the time, usually because it was turned off." + (f" The latest backup that has it: {last}." if last else ""),
+    )
 
 
 # ---------------------------------------------------------------- integrity

@@ -353,7 +353,8 @@ func NotifyTick(a *core.App, now time.Time) {
 		}
 		due := st.SentAt == 0 && st.Seen >= debounceTicks
 		escalated := st.SentAt != 0 && st.Level == "warn" && al.Level == "bad"
-		remind := st.SentAt != 0 && al.Level == "bad" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
+		// The result of a cron job cannot change before its next run: saying it again every few hours of the day tells nothing new.
+		remind := st.SentAt != 0 && al.Level == "bad" && al.Code != "task.cron" && now.Unix()-st.SentAt >= int64(remindEvery.Seconds())
 		if !(due || escalated || remind) || down || !x.rateOK(now) { // what was held back is tried again on the next tick
 			continue
 		}

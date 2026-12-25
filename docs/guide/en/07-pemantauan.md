@@ -59,6 +59,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Memory | 95% of memory is used, memory pressure reaches 80% (important at 90%), swap is above 2 GB, or more than 1 GB of swap is left over while over 50% of RAM is free for 30 minutes |
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
+| Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
 | Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), its location is not found, or the offsite copy has a problem |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |

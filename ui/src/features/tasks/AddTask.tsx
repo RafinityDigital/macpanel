@@ -2,12 +2,28 @@ import { useState } from "react";
 import { CalendarClock, Code2, Globe, Link2, Terminal } from "lucide-react";
 import { errText, get, post } from "../../api";
 import { Alert, Field, Modal, useLoad } from "../../ui";
-import { days, DEFAULT_PICK, describe, modes, nextRuns, toBody, type Mode, type Pick } from "./schedule";
+import { parseTaskCommand } from "./command";
+import { days, DEFAULT_PICK, describe, fromSpec, modes, nextRuns, toBody, type Mode, type Pick } from "./schedule";
 import { clock, localeTag, t, useT, currentTld } from "../../i18n";
 import { usePhpVersions } from "../sites/usePhpVersions";
 
 // Type icons: Terminal = shell script, Code2 = programming language, Link2 = URL; used in the table and the form so the type can be seen at a glance.
-export type TaskType = "shell" | "php" | "node" | "python" | "url";
+export type TaskType = "shell" | "php" | "node" | "python" | "url" | "cmd";
+
+/** A stored task as GET /api/tasks/{kind}/{name} returns it. `members`: the processes that one edit covers. `env`: only the names. */
+export interface TaskDef {
+  name: string;
+  members: { name: string; on: boolean }[];
+  type: TaskType;
+  dir: string;
+  cmd: string;
+  script: string;
+  url: string;
+  php: string;
+  env: string[];
+  procs?: number;
+  schedule?: string;
+}
 
 export const taskTypes = (): { id: TaskType; label: string; hint: string; worker: boolean }[] => [
   { id: "shell", label: t("dev.task.type.shell"), hint: t("dev.task.hint.shell"), worker: true },
@@ -99,36 +115,53 @@ export function SchedulePicker({ pick, set }: { pick: Pick; set: (p: Pick) => vo
   );
 }
 
-export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "job"; onClose: () => void; onDone: () => void }) {
+/** The form of a new task, or of an existing one (`edit`): then only what was changed is sent, and the rest of the task stays exactly as it is. */
+export default function AddTask({ kind, edit, onClose, onDone }: { kind: "worker" | "job"; edit?: TaskDef; onClose: () => void; onDone: () => void }) {
   const t = useT();
   const phpVersions = usePhpVersions();
   // Without a choice a task uses the PHP linked by Homebrew, not the version of its site and not the terminal default: name the version.
   const brew = useLoad(() => get<{ brew_linked?: string }>("/api/php/default")).data?.brew_linked ?? "";
-  const [f, setF] = useState({ name: "", dir: "", type: "shell" as TaskType, cmd: "", script: "", url: "", php: "", procs: "1" });
-  const [pick, setPick] = useState<Pick>(DEFAULT_PICK);
+  const [first] = useState(() => edit
+    ? { name: edit.name, dir: edit.dir, type: edit.type === "cmd" ? parseTaskCommand(edit.cmd).type : edit.type, cmd: edit.cmd, script: edit.script, url: edit.url, php: edit.php, procs: String(edit.procs ?? 1) }
+    : { name: "", dir: "", type: "shell" as TaskType, cmd: "", script: "", url: "", php: "", procs: "1" });
+  const [f, setF] = useState(first);
+  const stored = edit?.schedule !== undefined ? fromSpec(edit.schedule) : DEFAULT_PICK;
+  const [pick, setPick] = useState<Pick>(stored ?? DEFAULT_PICK);
+  // null = the schedule was not touched: it is not sent, and a stored one that this form cannot show stays as it is.
+  const [sched, setSched] = useState<Pick | null>(edit ? null : pick);
+  const [picking, setPicking] = useState(!!stored);
+  const setSchedule = (p: Pick) => { setPick(p); setSched(p); };
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const up = (k: keyof typeof f, v: string) => setF((p) => ({ ...p, [k]: v }));
   const types = taskTypes().filter((ty) => kind === "job" || ty.worker);
+  if (first.type === "cmd") types.push({ id: "cmd", label: t("dev.task.type.cmd"), hint: t("dev.task.hint.cmd"), worker: true });
   const setType = (ty: TaskType) => setF((p) => ({ ...p, type: ty, cmd: p.cmd === "" || Object.values(DEFAULT_CMD).includes(p.cmd) ? DEFAULT_CMD[ty] : p.cmd }));
-  const sched = kind === "job" ? toBody(pick) : { body: {} };
+  const when = kind === "job" && sched ? toBody(sched) : { body: {} };
   const bytes = new TextEncoder().encode(f.script).length;
+  const noun = t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job");
+
+  /** Everything for a new task; for an existing one only the fields that differ. */
+  const changes = (schedule: object) => {
+    const content = f.type === "shell" ? "script" : f.type === "url" ? "url" : "cmd";
+    const body: Record<string, unknown> = edit ? {} : { name: f.name };
+    if (!edit || f.type !== first.type || f[content] !== first[content]) Object.assign(body, { type: f.type, [content]: f[content] });
+    if (edit ? f.dir !== first.dir : f.type !== "url" || f.dir) body.dir = f.dir;
+    if (f.type !== "url" && f.php !== first.php) body.php = f.php || "auto";
+    if (kind === "worker" && (!edit || f.procs !== first.procs)) body.procs = Number(f.procs);
+    return Object.assign(body, schedule);
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if ("error" in sched) return setErr(sched.error);
+    if ("error" in when) return setErr(when.error);
+    const body = changes(when.body);
+    if (edit && !Object.keys(body).length) return onClose();
     setBusy(true);
     setErr("");
     try {
-      const body: Record<string, unknown> = { name: f.name, type: f.type };
-      if (f.type !== "url" || f.dir) body.dir = f.dir;
-      if (f.type === "shell") body.script = f.script;
-      else if (f.type === "url") body.url = f.url;
-      else body.cmd = f.cmd;
-      if (f.php && f.type !== "url") body.php = f.php;
-      if (kind === "worker") body.procs = Number(f.procs);
-      else Object.assign(body, sched.body);
-      await post(`/api/tasks/${kind}`, body);
+      if (edit) await post(`/api/tasks/${kind}/${edit.members[0].name}/edit`, body);
+      else await post(`/api/tasks/${kind}`, body);
       onDone();
     } catch (x) {
       setErr(errText(x));
@@ -137,15 +170,15 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
   };
 
   return (
-    <Modal title={t("dev.task.add", { noun: t(kind === "worker" ? "dev.task.noun.worker" : "dev.task.noun.job") })} onClose={onClose} wide>
+    <Modal title={t(edit ? "dev.task.editTitle" : "dev.task.add", { noun, name: f.name })} onClose={onClose} wide>
       <form onSubmit={submit} className="stack">
         <div className="grid2">
-          <Field label={t("dev.col.name")} hint={t("dev.task.nameHint")}>
-            {(id, d) => <input id={id} aria-describedby={d} data-autofocus className="mono" placeholder="queue-default" maxLength={39} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9\-]{0,38}" title={t("dev.task.nameHint")} />}
+          <Field label={t("dev.col.name")} hint={t(edit ? "dev.task.nameFixed" : "dev.task.nameHint")}>
+            {(id, d) => <input id={id} aria-describedby={d} disabled={!!edit} data-autofocus={edit ? undefined : true} className="mono" placeholder="queue-default" maxLength={39} value={f.name} onChange={(e) => up("name", e.target.value.toLowerCase())} required pattern="[a-z][a-z0-9\-]{0,38}" title={t("dev.task.nameHint")} />}
           </Field>
           <Field label={t("dev.task.type")} hint={types.find((ty) => ty.id === f.type)?.hint}>
             {(id, d) => (
-              <select id={id} aria-describedby={d} value={f.type} onChange={(e) => setType(e.target.value as TaskType)}>
+              <select id={id} aria-describedby={d} data-autofocus={edit ? true : undefined} value={f.type} onChange={(e) => setType(e.target.value as TaskType)}>
                 {types.map((ty) => <option key={ty.id} value={ty.id}>{ty.label}</option>)}
               </select>
             )}
@@ -160,7 +193,8 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
               {(id, d) => (
                 <select id={id} aria-describedby={d} value={f.php} onChange={(e) => up("php", e.target.value)}>
                   <option value="">{brew ? t("dev.task.phpBrew", { v: brew }) : t("dev.task.phpDefault")}</option>
-                  {phpVersions.map((v) => <option key={v}>{v}</option>)}
+                  {/* The version the task has now stays in the list, also while the list loads or after that version was removed: otherwise it would read "Automatic". */}
+                  {[...new Set([...phpVersions, ...(first.php ? [first.php] : [])])].sort().map((v) => <option key={v}>{v}</option>)}
                 </select>
               )}
             </Field>
@@ -171,7 +205,7 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
             {(id, d) => <textarea id={id} aria-describedby={d} className="mono script-box" rows={9} spellCheck={false} maxLength={MAX_SCRIPT} placeholder={t("dev.task.shellPh")} value={f.script} onChange={(e) => up("script", e.target.value)} required />}
           </Field>
         )}
-        {(f.type === "php" || f.type === "node" || f.type === "python") && (
+        {f.type !== "shell" && f.type !== "url" && (
           <Field label={t("dev.task.cmd")} hint={t("dev.task.cmdHint")}>
             {(id, d) => <input id={id} aria-describedby={d} className="mono" placeholder={DEFAULT_CMD[f.type]} value={f.cmd} onChange={(e) => up("cmd", e.target.value)} required />}
           </Field>
@@ -183,15 +217,23 @@ export default function AddTask({ kind, onClose, onDone }: { kind: "worker" | "j
         )}
         {kind === "worker" ? (
           <Field label={t("dev.task.procs")} hint={t("dev.task.procsHint")}>{(id, d) => <input id={id} aria-describedby={d} type="number" min={1} max={8} placeholder="1" required value={f.procs} onChange={(e) => up("procs", e.target.value)} />}</Field>
+        ) : picking ? (
+          <SchedulePicker pick={pick} set={setSchedule} />
         ) : (
-          <SchedulePicker pick={pick} set={setPick} />
+          <p className="row">
+            <span>{t("dev.task.schedNow", { when: describe(edit?.schedule ?? "") || "-" })}</span>
+            <button type="button" className="btn btn-sm" onClick={() => { setPicking(true); setSched(pick); }}>{t("dev.task.schedChange")}</button>
+          </p>
         )}
+        {edit && edit.members.length > 1 && <p className="small">{t("dev.task.editAll", { names: edit.members.map((m) => m.name).join(", ") })}</p>}
+        {edit && edit.env.length > 0 && <p className="small">{t("dev.task.envKept", { names: edit.env.join(", ") })}</p>}
         {f.type === "shell" && <Alert tone="warn">{t("dev.task.shellWarn")}</Alert>}
         {err && <Alert>{err}</Alert>}
+        {edit && <p className="small">{t(!edit.members.some((m) => m.on) ? "dev.task.editOff" : kind === "job" ? "dev.task.editNoteJob" : "dev.task.editNote")}</p>}
         <p className="small muted">{t("dev.task.reauthNote")}</p>
         <div className="row-end">
           <button type="button" className="btn" onClick={onClose}>{t("common.cancel")}</button>
-          <button className="btn btn-primary" disabled={busy}>{busy ? t("dev.task.creating") : t("dev.task.create")}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? t(edit ? "dev.task.saving" : "dev.task.creating") : t(edit ? "dev.task.save" : "dev.task.create")}</button>
         </div>
       </form>
     </Modal>

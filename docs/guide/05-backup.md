@@ -64,7 +64,23 @@ Bagian ini berlaku bila Anda belum memilih lokasi di kartu **Lokasi backup**. Me
 - Kartu **Backup terakhir** menyebut kapan dan di disk mana backup terakhir dibuat, jadwalnya, dan apakah `.env` dan kata sandi ikut. Keadaannya **Bisa dibaca**, **Terlambat**, **Sebagian**, **Disk tidak terpasang**, atau **Satu disk dengan datanya**.
 - Lihat daftar arsip dan ukurannya.
 - **Bersihkan**: hapus per pilihan atau otomatis menurut retensi, dengan pratinjau sebelum dijalankan. Bila daftarnya berubah sejak pratinjau, tidak ada yang dihapus dan pratinjaunya diminta ulang. Hanya berkas berpola dump atau ekstrak yang dihapus.
-- **Pulihkan dari backup**: untuk pindah ke Mac baru. Situs, database, worker, dan cron yang Anda centang dikembalikan sekaligus; yang sudah ada tidak ditimpa. Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda. Langkahnya ada di bab Pasang ulang.
+- **Pulihkan dari backup**: untuk mengembalikan satu situs (lihat di bawah) atau pindah ke Mac baru (langkahnya ada di bab Pasang ulang). Disk yang belum terhubung disebut namanya. **Periksa backup** hanya membaca, jadi aman dipakai untuk menguji backup Anda.
+
+### Mengembalikan satu situs atau database
+Untuk situs yang rusak atau data yang terhapus, di Mac yang sama:
+
+1. Buka **Pulihkan dari backup**, pilih backup dari sebelum kerusakan, lalu tekan **Periksa backup**. Kunci backup tidak diperlukan.
+2. Situs dan database yang sudah ada bertanda **Sudah ada di Mac ini** dan tidak tercentang. Centang hanya yang ingin diganti. Untuk mengembalikan kode dan datanya ke waktu yang sama, centang situs dan databasenya.
+3. Tekan **Lihat rencana**, baca, lalu **Pulihkan**.
+
+- **Versi yang sekarang selalu disimpan dulu.** Folder situsnya dipindah ke `backup/replaced/`, databasenya di-dump ke `backup/db/`. Bila gagal di tengah jalan, semuanya dipasang lagi.
+- **Yang tetap seperti sekarang**: file `.env`, alamat dan pengaturan situs, versi PHP, serta pengguna dan kata sandi database.
+- **Yang tidak ikut**: berkas dan data yang masuk sesudah backup itu dibuat. Semuanya masih ada di versi yang disimpan.
+- `node_modules` dan hasil build tidak ada di backup. Keduanya dibuat lagi, atau diambil dari versi sekarang bila langkah paket dan build dimatikan.
+- Worker dan cron situs itu dijeda selama proses, lalu dinyalakan lagi.
+- Situs yang berjalan di Docker, dan database yang dibuat di luar panel, tidak bisa diganti dari sini. Alasannya tampil di barisnya.
+
+Kartu **Versi yang disimpan** di halaman yang sama memasang kembali versi sebelumnya dengan tombol **Kembalikan**. Kedua versi bertukar tempat, jadi bisa diulang. Hapus bila sudah tidak diperlukan: folder situs yang besar memakai ruang disk.
 
 ### Menjelajahi isi arsip
 **Jelajahi** membuka isi sebuah arsip. Berkas atau folder yang Anda ekstrak masuk ke `backup/restore/` di **Mac**, bukan di komputer yang Anda pakai untuk membuka panel. Berkas aslinya tidak ditimpa.

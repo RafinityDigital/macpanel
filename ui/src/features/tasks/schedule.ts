@@ -189,6 +189,28 @@ export function describe(spec: string): string {
   return parts.join(", ");
 }
 
+/** The form for a stored schedule: the simplest pattern that means exactly the same. null: the form has no pattern for it (seconds, or 90 minutes). */
+export function fromSpec(spec: string): Pick | null {
+  const s = spec.trim();
+  const ev = /^every (\d+)([smh])$/.exec(s);
+  if (ev) {
+    if (ev[2] === "h") return { ...DEFAULT_PICK, mode: "hours", n: ev[1] };
+    return ev[2] === "m" && Number(ev[1]) < 60 ? { ...DEFAULT_PICK, mode: "minutes", n: ev[1] } : null;
+  }
+  const r = parseCron(s);
+  if ("error" in r) return null;
+  if (r.boot) return { ...DEFAULT_PICK, mode: "boot" };
+  const [mi, ho, dom, , dw] = r.sets;
+  const [, allHours, allDates, allMonths, allDays] = r.full;
+  if (allMonths && mi.length === 1) {
+    if (allHours && allDates && allDays) return { ...DEFAULT_PICK, mode: "hourly", minute: String(mi[0]) };
+    const time = ho.length === 1 ? `${pad(ho[0])}:${pad(mi[0])}` : "";
+    if (time && allDates) return allDays ? { ...DEFAULT_PICK, mode: "daily", time } : { ...DEFAULT_PICK, mode: "weekly", time, days: dw };
+    if (time && dom.length === 1) return { ...DEFAULT_PICK, mode: "monthly", time, dom: String(dom[0]) };
+  }
+  return { ...DEFAULT_PICK, mode: "custom", cron: s };
+}
+
 /** The next n run times (local time of the browser; the time zone of the Mac mini may differ). Empty for @reboot or an error. */
 export function nextRuns(spec: string, n = 3, from = new Date()): Date[] {
   const r = parseCron(spec);

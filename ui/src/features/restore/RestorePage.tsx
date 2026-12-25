@@ -8,10 +8,11 @@ import { Alert, Card, Chip, EmptyState, Field, Modal, PageHead, State, sentence,
 import { INTERNAL } from "../backup/model";
 import { describe } from "../tasks/schedule";
 import {
-  backupTime, buildSites, countChoice, extractKey, initialChoice, missingTools, noteText, outcomes, prune, rowId, runBody, unpaired, verdict,
+  backupTime, buildSites, countChoice, extractKey, initialChoice, missingTools, noteText, outcomes, prune, replacing, rowId, runBody, unpaired, verdict,
   type BackupRow, type Choice, type Outcome, type Plan, type RestoreList,
 } from "./model";
 import { PartialNote } from "../backup/PartialNote";
+import { KeptCard } from "./Kept";
 
 // Icons: DatabaseBackup = backup (same as its menu item), HardDrive/Usb = internal/external disk (same as the Backup location card), ArrowLeft = back.
 
@@ -131,9 +132,9 @@ export default function RestorePage() {
     }
   };
   const run = async () => {
-    if (!row || !choice) return;
+    if (!row || !plan || !choice) return;
     const at = Math.floor(Date.now() / 1000) - 120; // the clocks of the browser and the Mac may differ a little
-    const r = await post<{ job: number }>("/api/restore/run", runBody(row, choice, key, currentLang()));
+    const r = await post<{ job: number }>("/api/restore/run", runBody(row, plan, choice, key, currentLang()));
     setKey("");
     setErr("");
     setReview(false);
@@ -144,6 +145,7 @@ export default function RestorePage() {
         const p = await load(row);
         setPlan(p);
         setChoice(initialChoice(p));
+        void list.reload(); // the versions that were replaced
         if ((p.run?.ended ?? 0) < at) setErr(jobReason(j.output) || t("rst.runFail")); // refused before anything was done
       } catch (x) {
         setErr(errText(x));
@@ -164,6 +166,14 @@ export default function RestorePage() {
       {plan?.run && <Results plan={plan} busy={busy} />}
       {starting > 0 && !plan?.running && <Alert tone="warn">{t("rst.waiting")}</Alert>}
       {err && <Alert>{err}</Alert>}
+      <KeptCard
+        rows={list.data?.kept ?? []}
+        disabled={busy || checking}
+        onChanged={async () => {
+          await list.reload();
+          if (row && plan) await show(row); // what is on this Mac changed
+        }}
+      />
       <Card title={t("rst.pick")}>
         <State
           loading={list.loading && !list.data}
@@ -254,7 +264,9 @@ function Pick({ id, name, on, off, reason, fix, chip, onChange, children }: { id
 
 function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice: Choice; setChoice: (c: Choice) => void; onReview: () => void; t: T }) {
   const toggle = (k: "sites" | "dbs" | "tasks", id: string) => (v: boolean) => setChoice({ ...choice, [k]: v ? [...choice[k], id] : choice[k].filter((x) => x !== id) });
-  const chip = (r: { done: boolean; blocked: string }) => (r.done ? { tone: "ok" as const, text: t("rst.done") } : r.blocked ? { tone: "mute" as const, text: t("rst.cannot") } : undefined);
+  const chip = (r: { done: boolean; blocked: string; exists?: boolean }) =>
+    r.done ? { tone: "ok" as const, text: t("rst.done") } : r.blocked ? { tone: "mute" as const, text: t("rst.cannot") } : r.exists ? { tone: "info" as const, text: t("rst.here") } : undefined;
+  const swap = replacing(plan, choice);
   const siteName = (id: string) => plan.sites.find((s) => s.id === id)?.name ?? id;
   const waiting = unpaired(plan, choice);
   const tools = missingTools(plan, choice);
@@ -264,16 +276,18 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
   return (
     <>
       {plan.missing.length > 0 && <Alert tone="warn">{[t("rst.lacks"), ...plan.missing].join("\n")}</Alert>}
-      {plan.secrets && (plan.unlocked ? <Alert tone="ok">{t("rst.keyOk")}</Alert> : <Alert tone="warn">{t("rst.noKey")}</Alert>)}
+      {plan.secrets && !(plan.sites.length > 0 && plan.sites.every((s) => s.exists)) && (plan.unlocked ? <Alert tone="ok">{t("rst.keyOk")}</Alert> : <Alert tone="warn">{t("rst.noKey")}</Alert>)}
       <Card title={t("rst.sites")}>
+        {plan.sites.some((s) => s.exists) && <p className="small">{t("rst.swapAsk")}</p>}
         {plan.sites.length === 0 ? <EmptyState kind="off" compact title={t("rst.sites0")} /> : (
           <ul className="rst-list">
             {plan.sites.map((s) => (
-              <Pick key={s.id} id={`rst-s-${s.id}`} name={s.kind === "folder" ? s.name : `${s.name}.${plan.tld}`} on={choice.sites.includes(s.id)} off={s.done || !!s.blocked} reason={s.blocked} fix={s.needs.find((x) => x.must && !x.ok)?.page} chip={chip(s)} onChange={toggle("sites", s.id)}>
+              <Pick key={s.id} id={`rst-s-${s.id}`} name={s.kind === "folder" ? s.name : `${s.name}.${plan.tld}`} on={choice.sites.includes(s.id)} off={!s.exists && (s.done || !!s.blocked)} reason={s.blocked} fix={s.needs.find((x) => x.must && !x.ok)?.page} chip={chip(s)} onChange={toggle("sites", s.id)}>
                 <span className="muted">
                   {[t(`rst.kind.${s.kind}`), s.php ? `PHP ${s.php}` : "", s.folder ? fmtBytes(s.size) : t("rst.addrOnly"), s.enabled ? "" : t("rst.paused")].filter(Boolean).join(" · ")}
                 </span>
-                {s.app && s.envs.length === 0 && !s.done && !s.blocked && <span>{plan.unlocked ? t("rst.env0") : t("rst.envLocked")}</span>}
+                {s.exists && choice.sites.includes(s.id) && <span>{t("rst.swapSite")}</span>}
+                {s.app && s.envs.length === 0 && !s.done && !s.blocked && !s.exists && <span>{plan.unlocked ? t("rst.env0") : t("rst.envLocked")}</span>}
                 {s.needs.filter((x) => !x.ok && !x.must).map((x) => (
                   <span key={x.what}>{t("rst.needTool", { what: x.what })} <a href={PAGE[x.page]}>{t(`rst.go.${x.page}`)}</a></span>
                 ))}
@@ -283,11 +297,13 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
         )}
       </Card>
       <Card title={t("rst.dbs")}>
+        {plan.databases.some((d) => d.exists) && <p className="small">{t("rst.swapAsk")}</p>}
         {plan.databases.length === 0 ? <EmptyState kind="off" compact title={t("rst.dbs0")} /> : (
           <ul className="rst-list">
             {plan.databases.map((d) => (
-              <Pick key={d.id} id={`rst-d-${d.id}`} name={d.name} on={choice.dbs.includes(d.id)} off={d.done || !!d.blocked} reason={d.blocked} fix={d.engine_up ? undefined : "apps"} chip={chip(d)} onChange={toggle("dbs", d.id)}>
+              <Pick key={d.id} id={`rst-d-${d.id}`} name={d.name} on={choice.dbs.includes(d.id)} off={!d.exists && (d.done || !!d.blocked)} reason={d.blocked} fix={d.engine_up ? undefined : "apps"} chip={chip(d)} onChange={toggle("dbs", d.id)}>
                 <span className="muted">{[d.label, t("rst.tables", { n: d.tables }), d.sites.length ? t("rst.usedBy", { names: d.sites.map(siteName).join(", ") }) : ""].filter(Boolean).join(" · ")}</span>
+                {d.exists && choice.dbs.includes(d.id) && <span>{t("rst.swapDb")}</span>}
                 {d.how === "unknown" && choice.dbs.includes(d.id) && (
                   <Field label={t("rst.whose", { name: d.name })} hint={d.hint ? t("rst.whoseHint", { name: siteName(d.hint) }) : t("rst.whoseWhy")}>
                     {(id, dd) => (
@@ -327,6 +343,7 @@ function Contents({ plan, choice, setChoice, onReview, t }: { plan: Plan; choice
           </label>
           <p className="small muted">{builds.length === 0 ? t("rst.buildSkip") : t("rst.buildWhy", { names: builds.map((s) => s.name).join(", ") })}</p>
           {tools.length > 0 && <Alert tone="warn">{[t("rst.toolList"), ...new Set(tools.map((x) => `${x.need.what} (${x.site})`))].join("\n")}</Alert>}
+          {swap.sites.some((s) => s.dbs.some((i) => !choice.dbs.includes(i) && plan.databases.some((d) => d.id === i && d.exists))) && <Alert tone="warn">{t("rst.onlyFiles")}</Alert>}
           <div className="row">
             <button className="btn btn-primary" disabled={!!why} onClick={onReview}>{t("rst.review")}</button>
             {why && <span className="small">{why}</span>}
@@ -342,11 +359,17 @@ function Review({ plan, choice, hasKey, onRun, onClose, t }: { plan: Plan; choic
   const [err, setErr] = useState("");
   const names = (rows: { id: string; name: string }[], ids: string[]) => rows.filter((r) => ids.includes(r.id)).map((r) => r.name).join(", ");
   const builds = choice.build ? buildSites(plan, choice) : [];
+  const swap = replacing(plan, choice);
+  const old = [...swap.sites, ...swap.dbs];
+  const fresh = { sites: choice.sites.filter((i) => !swap.sites.some((s) => s.id === i)), dbs: choice.dbs.filter((i) => !swap.dbs.some((d) => d.id === i)) };
   const lines = [
-    choice.sites.length > 0 && t("rst.rv.sites", { names: names(plan.sites, choice.sites) }),
-    choice.dbs.length > 0 && t("rst.rv.dbs", { names: names(plan.databases, choice.dbs) }),
+    old.length > 0 && t("rst.rv.keep"),
+    swap.sites.length > 0 && t("rst.rv.swapSites", { names: names(plan.sites, choice.sites.filter((i) => !fresh.sites.includes(i))) }),
+    swap.dbs.length > 0 && t("rst.rv.swapDbs", { names: names(plan.databases, choice.dbs.filter((i) => !fresh.dbs.includes(i))) }),
+    fresh.sites.length > 0 && t("rst.rv.sites", { names: names(plan.sites, fresh.sites) }),
+    fresh.dbs.length > 0 && t("rst.rv.dbs", { names: names(plan.databases, fresh.dbs) }),
     builds.length > 0 && t("rst.rv.build", { names: builds.map((s) => s.name).join(", ") }),
-    choice.sites.length > 0 && t("rst.rv.open"),
+    fresh.sites.length > 0 ? t("rst.rv.open") : swap.sites.length > 0 && t("rst.rv.look"),
     choice.tasks.length > 0 && t("rst.rv.tasks", { names: names(plan.tasks, choice.tasks) }),
   ].filter((x): x is string => !!x);
   const go = async () => {
@@ -363,10 +386,11 @@ function Review({ plan, choice, hasKey, onRun, onClose, t }: { plan: Plan; choic
     <Modal title={t("rst.rv.title")} onClose={() => !busy && onClose()}>
       <div className="stack">
         <ol className="rst-steps">{lines.map((l) => <li key={l}>{l}</li>)}</ol>
-        <p className="small">{t("rst.rv.safe")}</p>
+        {old.length > 0 && <Alert tone="warn">{t("rst.rv.swapWarn", { backup: fmtTime(backupTime(plan.name)) })}</Alert>}
+        <p className="small">{t(old.length > 0 ? "rst.rv.swapSafe" : "rst.rv.safe")}</p>
         {builds.length > 0 && <Alert tone="warn">{t("rst.rv.code")}</Alert>}
-        {plan.secrets && !hasKey && choice.sites.length > 0 && <Alert tone="warn">{t("rst.noKey")}</Alert>}
-        {(!plan.same_home || plan.old_tld !== plan.tld) && <p className="small">{t(plan.old_tld !== plan.tld ? "rst.rv.moved" : "rst.rv.home", plan.old_tld !== plan.tld ? { old: plan.old_tld, now: plan.tld } : {})}</p>}
+        {plan.secrets && !hasKey && fresh.sites.length > 0 && <Alert tone="warn">{t("rst.noKey")}</Alert>}
+        {fresh.sites.length > 0 && (!plan.same_home || plan.old_tld !== plan.tld) && <p className="small">{t(plan.old_tld !== plan.tld ? "rst.rv.moved" : "rst.rv.home", plan.old_tld !== plan.tld ? { old: plan.old_tld, now: plan.tld } : {})}</p>}
         <p className="small muted">{t("rst.rv.free", { free: fmtBytes(plan.free) })}</p>
         {err && <p className="alert alert-bad pre" role="alert">{err}</p>}
         <div className="row-end">

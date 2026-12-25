@@ -29,14 +29,10 @@ from labcli import backupdest, backuploc, dbver, setup
 from labcli import dbswitch as sw
 from labcli.core import BREW, HOME, LABBIN, MISE, OPS, PHPS, ROOT, SITES, formula, sh, tld
 from labcli.dbcore import CRED
+from labcli.restorebox import VERSION, find_backup, last_with, read_manifest, skipped_text
 from labcli.runtime import TOOLS, VER_RE
 from labcli.setup import SetupError, reason, t
 
-VERSION = 1
-NAME_RE = re.compile(r"^\d{8}-\d{6}\Z")
-PKG_RE = re.compile(r"^[a-z0-9][a-z0-9@+._-]{0,80}\Z")
-PHP_RE = re.compile(r"^\d{1,2}\.\d{1,2}\Z")
-EXT_RE = re.compile(r"^[a-z][a-z0-9_]{0,30}\Z")
 DB_FORMULA = re.compile(r"^(mysql|mariadb|postgresql)(@.+)?\Z")
 PHP_FORMULA = re.compile(r"^php(@.+)?\Z")
 DUMPS = dbver.DUMPS
@@ -204,58 +200,6 @@ def tilde(p):
 # ---------------------------------------------------------------- finding and reading a backup
 
 
-def find_backup(arg):
-    """The folder of one backup. An error when it does not exist; never guesses across locations."""
-    from labcli import backuploc as loc
-
-    if not arg:
-        names = loc.available_names()
-        if not names:
-            raise SetupError(
-                t(
-                    "belum ada backup di Mac ini. Sebut foldernya, mis. lab restore plan /Volumes/<disk>/macmini-backup",
-                    "no backup found on this Mac. Name its folder, e.g. lab restore plan /Volumes/<disk>/macmini-backup",
-                )
-            )
-        arg = names[0]
-    if NAME_RE.match(arg):
-        hit = loc.find(arg)
-        if not hit:
-            raise SetupError(t(f"backup {arg} tidak ada atau disknya tidak terpasang", f"backup {arg} does not exist or its disk is not connected"))
-        return hit[1]
-    p = Path(arg).expanduser().resolve()
-    if (p / "SHA256SUMS").is_file():
-        return p
-    for sub in (p, p / "macmini-backup", p / "backup/staging"):
-        found = sorted((d for d in sub.glob("20*") if NAME_RE.match(d.name) and (d / "SHA256SUMS").is_file()), reverse=True) if sub.is_dir() else []
-        if found:
-            return found[0]
-    raise SetupError(t(f"tidak ada backup MacPanel di {p}", f"no MacPanel backup in {p}"))
-
-
-def read_manifest(folder):
-    """The filtered manifest; None for an old backup that does not have one yet."""
-    f = folder / "manifest.json"
-    if not f.exists():
-        return None
-    try:
-        d = json.loads(f.read_text())
-        if d["manifest"] != VERSION:
-            raise SetupError(t(f"manifest versi {d['manifest']} tidak dikenal; perbarui MacPanel dulu", f"unknown manifest version {d['manifest']}; update MacPanel first"))
-        brew = d["brew"]
-        return dict(
-            d,
-            formulae=[x for x in brew["formulae"] if PKG_RE.match(x["name"])],
-            casks=[x for x in brew["casks"] if PKG_RE.match(x["name"])],
-            mise=[x for x in d["mise"] if PKG_RE.match(x["tool"])],
-            php=[dict(version=x["version"], extensions=[e for e in x["extensions"] if EXT_RE.match(e)]) for x in d["php"] if PHP_RE.match(x["version"])],
-            databases={e: v for e, v in d["databases"].items() if e in dbver.DEFAULTS and dbver.VER_RE.match(v)},
-            skipped=[e for e in DUMPS if e in (d.get("skipped") or [])],
-        )
-    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        raise SetupError(t(f"manifest rusak: {f}", f"damaged manifest: {f}")) from e
-
-
 def verify_file(folder, name):
     """Check one file against SHA256SUMS."""
     want = {ln.split(None, 1)[1].lstrip("*"): ln.split()[0] for ln in (folder / "SHA256SUMS").read_text().splitlines() if len(ln.split(None, 1)) == 2}
@@ -300,23 +244,6 @@ def package_steps(m, casks=False):
     if casks:
         S += [(c["name"], [BREW, "install", "--cask", c["name"]]) for c in m["casks"] if core_tap(c) and c["name"] not in have_casks]
     return S
-
-
-def last_with(folder, eng):
-    """Name of the newest backup in the same location that contains a dump of this engine, "" when there is none."""
-    try:
-        return max((d.name for d in folder.parent.iterdir() if NAME_RE.match(d.name) and (d / DUMPS[eng]).is_file()), default="")
-    except OSError:
-        return ""
-
-
-def skipped_text(eng, last):
-    """Why this engine cannot be restored from this backup, and from which one it can."""
-    name = dbver.LABEL[eng]
-    return t(
-        f"{name} tidak ada di backup ini: mesinnya tidak bisa di-dump saat itu, biasanya karena sedang dimatikan." + (f" Backup terakhir yang memuatnya: {last}." if last else ""),
-        f"{name} is not in this backup: it could not be dumped at the time, usually because it was turned off." + (f" The latest backup that has it: {last}." if last else ""),
-    )
 
 
 def plan(folder):
@@ -553,6 +480,10 @@ def restore_cmd(a):
             from labcli import restorerun as rr
 
             return {"list": rr.list_backups, "check": rr.check_backup, "show": rr.show, "apply": rr.apply_backup}[a.act](a)
+        if a.act in ("undo", "forget"):
+            from labcli import restoreover as ro
+
+            return {"undo": ro.undo, "forget": ro.forget}[a.act](a)
         p = plan(find_backup(a.backup))
         print(json.dumps(p)) if a.json else print_plan(p)
         return 0

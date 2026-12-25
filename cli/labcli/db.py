@@ -31,7 +31,7 @@ from labcli.dbcore import (
     user_exists,
     write_env_file,
 )
-from labcli.dbusers import purge_users
+from labcli.dbusers import pg_apply, purge_users, users_load
 
 BK = ROOT / "backup/db"
 
@@ -173,9 +173,17 @@ def cmd_dump(a):
     check_name(n)
     if not exists(eng, n):
         die("database tidak ada")
+    out = dump(n, eng)
+    print("OK:", out, f"({out.stat().st_size} byte)")
+
+
+def dump(n, eng):
+    """Dump one database to backup/db. Returns the file."""
     BK.mkdir(parents=True, exist_ok=True)
     os.chmod(BK, 0o700)
-    out = BK / f"{n}-{eng}-{time.strftime('%Y%m%d-%H%M%S')}.sql.gz"
+    at = int(time.time())
+    while (out := BK / f"{n}-{eng}-{time.strftime('%Y%m%d-%H%M%S', time.localtime(at))}.sql.gz").exists():
+        at += 1  # a second dump within the same second must not replace the first one
     if is_my(eng):
         g = ENG[eng]
         e = dict(os.environ, MYSQL_PWD=load_root().get(g["key"], ""))
@@ -210,7 +218,7 @@ def cmd_dump(a):
         die(f"dump gagal ditulis: {x.strerror or x}")
     finally:
         part.unlink(missing_ok=True)
-    print("OK:", out, f"({out.stat().st_size} byte)")
+    return out
 
 
 def cmd_drop(a):
@@ -471,6 +479,27 @@ def load_lines(eng, n, cred, lines):
         if rc and "invalid command \\restrict" in msg:
             msg = "versi psql ini terlalu lama untuk memuat dump dengan aman. Perbarui PostgreSQL, lalu ulangi"
         return rc, msg
+
+
+def refill(eng, n, cred, lines):
+    """Empty a project database and load SQL lines into it as its own user. Its users and their privileges stay. Returns the error message, empty on success."""
+    if is_my(eng):  # privileges on a database survive when it is dropped
+        for i in my_run(f"SELECT id FROM information_schema.processlist WHERE db='{n}' AND id <> CONNECTION_ID()", ["-N", "-B"], eng=eng).stdout.split():
+            my_run(f"KILL {int(i)}", eng=eng)  # an open transaction would hold the DROP for hours; PostgreSQL does the same with FORCE
+        cs = my_run(f"SELECT default_character_set_name, default_collation_name FROM information_schema.schemata WHERE schema_name='{n}'", ["-N", "-B"], eng=eng).stdout.split()
+        cs = cs if len(cs) == 2 and all(re.fullmatch(r"\w+", x) for x in cs) else ["utf8mb4", "utf8mb4_unicode_ci"]
+        r = my_run(f"SET SESSION lock_wait_timeout=60; DROP DATABASE IF EXISTS `{n}`; CREATE DATABASE `{n}` CHARACTER SET {cs[0]} COLLATE {cs[1]};", eng=eng)
+    else:
+        r = pg_run(f'DROP DATABASE IF EXISTS "{n}" WITH (FORCE); CREATE DATABASE "{n}" OWNER "{cred["DB_USERNAME"]}" ENCODING \'UTF8\'; REVOKE ALL ON DATABASE "{n}" FROM PUBLIC;')
+    if r.returncode:
+        return r.stderr.strip()[:300] or f"kode {r.returncode}"
+    rc, err = load_lines(eng, n, cred, lines)
+    if rc:
+        return err.replace(cred["DB_PASSWORD"], "***").strip()[:300] or f"kode {rc}"
+    for k, v in users_load().items() if eng == "pgsql" else ():  # in PostgreSQL the privileges of the extra users went with the database
+        if k.startswith("pgsql/") and v["db"] == n and (r := pg_apply(n, k.split("/", 1)[1], v["privs"])).returncode:
+            print(f"PERINGATAN: hak user {k.split('/', 1)[1]} belum terpasang lagi: {r.stderr.strip()[:200]}")
+    return ""
 
 
 def cmd_restore(a):

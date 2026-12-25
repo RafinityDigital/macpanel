@@ -1,6 +1,7 @@
 package tasks
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"regexp"
@@ -150,31 +151,28 @@ func TasksList(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.Ses
 	core.WriteJSON(w, 200, map[string]any{"kind": k, "tasks": ParseTasks(res.Out)})
 }
 
-func TaskAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
-	k, ok := taskKind(w, r)
-	if !ok {
-		return
-	}
-	var in struct {
-		Name, Dir, Cmd, PHP, Every, At, Cron, Type, Script, URL string
-		Procs                                                   int
-	}
-	if !core.DecodeJSON(w, r, &in) {
-		return
-	}
-	if !taskNameRE.MatchString(in.Name) {
-		core.WriteError(w, 400, "nama: huruf kecil/angka/-, diawali huruf, maks 40")
-		return
-	}
-	if in.Type == "" {
+// taskInput: the fields of the Add and Edit forms. In an edit an empty field leaves that part of the task as it is.
+type taskInput struct {
+	Name, Dir, Cmd, PHP, Every, At, Cron, Type, Script, URL string
+	Procs                                                   int
+}
+
+// args turns the form into options for lab. It answers 400 itself when something is not allowed.
+func (in *taskInput) args(a *core.App, w http.ResponseWriter, k string, edit bool) (args []string, stdin string, ok bool) {
+	if in.Type == "" && !edit {
 		in.Type = "cmd"
 	}
-	if !taskTypes[in.Type] {
+	switch {
+	case in.Type != "" && !taskTypes[in.Type]:
 		core.WriteError(w, 400, "type: cmd, php, node, python, shell, atau url")
 		return
+	case in.Type == "" && in.Cmd+in.Script+in.URL != "":
+		core.WriteError(w, 400, "sebutkan type bila mengubah cmd, script, atau url")
+		return
+	case in.Type != "":
+		args = append(args, "--type", in.Type)
 	}
-	dir := ""
-	if in.Dir != "" || in.Type != "url" {
+	if in.Dir != "" || !edit && in.Type != "url" {
 		d, err := a.UnderDev(in.Dir)
 		if err != nil {
 			core.WriteError(w, 400, err.Error())
@@ -184,22 +182,22 @@ func TaskAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 			core.WriteError(w, 400, "dir bukan folder")
 			return
 		}
-		dir = d
+		args = append(args, "--dir", d)
 	}
-	args := []string{k, "add", in.Name, "--type", in.Type}
-	if dir != "" {
-		args = append(args, "--dir", dir)
+	if in.Type != "shell" && in.Script != "" || in.Type != "url" && in.URL != "" || (in.Type == "shell" || in.Type == "url") && in.Cmd != "" {
+		core.WriteError(w, 400, "script hanya untuk tipe shell, url hanya untuk tipe url, cmd tidak dipakai keduanya")
+		return
 	}
-	stdin := ""
-	switch in.Type {
-	case "shell":
+	switch {
+	case edit && in.Cmd+in.Script+in.URL == "": // the content stays
+	case in.Type == "shell":
 		if err := ValidScript(in.Script); err != nil {
 			core.WriteError(w, 400, err.Error())
 			return
 		}
 		args = append(args, "--script-stdin")
 		stdin = in.Script
-	case "url":
+	case in.Type == "url":
 		if !urlRE.MatchString(in.URL) {
 			core.WriteError(w, 400, "url harus http:// atau https:// tanpa spasi atau kutip, maks 300 karakter")
 			return
@@ -216,12 +214,8 @@ func TaskAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 		}
 		args = append(args, "--cmd", in.Cmd)
 	}
-	if in.Type != "shell" && in.Script != "" || in.Type != "url" && in.URL != "" || (in.Type == "shell" || in.Type == "url") && in.Cmd != "" {
-		core.WriteError(w, 400, "script hanya untuk tipe shell, url hanya untuk tipe url, cmd tidak dipakai keduanya")
-		return
-	}
 	if in.PHP != "" {
-		if !core.ValidPHP(in.PHP) {
+		if !core.ValidPHP(in.PHP) && (!edit || in.PHP != "auto") {
 			core.WriteError(w, 400, "versi PHP tidak valid (8.2 atau lebih baru)")
 			return
 		}
@@ -236,48 +230,114 @@ func TaskAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sess
 			core.WriteError(w, 400, "procs 1-8")
 			return
 		}
-		if in.Procs > 1 {
+		if in.Procs > 1 || edit && in.Procs == 1 {
 			args = append(args, "--procs", strconv.Itoa(in.Procs))
 		}
-	} else {
-		if in.Procs != 0 {
-			core.WriteError(w, 400, "job tidak memakai procs")
+		return args, stdin, true
+	}
+	if in.Procs != 0 {
+		core.WriteError(w, 400, "job tidak memakai procs")
+		return
+	}
+	n := 0
+	for _, v := range []string{in.Every, in.At, in.Cron} {
+		if v != "" {
+			n++
+		}
+	}
+	if n != 1 && (!edit || n != 0) {
+		core.WriteError(w, 400, "isi tepat satu: every (mis. 5m), at (HH:MM), atau cron (5 kolom)")
+		return
+	}
+	switch {
+	case in.Cron != "":
+		if !cronRE.MatchString(in.Cron) {
+			core.WriteError(w, 400, "cron hanya boleh angka, huruf, * / , - dan spasi (maks 100 karakter)")
 			return
 		}
-		n := 0
-		for _, v := range []string{in.Every, in.At, in.Cron} {
-			if v != "" {
-				n++
-			}
-		}
-		if n != 1 {
-			core.WriteError(w, 400, "isi tepat satu: every (mis. 5m), at (HH:MM), atau cron (5 kolom)")
+		args = append(args, "--cron", in.Cron)
+	case in.Every != "":
+		if !everyRE.MatchString(in.Every) || strings.HasPrefix(in.Every, "0") {
+			core.WriteError(w, 400, "every: 1-999 diikuti m atau h")
 			return
 		}
-		if in.Cron != "" {
-			if !cronRE.MatchString(in.Cron) {
-				core.WriteError(w, 400, "cron hanya boleh angka, huruf, * / , - dan spasi (maks 100 karakter)")
-				return
-			}
-			args = append(args, "--cron", in.Cron)
-		} else if in.Every != "" {
-			if !everyRE.MatchString(in.Every) || strings.HasPrefix(in.Every, "0") {
-				core.WriteError(w, 400, "every: 1-999 diikuti m atau h")
-				return
-			}
-			args = append(args, "--every", in.Every)
-		} else {
-			if !atRE.MatchString(in.At) {
-				core.WriteError(w, 400, "at harus HH:MM")
-				return
-			}
-			args = append(args, "--at", in.At)
+		args = append(args, "--every", in.Every)
+	case in.At != "":
+		if !atRE.MatchString(in.At) {
+			core.WriteError(w, 400, "at harus HH:MM")
+			return
 		}
+		args = append(args, "--at", in.At)
+	}
+	return args, stdin, true
+}
+
+func TaskAdd(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	k, ok := taskKind(w, r)
+	if !ok {
+		return
+	}
+	var in taskInput
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if !taskNameRE.MatchString(in.Name) {
+		core.WriteError(w, 400, "nama: huruf kecil/angka/-, diawali huruf, maks 40")
+		return
+	}
+	args, stdin, ok := in.args(a, w, k, false)
+	if !ok || !a.RequireStepUp(w, ss) {
+		return
+	}
+	a.Record(w, ss, a.ClientIP(r), k+"_add", in.Name, a.Mutate(append([]string{k, "add", in.Name}, args...), stdin))
+}
+
+// TaskGet: GET /api/tasks/{kind}/{name}, the content of a task for the Edit form. It is not masked, because the form saves it back, and a script can hold a password:
+// so the same guards as for .env.
+func TaskGet(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	if !core.AppLogOK(w, ss) {
+		return
+	}
+	k, n, ok := taskName(w, r)
+	if !ok || !a.RequireStepUp(w, ss) {
+		return
+	}
+	out, err := a.LabPlain([]string{k, "show", n}, 10*time.Second)
+	var d map[string]any
+	if err != nil || json.Unmarshal(out, &d) != nil {
+		core.WriteError(w, 404, "tugas tidak ada atau tidak terbaca")
+		return
+	}
+	a.Store.Audit(ss.User, "task_read", n, a.ClientIP(r), a.Now())
+	core.WriteJSON(w, 200, d)
+}
+
+// TaskEdit: POST /api/tasks/{kind}/{name}/edit. Only the fields that are filled in change; lab puts the old task back when the new one cannot be loaded.
+func TaskEdit(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	k, n, ok := taskName(w, r)
+	if !ok {
+		return
+	}
+	var in taskInput
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if in.Name != "" && in.Name != n {
+		core.WriteError(w, 400, "nama tugas tidak bisa diubah")
+		return
+	}
+	args, stdin, ok := in.args(a, w, k, true)
+	if !ok {
+		return
+	}
+	if len(args) == 0 {
+		core.WriteError(w, 400, "tidak ada yang diubah")
+		return
 	}
 	if !a.RequireStepUp(w, ss) {
 		return
 	}
-	a.Record(w, ss, a.ClientIP(r), k+"_add", in.Name, a.Mutate(args, stdin))
+	a.Record(w, ss, a.ClientIP(r), k+"_edit", n, a.Mutate(append([]string{k, "edit", n}, args...), stdin))
 }
 
 func taskName(w http.ResponseWriter, r *http.Request) (string, string, bool) {
@@ -305,7 +365,8 @@ func TaskRestart(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.
 	a.Record(w, ss, a.ClientIP(r), k+"_restart", n, a.Mutate([]string{k, "restart", n}, ""))
 }
 
-// TaskEnable turns on a worker/cron job that was restored and is still stored as off. Asks for the password again: from here on its command runs by itself.
+// TaskEnable turns on a worker/cron job that is stored as off: paused, or restored from a backup. Asks for the password again: from here on its command runs by
+// itself.
 func TaskEnable(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	k, n, ok := taskName(w, r)
 	if !ok {
@@ -316,6 +377,19 @@ func TaskEnable(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		return
 	}
 	a.Record(w, ss, a.ClientIP(r), k+"_enable", n, a.Mutate([]string{k, "enable", n}, ""))
+}
+
+// TaskDisable pauses a task: it stops and stays off, also after a restart of the Mac, until TaskEnable. Asks for the password again, like every stop.
+func TaskDisable(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	k, n, ok := taskName(w, r)
+	if !ok {
+		return
+	}
+	var in struct{}
+	if !core.DecodeJSON(w, r, &in) || !a.RequireStepUp(w, ss) {
+		return
+	}
+	a.Record(w, ss, a.ClientIP(r), k+"_disable", n, a.Mutate([]string{k, "disable", n}, ""))
 }
 
 func TaskRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {

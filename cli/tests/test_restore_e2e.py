@@ -278,7 +278,7 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
     by = {s["id"]: s for s in p["sites"]}
     assert set(by) == {"toko", "kabar", "rusak", "bentrok", "tertutup"} and by["kabar"]["folder"] == "kabar" and by["kabar"]["steps"] == ["npm", "build"]
     assert by["toko"]["dbs"] == ["mariadb:toko"] and by["toko"]["envs"] == [".env"] and not by["toko"]["blocked"]
-    assert "sudah ada" in by["bentrok"]["blocked"] and "sudah ada" in next(d for d in p["databases"] if d["name"] == "arsip")["blocked"]
+    assert by["bentrok"]["exists"] and "di luar panel" in next(d for d in p["databases"] if d["name"] == "arsip")["blocked"]
     assert {k["id"] for k in p["tasks"]} == {"com.lab.worker.kabar", "com.lab.job.bersih"}
     assert b.lab("restore", "apply", backup, "--sites", "bentrok", "--yes", ok=False).returncode == 1
 
@@ -337,6 +337,60 @@ def test_moving_to_a_new_mac_with_another_home_and_domain(box):
         if f.is_file() and not f.is_symlink():
             assert secret.encode() not in f.read_bytes(), f
     assert pw not in next((b.cred / "restore").glob("*.json")).read_text()
+
+
+def test_one_site_goes_back_to_its_backup_on_the_same_mac(box):
+    """Broken code and lost data: the site returns to the backup without the key, and the broken version can be put back too."""
+    box.start_fpm()
+    backup, key = old_mac(box)
+    b = Mac(box, "budi", "test")
+    box.start_db(b)
+    time.sleep(0.5)
+    b.nginx()
+    www = b.root / "wwwroot"
+    b.lab("restore", "apply", backup, "--sites", "toko,kabar", "--dbs", "mariadb:toko", "--tasks", "all", "--key-stdin", "--yes", inp=key)
+    b.lab("job", "enable", "bersih")
+    good = b.get("toko")
+    assert "barang: 2" in good
+    conf, env = (b.root / "server/nginx/sites/toko.conf").read_text() + "    # milik pengguna\n", (www / "toko/.env").read_text() + "BARU=1\n"
+    (b.root / "server/nginx/sites/toko.conf").write_text(conf)
+    (www / "toko/.env").write_text(env)
+    (www / "toko/public/index.php").write_text("<?php echo 'rusak';")
+    (www / "toko/unggahan.txt").write_text("sesudah backup")
+    sw.my_cli(box.db, "DROP TABLE toko.barang; CREATE TABLE toko.sampah(x INT); INSERT INTO toko.sampah VALUES (1);")
+    assert b.get("toko") == "rusak"
+
+    b.lab("restore", "check", backup)
+    site = next(s for s in b.show(backup)["sites"] if s["id"] == "toko")
+    assert site["exists"] and not site["blocked"]
+    pick = ["--sites", "toko", "--dbs", "mariadb:toko", "--pair", "mariadb:toko=toko", "--yes"]
+    r = b.lab("restore", "apply", backup, *pick)
+    assert "--replace toko,mariadb:toko" in r.stdout and b.get("toko") == "rusak", "asking twice for the same thing changes nothing"
+    r = b.lab("restore", "apply", backup, *pick, "--replace", "toko,mariadb:toko")
+    assert b.get("toko") == good, r.stdout + r.stderr
+    assert (www / "toko/.env").read_text() == env and not (www / "toko/unggahan.txt").exists()
+    assert (b.root / "server/nginx/sites/toko.conf").read_text() == conf, "address and settings stay"
+    assert "nonaktif" not in b.lab("job", "list").stdout and "bootout" in b.launchctl()
+    kept = json.loads(b.lab("restore", "list").stdout)["kept"]
+    assert [(k["name"], k["what"], k["stopped"], k["dbs"][0]["ok"]) for k in kept] == [("toko", "before", False, True)]
+    assert oct((b.root / "backup/replaced").stat().st_mode)[-3:] == "700"
+
+    b.lab("restore", "undo", kept[0]["id"])
+    assert b.get("toko") == "rusak" and (www / "toko/unggahan.txt").exists() and sw.my_cli(box.db, "SELECT x FROM toko.sampah").stdout.strip() == "1"
+    b.lab("restore", "undo", kept[0]["id"])
+    assert b.get("toko") == good
+
+    # an app that is built: when its build fails, the site that ran before is back
+    (www / "kabar/dist/halaman.txt").write_text("versi sekarang\n")
+    (www / "kabar/server.js").write_text("// sekarang\n" + SERVER_JS)
+    npm = box.prefix / "bin/npm"
+    r = b.lab("restore", "apply", backup, "--sites", "kabar", "--replace", "kabar", "--yes", ok=False, npm_config_registry="http://127.0.0.1:9", PATH_TO_NPM=str(npm))
+    assert (www / "kabar/dist/halaman.txt").read_text() == "kabar baik\n" and r.returncode == 0, r.stdout + r.stderr
+    (www / "kabar/dist/halaman.txt").write_text("versi sekarang\n")
+    b.lab("restore", "forget", json.loads(b.lab("restore", "list").stdout)["kept"][0]["id"])
+    assert len(json.loads(b.lab("restore", "list").stdout)["kept"]) == 1
+    left = [d.name for d in (b.root / "backup/replaced").iterdir()]
+    assert len(left) == 1 and left[0].startswith("toko.") and not list(www.glob(".pulih-*"))
 
 
 def test_a_damaged_backup_changes_nothing(box):

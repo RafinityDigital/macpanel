@@ -30,7 +30,9 @@ Menu **Worker dan cron** adalah pengganti Supervisor dan crontab, berjalan di at
 - **Worker**: proses yang selalu hidup dan dihidupkan ulang otomatis (queue Laravel, bot, dan sejenisnya). Tentukan folder kerja, perintah, versi PHP, dan jumlah proses.
 - **Cron**: tugas terjadwal: tiap N menit atau jam, harian, mingguan, bulanan, saat Mac menyala (setelah login), atau ekspresi cron 5 kolom.
 - **Tipe**: PHP, Node, dan Python (satu perintah), Shell (skrip zsh beberapa baris), atau Kunjungi URL. Skrip Shell berjalan bebas sebagai akun Anda, jadi tempel hanya skrip yang Anda pahami.
-- Yang dikembalikan dari backup tersimpan dalam keadaan mati sampai Anda menekan **Nyalakan**.
+- **Ubah** (ikon pensil) membuka isi tugas yang sekarang: perintah atau skrip, folder, versi PHP, jumlah proses, dan jadwalnya. Hanya yang Anda ubah yang diganti; variabel lingkungannya tetap. Worker dimulai ulang sesudah disimpan. Bila versi barunya tidak bisa dimuat, yang lama dipasang lagi. Namanya tidak bisa diubah. Isi tugas hanya bisa dibuka admin, karena skripnya bisa memuat kata sandi.
+- **Jeda** menghentikan tugas, dan tetap mati juga sesudah Mac dimulai ulang, sampai Anda menekan **Nyalakan**. Yang dikembalikan dari backup juga tersimpan mati.
+- Cron yang gagal, dan worker yang terus berhenti, muncul di lonceng **Peringatan** dan dikirim ke ponsel bila notifikasinya diatur (lihat bab Pemantauan).
 - Log tiap worker dan cron dapat dilihat dari halaman yang sama (tombol **Log**). Penampilnya sama di seluruh panel: saring menurut kata, 100 atau 500 baris terakhir, **Ikuti** untuk memuat ulang tiap 3 detik, salin, dan unduh.
 - **Hasil terakhir** menyebut **Berhasil** atau **Gagal** dengan kode keluarnya. Saringan **Jalan terakhir gagal** menampilkan cron yang perlu diperiksa, dan **Jalankan sekarang** menjalankan sebuah cron di luar jadwalnya.
 - Kolom **Tipe dan perintah** memperlihatkan jenis tugas (ikon) dan perintah ringkasnya, misalnya `php artisan schedule:run`; arahkan kursor untuk melihat jalur lengkapnya.

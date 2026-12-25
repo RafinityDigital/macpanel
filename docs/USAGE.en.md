@@ -433,7 +433,9 @@ The **Workers and cron** menu replaces Supervisor and crontab, and runs on top o
 - **Worker**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
 - **Cron**: scheduled tasks: every N minutes or hours, daily, weekly, monthly, when the Mac starts (after login), or a 5-field cron expression.
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
-- Tasks restored from a backup are saved turned off until you press **Turn on**.
+- **Edit** (the pencil) opens what the task has now: command or script, folder, PHP version, number of processes, and schedule. Only what you change is replaced; its environment variables stay. A worker is restarted after you save. If the new version cannot be loaded, the old one is put back. The name cannot be changed. Only admins can open a task, because its script can hold a password.
+- **Pause** stops a task, and it stays off after the Mac restarts too, until you press **Turn on**. Tasks restored from a backup are also saved turned off.
+- A cron job that failed, and a worker that keeps stopping, appear under the **Alerts** bell and are sent to your phone when notifications are set up (see the chapter Monitoring).
 - The log for each worker and cron job can be viewed from the same page (the **Log** button). The viewer is the same everywhere in the panel: filter by word, the last 100 or 500 lines, **Follow** to reload every 3 seconds, copy, and download.
 - **Last result** says **Succeeded** or **Failed** with the exit code. The **Last run failed** filter lists the cron jobs to check, and **Run now** runs a cron job outside its schedule.
 - The **Type and command** column shows the task type (icon) and its short command, for example `php artisan schedule:run`; hover to see the full path.
@@ -513,7 +515,23 @@ This section applies if you have not chosen a location in the **Backup location*
 - The **Latest backup** card says when the last backup was made and on which disk, its schedule, and whether `.env` files and passwords are included. Its state is **Readable**, **Overdue**, **Partial**, **Disk not connected**, or **Same disk as the data**.
 - View the list of archives and their sizes.
 - **Clean up**: delete by selection or automatically according to retention, with a preview before it runs. When the list has changed since the preview, nothing is deleted and you are asked to run the preview again. Only files matching the dump or extraction pattern are deleted.
-- **Restore from backup**: for moving to a new Mac. Brings back the sites, databases, workers and cron jobs you tick in one go; nothing that already exists is overwritten. A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups. The steps are in the chapter Reinstalling MacPanel.
+- **Restore from backup**: for taking one site back (see below) or moving to a new Mac (the steps are in the chapter Reinstalling MacPanel). A disk that is not connected is named. **Check backup** only reads, so you can use it to test your backups.
+
+### Taking one site or database back
+For a site that broke or data that was deleted, on the same Mac:
+
+1. Open **Restore from backup**, pick a backup from before the damage, and press **Check backup**. You do not need the backup key.
+2. Sites and databases that are already here say **Already on this Mac** and are not ticked. Tick only what you want to replace. To take the code and its data back to the same moment, tick both the site and its database.
+3. Press **Show the plan**, read it, then **Restore**.
+
+- **The current version is always kept first.** The site folder moves to `backup/replaced/`, the database is dumped to `backup/db/`. If anything fails halfway, all of it is put back.
+- **What stays as it is now**: the `.env` file, the address and settings of the site, its PHP version, and the database user and password.
+- **What is not included**: files and data added after that backup was made. They are still in the kept version.
+- `node_modules` and build output are not in a backup. They are made again, or taken from the current version when the packages and build step is off.
+- Workers and cron jobs of the site are paused meanwhile, then turned on again.
+- A site that runs in Docker, and a database that was not created by the panel, cannot be replaced from here. Their row says why.
+
+The **Kept versions** card on the same page puts the previous version back with **Put back**. The two versions trade places, so you can do it again. Delete a kept version once you no longer need it: a large site folder takes up disk space.
 
 ### Browsing an archive
 **Browse** opens the contents of an archive. Files or folders you extract go to `backup/restore/` on the **Mac**, not on the computer you use to open the panel. The original files are not overwritten.
@@ -650,6 +668,7 @@ The **Alerts** bell in the top bar lists problems happening now; each alert goes
 | Memory | 95% of memory is used, memory pressure reaches 80% (important at 90%), swap is above 2 GB, or more than 1 GB of swap is left over while over 50% of RAM is free for 30 minutes |
 | Temperature | CPU or GPU reach 85 °C (important at 95 °C), the SSD reaches 70 °C (important at 80 °C), or macOS throttles CPU speed |
 | Services and sites | A service is down, a site does not answer or answers with an error, a site is waiting for Docker, or a certificate expires in less than 14 days |
+| Workers and cron | The last run of a cron job failed (for one that runs more than once an hour: two failures in a row), a worker keeps stopping (seen in three of the last six minutes), or macOS has not loaded it. Paused ones are not checked |
 | Backup | There is no backup yet, the last backup is old, the last backup is only partial (a database is missing from it), its location is not found, or the offsite copy has a problem |
 | Connectivity | Tailscale is stopped or offline for 2 minutes (important), the internet is down for 3 minutes, the internet is slow (average above 300 ms), or `.lab` names go unanswered for 2 minutes |
 | Sign-in | Five failed attempts within 15 minutes, blocked sign-ins (important), or a sign-in from a new device |
@@ -1221,7 +1240,9 @@ lab worker add <name> --type shell --dir <folder> --script-stdin     # script bo
 lab job add <name> ... <one schedule>
 lab job add <name> --type url --url https://site.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
-lab worker|job enable <name>                                        # turn on one that is saved off (after a restore)
+lab worker|job disable | enable <name>                              # pause (stays off after the Mac restarts) | turn on again, also after a restore
+lab worker|job edit <name> [the same options as add]                # only what you name changes; the old version comes back if the new one fails
+lab worker|job show <name>                                          # what the task has (JSON); of the environment only the names
 ```
 
 Without `--php`, a new PHP task uses the PHP version of the site that owns its folder. Outside a site's folder it uses the Homebrew default. Existing tasks do not change.
@@ -1298,6 +1319,8 @@ lab restore packages [backup] [--casks] [--yes]      # install packages from the
 lab restore db <engine> [backup] [--yes]     # load a dump, only into an engine that is still empty
 lab restore list | check | show [backup]     # backups on every disk | verify and read the contents | contents and results (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # restore the selection; without --yes only a plan
+lab restore apply [backup] --sites shop --dbs mariadb:shop --replace shop,mariadb:shop --yes      # replace what is here; the current version is kept first
+lab restore undo | forget <id>               # swap back with a kept version | delete it (the id is in `lab restore list`)
 ```
 Add `--lang en` for English output. The full steps are in the chapter Reinstalling MacPanel.
 
@@ -1445,6 +1468,9 @@ If the second command answers `Input/output error`, the old panel has not finish
 **500** means the app itself failed. The cause is in the site's **Log** tab: choose **App** (Laravel: `storage/logs/laravel.log`) or **PHP**. For Go, Python and Next.js, open the worker's log under **Workers and cron**.
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
+
+## A site is broken or its data was deleted
+Take it back from a backup: **Backups**, **Restore from backup**, then tick only that site and its database. The current version is kept first, so you can undo this. See "Taking one site or database back" in the chapter Backups.
 
 ## An action failed or seems stuck
 Open **Jobs** in the top bar and click its row: the reason and the full log are there. **Queued** means another job is running; just wait. Installs are safe to repeat.
@@ -2033,7 +2059,7 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
 
 ### What the panel does while restoring
-- **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again.
+- **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again. A site or database that is already here is only replaced when you tick it yourself, and the current version is kept first; see "Taking one site or database back" in the chapter Backups.
 - **A partial backup** can still be used. Databases that are not in it are named, along with the last backup that has them.
 - **The key** is used only during the restore. It is not stored and does not appear in logs or the job history. Without a key, sites are still restored but without `.env`, and marked as such.
 - **Databases** are created with their own user, with the old password if it was saved. Otherwise a new password is generated and `.env` is updated; the result says so. Schedules inside a database (EVENT) are turned off too.

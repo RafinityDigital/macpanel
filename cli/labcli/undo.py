@@ -28,6 +28,17 @@ def hold_signals():
 
 
 @contextlib.contextmanager
+def uninterrupted():
+    """Like hold_signals(), for a cleanup after which the work goes on: afterwards the handlers of before are back."""
+    old = {s: signal.signal(s, signal.SIG_IGN) for s in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT)}
+    try:
+        yield
+    finally:
+        for s, h in old.items():
+            signal.signal(s, h if h is not None else signal.SIG_DFL)
+
+
+@contextlib.contextmanager
 def on_failure(undo, note):
     """Run `undo`, then print `note`, when this block stops before it is finished."""
     with stoppable():

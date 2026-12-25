@@ -27,6 +27,9 @@ If the second command answers `Input/output error`, the old panel has not finish
 
 **403** usually means the folder has no `index.php` or `index.html` yet, you are opening the site from outside the private network, or an IP limit in the **Access** tab refuses you.
 
+## A site is broken or its data was deleted
+Take it back from a backup: **Backups**, **Restore from backup**, then tick only that site and its database. The current version is kept first, so you can undo this. See "Taking one site or database back" in the chapter Backups.
+
 ## An action failed or seems stuck
 Open **Jobs** in the top bar and click its row: the reason and the full log are there. **Queued** means another job is running; just wait. Installs are safe to repeat.
 

@@ -25,6 +25,24 @@ export interface RestoreList {
   active: { loc: string; disk: string; mounted: boolean };
   running: boolean;
   last: { id: string; name: string; at: number; ended: number } | null;
+  /** Versions that were replaced, or swapped back. */
+  kept?: Kept[];
+}
+
+/** A version that is kept: a site folder, databases, or both. */
+export interface Kept {
+  id: string;
+  name: string;
+  at: number;
+  /** before = what was in use before the restore; backup = the restored version, after it was swapped back. */
+  what: "before" | "backup";
+  backup: string;
+  /** The restore that made it was cut off, so what is in use now may be incomplete. */
+  stopped: boolean;
+  kb: number;
+  folder: boolean;
+  /** ok = its dump is still there. */
+  dbs: { name: string; label: string; ok: boolean }[];
 }
 
 export type StepStatus = "ok" | "skip" | "todo" | "fail";
@@ -43,6 +61,8 @@ interface Item {
   /** Why it cannot be restored; empty = it can. */
   blocked: string;
   done: boolean;
+  /** Already on this Mac: choosing it replaces what is there, and that is never chosen for the user. */
+  exists?: boolean;
   result: ItemResult;
 }
 export interface Need { what: string; ok: boolean; must: boolean; fix: string; page: "php" | "apps" }
@@ -118,9 +138,9 @@ export function extractKey(text: string): string {
   return keys ? keys.join("\n") : text.trim();
 }
 
-const open = (r: Item): boolean => !r.blocked && !r.done;
+const open = (r: Item): boolean => !r.blocked && !r.done && !r.exists;
 
-/** Initial choice: everything that can be restored and is not finished yet. */
+/** Initial choice: everything that is not on this Mac yet and can be restored. */
 export function initialChoice(p: Plan): Choice {
   const ids = (rows: Item[]) => rows.filter(open).map((r) => r.id);
   return { sites: ids(p.sites), dbs: ids(p.databases), tasks: ids(p.tasks), pairs: {}, build: true };
@@ -128,7 +148,7 @@ export function initialChoice(p: Plan): Choice {
 
 /** Drops choices that can no longer be restored (finished or blocked) after the plan was reloaded. */
 export function prune(c: Choice, p: Plan): Choice {
-  const keep = (ids: string[], rows: Item[]) => ids.filter((i) => rows.some((r) => r.id === i && open(r)));
+  const keep = (ids: string[], rows: Item[]) => ids.filter((i) => rows.some((r) => r.id === i && (open(r) || r.exists)));
   return { ...c, sites: keep(c.sites, p.sites), dbs: keep(c.dbs, p.databases), tasks: keep(c.tasks, p.tasks) };
 }
 
@@ -144,12 +164,19 @@ export function missingTools(p: Plan, c: Choice): { site: string; need: Need }[]
 /** Selected sites that have a package or build step (both run project code). */
 export const buildSites = (p: Plan, c: Choice): PlanSite[] => p.sites.filter((s) => c.sites.includes(s.id) && s.steps.length > 0);
 
+/** Chosen sites and databases that are already on this Mac. */
+export const replacing = (p: Plan, c: Choice): { sites: PlanSite[]; dbs: PlanDb[] } => ({
+  sites: p.sites.filter((s) => s.exists && c.sites.includes(s.id)),
+  dbs: p.databases.filter((d) => d.exists && c.dbs.includes(d.id)),
+});
+
 export const countChoice = (c: Choice): number => c.sites.length + c.dbs.length + c.tasks.length;
 
 /** Body of POST /api/restore/run. Only the pairs of databases that are being restored. */
-export function runBody(row: BackupRow, c: Choice, key: string, lang: string) {
+export function runBody(row: BackupRow, p: Plan, c: Choice, key: string, lang: string) {
+  const r = replacing(p, c);
   const pairs = Object.fromEntries(Object.entries(c.pairs).filter(([db]) => c.dbs.includes(db)));
-  return { loc: row.loc, name: row.name, lang, key: extractKey(key), sites: c.sites, dbs: c.dbs, tasks: c.tasks, pairs, build: c.build };
+  return { loc: row.loc, name: row.name, lang, key: extractKey(key), sites: c.sites, dbs: c.dbs, tasks: c.tasks, pairs, build: c.build, replace: [...r.sites, ...r.dbs].map((x) => x.id) };
 }
 
 export interface Outcome { kind: "site" | "db" | "task"; id: string; name: string; result: ItemResult }

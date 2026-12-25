@@ -27,6 +27,9 @@ Bila perintah kedua menjawab `Input/output error`, panel yang lama belum selesai
 
 **403** biasanya berarti foldernya belum berisi `index.php` atau `index.html`, Anda membukanya dari luar jaringan privat, atau batas IP di tab **Akses** menolak Anda.
 
+## Situs rusak atau datanya terhapus
+Kembalikan dari backup: **Backup**, **Pulihkan dari backup**, lalu centang hanya situs dan database itu. Versi yang sekarang disimpan dulu, jadi langkah ini bisa dibatalkan. Lihat "Mengembalikan satu situs atau database" di bab Backup.
+
 ## Sebuah aksi gagal atau tampak macet
 Buka **Pekerjaan** di bilah atas, lalu klik barisnya: sebabnya dan log lengkapnya ada di sana. **Antre** berarti pekerjaan lain sedang berjalan; tunggu saja. Pemasangan aman diulang.
 

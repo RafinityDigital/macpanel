@@ -289,7 +289,8 @@ const joblog: Record<string, string> = {
   "joblog.svc.docker2": "[2/3] plugin compose untuk docker CLI",
   "joblog.svc.docker3": "[3/3] LaunchAgent colima (VM 2 CPU / 4 GB, hanya wwwroot dibagikan)",
   "joblog.sys.still_running": "SIGTERM terkirim ke {a} ({b}) tetapi proses belum berhenti; coba lagi nanti",
-  "joblog.worker.never_on": "dihapus: {a} (belum pernah dinyalakan)",
+  "joblog.worker.was_off": "dihapus: {a} (sedang dimatikan)",
+  "joblog.worker.edit_undone": "perubahan dibatalkan; versi sebelumnya dikembalikan",
   "joblog.worker.log_kept": "dihapus: {a} (log dipertahankan)",
   "joblog.worker.site_php": "memakai PHP {a}, sama dengan situs {b}",
 

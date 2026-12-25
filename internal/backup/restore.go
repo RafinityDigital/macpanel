@@ -3,6 +3,7 @@ package backup
 import (
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ var (
 	rsSiteRE = regexp.MustCompile(`^(folder:[A-Za-z0-9][A-Za-z0-9._ -]{0,79}|[a-z0-9]([a-z0-9-]{0,38}[a-z0-9])?)$`)
 	rsDBRE   = regexp.MustCompile(`^(mariadb|mysql|pgsql):[a-z][a-z0-9_]{0,31}$`)
 	rsTaskRE = regexp.MustCompile(`^com\.lab\.(worker|job)\.[a-z][a-z0-9-]{0,45}$`)
+	rsKeptRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}\.\d{8}-\d{6}$`)
 )
 
 const rsMax = 200
@@ -122,13 +124,14 @@ func pickList(w http.ResponseWriter, items []string, re *regexp.Regexp) (string,
 	return strings.Join(items, ","), true
 }
 
-// RestoreRun restores the selected items. What already exists is never overwritten; `lab restore apply` checks everything again.
+// RestoreRun restores the selected items. What is already on this Mac is only replaced when it is also named in replace, and lab keeps the current version
+// first; `lab restore apply` checks everything again.
 func RestoreRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
 	var in struct {
 		restoreRef
-		Sites, Dbs, Tasks []string
-		Pairs             map[string]string
-		Build             bool
+		Sites, Dbs, Tasks, Replace []string
+		Pairs                      map[string]string
+		Build                      bool
 	}
 	if !core.DecodeJSON(w, r, &in) {
 		return
@@ -156,6 +159,15 @@ func RestoreRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 		core.WriteError(w, 400, "pilih minimal satu yang dipulihkan")
 		return
 	}
+	for _, i := range in.Replace {
+		if !slices.Contains(in.Sites, i) && !slices.Contains(in.Dbs, i) { // both lists were checked above
+			core.WriteError(w, 400, "pilihan pemulihan tidak valid")
+			return
+		}
+	}
+	if len(in.Replace) > 0 {
+		args = append(args, "--replace", strings.Join(in.Replace, ","))
+	}
 	for db, site := range in.Pairs {
 		if !rsDBRE.MatchString(db) || (site != "" && !rsSiteRE.MatchString(site)) || len(in.Pairs) > rsMax {
 			core.WriteError(w, 400, "pilihan pemulihan tidak valid")
@@ -175,4 +187,20 @@ func RestoreRun(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.S
 	}
 	args = append(args, "--yes")
 	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "restore_run", in.Name, args, key, restoreLimit))
+}
+
+// RestoreKept: POST /api/restore/kept {id, action}. "undo" swaps a kept version with the one in use, which is then kept in its place; "forget" deletes it.
+func RestoreKept(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Session) {
+	var in struct{ ID, Action, Lang string }
+	if !core.DecodeJSON(w, r, &in) {
+		return
+	}
+	if !rsKeptRE.MatchString(in.ID) || (in.Action != "undo" && in.Action != "forget") {
+		core.WriteError(w, 400, "pilihan pemulihan tidak valid")
+		return
+	}
+	if !a.RequireStepUp(w, ss) {
+		return
+	}
+	core.RespondAsync(w, a.StartAsyncLimit(ss, a.ClientIP(r), "restore_"+in.Action, in.ID, []string{"restore", in.Action, in.ID, "--lang", rsLang(in.Lang)}, "", restoreLimit))
 }

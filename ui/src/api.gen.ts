@@ -110,6 +110,7 @@ export type GetPath =
   | "/api/system"
   | "/api/tailscale"
   | `/api/tasks/${string}`
+  | `/api/tasks/${string}/${string}`
   | `/api/tasks/${string}/${string}/logs`
   | "/api/tun"
   | "/api/updates"
@@ -243,6 +244,7 @@ export type PostPath =
   | "/api/redis/del"
   | "/api/redis/get"
   | "/api/restore/check"
+  | "/api/restore/kept"
   | "/api/restore/run"
   | `/api/runtime/${string}/${string}/install`
   | `/api/runtime/${string}/${string}/remove`
@@ -281,6 +283,8 @@ export type PostPath =
   | "/api/sys/kill"
   | "/api/sys/vol/scan"
   | `/api/tasks/${string}`
+  | `/api/tasks/${string}/${string}/disable`
+  | `/api/tasks/${string}/${string}/edit`
   | `/api/tasks/${string}/${string}/enable`
   | `/api/tasks/${string}/${string}/remove`
   | `/api/tasks/${string}/${string}/restart`
@@ -368,6 +372,7 @@ export const TOKEN_BLOCKED: readonly string[] = [
   "POST /api/notify",
   "POST /api/notify/test",
   "POST /api/restore/check",
+  "POST /api/restore/kept",
   "POST /api/restore/run",
   "GET /api/security/logins",
   "GET /api/security/new-logins",

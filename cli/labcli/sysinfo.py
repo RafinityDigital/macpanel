@@ -414,6 +414,10 @@ def sysx(a):
         from labcli.exposure import sys_exposure
 
         return sys_exposure()
+    if a.act == "tasks":
+        from labcli.worker import health
+
+        return health()
     if a.act == "vol":
         from labcli.volscan import sys_vol
 

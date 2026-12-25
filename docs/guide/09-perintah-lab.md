@@ -207,7 +207,9 @@ lab worker add <nama> --type shell --dir <folder> --script-stdin     # isi skrip
 lab job add <nama> ... <salah satu jadwal>
 lab job add <nama> --type url --url https://situs.lab/schedule/run --cron @hourly
 lab worker|job list | status | restart | remove | logs
-lab worker|job enable <nama>                                        # nyalakan yang tersimpan mati (hasil pemulihan)
+lab worker|job disable | enable <nama>                              # jeda (tetap mati sesudah Mac dimulai ulang) | nyalakan lagi, juga hasil pemulihan
+lab worker|job edit <nama> [pilihan yang sama dengan add]           # hanya yang disebut yang berubah; versi lama kembali bila yang baru gagal
+lab worker|job show <nama>                                          # isi tugas (JSON); dari variabel lingkungan hanya namanya
 ```
 
 Tanpa `--php`, tugas PHP baru memakai versi PHP situs pemilik foldernya. Di luar folder situs dipakai PHP bawaan Homebrew. Tugas yang sudah ada tidak berubah.
@@ -284,6 +286,8 @@ lab restore packages [backup] [--casks] [--yes]      # pasang paket dari manifes
 lab restore db <mesin> [backup] [--yes]      # muat dump, hanya ke mesin yang masih kosong
 lab restore list | check | show [backup]     # backup di semua disk | periksa keutuhan dan baca isinya | isi dan hasil (JSON)
 lab restore apply [backup] --sites ... --dbs ... --tasks ... [--key-stdin] [--no-build] [--yes]   # pulihkan yang dipilih; tanpa --yes hanya rencana
+lab restore apply [backup] --sites toko --dbs mariadb:toko --replace toko,mariadb:toko --yes      # ganti yang sudah ada; versi sekarang disimpan dulu
+lab restore undo | forget <id>               # tukar kembali dengan versi yang disimpan | hapus versi itu (id dari `lab restore list`)
 ```
 Tambahkan `--lang en` untuk keluaran bahasa Inggris. Langkah lengkapnya ada di bab Pasang ulang.
 

@@ -28,6 +28,7 @@ var jobSinks = map[string]jobSink{
 // jobExpand: actions put together from a prefix + a route value; every prefix in the code must be listed here, and every result must have a key. A new prefix
 // that is not listed makes the test fail.
 var jobExpand = map[string][]string{
+	"restore_":           {"undo", "forget"},
 	"catalog_source_":    {"sync", "remove"},
 	"docker_":            {"start", "stop", "restart", "remove"},
 	"docker_compose_":    {"up", "down"},

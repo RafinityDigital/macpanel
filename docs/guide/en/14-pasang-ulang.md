@@ -85,7 +85,7 @@ The panel brings back sites, databases, workers and cron jobs. You prepare the p
 10. Finally choose the backup location. Backups of the old Mac in the same folder count towards retention, so move them first if you want to keep them.
 
 ### What the panel does while restoring
-- **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again.
+- **Nothing is overwritten.** Folders, addresses, databases, workers and cron jobs that already exist on this Mac are skipped, also when you run it again. A site or database that is already here is only replaced when you tick it yourself, and the current version is kept first; see "Taking one site or database back" in the chapter Backups.
 - **A partial backup** can still be used. Databases that are not in it are named, along with the last backup that has them.
 - **The key** is used only during the restore. It is not stored and does not appear in logs or the job history. Without a key, sites are still restored but without `.env`, and marked as such.
 - **Databases** are created with their own user, with the old password if it was saved. Otherwise a new password is generated and `.env` is updated; the result says so. Schedules inside a database (EVENT) are turned off too.

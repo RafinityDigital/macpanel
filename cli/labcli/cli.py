@@ -176,23 +176,29 @@ def reg_worker(top):
     for kind in ("worker", "job"):
         s = top.add_parser(kind).add_subparsers(dest="act", required=True)
         s.add_parser("list")
-        p = s.add_parser("add")
-        p.add_argument("name")
-        p.add_argument("--dir", help="folder kerja di bawah ~/MacPanel/wwwroot (bawaan: akar wwwroot)")
-        p.add_argument("--type", choices=list(TYPES), default="cmd", help="cmd/php/node/python: --cmd; shell: skrip lewat --script-stdin; url: --url")
-        p.add_argument("--cmd")
-        p.add_argument("--url")
-        p.add_argument("--script-stdin", dest="script_stdin", action="store_true", help="baca isi skrip shell dari stdin")
-        p.add_argument("--php", choices=PHPS)
-        p.add_argument("--env", action="append", default=[])
-        if kind == "worker":
-            p.add_argument("--procs", type=int, default=1)
-        else:
-            p.add_argument("--every")
-            p.add_argument("--at")
-            p.add_argument("--cron", help="5 kolom cron (menit jam tanggal bulan hari) atau @reboot/@hourly/@daily/@weekly/@monthly")
-        for x in ("status", "restart", "remove", "logs", "enable"):
-            q = s.add_parser(x, help="nyalakan yang tersimpan mati (hasil `lab restore apply`)") if x == "enable" else s.add_parser(x)
+        for act in ("add", "edit"):
+            new = act == "add"
+            p = s.add_parser(act, **({} if new else {"help": "ubah pilihan yang diberikan saja; yang lain tetap, dan versi lama dikembalikan bila yang baru gagal"}))
+            p.add_argument("name")
+            p.add_argument("--dir", help="folder kerja di bawah ~/MacPanel/wwwroot" + (" (bawaan: akar wwwroot)" if new else ""))
+            p.add_argument("--type", choices=list(TYPES), default="cmd" if new else None, help="cmd/php/node/python: --cmd; shell: skrip lewat --script-stdin; url: --url")
+            p.add_argument("--cmd")
+            p.add_argument("--url")
+            p.add_argument("--script-stdin", dest="script_stdin", action="store_true", help="baca isi skrip shell dari stdin")
+            if new:
+                p.add_argument("--php", choices=PHPS)
+            else:
+                p.add_argument("--php", choices=[*PHPS, "auto"], help="auto: ikut versi situs pemilik foldernya")
+            p.add_argument("--env", action="append", default=[], **({} if new else {"help": "menggantikan semua variabel yang ada"}))
+            if kind == "worker":
+                p.add_argument("--procs", type=int, default=1 if new else None)
+            else:
+                p.add_argument("--every")
+                p.add_argument("--at")
+                p.add_argument("--cron", help="5 kolom cron (menit jam tanggal bulan hari) atau @reboot/@hourly/@daily/@weekly/@monthly")
+        helps = {"enable": "nyalakan yang dijeda atau yang baru dipulihkan dari backup", "disable": "jeda: hentikan dan simpan mati sampai `enable`", "show": "isi tugas dalam JSON"}
+        for x in ("status", "restart", "remove", "logs", "enable", "disable", "show"):
+            q = s.add_parser(x, **({"help": helps[x]} if x in helps else {}))
             q.add_argument("name")
             if x == "logs":
                 q.add_argument("-n", type=int, default=40)
@@ -573,7 +579,7 @@ def reg_dev(top):
     mm.add_parser("top")
     mm.add_parser("swap", help="swap terpakai, tekanan memori, dan proses pemegang memori terkompresi/swap terbesar (JSON, hanya membaca)")
     sy = top.add_parser("sys").add_subparsers(dest="act", required=True)
-    for x in ("security", "docker", "dns", "hw", "ssd", "exposure", "volumes"):
+    for x in ("security", "docker", "dns", "hw", "ssd", "exposure", "volumes", "tasks"):
         sy.add_parser(x)
     sy.add_parser("procs", help="proses milik pengguna ini, CPU terbesar dulu (JSON)").add_argument("--all", action="store_true", help="semua proses, bukan hanya 40 teratas")
     sy.add_parser("disk", help="pemakaian per folder di disk internal (du); hasil disimpan").add_argument(
@@ -732,7 +738,7 @@ def reg_setup(top):
     q.add_argument("--no-runtimes", action="store_true")
     q.add_argument("--yes", action="store_true")
     lang(q)
-    r = top.add_parser("restore", help="pulihkan dari backup di Mac baru: rencana, paket, dan database (satu per satu)").add_subparsers(dest="act", required=True)
+    r = top.add_parser("restore", help="pulihkan dari backup: pindah ke Mac baru, atau kembalikan satu situs dan databasenya di Mac ini").add_subparsers(dest="act", required=True)
     q = r.add_parser("manifest", help="cetak daftar isi mesin ini (JSON); ikut di setiap backup")
     q.add_argument("--skipped", default="", metavar="MESIN", help="mesin database yang tidak ikut backup ini, dipisah koma (diisi backup.sh)")
     r.add_parser("files", help="berkas konfigurasi untuk backup.sh: plain (biasa) atau secret (hanya terenkripsi)").add_argument("kind", choices=["plain", "secret"])
@@ -754,7 +760,7 @@ def reg_setup(top):
     for nm, hp in (
         ("check", "periksa keutuhan backup dan baca isinya: situs, database, worker, cron"),
         ("show", "isi backup yang sudah diperiksa, keadaannya di Mac ini, dan hasil pemulihan (JSON)"),
-        ("apply", "pulihkan yang dipilih; yang sudah ada tidak ditimpa; tanpa --yes hanya rencana; aman diulang"),
+        ("apply", "pulihkan yang dipilih; yang sudah ada hanya diganti bila disebut di --replace; tanpa --yes hanya rencana; aman diulang"),
     ):
         q = r.add_parser(nm, help=hp)
         q.add_argument("backup", nargs="?", help="nama backup atau foldernya; bawaan: yang terbaru")
@@ -766,8 +772,13 @@ def reg_setup(top):
             q.add_argument("--dbs", default="", help="database dipisah koma (mis. mariadb:toko), atau all")
             q.add_argument("--tasks", default="", help="worker dan cron dipisah koma (mis. com.lab.job.toko), atau all; dipulihkan dalam keadaan mati")
             q.add_argument("--pair", action="append", help="database=situs bila backup tidak menyebutkannya, mis. mariadb:toko=toko")
+            q.add_argument("--replace", default="", help="yang sudah ada di Mac ini dan boleh diganti, dipisah koma (mis. toko,mariadb:toko); versi sekarang disimpan dulu")
             q.add_argument("--no-build", dest="no_build", action="store_true", help="jangan memasang paket dan build (keduanya menjalankan kode proyek)")
             q.add_argument("--yes", action="store_true")
+        lang(q)
+    for nm, hp in (("undo", "tukar kembali dengan versi yang disimpan `apply --replace`; bisa diulang"), ("forget", "hapus versi yang disimpan; dump database tetap di backup/db")):
+        q = r.add_parser(nm, help=hp)
+        q.add_argument("id", help="dari `lab restore list` (kept)")
         lang(q)
 
 

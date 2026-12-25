@@ -2,6 +2,16 @@
 
 What changed for people who use the panel, newest version first.
 
+## Unreleased
+
+### New
+- **Edit** and **Pause** for workers and cron jobs. The form opens with what the task has now; only what you change is replaced, and the old version comes back if the new one cannot be loaded. A paused task stays off after the Mac restarts.
+- An alert, also on your phone, when a cron job fails or a worker keeps stopping.
+- **Restore from backup** can take one site or database back on the same Mac. Tick it to replace it: the current version is kept first, a failure puts it back, and **Kept versions** swaps the two whenever you want. The `.env` file and the site's settings stay.
+
+### Fixed
+- Two dumps of the same database within one second no longer replace each other.
+
 ## 0.2.0 (25 December 2026)
 
 To upgrade from 0.1.0:

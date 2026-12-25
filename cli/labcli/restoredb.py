@@ -61,17 +61,18 @@ def databases(path, eng):
 EVENT_ON = re.compile(rb"^(/\*!50106 CREATE\*/.*?EVENT .*? ON COMPLETION (?:NOT )?PRESERVE) ENABLE\b")
 
 
-def lines_of(path, eng, name):
+def lines_of(path, eng, name, hold_events=True):
     """The lines to run for one database: the opening of a MySQL dump (character set) and the block of that database, already cleaned.
 
-    Schedules inside the database (EVENT) are created disabled: MySQL would run them instantly, before they could be turned off afterwards.
+    hold_events: schedules inside the database (EVENT) are created disabled. On a new Mac MySQL would run them instantly, before they could be turned off
+    afterwards; a database that goes back to an older version on its own Mac keeps them.
     """
 
     def mine():
         for cur, raw in split(path, eng):
             if is_my(eng):
                 if cur in (None, name) and not DROP_MY.match(raw):
-                    yield EVENT_ON.sub(rb"\1 DISABLE", raw)
+                    yield EVENT_ON.sub(rb"\1 DISABLE", raw) if hold_events else raw
             elif cur == name:
                 yield raw
 
@@ -192,3 +193,36 @@ def restore_one(path, eng, name, cred):
         raise
     _mark(eng, name).unlink(missing_ok=True)
     return dict(user=user, password=pw, changed=changed, tables=got, events=events)
+
+
+# ---------------------------------------------------------------- replacing the contents of a database that is in use
+
+
+def put_back(eng, name, dump):
+    """Load a dump of this Mac again. Returns the error message, empty on success."""
+    err = db.refill(eng, name, db.project_cred(name, eng), db.clean_lines(dump, eng))
+    return t(f"isi {name} yang sebelumnya gagal dimuat lagi; dumpnya ada di {dump}: {err}", f"the previous contents of {name} could not be loaded again; the dump is {dump}: {err}") if err else ""
+
+
+def replace_one(eng, name, lines, want, keep=lambda dump: None):
+    """Replace the contents of a project database. lines(): the new contents, already checked; want: the number of tables in them.
+
+    What is in it now is dumped first, and keep(dump) is called before anything changes. When the new contents cannot be loaded, the old ones come back.
+    """
+    cred = db.project_cred(name, eng)
+    old = db.dump(name, eng)
+    db.scan_dump(old, eng)  # it must be possible to load it again, before anything is emptied
+    keep(old)
+    try:
+        err = db.refill(eng, name, cred, lines())
+        if err:
+            raise SetupError(t("isi database gagal dimuat: ", "the database contents could not be loaded: ") + reason(err)[:240])
+        got = count_tables(eng, name)
+        if got < want:
+            raise SetupError(t(f"hanya {got} dari {want} tabel yang masuk", f"only {got} of {want} tables were loaded"))
+    except BaseException as e:
+        bad = put_back(eng, name, old)
+        if bad:
+            raise SetupError(f"{reason(e) or type(e).__name__}; {bad}") from e
+        raise
+    return dict(dump=old, tables=got)

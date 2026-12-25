@@ -1,8 +1,8 @@
 """lab restore apply: restores sites, databases, workers, and cron from one backup, per item and resumable.
 
 The rules kept here:
-  - Existing sites, folders, and databases are never overwritten. New folders and configurations are created exclusively, and recorded (inode) so that the next
-    run recognizes its own.
+  - Existing sites, folders, and databases are only touched when they are named in --replace, and then restoreover.py keeps them first. New folders and
+    configurations are created exclusively, and recorded (inode) so that the next run recognizes its own.
   - A failure of one site stops at that site; the cleanup only touches what this run created.
   - Workers and cron are stored turned off (labcli.worker.DISABLED).
   - The key and secret contents stay in memory: not printed, not in arguments, not in the result record.
@@ -20,12 +20,14 @@ from urllib.parse import quote
 
 from labcli import deploy, domain, restoredb, setup, worker
 from labcli import restorebox as box
+from labcli import restoreover as ro
 from labcli import restoreplan as plan
 from labcli.core import APPS_DIR, ENV, MISE, OPS, ROOT, SITES, sh, tld
 from labcli.dbcore import PROJ
 from labcli.nginx import nginx_test
 from labcli.restoreplan import SetupError, t
 from labcli.setup import reason
+from labcli.undo import stoppable
 
 STEPS = ("files", "env", "db", "packages", "build", "domain", "check")
 STEP_LIMIT = 20 * 60  # seconds per package/build command
@@ -43,6 +45,19 @@ def step_name(s):
         "domain": t("alamat", "address"),
         "check": t("pemeriksaan", "check"),
     }.get(s, s)
+
+
+def stopped(e):
+    """The whole run was told to stop (undo.stoppable), as opposed to one command that refused."""
+    return isinstance(e, SystemExit) and e.code in (128 + signal.SIGTERM, 128 + signal.SIGHUP)
+
+
+def why_of(e):
+    if isinstance(e, Exception):
+        return reason(e) or type(e).__name__
+    if stopped(e) or not isinstance(e, SystemExit):
+        return t("dihentikan sebelum selesai", "stopped before it finished")
+    return t("perintah ditolak; pesannya ada di riwayat Pekerjaan", "the command was refused; its message is in the Jobs history")
 
 
 class Fail(SetupError):
@@ -146,7 +161,9 @@ def point_config(d, name, user, pw):
 
 
 class Restore:
-    def __init__(self, folder, info, raw, st, sites, dbs, tasks, build=True):
+    held = None  # restoreover.Over of the site or database being replaced
+
+    def __init__(self, folder, info, raw, st, sites, dbs, tasks, build=True, over=()):
         self.folder, self.info, self.raw, self.st, self.build = folder, info, raw, st, build
         self.sites, self.dbs, self.tasks = sites, dbs, tasks
         self.paths = raw["paths"]
@@ -154,6 +171,8 @@ class Restore:
             st.setdefault(k, {})
         self.tried = set()  # databases already tried in this run
         self.fresh = {}  # what this run extracted: {folder: dict}
+        self.over = set(over)  # ids of sites and databases on this Mac that may be replaced
+        self.staging, self.staged = None, {}  # extracted, but waiting until the site itself is replaced: {folder: path}
 
     # ---- record
 
@@ -172,29 +191,31 @@ class Restore:
     def extract(self):
         """All folders that are needed, in one pass over the archive, through temporary folders next to their destination."""
         want = []
+        again = {s["folder"] for s in self.sites if s["id"] in self.over}
         for s in self.sites:
             f = s["folder"]
-            if f and f not in want and not plan.ours(self.st, f) and self.info_size(f):
-                if os.path.lexists(APPS_DIR / f):
+            if f and f not in want and (f in again or not plan.ours(self.st, f)) and self.info_size(f):
+                if os.path.lexists(APPS_DIR / f) and f not in again:
                     self.fresh[f] = dict(error=t(f"folder wwwroot/{f} sudah ada; tidak ditimpa", f"the folder wwwroot/{f} already exists; it is not overwritten"), skipped=[], files=0)
                 else:
                     want.append(f)
         if not want:
             return
         APPS_DIR.mkdir(parents=True, exist_ok=True)
-        staging = APPS_DIR / f".pulih-{self.info['id']}-{os.getpid()}"
-        staging.mkdir(mode=0o700)
-        try:
-            self.say(t("berkas", "files"), t(f"mengekstrak {len(want)} folder", f"extracting {len(want)} folders"))
-            jobs = {f: staging / f for f in want}
-            for d in jobs.values():
-                d.mkdir()
-            self.fresh.update(box.extract(self.folder, self.raw["prefix"], jobs, self.paths.root or str(ROOT)))
-            for f, d in jobs.items():
-                if not self.fresh[f]["error"]:
-                    self.fresh[f]["error"] = self.place(f, d)
-        finally:
-            shutil.rmtree(staging, ignore_errors=True)
+        self.staging = APPS_DIR / f".pulih-{self.info['id']}-{os.getpid()}"
+        self.staging.mkdir(mode=0o700)
+        self.say(t("berkas", "files"), t(f"mengekstrak {len(want)} folder", f"extracting {len(want)} folders"))
+        jobs = {f: self.staging / f for f in want}
+        for d in jobs.values():
+            d.mkdir()
+        self.fresh.update(box.extract(self.folder, self.raw["prefix"], jobs, self.paths.root or str(ROOT)))
+        for f, d in jobs.items():
+            if self.fresh[f]["error"]:
+                continue
+            if f in again:
+                self.staged[f] = d  # the site keeps running until everything for it is ready
+            else:
+                self.fresh[f]["error"] = self.place(f, d)
 
     def info_size(self, f):
         return self.raw["folders"].get(f, {}).get("dir")
@@ -239,6 +260,12 @@ class Restore:
         if r["error"]:
             raise Fail(r["error"], t("Ganti nama atau pindahkan folder yang sudah ada, lalu jalankan lagi.", "Rename or move the existing folder, then run this again."))
         out = []
+        if src := self.staged.pop(s["folder"], None):
+            self.held.clear()
+            err = self.place(s["folder"], src)
+            if err:
+                raise Fail(err)
+            out += self.held.carry(s["project"], s["steps"], self.build)
         if r["skipped"]:
             out.append(t(f"{len(r['skipped'])} tautan ke luar folder situs tidak dibuat: ", f"{len(r['skipped'])} links leaving the site folder were not created: ") + ", ".join(r["skipped"][:5]))
         return "ok", out
@@ -261,6 +288,9 @@ class Restore:
             return "skip", []
         base = f"{self.raw['prefix']}/wwwroot/{s['folder']}/"
         found = {n[len(base) :]: v for n, v in self.raw["secrets"].items() if n.startswith(base)}
+        mine = [t(".env yang sekarang tetap dipakai", "the current .env stays in use")] if self.held and self.held.env else []
+        if mine and not found:
+            return "ok", mine
         if not found:
             if self.info["unlocked"] or not s["app"]:
                 return "skip", []
@@ -274,7 +304,7 @@ class Restore:
                     )
                 ]
             return "todo", [t("Backup ini tidak memuat .env. Buat sendiri .env-nya bila situs ini membutuhkannya.", "This backup has no .env files. Create .env yourself if this site needs one.")]
-        top, out = (APPS_DIR / s["folder"]).resolve(), []
+        top, out = (APPS_DIR / s["folder"]).resolve(), mine
         for rel, data in sorted(found.items()):
             p = APPS_DIR / s["folder"] / rel
             if not p.parent.is_dir() or not (str(p.parent.resolve()) + os.sep).startswith(str(top) + os.sep):
@@ -340,6 +370,23 @@ class Restore:
         self.say(d["name"], t("database pulih: ", "database restored: ") + "; ".join(out))
         return out
 
+    def over_db(self, d):
+        """Replace the contents of a database that is on this Mac. Its users, their passwords, and so every .env stay valid."""
+        self.tried.add(d["id"])
+        self.note("db", d["id"], status="run", step="db", error="", fix="", notes=[])
+        try:
+            r = self.held.database(d, self.folder / box.DUMPS[d["engine"]])
+        except (SetupError, OSError, SystemExit) as e:
+            if stopped(e):
+                raise
+            msg = reason(e) if not isinstance(e, SystemExit) else t("mesin database menolak perintah", "the database engine refused the command")
+            self.note("db", d["id"], status="fail", error=msg)
+            self.say(d["name"], t("GAGAL: ", "FAILED: ") + msg)
+            raise Fail(msg) from e
+        out = [t(f"{r['tables']} tabel", f"{r['tables']} tables"), t(f"isi sebelumnya disimpan di backup/db/{r['dump'].name}", f"the previous contents are kept in backup/db/{r['dump'].name}")]
+        self.note("db", d["id"], status="ok", notes=out)
+        self.say(d["name"], t("database diganti: ", "database replaced: ") + "; ".join(out))
+
     def do_db(self, s):
         mine = [d for d in self.info["databases"] if s["id"] in d["sites"]]
         if not mine:
@@ -353,7 +400,12 @@ class Restore:
             if d["id"] not in self.dbs and self.st["results"].get(f"db:{d['id']}", {}).get("status") != "ok":
                 out.append(t(f"database {d['name']} tidak dipilih", f"database {d['name']} was not selected"))
                 continue
-            self.one_db(d, s)
+            if d["id"] in self.over:
+                self.over_db(d)
+            else:
+                self.one_db(d, s)
+            if self.held and self.held.env:
+                continue  # the .env that was here already points to it
             cred = plan.dotenv((PROJ / f"{d['name']}.{d['engine']}.env").read_text())
             if not s["folder"]:
                 continue
@@ -406,7 +458,8 @@ class Restore:
             out.append(t("composer.lock tidak ada: folder vendor dari backup dipakai apa adanya", "no composer.lock: the vendor folder from the backup is used as is"))
         if {"npm", "pnpm"} & set(want):
             self.deploy_step(s, "node_install")
-        if "node_manual" in want:
+        manual = "node_manual" in want and not (self.held and (d / "node_modules").is_dir())  # taken from the version that was here
+        if manual:
             out.append(
                 t("paket Node tidak dipasang otomatis: tidak ada package-lock.json atau pnpm-lock.yaml", "Node packages are not installed automatically: no package-lock.json or pnpm-lock.yaml")
             )
@@ -416,7 +469,7 @@ class Restore:
             if not (d / ".venv").exists():
                 self.command(s, [MISE, "exec", "--", "python", "-m", "venv", ".venv"], "python -m venv")
             self.command(s, [str(d / ".venv/bin/python"), "-m", "pip", "install", "-r", "requirements.txt"], "pip install")
-        return "todo" if "node_manual" in want else "ok", out
+        return "todo" if manual else "ok", out
 
     def composer(self, s, d):
         """vendor from a backup lacks the dist folders of packages, so it is installed again from composer.lock. Failure = the original vendor is put back."""
@@ -508,6 +561,8 @@ class Restore:
             return "skip", [t("situs ini tidak punya alamat di backup; daftarkan di halaman Website", "this site has no address in the backup; add one on the Websites page")]
         if plan.our_site(self.st, s["name"]):
             return "ok", []
+        if self.held and self.held.live and plan.site_exists(s["name"]):
+            return "ok", [t("alamat dan pengaturannya tetap seperti sekarang", "its address and settings stay as they are")]
         if plan.site_exists(s["name"]):
             raise Fail(t(f"alamat {s['name']}.{tld()} sudah dipakai di Mac ini; tidak ditimpa", f"the address {s['name']}.{tld()} is already used on this Mac; it is not overwritten"))
         r = nginx_test()
@@ -580,6 +635,77 @@ class Restore:
         return "ok", [t(f"situs menjawab ({code})", f"the site answers ({code})")]
 
     def one_site(self, s):
+        over = s["id"] in self.over
+        if not over and not any(d["id"] in self.over and d["id"] in self.dbs and s["id"] in d["sites"] for d in self.info["databases"]):
+            return self.steps(s)
+        self.held = ro.Over(s["name"], s["folder"] if over else "", [s["folder"]] if s["folder"] else [], self.info["name"])
+        if over:
+            self.st["results"].pop(f"site:{s['id']}", None)  # a replacement always starts from the first step
+        try:
+            with deploy.only_one(s["name"]):  # a deploy writes to the same folder
+                self.held.begin()
+                end = self.steps(s)
+                if end == "fail" and over:
+                    self.took_back(s)
+                else:
+                    self.after(s)
+                    self.held.finish()
+        except BaseException as e:
+            if not self.st["results"].get(f"site:{s['id']}"):
+                self.note("site", s["id"])
+            self.took_back(s, why_of(e))
+            if stopped(e) or not isinstance(e, (Exception, SystemExit)):
+                raise
+            end = "fail"
+        finally:
+            self.held = None
+        return end
+
+    def after(self, s):
+        """Workers and cron jobs on again; what does not start is something for the user to look at."""
+        for n in self.held.resume():
+            r = self.st["results"][f"site:{s['id']}"]
+            r["steps"]["task"] = "todo"
+            self.note("site", s["id"], status="todo" if r["status"] == "ok" else r["status"], notes=[*r["notes"], dict(step="task", text=n)])
+
+    def took_back(self, s, why=""):
+        """Everything of this site as it was. The result says so, for the site and for its databases."""
+        new = [e["id"] for e in self.held.rec["dbs"] if e["new"]]
+        bad = self.held.back()
+        r = self.st["results"][f"site:{s['id']}"]
+        end = "; ".join(bad) if bad else t("Versi sebelumnya sudah dipasang lagi.", "The previous version is back in place.")
+        self.note(
+            "site",
+            s["id"],
+            status="fail",
+            error=f"{(why or r['error']).rstrip('.')}. {end}",
+            fix=t("Baca pesannya di riwayat Pekerjaan, perbaiki, lalu ulangi.", "Read its message in the Jobs history, fix it, then try again."),
+        )
+        for i in new:
+            self.note("db", i, status="fail", error=t("dibatalkan bersama situsnya", "undone together with its site"), notes=[])
+        self.say(s["name"], end)
+
+    def alone(self, d):
+        """A database that is replaced without its site."""
+        near = [s["folder"] for s in self.info["sites"] if s["id"] in d["sites"] and s["folder"]]
+        self.held = ro.Over(d["name"], "", near, self.info["name"])
+        try:
+            self.held.begin()
+            self.over_db(d)
+            for n in self.held.resume():
+                self.note("db", d["id"], status="todo", notes=[*self.st["results"][f"db:{d['id']}"]["notes"], n])
+            self.held.finish()
+        except BaseException as e:
+            bad = self.held.back()
+            r = self.note("db", d["id"], status="fail")
+            self.note("db", d["id"], error="; ".join([r["error"] or why_of(e), *bad]))
+            if stopped(e) or not isinstance(e, (Exception, SystemExit)):
+                raise
+            raise Fail(r["error"]) from e
+        finally:
+            self.held = None
+
+    def steps(self, s):
         r = self.note("site", s["id"], status="run", error="", fix="")
         r["steps"] = {k: v for k, v in r["steps"].items() if v == "ok" and k != "check"}
         r["notes"] = [n for n in r["notes"] if n["step"] in r["steps"]]
@@ -588,12 +714,26 @@ class Restore:
             if r["steps"].get(step) == "ok" and step not in ("files", "env", "db", "domain"):
                 continue
             self.note("site", s["id"], step=step)
+            late = step == "check" and s["id"] in self.over
+            if step == "check" and self.held:
+                self.after(s)  # an application behind a worker only answers when that worker runs
             try:
                 status, notes = getattr(self, "do_" + step)(s)
             except (Exception, SystemExit) as e:  # noqa: BLE001 - whatever fails in one site must not stop the others
+                if stopped(e):
+                    raise
                 msg = reason(e) or type(e).__name__
                 if isinstance(e, SystemExit):
                     msg = t("perintah ditolak; pesannya ada di riwayat Pekerjaan", "the command was refused; its message is in the Jobs history")
+                if late:  # everything is in place; whether this version is the right one is up to the user, who can swap back
+                    status, notes = (
+                        "todo",
+                        [msg + ". " + t("Buka log situs ini, atau kembalikan versi sebelumnya dari halaman ini.", "Open this site's log, or put the previous version back from this page.")],
+                    )
+                    r["steps"][step] = status
+                    r["notes"] += [dict(step=step, text=n) for n in notes]
+                    self.say(s["name"], notes[0])
+                    continue
                 r["steps"][step] = "fail"
                 self.note("site", s["id"], status="fail", error=msg, fix=getattr(e, "fix", ""))
                 self.say(s["name"], t(f"GAGAL di {step_name(step)}: {msg}", f"FAILED at {step_name(step)}: {msg}"))
@@ -648,14 +788,25 @@ class Restore:
     # ---- everything
 
     def run(self):
+        try:
+            return self.everything()
+        finally:
+            if self.staging:
+                shutil.rmtree(self.staging, ignore_errors=True)
+
+    def everything(self):
         res = []
         self.extract()
         for s in self.sites:
             res.append(self.one_site(s))
         for d in self.info["databases"]:
             if d["id"] in self.dbs and d["id"] not in self.tried:
+                if d["id"] in self.over and any(s["id"] in d["sites"] and self.st["results"][f"site:{s['id']}"]["status"] == "fail" for s in self.sites):
+                    self.note("db", d["id"], status="fail", error=t("tidak diganti, karena situsnya gagal dipulihkan", "not replaced, because its site could not be restored"), fix="", notes=[])
+                    res.append("fail")
+                    continue
                 try:
-                    self.one_db(d)
+                    self.alone(d) if d["id"] in self.over else self.one_db(d)
                     res.append("ok")
                 except Fail:
                     res.append("fail")
@@ -669,9 +820,7 @@ class Restore:
 def backup_folder(a):
     if a.loc:
         return plan.by_location(a.loc, a.backup)
-    from labcli.restore import find_backup
-
-    return find_backup(a.backup)
+    return box.find_backup(a.backup)
 
 
 def read_key(a):
@@ -724,10 +873,11 @@ def show(a):
     return 0
 
 
-def choose(rows, arg, what):
-    """The selected items: 'all' = everything that can be restored. Names that are unknown or cannot be restored are refused before anything changes."""
+def choose(rows, arg, what, over=()):
+    """The selected items: 'all' = everything that is not here yet. Names that are unknown or cannot be restored are refused before anything changes, and so is
+    what is already on this Mac, unless it is named in `over`."""
     if arg == "all":
-        return [r for r in rows if not r["blocked"] and not r["done"]]
+        return [r for r in rows if not r["blocked"] and not r["done"] and not r.get("exists")]
     by, out = {r["id"]: r for r in rows}, []
     for i in [x for x in (arg or "").split(",") if x]:
         r = by.get(i)
@@ -735,12 +885,14 @@ def choose(rows, arg, what):
             raise SetupError(t(f"{what} {i!r} tidak ada di backup ini", f"{what} {i!r} is not in this backup"))
         if r["blocked"]:
             raise SetupError(f"{i}: {r['blocked']}")
-        if not r["done"] and r not in out:
+        if r.get("exists") and not r["done"] and i not in over:
+            raise SetupError(f"{i}: " + t(f"sudah ada di Mac ini. Untuk menggantinya: --replace {i}", f"already on this Mac. To replace it: --replace {i}"))
+        if (not r["done"] or (r.get("exists") and i in over)) and r not in out:
             out.append(r)
     return out
 
 
-def print_apply(o, sites, dbs, tasks, build):
+def print_apply(o, sites, dbs, tasks, build, over=()):
     print(t("Yang akan dipulihkan:", "Would restore:"))
     for s in sites:
         print(f"  {t('situs', 'site'):10}{s['name']}" + (f" ({', '.join(s['steps'])})" if s["steps"] and build else ""))
@@ -748,6 +900,8 @@ def print_apply(o, sites, dbs, tasks, build):
         print(f"  {'database':10}{d['label']} {d['name']} -> {', '.join(d['sites']) or t('tidak diketahui untuk situs mana', 'unknown which site uses it')}")
     for k in tasks:
         print(f"  {k['kind']:10}{k['name']} ({t('dalam keadaan mati', 'turned off')}): {k['cmd']}")
+    if over:
+        print("  " + t(f"DIGANTI, versi sekarang disimpan dulu: {', '.join(over)}", f"REPLACED, the current version is kept first: {', '.join(over)}"))
     if build and any(s["steps"] for s in sites):
         print(
             t(
@@ -782,21 +936,28 @@ def apply_backup(a):
             d.update(sites=[site] if site else [], how="chosen")
             st.setdefault("pairs", {})[db] = site
         o = plan.overlay(dict(st, results=st.get("results", {})))
-        sites = choose(o["sites"], a.sites, t("situs", "site"))
-        dbs = choose(o["databases"], a.dbs, "database")
+        over = [x for x in (a.replace or "").split(",") if x]
+        sites = choose(o["sites"], a.sites, t("situs", "site"), over)
+        dbs = choose(o["databases"], a.dbs, "database", over)
+        over = [r["id"] for r in (*sites, *dbs) if r["exists"] and r["id"] in over]
         tasks = choose(o["tasks"], a.tasks, "worker/cron")
         build = not a.no_build
         if not (sites or dbs or tasks):
-            print(t("Tidak ada yang perlu dipulihkan.", "Nothing to restore."))
+            named = {x for x in f"{a.sites},{a.dbs}".split(",") if x}
+            again = ",".join(r["id"] for r in (*o["sites"], *o["databases"]) if r["id"] in named and r["exists"])
+            print(
+                t("Tidak ada yang perlu dipulihkan.", "Nothing to restore.")
+                + (t(f" Untuk mengganti yang sudah ada: --replace {again}", f" To replace what is already here: --replace {again}") if again else "")
+            )
             return 0
         if not a.yes:
-            print_apply(o, sites, dbs, tasks, build)
+            print_apply(o, sites, dbs, tasks, build, over)
             print(t("Belum ada yang diubah. Tambahkan --yes.", "Nothing was changed. Add --yes."))
             return 0
         lack = [(s, n) for s in sites for n in s["needs"] if build and not n["ok"]]
         if lack:
             raise SetupError("; ".join(t(f"{s['name']} butuh {n['what']}: {n['fix']}", f"{s['name']} needs {n['what']}: {n['fix']}") for s, n in lack[:4]))
-        want, free = plan.space_needed(info, {s["folder"] for s in sites if s["folder"] and not plan.ours(st, s["folder"])}, {d["id"] for d in dbs}), plan.free_space()
+        want, free = plan.space_needed(info, {s["folder"] for s in sites if s["folder"] and (s["id"] in over or not plan.ours(st, s["folder"]))}, {d["id"] for d in dbs}), plan.free_space()
         if want > free:
             raise SetupError(t(f"ruang disk kurang: butuh sekitar {want >> 20} MB, tersisa {free >> 20} MB", f"not enough disk space: about {want >> 20} MB needed, {free >> 20} MB free"))
         for old in APPS_DIR.glob(".pulih-*"):  # leftovers of any interrupted restore: only one can run at a time, and its lock is held here
@@ -809,7 +970,8 @@ def apply_backup(a):
                 if was and was["status"] in ("run", "wait"):
                     was["status"] = "fail"  # the previous run was interrupted; the steps that finished are still remembered
         plan.save_state(st)
-        res = Restore(folder, st["info"], raw, st, sites, {d["id"] for d in dbs}, tasks, build).run()
+        with stoppable():  # a stopped job puts back what it was replacing
+            res = Restore(folder, st["info"], raw, st, sites, {d["id"] for d in dbs}, tasks, build, over).run()
         st["run"]["ended"] = int(time.time())
         plan.save_state(st)
     finally:
@@ -827,5 +989,5 @@ def apply_backup(a):
 
 
 def list_backups(a):
-    print(json.dumps(tame(plan.listing())))
+    print(json.dumps(tame(dict(plan.listing(), kept=ro.kept()))))
     return 0

@@ -1,5 +1,6 @@
 """lab worker / job: background processes and cron through launchd."""
 
+import json
 import os
 import plistlib
 import re
@@ -8,9 +9,10 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
-from labcli import cronspec, launchd, siteroots
-from labcli.core import HOME, ROOT, UID, die, formula, tail_file
+from labcli import cronspec, launchd, siteroots, undo
+from labcli.core import HOME, PHPS, ROOT, UID, die, formula, tail_file
 from labcli.launchd import read_plist
 
 AGENTS = HOME / "Library/LaunchAgents"
@@ -122,6 +124,8 @@ def build(kind, n, a, idx=None):
         p["_script_text"] = text
     if kind == "worker":
         p.update(RunAtLoad=True, KeepAlive=True, ThrottleInterval=5)
+    elif getattr(a, "timing", None):
+        p.update(a.timing)  # an edit that leaves the schedule alone
     else:
         spec = None
         given = [x for x in (a.every, a.at, getattr(a, "cron", None)) if x]
@@ -155,11 +159,11 @@ def build(kind, n, a, idx=None):
     return nm, p
 
 
-def _script_shared(sf, own):
+def _script_shared(sf, *own):
     """OTHER workers/cron jobs that run the same script file (other processes of --procs, or a worker and a cron job with the same name)."""
     for f in [*AGENTS.glob("com.lab.*.plist"), *DISABLED.glob("com.lab.*.plist")]:
         p = read_plist(f)
-        if p.get("LabScript") == str(sf) and p.get("Label") != own:
+        if p.get("LabScript") == str(sf) and p.get("Label") not in own:
             return True
     return False
 
@@ -238,12 +242,16 @@ def save_disabled(kind, nm, p):
 
 def enable(kind, nm):
     """Turn on a worker/cron job that was saved in the off state. Failed = it stays saved, so it can be tried again."""
+    if nm not in disabled_names(kind) and (saved := [x for x in disabled_names(kind) if read_plist(disabled_path(kind, x)).get("LabGroup") == nm]):
+        for x in saved:
+            enable(kind, x)
+        return
     f = disabled_path(kind, nm)
     if nm in names(kind) or not f.exists():
         die(f"{kind} '{nm}' " + ("sudah aktif" if nm in names(kind) else "tidak ada di daftar nonaktif"))
     p = read_plist(f)
     if not p.get("ProgramArguments"):
-        die(f"plist '{nm}' tidak terbaca; hapus lalu buat ulang (lab {kind} remove {nm})")
+        unreadable(kind, nm)
     d = Path(p.get("WorkingDirectory", "")).resolve()
     if not d.is_dir() or not under_dev(d):
         die(f"folder kerjanya belum ada: {p.get('WorkingDirectory')}. Pulihkan situsnya dulu")
@@ -253,6 +261,174 @@ def enable(kind, nm):
     LOGS.mkdir(parents=True, exist_ok=True)
     install(kind, nm, p)
     f.unlink()
+
+
+def whole(kind, nm, on=True):
+    """The definition with the text of its script inside, the way a switched-off task is stored."""
+    p = read_plist(plist_path(kind, nm) if on else disabled_path(kind, nm))
+    if p.get("LabScript") and not isinstance(p.get("_script_text"), str):
+        try:
+            p["_script_text"] = Path(p["LabScript"]).read_text(errors="replace")
+        except OSError:
+            p["_script_text"] = ""
+    return p
+
+
+def unreadable(kind, nm):
+    die(f"plist '{nm}' tidak terbaca; hapus lalu buat ulang (lab {kind} remove {nm})")
+
+
+def disable(kind, n):
+    """Pause: stop the task and keep its definition switched off, exactly like a restored one. Only `enable` starts it again, not a login or a restart of the Mac."""
+    if n not in names(kind) and n in disabled_names(kind):
+        die(f"{kind} '{n}' sudah dimatikan")
+    for nm in targets(kind, n):
+        p = whole(kind, nm)
+        if not p.get("ProgramArguments"):
+            unreadable(kind, nm)
+        try:
+            save_disabled(kind, nm, p)
+        except FileExistsError:
+            die(f"'{nm}' masih punya versi lama yang tersimpan mati di {DISABLED}; hapus berkas itu dulu")
+        why = remove_one(kind, nm)
+        if why:
+            disabled_path(kind, nm).unlink(missing_ok=True)
+            die(f"{nm} masih berjalan, belum dijeda: {why}")
+        print(f"OK: {kind} '{nm}' dijeda")
+
+
+TIMING = ("StartInterval", "StartCalendarInterval", "LabSchedule")
+# Everything build() decides. Any other key in a plist was put there by hand and survives an edit.
+BUILT = {"Label", "ProgramArguments", "WorkingDirectory", "EnvironmentVariables", "StandardOutPath", "StandardErrorPath", "ProcessType", "Nice", "LabType"}
+BUILT |= {"LabGroup", "LabScript", "_script_text", "RunAtLoad", "KeepAlive", "ThrottleInterval", *TIMING}
+
+
+def family(kind, n):
+    """(base name, {name: (definition, on)}): what one edit covers. The task itself, or all processes of its --procs group, the switched-off ones included."""
+    have = {x: (whole(kind, x, on), on) for on, found in ((False, disabled_names(kind)), (True, names(kind))) for x in found}
+    base = have[n][0].get("LabGroup") if n in have else n
+    old = []  # a group made before the LabGroup mark existed
+    if n in have and not base and (m := re.fullmatch(r"(.+)-\d+", n)) and n in (old := group(kind, m[1], names(kind))):
+        base = m[1]
+    elif n not in have:
+        old = group(kind, n, names(kind))
+    if n in have and not base:
+        base, rows = n, {n: have[n]}
+    else:
+        rows = {x: v for x, v in sorted(have.items()) if re.fullmatch(re.escape(base) + r"-\d+", x) and (v[0].get("LabGroup") == base or x in old)}
+    if not rows:
+        die(f"{kind} '{n}' tidak ada")
+    for x, (p, _) in rows.items():
+        if not p.get("ProgramArguments"):
+            unreadable(kind, x)
+    return base, rows
+
+
+def typed(argv, path):
+    """The command as it was written: build() turned the program into its full path."""
+    short = Path(argv[0]).name
+    return shlex.join([short if shutil.which(short, path=path) == argv[0] else argv[0], *argv[1:]])
+
+
+def definition(kind, n):
+    """The fields of the Add form for an existing task. Of the environment only the names: a value can be a secret."""
+    base, rows = family(kind, n)
+    p = next(iter(rows.values()))[0]
+    env = p.get("EnvironmentVariables") or {}
+    path, typ = env.get("PATH", ""), p.get("LabType") if p.get("LabType") in TYPES else "cmd"
+    d = {
+        "name": base,
+        "members": [{"name": x, "on": on} for x, (_, on) in rows.items()],
+        "type": typ,
+        "dir": p.get("WorkingDirectory", ""),
+        "cmd": typed(p["ProgramArguments"], path) if typ not in ("shell", "url") else "",
+        "script": p.get("_script_text", "") if typ == "shell" else "",
+        "url": p["ProgramArguments"][-1] if typ == "url" else "",
+        "php": next((v for v in PHPS if php_bin(v) == path.split(":")[0]), ""),
+        "env": sorted(k for k in env if k not in ("PATH", "HOME")),
+    }
+    if kind == "worker":
+        return d | {"procs": len(rows)}
+    return d | {"schedule": p.get("LabSchedule") or (f"every {p['StartInterval']}s" if "StartInterval" in p else "")}
+
+
+def edited(kind, n, a):
+    """(base name, old {name: (definition, on)}, new [(name, definition)]): the task with the given options changed. Checks everything and touches nothing."""
+    base, rows = family(kind, n)
+    d, was = definition(kind, n), next(iter(rows.values()))[0]
+    keep = lambda k: getattr(a, k, None) if getattr(a, k, None) is not None else d[k]
+    env = {k: v for k, v in (was.get("EnvironmentVariables") or {}).items() if k not in ("PATH", "HOME")}
+    ns = SimpleNamespace(dir=keep("dir"), type=keep("type"), cmd=keep("cmd"), url=keep("url"), php=keep("php") or None, script_text=d["script"], every=None, at=None, cron=None)
+    ns.env = getattr(a, "env", None) or []
+    if getattr(a, "script_stdin", False):
+        ns.script_text = sys.stdin.read(MAX_SCRIPT + 1)
+    if ns.php == "auto":
+        ns.php = None
+        adopt_php(ns)
+    procs = 1
+    if kind == "worker":
+        procs = getattr(a, "procs", None) or len(rows)
+        if not 1 <= procs <= 8:
+            die("--procs maks 8")
+    elif any(getattr(a, k, None) for k in ("every", "at", "cron")):
+        ns.every, ns.at, ns.cron = a.every, a.at, a.cron
+    else:
+        ns.timing = {k: was[k] for k in (*TIMING, "RunAtLoad") if k in was}
+    extra = {k: v for k, v in was.items() if k not in BUILT}
+    new = [(nm, extra | p) for nm, p in (build(kind, base, ns, i) for i in (range(1, procs + 1) if procs > 1 else [None]))]
+    if not ns.env:  # not asked for: the values stay, also the ones `add` would refuse
+        for _, p in new:
+            p["EnvironmentVariables"] |= env
+    own = [label(kind, x) for x in rows]
+    for nm, p in new:
+        if nm not in rows and (plist_path(kind, nm).exists() or disabled_path(kind, nm).exists()):
+            die(f"nama '{nm}' sudah dipakai {kind} lain")
+        if p.get("LabScript") and p["_script_text"].strip() != d["script"].strip() and _script_shared(p["LabScript"], *own):
+            die(f"skrip {Path(p['LabScript']).name} juga dipakai worker atau cron lain dengan nama yang sama, jadi isinya tidak bisa diubah di sini")
+    return base, rows, new
+
+
+def edit(kind, a):
+    """Replace the definition of a task. The old one comes back, running as before, when the new one cannot be loaded or this process is stopped halfway."""
+    base, rows, new = edited(kind, a.name, a)
+    text = lambda p: (p.get("_script_text") or "").strip()
+    bare = lambda p: {k: v for k, v in p.items() if k != "_script_text"}
+    if len(new) == len(rows) and all(nm in rows and bare(rows[nm][0]) == bare(p) and text(rows[nm][0]) == text(p) for nm, p in new):
+        print(f"OK: {kind} '{base}' tidak berubah")
+        return
+    some_on = any(on for _, on in rows.values())
+    placed = []
+
+    def put(nm, p, on):
+        if on:
+            install(kind, nm, dict(p))
+        else:
+            save_disabled(kind, nm, p)
+
+    def back():
+        for nm in placed:
+            disabled_path(kind, nm).unlink(missing_ok=True)
+            if plist_path(kind, nm).exists():
+                remove_one(kind, nm)
+        for nm, (p, on) in rows.items():
+            if plist_path(kind, nm).exists() or disabled_path(kind, nm).exists():
+                continue  # was not taken away yet
+            try:
+                put(nm, p, on)
+            except SystemExit:  # the message is already printed; the others must still come back
+                save_disabled(kind, nm, p)
+                print(f"PERINGATAN: '{nm}' tidak bisa dimuat lagi dan disimpan mati")
+
+    with undo.on_failure(back, "perubahan dibatalkan; versi sebelumnya dikembalikan"):
+        for nm, (_, on) in rows.items():
+            if not on:
+                disabled_path(kind, nm).unlink()
+            elif why := remove_one(kind, nm):
+                die(f"{nm} masih berjalan, belum diubah: {why}")
+        for nm, p in new:
+            placed.append(nm)
+            put(nm, p, rows[nm][1] if nm in rows else some_on)
+    print(f"OK: {kind} '{base}' diubah")
 
 
 def info(kind, nm):
@@ -350,15 +526,21 @@ def run(kind, a):
             row(n, read_plist(plist_path(kind, n)), s, pid, ex)
         for n in disabled_names(kind):
             row(n, read_plist(disabled_path(kind, n)), "nonaktif", "-", "-")
+    elif a.act == "show":
+        print(json.dumps(definition(kind, a.name)))
     elif a.act == "enable":
         enable(kind, a.name)
+    elif a.act == "disable":
+        disable(kind, a.name)
+    elif a.act == "edit":
+        edit(kind, a)
     elif a.act == "add":
         cmd_add(kind, a)
     elif a.act == "status":
         for n in targets(kind, a.name):
             print(n, *info(kind, n))
     elif a.act == "logs":
-        for n in targets(kind, a.name):
+        for n in [a.name] if a.name in disabled_names(kind) else targets(kind, a.name):
             f = LOGS / f"{n}.log"
             print(f"== {f}")
             if f.exists():
@@ -376,9 +558,13 @@ def run(kind, a):
         if bad:
             die(f"gagal dimulai ulang: {', '.join(bad)}")
     elif a.act == "remove":
-        if a.name in disabled_names(kind) and a.name not in names(kind):
-            disabled_path(kind, a.name).unlink()
-            print("dihapus:", a.name, "(belum pernah dinyalakan)")
+        saved = {x: read_plist(disabled_path(kind, x)) for x in disabled_names(kind)}
+        saved = {x: p for x, p in saved.items() if a.name in (x, p.get("LabGroup"))} if a.name not in names(kind) else {}
+        for n, p in saved.items():
+            disabled_path(kind, n).unlink()
+            _drop_script(p)
+            print("dihapus:", n, "(sedang dimatikan)")
+        if saved and not group(kind, a.name, names(kind)):
             return
         bad = []
         for n in targets(kind, a.name):
@@ -389,3 +575,23 @@ def run(kind, a):
                 print("dihapus:", n, "(log dipertahankan)")
         if bad:
             die("; ".join(bad))
+
+
+def often(p):
+    """True when a cron job runs more than once an hour. Then one failure can be a passing one; for a rarer job every failure counts."""
+    if "StartInterval" in p:
+        return p["StartInterval"] < 3600
+    rows = p.get("StartCalendarInterval") or []
+    rows = [rows] if isinstance(rows, dict) else rows
+    hours = [tuple(sorted((k, v) for k, v in r.items() if k != "Minute")) for r in rows]
+    return len(set(hours)) < len(hours)
+
+
+def health():
+    """`lab sys tasks`: what the panel needs to notice a worker that keeps stopping and a cron job that failed. Switched-off tasks are left out."""
+    out = []
+    for kind in ("worker", "job"):
+        for n in names(kind):
+            state, _, code, runs = info(kind, n)
+            out.append({"kind": kind, "name": n, "state": state, "exit": code, "runs": int(runs) if runs.isdigit() else 0, "often": often(read_plist(plist_path(kind, n)))})
+    print(json.dumps({"tasks": out}))

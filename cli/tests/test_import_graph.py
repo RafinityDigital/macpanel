@@ -14,7 +14,6 @@ KNOWN = [
     {"autoupdate", "backup", "backupcatch", "restorebox", "setup", "update"},
     {"clean", "cleanagents", "cleanapps", "cleaninst", "cleanopt", "cleanpurge"},
     {"dbcut", "dbcutdrv", "dbswitch"},
-    {"restore", "restoreplan", "restorerun"},
     {"dockerloc", "services"},
     {"exposure", "firewall"},
     {"nginx", "public"},

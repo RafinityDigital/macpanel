@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, Cog, Play, Plus, RotateCw, Trash2 } from "lucide-react";
+import { CalendarClock, Cog, Pause, Pencil, Play, Plus, RotateCw, Trash2 } from "lucide-react";
 import { errText, get, post } from "../api";
 import { getRole } from "../role";
 import { FilterTabs, ListEmpty, ListSearch, Pager, useListView } from "../features/list/ListTools";
 import { LogDialog } from "../features/logs/LogView";
 import { splitLog } from "../features/logs/model";
 import { useBusy } from "../features/manage/busy";
-import AddTask, { TypeIcon } from "../features/tasks/AddTask";
+import AddTask, { TypeIcon, type TaskDef } from "../features/tasks/AddTask";
 import { parseTaskCommand } from "../features/tasks/command";
 import LaravelHints from "../features/tasks/LaravelHints";
 import { describe } from "../features/tasks/schedule";
@@ -15,7 +15,7 @@ import { useNoteExpire } from "../features/ui/useExpire";
 import { Alert, Card, Chip, ConfirmDialog, PageHead, State, TabPanel, Tabs, usePoll } from "../ui";
 import { useT } from "../i18n";
 
-/** Status from `lab worker|job list` for restored tasks that have not been turned on yet. */
+/** Status from `lab worker|job list` for tasks that are stored switched off: paused, or restored from a backup and not turned on yet. */
 const OFF = "nonaktif";
 
 type Note = { tone: "ok" | "bad"; text: string } | null;
@@ -96,15 +96,27 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
   const lv = useListView(tasks, (x) => `${x.name} ${x.status} ${taskState(kind, x.status).label} ${x.schedule ?? ""} ${x.cmd ?? ""} ${describe(x.schedule ?? "")}`, undefined, facets);
   const [rm, setRm] = useState<string | null>(null);
   const [log, setLog] = useState<string | null>(null);
-  const admin = getRole() === "admin"; // only admins may read logs that an app writes; the server refuses the others
+  const [editing, setEditing] = useState<TaskDef | null>(null);
+  const admin = getRole() === "admin"; // only admins may read the logs and the script of a task; the server refuses the others
   const busy = useBusy();
 
-  const act = (n: string, what: "restart" | "enable") =>
+  const openEdit = (n: string) =>
     busy.run(n, async () => {
       setNote(null);
       try {
-        await post(what === "enable" ? `/api/tasks/${kind}/${n}/enable` : `/api/tasks/${kind}/${n}/restart`, {});
-        setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : kind === "job" ? "dev.task.ranNow" : "dev.task.restarted", { name: n }) });
+        setEditing(await get<TaskDef>(`/api/tasks/${kind}/${n}`));
+      } catch (x) {
+        setNote({ tone: "bad", text: errText(x) });
+      }
+    });
+  const act = (n: string, what: "restart" | "enable" | "disable") =>
+    busy.run(n, async () => {
+      setNote(null);
+      try {
+        if (what === "enable") await post(`/api/tasks/${kind}/${n}/enable`, {});
+        else if (what === "disable") await post(`/api/tasks/${kind}/${n}/disable`, {});
+        else await post(`/api/tasks/${kind}/${n}/restart`, {});
+        setNote({ tone: "ok", text: t(what === "enable" ? "dev.task.enabled" : what === "disable" ? "dev.task.paused" : kind === "job" ? "dev.task.ranNow" : "dev.task.restarted", { name: n }) });
         setTimeout(reload, 600);
       } catch (x) {
         setNote({ tone: "bad", text: errText(x) });
@@ -171,17 +183,23 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                     </td>
                     <td className="cell-end">
                       <div className="row">
-                        {x.status === OFF ? (
+                        {x.status === OFF && (
                           <button className="btn" disabled={busy.has(x.name)} onClick={() => void act(x.name, "enable")}>
                             {t("dev.task.enable")}<span className="sr"> {x.name}</span>
                           </button>
-                        ) : (
+                        )}
+                        {admin && (
                           <>
-                            {admin && (
-                              <button className="btn" onClick={() => setLog(x.name)}>
-                                {t("apps.log")}<span className="sr"> {x.name}</span>
-                              </button>
-                            )}
+                            <button className="btn" onClick={() => setLog(x.name)}>
+                              {t("apps.log")}<span className="sr"> {x.name}</span>
+                            </button>
+                            <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void openEdit(x.name)} aria-label={t("dev.task.editAria", { name: x.name })} title={t("dev.task.edit")}>
+                              <Pencil size={18} aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
+                        {x.status !== OFF && (
+                          <>
                             {/* For cron, "restart" in launchd means running it right now, outside the schedule. */}
                             {kind === "job" ? (
                               <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "restart")} aria-label={t("dev.task.runNowAria", { name: x.name })} title={t("dev.task.runNow")}>
@@ -192,6 +210,9 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
                                 <RotateCw size={18} aria-hidden="true" />
                               </button>
                             )}
+                            <button className="btn btn-icon" disabled={busy.has(x.name)} onClick={() => void act(x.name, "disable")} aria-label={t("dev.task.pauseAria", { name: x.name })} title={t("dev.task.pause")}>
+                              <Pause size={18} aria-hidden="true" />
+                            </button>
                           </>
                         )}
                         <button className="btn btn-danger-ghost btn-icon" disabled={busy.has(x.name)} onClick={() => setRm(x.name)} aria-label={t("dev.docker.rmAria", { name: x.name })} title={t("apps.remove")}>
@@ -209,6 +230,18 @@ function TaskList({ kind, rev, noun, setNote, onAdd }: { kind: Kind; rev: number
           <Pager lv={lv} />
         </State>
       </Card>
+      {editing && (
+        <AddTask
+          kind={kind}
+          edit={editing}
+          onClose={() => setEditing(null)}
+          onDone={() => {
+            setEditing(null);
+            setNote({ tone: "ok", text: t("dev.task.saved", { name: editing.name }) });
+            reload();
+          }}
+        />
+      )}
       {rm && (
         <ConfirmDialog
           title={t("dev.task.rmTitle", { noun, name: rm })}

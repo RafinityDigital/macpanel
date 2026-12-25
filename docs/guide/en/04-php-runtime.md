@@ -30,7 +30,9 @@ The **Workers and cron** menu replaces Supervisor and crontab, and runs on top o
 - **Worker**: always-on processes that are restarted automatically (Laravel queues, bots, and the like). Set the working folder, command, PHP version, and number of processes.
 - **Cron**: scheduled tasks: every N minutes or hours, daily, weekly, monthly, when the Mac starts (after login), or a 5-field cron expression.
 - **Type**: PHP, Node, and Python (one command), Shell (a zsh script of several lines), or Visit URL. Shell scripts run unrestricted as your account, so only paste scripts you understand.
-- Tasks restored from a backup are saved turned off until you press **Turn on**.
+- **Edit** (the pencil) opens what the task has now: command or script, folder, PHP version, number of processes, and schedule. Only what you change is replaced; its environment variables stay. A worker is restarted after you save. If the new version cannot be loaded, the old one is put back. The name cannot be changed. Only admins can open a task, because its script can hold a password.
+- **Pause** stops a task, and it stays off after the Mac restarts too, until you press **Turn on**. Tasks restored from a backup are also saved turned off.
+- A cron job that failed, and a worker that keeps stopping, appear under the **Alerts** bell and are sent to your phone when notifications are set up (see the chapter Monitoring).
 - The log for each worker and cron job can be viewed from the same page (the **Log** button). The viewer is the same everywhere in the panel: filter by word, the last 100 or 500 lines, **Follow** to reload every 3 seconds, copy, and download.
 - **Last result** says **Succeeded** or **Failed** with the exit code. The **Last run failed** filter lists the cron jobs to check, and **Run now** runs a cron job outside its schedule.
 - The **Type and command** column shows the task type (icon) and its short command, for example `php artisan schedule:run`; hover to see the full path.

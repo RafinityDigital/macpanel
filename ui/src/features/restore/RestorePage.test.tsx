@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSyncExternalStore } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { backupTime, extractKey, initialChoice, missingTools, outcomes, prune, unpaired, verdict, type BackupRow, type Plan, type PlanDb, type PlanSite, type PlanTask, type RestoreList } from "./model";
+import { backupTime, extractKey, initialChoice, missingTools, outcomes, prune, unpaired, verdict, type BackupRow, type Kept, type Plan, type PlanDb, type PlanSite, type PlanTask, type RestoreList } from "./model";
 
 let list: RestoreList;
 let plan: Plan;
@@ -28,6 +28,7 @@ vi.mock("../../jobs", async (orig) => ({
 }));
 
 import RestorePage from "./RestorePage";
+import { setLang } from "../../i18n";
 
 const KEY = `AGE-SECRET-KEY-1${"Q".repeat(58)}`;
 const item = { blocked: "", done: false, result: {} };
@@ -206,5 +207,93 @@ describe("page", () => {
     setJobs([{ ...jobs[0], status: "gagal", output: "lab: checksum tidak cocok: developer.tar.gz" }]);
     await waitFor(() => expect(text()).toMatch(/checksum/i));
     expect(btn(/^(Periksa backup|Check backup)$/).disabled).toBe(false);
+  });
+});
+
+describe("replacing what is already on this Mac", () => {
+  const here = () => mk({ secrets: true, unlocked: false, sites: [site({ exists: true, envs: [] }), site({ id: "blog", name: "blog", folder: "blog", dbs: [] })], databases: [db({ exists: true })], tasks: [] });
+  const box = (name: RegExp) => screen.getByRole("checkbox", { name }) as HTMLInputElement;
+  beforeEach(() => {
+    setLang("id");
+    plan = here();
+  });
+
+  it("is never ticked by itself, says what ticking it does, and is sent as a replacement", async () => {
+    await opened();
+    expect(box(/^toko\.lab/).checked).toBe(false);
+    expect(box(/^toko\.lab/).disabled).toBe(false);
+    expect(box(/^toko Sudah|^tokoSudah/).checked).toBe(false);
+    expect(box(/^blog/).checked).toBe(true);
+    expect(screen.getAllByText(/^Yang sudah ada di Mac ini tidak tercentang/)).toHaveLength(2); // once per card, not on every row
+    fireEvent.click(box(/^blog/));
+    fireEvent.click(box(/^toko\.lab/));
+    expect(text()).toContain("Berkas yang sekarang disimpan dulu");
+    expect(text()).toContain("Hanya berkasnya yang diganti."); // files and data of two different moments: say so before, not after
+    fireEvent.click(box(/^toko Sudah|^tokoSudah/));
+    expect(text()).not.toContain("Hanya berkasnya yang diganti.");
+    fireEvent.click(btn(/Lihat rencana/));
+    const d = screen.getByRole("dialog").textContent ?? "";
+    expect(d).toContain("Simpan versi yang sekarang");
+    expect(d).toContain("Ganti berkas situs yang sudah ada: toko");
+    expect(d).toContain("Ganti isi database yang sudah ada: toko");
+    expect(d).toContain("versi yang sekarang dipasang lagi");
+    expect(d).not.toContain("Kunci backup belum dimasukkan"); // the current .env stays, so no key is needed
+    expect(d).not.toContain("Daftarkan alamat");
+    fireEvent.click(btn(/Pulihkan 2 item/));
+    await waitFor(() => expect(posts.at(-1)).toEqual({ u: "/api/restore/run", b: expect.objectContaining({ sites: ["toko"], dbs: ["mariadb:toko"], replace: ["toko", "mariadb:toko"] }) }));
+  });
+
+  it("a site that was restored before can be chosen again", async () => {
+    plan = mk({ sites: [site({ exists: true, done: true })], databases: [], tasks: [] });
+    await opened();
+    expect(box(/^toko\.lab/).disabled).toBe(false);
+    expect(box(/^toko\.lab/).checked).toBe(false);
+  });
+
+  const kept = (o: Partial<Kept> = {}): Kept => ({ id: "toko.20261225-140000", name: "toko", at: 5, what: "before", backup: "20261223-023000", stopped: false, kb: 2048, folder: true, dbs: [{ name: "toko", label: "MariaDB 11.8", ok: true }], ...o });
+
+  it("a kept version can be put back after a question, and the list follows", async () => {
+    list = mkList({ kept: [kept()] });
+    render(<RestorePage />);
+    await screen.findByText("Versi yang disimpan");
+    expect(text()).toMatch(/waktu-5 · berkas 2[.,]?\d* MB · database toko \(MariaDB 11\.8\)/);
+    fireEvent.click(btn(/^Kembalikan/));
+    expect(posts).toEqual([]);
+    expect(screen.getByRole("dialog").textContent).toContain("bisa ditukar lagi");
+    list = mkList({ kept: [kept({ what: "backup" })] });
+    fireEvent.click(screen.getByRole("dialog").querySelector(".btn-primary")!);
+    await waitFor(() => expect(posts).toEqual([{ u: "/api/restore/kept", b: { id: "toko.20261225-140000", action: "undo", lang: "id" } }]));
+    expect(await screen.findByText("toko sudah dikembalikan.")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(text()).toContain("Dari backup");
+  });
+
+  it("deleting one asks for its name; an interrupted one warns that it may be the only complete copy", async () => {
+    list = mkList({ kept: [kept({ stopped: true })] });
+    render(<RestorePage />);
+    expect(await screen.findByText("Terputus")).toBeTruthy();
+    fireEvent.click(btn(/^Hapus/));
+    const d = screen.getByRole("dialog");
+    expect(d.textContent).toContain("satu-satunya salinan yang lengkap");
+    const go = d.querySelector(".btn-danger") as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    fireEvent.change(d.querySelector("input")!, { target: { value: "toko" } });
+    list = mkList({ kept: [] });
+    fireEvent.click(go);
+    await waitFor(() => expect(posts.at(-1)?.b).toEqual({ id: "toko.20261225-140000", action: "forget", lang: "id" }));
+    expect(await screen.findByText("Versi toko yang disimpan sudah dihapus.")).toBeTruthy();
+  });
+
+  it("a failure shows the reason of the job, and a version without its dump cannot be put back", async () => {
+    list = mkList({ kept: [kept(), kept({ id: "blog.20261225-140001", name: "blog", dbs: [{ name: "blog", label: "MySQL", ok: false }] })] });
+    jobEnd = { status: "gagal", output: "lab: disk penuh" };
+    render(<RestorePage />);
+    await screen.findByText("Versi yang disimpan");
+    const [a, b] = screen.getAllByRole("button", { name: /^Kembalikan/ }) as HTMLButtonElement[];
+    expect([a.disabled, b.disabled]).toEqual([false, true]);
+    expect(text()).toContain("Dump database blog sudah dihapus");
+    fireEvent.click(a);
+    fireEvent.click(screen.getByRole("dialog").querySelector(".btn-primary")!);
+    expect(await screen.findByText(/disk penuh/)).toBeTruthy();
   });
 });
