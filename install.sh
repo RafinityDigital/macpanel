@@ -36,6 +36,7 @@ case "$DB" in mariadb|mysql|pgsql|none) ;; *) echo "--db must be mariadb, mysql,
 MP="${MACPANEL_HOME:-$HOME/MacPanel}"
 [[ "$MP" =~ ^/[A-Za-z0-9._/@+-]+$ ]] || die "the work folder must be an absolute path without spaces or special characters (nginx cannot use it otherwise): $MP"
 export MACPANEL_HOME="$MP"
+export MACPANEL_LANG=en   # for the panel binary and scripts/sign.sh, which answer in Indonesian by default
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OPS="$MP/server"; PANEL="$OPS/panel"; NGINX="$OPS/nginx"; BREWP="${MACPANEL_BREW_PREFIX:-/opt/homebrew}"
 CERTS="$BREWP/etc/nginx/certs"
@@ -45,12 +46,11 @@ NEXT=()
 
 say "Preflight checks"
 [ "$(uname -s)" = Darwin ] || die "macOS only."
-[ "$(id -u)" != 0 ] || die "Do not run as root."
 if [ "$(uname -m)" != arm64 ]; then
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" != 1 ] || die "this terminal runs in Intel mode (Rosetta), where Homebrew refuses to work. Run: arch -arm64 /bin/bash $0"
-  [ -x "$BREWP/bin/brew" ] || die "MacPanel needs a Mac with Apple Silicon (M1 or newer). It only works with Homebrew in $BREWP; on an Intel Mac Homebrew lives in /usr/local."
-  echo "warning: designed for Apple Silicon (arm64); the $BREWP path is used as-is."
+  die "this Mac has an Intel processor. MacPanel only works on a Mac with Apple Silicon (M1 or newer). Nothing was installed or changed."
 fi
+[ "$(id -u)" != 0 ] || die "Do not run as root."
 xcode-select -p >/dev/null 2>&1 || die "Command Line Tools are missing. Run 'xcode-select --install', wait until it finishes, then run this again."
 [ -x "$BREWP/bin/brew" ] || die "Homebrew not found in $BREWP. Install it from https://brew.sh and run this again."
 export PATH="$BREWP/bin:$BREWP/sbin:/usr/bin:/bin:/usr/sbin:/sbin"
@@ -65,13 +65,32 @@ BUSY=""
 pgrep -f "nginx: master process $BREWP/" >/dev/null || for p in 80 443; do if taken $p; then BUSY="$BUSY $p"; fi; done
 if [ ! -f "$AGENT" ] && taken 9100; then BUSY="$BUSY 9100"; fi
 
-NEED=(nginx mkcert dnsmasq sqlite)
-[ "$(uname -m)" = arm64 ] && NEED+=(macmon smartmontools)  # suhu CPU/GPU dan SSD tanpa sudo; hanya Apple Silicon
+NEED=(nginx mkcert dnsmasq sqlite macmon smartmontools)  # the last two: CPU/GPU and SSD temperature without sudo
 have_tool() { command -v "$1" >/dev/null 2>&1 || { command -v mise >/dev/null 2>&1 && mise which "$1" >/dev/null 2>&1; }; }
 MISSING=()
 for f in "${NEED[@]}"; do "$BREWP/bin/brew" list --versions "$f" >/dev/null 2>&1 || MISSING+=("$f"); done
 for f in go node pnpm; do have_tool "$f" || MISSING+=("$f"); done
 [ -x "$BREWP/bin/python3" ] || MISSING+=(python3)  # CLI `lab`; Python 3.9 dari Command Line Tools terlalu lama
+
+# A Node that is too old would only stop the build, after the packages are installed and the folders made. The requirement is read from the locked Vite version.
+NODE_NEEDS="$(sed -n "/^  vite@/,/engines:/s/.*{node: '*\([^'}]*\)'*}.*/\1/p" "$SRC/ui/pnpm-lock.yaml" 2>/dev/null | sed -n 1p || true)"
+ui_node() { # the node that pnpm will use; a missing pnpm is installed from Homebrew and uses the node in PATH
+  if command -v node >/dev/null 2>&1 && { command -v pnpm >/dev/null 2>&1 || ! have_tool pnpm; }; then node "$@"; else mise exec -- node "$@"; fi
+}
+at_least() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | sed -n 1p)" = "$2" ]; }
+node_fits() { # $1 = 18.20.8, $2 = ^20.19.0 || >=22.12.0
+  local r m IFS='|'
+  for r in $2; do
+    m="${r//[^0-9.]/}"; [ -n "$m" ] || continue
+    if at_least "$1" "$m" && { [[ "$r" == *">"* ]] || [ "${1%%.*}" = "${m%%.*}" ]; }; then return 0; fi
+  done
+  return 1
+}
+OLDNODE=""
+if have_tool node; then
+  v="$(ui_node -v 2>/dev/null | tr -d 'v[:space:]' || true)"
+  if [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && [ -n "$NODE_NEEDS" ] && ! node_fits "$v" "$NODE_NEEDS"; then OLDNODE="$v"; fi
+fi
 
 stack_text() { echo "PHP $PHPV, database $DB, Redis, Composer, Node, Python, Go (through mise)"; }
 say "Plan"
@@ -85,12 +104,16 @@ cat <<EOF
   Never does   : sudo, passwords, overwriting your sites, databases or changed configuration files
 EOF
 [ -z "$BUSY" ] || echo "  Ports in use :$BUSY (by another program; MacPanel needs them)"
+[ -z "$OLDNODE" ] || echo "  Node $OLDNODE : too old to build the interface (needs $NODE_NEEDS)"
 [ "$DRY" = 1 ] && exit 0
+[ -z "$OLDNODE" ] || die "Node $OLDNODE is too old to build the interface (it needs $NODE_NEEDS; any current LTS works). Update it with 'brew upgrade node' if it comes from Homebrew or 'mise use -g node@lts' if it comes from mise, then run this again. Nothing was changed."
 [ "$SYSTEM" = 0 ] || [ -z "$BUSY" ] || die "port$BUSY already in use by another program, for example Laravel Herd, Valet, MAMP or Docker. nginx needs 80 and 443, the panel needs 9100. Quit that program or move it to another port, then run this again. To see which one: sudo lsof -nP -iTCP:${BUSY##* } -sTCP:LISTEN"
 if [ "$YES" != 1 ]; then
   a=""; read -r -p "Continue? [y/N] " a || true
   [[ "$a" =~ ^[Yy]$ ]] || { echo "Cancelled. (Without a terminal, use --yes.)"; exit 1; }
   if [ -z "$WITH" ] && [ "$SYSTEM" = 1 ] && [ "$BREW" = 1 ]; then
+    echo; echo "The panel works without the usual stack, but until you install it you cannot create PHP sites or databases."
+    echo "With N you can still add it later: lab setup stack"
     a=""; read -r -p "Also install the usual stack ($(stack_text))? [y/N] " a || true
     [[ "$a" =~ ^[Yy]$ ]] && WITH=recommended
   fi
@@ -136,11 +159,14 @@ for f in "$SRC"/nginx/snippets/*.conf; do place "$f" "$NGINX/snippets/$(basename
 place "$SRC/nginx/nginx.conf" "$NGINX/nginx.conf"
 
 say "Building the panel"
-tool() { if command -v "$1" >/dev/null 2>&1; then "$@"; else mise exec -- "$@"; fi; }
-( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build ) || die "building the interface failed (see above). The panel is not installed yet; fix the message above and run this again."
-( cd "$PANEL" && tool go build -o panel ./cmd/panel && tool go build -o fwhelper ./cmd/fwhelper ) || die "building the panel failed (see above). The panel is not installed yet; fix the message above and run this again."
+# Through mise as well when only node lives there: a pnpm from Homebrew cannot start without node in PATH.
+tool() { if command -v "$1" >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then "$@"; else mise exec -- "$@"; fi; }
+if [ -f "$AGENT" ]; then STILL="The panel you already have keeps running"; else STILL="The panel is not installed yet"; fi
+( cd "$PANEL/ui" && tool pnpm install --frozen-lockfile && tool pnpm run build ) || die "building the interface failed (see above). $STILL; fix the message above and run this again."
+( cd "$PANEL" && tool go build -ldflags "$(bash scripts/version.sh)" -o panel ./cmd/panel && tool go build -o fwhelper ./cmd/fwhelper ) || die "building the panel failed (see above). $STILL; fix the message above and run this again."
 ( cd "$PANEL" && bash scripts/sign.sh panel ) || true  # tanpa sertifikat lokal: tidak ditandatangani, bukan kegagalan
-echo "  binary: $PANEL/panel"
+VERSION="$("$PANEL/panel" version)" || die "the new panel program does not start (see above). $STILL."
+echo "  $VERSION in $PANEL/panel"
 
 if [ "$SYSTEM" != 1 ]; then
   echo; echo "(--no-system: system steps and the final check are skipped; the panel is not running)"
@@ -169,14 +195,15 @@ fi
 
 say "2FA encryption key in the Keychain"
 HADUSERS="$("$PANEL/panel" user list 2>/dev/null || true)"
-if K="$("$PANEL/panel" init-key 2>&1)"; then
+KEYRC=0; K="$("$PANEL/panel" init-key 2>&1)" || KEYRC=$?
+if [ "$KEYRC" = 0 ]; then
   echo "  $K"
   if [ -n "$HADUSERS" ]; then  # panel.db lama (reinstall atau dari backup) dengan kunci baru: rahasia 2FA lama tidak terbaca
     u="$(printf '%s\n' "$HADUSERS" | awk 'NR==1{print $1}')"
-    NEXT+=("Existing accounts were found but the old 2FA key is gone, so their codes no longer work. For each account: $PANEL/panel user 2fa on $u   (prints a new setup key)")
+    NEXT+=("Existing accounts were found but the old 2FA key is gone, so their codes no longer work. For each account: $PANEL/panel user 2fa on $u --lang en   (shows a new QR code)")
   fi
-elif [[ "$K" == *"sudah ada"* ]]; then echo "  key already present"
-else echo "  $K"; NEXT+=("Create the key: $PANEL/panel init-key   (over SSH first: security unlock-keychain ~/Library/Keychains/login.keychain-db)"); fi
+elif [ "$KEYRC" = 3 ]; then echo "  key already present"   # exitKeyExists in cmd/panel
+else echo "  $K"; NEXT+=("Create the key: $PANEL/panel init-key --lang en   (over SSH first: security unlock-keychain ~/Library/Keychains/login.keychain-db)"); fi
 
 say "Panel LaunchAgent"
 xml() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
@@ -221,10 +248,17 @@ fi
 say "Backup schedule and log rotation"
 "$LAB" setup agents --lang en || NEXT+=("Install the backup schedule: lab setup agents")
 
+# addsite.sh is shared with the panel and answers in Indonesian. The sentences that can appear for the panel's own site are translated here.
+site_text() {
+  sed -E -e 's/^mkcert gagal: /mkcert failed: /' -e 's/^config tidak valid, dibatalkan:$/nginx refused the configuration, so nothing was changed:/' \
+    -e 's/^nginx tidak mau dimuat ulang, dibatalkan$/nginx did not reload, so nothing was changed/' \
+    -e 's/^(.*) sudah dipakai sebagai domain tambahan situs (.*); lepaskan dulu di sana$/\1 is already an extra domain of the site \2; remove it there first/'
+}
 say "https://panel.$TLD in nginx"
 "$LAB" setup certs --lang en || NEXT+=("Create the missing site certificates: lab setup certs")
 if [ -e "$NGINX/sites/panel.conf" ]; then echo "  site already present"; "$LAB" setup upgrade --lang en || NEXT+=("Apply the changes outside the panel binary: lab setup upgrade")
-else "$OPS/scripts/addsite.sh" panel 9100 || NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
+elif OUT="$("$OPS/scripts/addsite.sh" panel 9100 2>&1)"; then echo "  site created"
+else printf '%s\n' "$OUT" | site_text; NEXT+=("The panel site was not created (reason above). Then run: $OPS/scripts/addsite.sh panel 9100"); fi
 # Berkas rilis ini bisa bentrok dengan yang Anda ubah sendiri (mis. client_max_body_size di panel.conf). nginx yang sedang berjalan tidak terganggu, tetapi
 # tidak mau start lagi setelah reboot: semua situs dan panel mati. Jadi yang lama dikembalikan, kecuali penyebabnya memang bukan berkas ini.
 if [ ${#SWAPPED[@]} -gt 0 ] && ! nginx -t >/dev/null 2>&1; then
@@ -255,30 +289,39 @@ if [ "$WITH" = recommended ]; then
   "$LAB" setup stack --php "$PHPV" --db "$DB" --yes --lang en || NEXT+=("Part of the stack failed (see above). Run again: lab setup stack --php $PHPV --db $DB --yes")
 fi
 
-# Guided finish: the password is typed by you into the panel's own prompt; this script never sees it.
+# Guided finish: the password is typed by you into the panel's own prompt; this script never sees it. The panel explains a rejected password and
+# asks again. An account that is still missing afterwards is one of the TODO lines of the check below.
 if [ -t 0 ] && [ -z "$("$PANEL/panel" user list 2>/dev/null || true)" ]; then
   echo; a=""; read -r -p "Create the admin account now? [Y/n] " a || true
   if [[ ! "$a" =~ ^[Nn]$ ]]; then
-    u=""; read -r -p "Admin username (3-32 lowercase letters, digits, - _): " u || true
-    if [[ "$u" =~ ^[a-z0-9_-]{3,32}$ ]]; then
-      echo "The panel now asks for a password of at least 12 characters, twice (\"Ulangi\" = repeat), and then shows the 2FA setup key and the"
-      echo "recovery codes (\"SIMPAN\" = save them). They are shown only once."
-      ADDED=0
-      for _ in 1 2 3; do if "$PANEL/panel" user add "$u"; then ADDED=1; break; fi; done
-      [ "$ADDED" = 1 ] || { echo "The admin account was NOT created (reason above)."; NEXT+=("Create the admin account, password of at least 12 characters: $PANEL/panel user add $u"); }
-    else echo "Skipped: not a valid name."; NEXT+=("Create the admin account: $PANEL/panel user add <name>"); fi
+    u=""
+    for _ in 1 2 3; do
+      read -r -p "Admin username: " u || { u=""; break; }
+      if [[ "$u" =~ ^[a-z][a-z0-9_-]{2,31}$ ]]; then break; fi   # same as NameRE in internal/accounts
+      echo "Not accepted: 3-32 characters, lowercase letters, digits, - or _, starting with a letter."; u=""
+    done
+    if [ -z "$u" ]; then echo "No account was created: no valid username."
+    else
+      echo "Keep your phone ready: after the password you see a QR code for your authenticator app and ten recovery codes, only once."
+      "$PANEL/panel" user add "$u" || echo "The admin account was NOT created (reason above)."
+    fi
   fi
 fi
 
 say "Check"
 RC=0; "$LAB" setup check --wait "${MACPANEL_CHECK_WAIT:-40}" --lang en || RC=1
 
-say "Steps left for you (besides the TODO lines above)"
-[ "$MP" = "$HOME/MacPanel" ] || NEXT+=("You use a custom folder. Add to ~/.zprofile so 'lab' finds it: export MACPANEL_HOME='$MP'")
-[ "$WITH" = recommended ] || NEXT+=("Optional, PHP + database + Redis + runtimes: lab setup stack   (shows the list first)")
+# Only what is left to do. Running this again is how the panel is updated, so what is already installed is not offered again.
+any_of() { local p; for p in "$@"; do if [ -e "$p" ]; then return 0; fi; done; return 1; }
+[ "$MP" = "$HOME/MacPanel" ] || grep -qs MACPANEL_HOME "$HOME/.zprofile" "$HOME/.zshrc" "$HOME/.zshenv" || NEXT+=("You use a custom folder. Add to ~/.zprofile so 'lab' finds it: export MACPANEL_HOME='$MP'")
+[ "$WITH" = recommended ] || any_of "$BREWP"/opt/php* "$BREWP"/opt/mariadb* "$BREWP"/opt/mysql* "$BREWP"/opt/postgresql* || NEXT+=("Optional, PHP + database + Redis + runtimes: lab setup stack   (shows the list first)")
 if [ -d "$MP/server/saved-agents" ]; then NEXT+=("Workers and cron jobs saved by 'lab uninstall' can be put back: lab setup workers"); fi
-NEXT+=("Restoring from a backup? lab restore plan /Volumes/<disk>/macmini-backup")
-[ "$RC" != 0 ] || NEXT+=("Open https://panel.$TLD")
-i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done
-[ "$RC" = 0 ] || { echo; echo "NOT FINISHED: the check above shows what failed and what to do. Running install.sh again is safe."; }
-exit "$RC"
+[ -n "$HADUSERS" ] || NEXT+=("Restoring from a backup? lab restore plan /Volumes/<disk>/macmini-backup")
+if [ ${#NEXT[@]} -gt 0 ]; then
+  say "Steps left for you (besides the TODO lines above)"
+  i=1; for n in "${NEXT[@]}"; do echo "  $i. $n"; i=$((i+1)); done
+fi
+echo
+if [ "$RC" != 0 ]; then echo "NOT FINISHED: the check above shows what failed and what to do. Running install.sh again is safe."; exit 1; fi
+echo "$VERSION is running."
+if [ -n "$("$PANEL/panel" user list 2>/dev/null || true)" ]; then echo "Open https://panel.$TLD"; else echo "Create the admin account (TODO above), then open https://panel.$TLD"; fi

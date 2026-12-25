@@ -29,7 +29,7 @@ func jobArgv(root, name string) []string {
 func runJob(root, name string) int {
 	argv := jobArgv(root, name)
 	if argv == nil {
-		fmt.Fprintln(os.Stderr, "panel: pekerjaan tidak dikenal:", name)
+		fmt.Fprintln(os.Stderr, "panel:", tr("pekerjaan tidak dikenal:", "unknown job:"), name)
 		return 2
 	}
 	c := exec.Command(argv[0], argv[1:]...)

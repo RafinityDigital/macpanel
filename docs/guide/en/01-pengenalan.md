@@ -36,6 +36,8 @@ While something is still open, the **Start here** card at the top of the **Overv
 | System | Users | Panel accounts: add, role, disable, reset, delete (admin) |
 | System | Documentation | This page |
 
+The installed MacPanel version is at the very bottom of the menu. Click it to open the **About MacPanel** card in Settings.
+
 ## Top bar
 
 At the top of every page there are, from left to right:

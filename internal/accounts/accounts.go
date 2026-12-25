@@ -229,12 +229,17 @@ func AccountRemove(a *core.App, w http.ResponseWriter, r *http.Request, ss *stor
 	core.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 
+// PasswordOK is the rule for account passwords, shared by the panel and `panel user`. The login page refuses more than 256 characters.
+func PasswordOK(pw, name string) bool {
+	return len(pw) >= 12 && len(pw) <= 256 && !strings.EqualFold(pw, name)
+}
+
 // chosenPassword: kata sandi sementara pilihan admin (12-256 karakter, bukan nama akun) atau yang dibuat panel bila kosong.
 func chosenPassword(in, name string) (pw string, given bool, bad string) {
 	if in == "" {
 		return crypto.RandToken()[:20], false, ""
 	}
-	if len(in) < 12 || len(in) > 256 || strings.EqualFold(in, name) {
+	if !PasswordOK(in, name) {
 		return "", true, "kata sandi minimal 12 karakter dan tidak sama dengan nama akun"
 	}
 	return in, true, ""

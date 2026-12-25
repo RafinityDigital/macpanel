@@ -258,3 +258,11 @@ Yang dianggap aman hanya alat baris perintah dari katalog resmi Homebrew, naik p
 - **Pemberitahuan.** Satu ringkasan per jalan lewat notifikasi ponsel bila Anda menyalakannya, apa pun tingkat peringatan yang dipilih di sana. Pembaruan yang sama tidak diberitahukan dua kali.
 
 Jam jadwal bersifat perkiraan: penjadwal memeriksa tiap lima menit. Penjadwalnya LaunchAgent pengguna `com.macminiops.auto-update`, tanpa `sudo`, dan dihapus saat sakelar dimatikan atau MacPanel dilepas. Dari Terminal: `lab update auto status`, dan `lab update auto preview` untuk melihat penilaian tiap pembaruan sekarang tanpa mengubah apa pun.
+
+### Versi MacPanel
+Versi yang terpasang ada di bagian paling bawah menu samping dan di kartu **Tentang MacPanel** (Pengaturan), beserta tombol salin untuk laporan masalah. `v0.2.0` berarti tepat rilis itu, `v0.2.0-3-g1ef14f4` tiga commit sesudahnya, dan akhiran `-dirty` berarti kode di `~/MacPanel/server/panel` diubah sebelum dibangun. Halaman masuk tidak menyebut versinya.
+
+Halaman ini menulis bila MacPanel sudah versi terbaru. Bila ada yang baru di cabang yang Anda klona, tab **MacPanel** muncul. Panel tidak memperbarui dirinya sendiri; salin perintahnya dari baris itu dan jalankan di Terminal Mac ini. Yang perlu diketahui:
+- Situs, database, dan akun tetap seperti semula. Berkas nginx yang Anda ubah sendiri tidak ditimpa: versi barunya disimpan di sebelahnya dengan akhiran `.new`.
+- Bila pembangunannya gagal, misalnya karena internet putus, panel yang lama tetap berjalan. Perbaiki yang disebut pemasang, lalu jalankan `./install.sh --yes` lagi. Pembaruannya tetap tampil di tab ini sampai panel yang baru benar-benar berjalan.
+- Bila `git pull` menolak, ada kode yang Anda ubah sendiri di folder itu. `git status` menyebut berkasnya.

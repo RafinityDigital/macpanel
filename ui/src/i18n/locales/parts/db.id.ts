@@ -69,7 +69,7 @@ const db: Record<string, string> = {
   "db.access": "Akses",
   "db.restore": "Pulihkan",
   "db.remove": "Hapus",
-  "db.tip": "Untuk melihat isi tabel pakai Adminer di db.{tld} atau DBeaver lewat tailnet, dengan user dan kata sandi dari tombol Akses.",
+  "db.tip": "Untuk melihat isi tabel, pasang phpMyAdmin atau pgAdmin dari katalog di halaman Docker, atau sambungkan DBeaver ke 127.0.0.1 di Mac ini (dari komputer lain lewat SSH tunnel). Pakai user dan kata sandi dari tombol Akses.",
   "db.dumped": "Dump {name} selesai dan tersimpan di folder backup database di Mac ini. Salinan ini masih di disk yang sama, bukan backup offsite.",
   "db.dumpedAt": "Dump {name} tersimpan di {path}. Salinan ini masih di disk yang sama, bukan backup offsite.",
   "db.restoreJob": "Pulihkan {name} dari {file}",

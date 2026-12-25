@@ -13,6 +13,7 @@ const id: Record<string, string> = {
   "common.expand": "Perlebar menu",
   "common.expand.short": "Perlebar",
   "common.collapse.aria": "Ciutkan menu",
+  "common.version": "Tentang MacPanel {v}",
   "common.nav": "Navigasi utama",
   "common.logout": "Keluar",
   "common.cancel": "Batal",

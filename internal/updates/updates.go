@@ -52,6 +52,7 @@ type Check struct {
 	Items  []UpdateRow
 	Pins   []string
 	Errors []string
+	Panel  string // MacPanel version that was compared with the latest one, "" when that was not possible
 }
 
 var (
@@ -87,6 +88,7 @@ func ParseCheck(out string) (Check, error) {
 		Items  []UpdateRow `json:"items"`
 		Pins   []string    `json:"pins"`
 		Errors []string    `json:"errors"`
+		Panel  string      `json:"panel"`
 	}
 	if err := json.Unmarshal([]byte(out), &raw); err != nil {
 		return Check{}, err
@@ -122,6 +124,9 @@ func ParseCheck(out string) (Check, error) {
 		if len(e) <= 60 {
 			c.Errors = append(c.Errors, e)
 		}
+	}
+	if verRE.MatchString(raw.Panel) {
+		c.Panel = raw.Panel
 	}
 	return c, nil
 }
@@ -184,7 +189,7 @@ func UpdatesCheck(a *core.App, w http.ResponseWriter, r *http.Request, _ *store.
 		core.WriteError(w, 502, "keluaran lab update check bukan JSON")
 		return
 	}
-	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "checked": a.Now().Unix()}
+	body := map[string]any{"updates": c.Items, "pins": c.Pins, "errors": c.Errors, "panel": c.Panel, "checked": a.Now().Unix()}
 	at := a.Now()
 	if len(c.Errors) > 0 { // sebagian sumber gagal (jaringan putus sebentar): jangan ditampilkan setengah jam
 		at = at.Add(failedCheckTTL - CheckTTL)

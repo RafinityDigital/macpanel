@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -26,7 +25,7 @@ import (
 	"github.com/RafinityDigital/macpanel/internal/sites"
 	"github.com/RafinityDigital/macpanel/internal/store"
 	"github.com/RafinityDigital/macpanel/internal/system"
-	"golang.org/x/term"
+	"github.com/RafinityDigital/macpanel/internal/version"
 )
 
 func defaultDB() string {
@@ -34,27 +33,36 @@ func defaultDB() string {
 	return filepath.Join(h, ".config/macminiops/panel/panel.db")
 }
 
-func keychainGet(service string) ([]byte, error) {
+func keychainLocked() error {
+	return errors.New(tr("Keychain terkunci untuk sesi ini (SSH). Jalankan: ", "The Keychain is locked for this session (SSH). Run: ") + "security unlock-keychain ~/Library/Keychains/login.keychain-db")
+}
+
+// readKey reads the encryption key from the Keychain. A variable, so that tests never touch the Keychain of this machine.
+var readKey = func(service string) ([]byte, error) {
 	out, err := exec.Command("/usr/bin/security", "find-generic-password", "-a", "panel", "-s", service, "-w").Output()
 	if err != nil {
 		var ee *exec.ExitError
 		if errors.As(err, &ee) && ee.ExitCode() == 36 {
-			return nil, errors.New("Keychain terkunci untuk sesi ini (SSH). Jalankan: security unlock-keychain ~/Library/Keychains/login.keychain-db")
+			return nil, keychainLocked()
 		}
-		return nil, errors.New("kunci tidak ada di Keychain (jalankan: panel init-key)")
+		return nil, errors.New(tr("kunci tidak ada di Keychain (jalankan: panel init-key)", "the key is not in the Keychain (run: panel init-key)"))
 	}
 	return decodeHexKey(strings.TrimSpace(string(out)))
 }
 
+// exitKeyExists is the exit code of `panel init-key` when the key already exists: install.sh tells it apart from a failure without reading the text.
+const exitKeyExists = 3
+
 func keychainInit(service string) error {
-	if _, err := keychainGet(service); err == nil {
-		return errors.New("kunci sudah ada, tidak ditimpa (menimpa membuat secret TOTP lama tak terbaca)")
+	if _, err := readKey(service); err == nil {
+		fmt.Fprintln(os.Stderr, "panel:", tr("kunci sudah ada, tidak ditimpa (menimpa membuat secret TOTP lama tak terbaca)", "the key already exists and was kept (replacing it would make the current 2FA secrets unreadable)"))
+		os.Exit(exitKeyExists)
 	}
 	k := fmt.Sprintf("%x", crypto.RandBytes(32))
 	err := exec.Command("/usr/bin/security", "add-generic-password", "-a", "panel", "-s", service, "-w", k).Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) && ee.ExitCode() == 36 {
-		return errors.New("Keychain terkunci untuk sesi ini (SSH). Jalankan: security unlock-keychain ~/Library/Keychains/login.keychain-db")
+		return keychainLocked()
 	}
 	return err
 }
@@ -62,7 +70,7 @@ func keychainInit(service string) error {
 func decodeHexKey(s string) ([]byte, error) {
 	var b []byte
 	if _, err := fmt.Sscanf(s, "%x", &b); err != nil || len(b) != 32 {
-		return nil, errors.New("kunci Keychain tidak valid")
+		return nil, errors.New(tr("kunci Keychain tidak valid", "the key in the Keychain is not valid"))
 	}
 	return b, nil
 }
@@ -72,27 +80,59 @@ func fatal(m string) { fmt.Fprintln(os.Stderr, "panel:", m); os.Exit(1) }
 // keepAnAdmin: penjaga yang sama dengan web (internal/accounts). Tanpa admin aktif tidak ada yang bisa mengelola panel dari browser.
 func keepAnAdmin(st *store.Store, name string) {
 	if st.GetUser(name) != nil && st.AdminsExcept(name) < 1 {
-		fatal("tidak boleh menyisakan nol admin aktif")
+		fatal(tr("tidak boleh menyisakan nol admin aktif", "at least one active admin must remain"))
 	}
+}
+
+func openDB(path string) *store.Store {
+	st, err := store.OpenStore(path)
+	if err != nil {
+		fatal(err.Error())
+	}
+	return st
+}
+
+// nameRule is NameRE in words.
+func nameRule() string {
+	return tr("nama: 3-32 karakter, huruf kecil, angka, _ atau -, diawali huruf", "name: 3-32 characters, lowercase letters, digits, _ or -, starting with a letter")
+}
+
+// versionText is one line for a bug report.
+func versionText() string {
+	var more []string
+	if version.Commit != "" {
+		more = append(more, "commit "+version.Commit)
+	}
+	if version.Built > 0 {
+		more = append(more, tr("dibangun ", "built ")+time.Unix(version.Built, 0).Format("2006-01-02 15:04"))
+	}
+	return strings.TrimSuffix("MacPanel "+version.Version+" ("+strings.Join(more, ", ")+")", " ()")
 }
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Println("pakai: panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update")
+		fmt.Println(tr("pakai:", "usage:"), "panel serve | init-key | user add|remove|list|role|rename|passwd|2fa|disable|enable|reset | token create|list|revoke | settings get|set | audit verify | check-conf | job backup|backup-mount|backup-catchup|auto-update | version   [--lang id|en]")
 		os.Exit(2)
 	}
 	fs := flag.NewFlagSet("panel", flag.ExitOnError)
-	dbPath := fs.String("db", defaultDB(), "path database")
-	svc := fs.String("key-service", "panel-totp-key", "nama item Keychain")
-	addr := fs.String("addr", "127.0.0.1:9100", "alamat listen (harus loopback)")
-	origin := fs.String("origin", "", "origin yang diizinkan, dipisah koma; kosong = https://panel.<akhiran domain lokal>")
-	uiDir := fs.String("ui", filepath.Join(rootDir(), "server/panel/ui/dist"), "folder hasil build UI")
-	stdin := fs.Bool("password-stdin", false, "baca password dari stdin (otomasi/tes)")
-	role := fs.String("role", "admin", "peran user: admin atau viewer (hanya-baca)")
-	tname := fs.String("name", "", "nama token (panel token create)")
-	scope := fs.String("scope", "", "tingkat token: read|operate|full")
-	days := fs.Int("days", 0, "masa berlaku token (hari, bawaan 90)")
-	hookAddr := fs.String("hook-addr", "", "alamat listen penerima webhook (loopback), kosong = nonaktif")
+	dbPath := fs.String("db", defaultDB(), tr("path database", "path of the database"))
+	svc := fs.String("key-service", "panel-totp-key", tr("nama item Keychain", "name of the Keychain item"))
+	addr := fs.String("addr", "127.0.0.1:9100", tr("alamat listen (harus loopback)", "listen address (loopback only)"))
+	origin := fs.String("origin", "", tr("origin yang diizinkan, dipisah koma; kosong = https://panel.<akhiran domain lokal>", "allowed origins, comma-separated; empty = https://panel.<local domain suffix>"))
+	uiDir := fs.String("ui", filepath.Join(rootDir(), "server/panel/ui/dist"), tr("folder hasil build UI", "folder of the built UI"))
+	stdin := fs.Bool("password-stdin", false, tr("baca password dari stdin (otomasi/tes)", "read the password from stdin (automation/tests)"))
+	role := fs.String("role", "admin", tr("peran user: admin atau viewer (hanya-baca)", "role of the user: admin or viewer (read-only)"))
+	tname := fs.String("name", "", tr("nama token (panel token create)", "name of the token (panel token create)"))
+	scope := fs.String("scope", "", tr("tingkat token: read|operate|full", "scope of the token: read|operate|full"))
+	days := fs.Int("days", 0, tr("masa berlaku token (hari, bawaan 90)", "how long the token is valid (days, default 90)"))
+	hookAddr := fs.String("hook-addr", "", tr("alamat listen penerima webhook (loopback), kosong = nonaktif", "listen address of the webhook receiver (loopback), empty = off"))
+	fs.Func("lang", tr("bahasa keluaran: id atau en (bawaan: MACPANEL_LANG, lalu id)", "output language: id or en (default: MACPANEL_LANG, then id)"), func(v string) error {
+		if v != "id" && v != "en" {
+			return errors.New("id | en")
+		}
+		lang = v
+		return nil
+	})
 	cmd, rest := os.Args[1], os.Args[2:]
 	sub := ""
 	if (cmd == "user" || cmd == "audit" || cmd == "token" || cmd == "settings") && len(rest) > 0 {
@@ -106,25 +146,24 @@ func main() {
 	_ = fs.Parse(rest)
 
 	switch {
+	case cmd == "version" || cmd == "--version":
+		fmt.Println(versionText())
 	case cmd == "job" && len(pos) == 1:
 		os.Exit(runJob(rootDir(), pos[0]))
 	case cmd == "init-key":
 		if err := keychainInit(*svc); err != nil {
 			fatal(err.Error())
 		}
-		fmt.Println("OK: kunci enkripsi dibuat di Keychain (service", *svc+")")
+		fmt.Println(tr("OK: kunci enkripsi dibuat di Keychain (service", "OK: encryption key created in the Keychain (service"), *svc+")")
 	case cmd == "serve":
 		if !strings.HasPrefix(*addr, "127.0.0.1:") && !strings.HasPrefix(*addr, "[::1]:") {
-			fatal("addr harus loopback (127.0.0.1 atau [::1])")
+			fatal(tr("addr harus loopback (127.0.0.1 atau [::1])", "addr must be loopback (127.0.0.1 or [::1])"))
 		}
-		key, err := keychainGet(*svc)
+		key, err := readKey(*svc)
 		if err != nil {
 			fatal(err.Error())
 		}
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
+		st := openDB(*dbPath)
 		st.MarkStaleJobs(time.Now())
 		app := server.NewApp(st, key, core.Config{Origins: splitOrigins(*origin, core.ReadTLD(rootDir()))})
 		app.UIDir = *uiDir
@@ -139,129 +178,94 @@ func main() {
 		srv := &http.Server{Addr: *addr, Handler: server.Handler(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 150 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 << 10}
 		if *hookAddr != "" {
 			if !strings.HasPrefix(*hookAddr, "127.0.0.1:") && !strings.HasPrefix(*hookAddr, "[::1]:") {
-				fatal("hook-addr harus loopback")
+				fatal(tr("hook-addr harus loopback", "hook-addr must be loopback"))
 			}
 			hs := &http.Server{Addr: *hookAddr, Handler: deploy.HookHandler(app), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 			go func() { fatal(hs.ListenAndServe().Error()) }()
-			fmt.Println("penerima webhook di", *hookAddr)
+			fmt.Println(tr("penerima webhook di", "webhook receiver on"), *hookAddr)
 		}
-		fmt.Println("panel mendengarkan di", *addr)
+		fmt.Println(versionText())
+		fmt.Println(tr("panel mendengarkan di", "panel listening on"), *addr)
 		fatal(srv.ListenAndServe().Error())
 	case cmd == "user" && sub == "list":
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
-		for _, u := range st.UserRows() {
+		for _, u := range openDB(*dbPath).UserRows() {
 			fmt.Printf("%-20s %s\n", u.Name, u.Role)
 		}
 	case cmd == "user" && sub == "role":
 		if len(pos) != 2 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel user role <nama> admin|viewer")
+			fatal(tr("pakai: panel user role <nama> admin|viewer", "usage: panel user role <name> admin|viewer"))
 		}
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
+		st := openDB(*dbPath)
 		if pos[1] != "admin" {
 			keepAnAdmin(st, pos[0])
 		}
 		if !st.SetRole(pos[0], pos[1]) {
-			fatal("user tidak ada atau peran tidak valid (admin|viewer)")
+			fatal(tr("user tidak ada atau peran tidak valid (admin|viewer)", "no such user, or the role is not valid (admin|viewer)"))
 		}
 		st.Audit("cli", "user_role", pos[0]+" -> "+pos[1], "local", time.Now())
-		fmt.Println("Peran", pos[0], "sekarang", pos[1], "(sesi aktifnya dicabut)")
+		fmt.Printf(tr("Peran %s sekarang %s (sesi aktifnya dicabut)\n", "%s now has the role %s (its active sessions were revoked)\n"), pos[0], pos[1])
 	case cmd == "user" && sub == "rename":
 		if len(pos) != 2 || !accounts.NameRE.MatchString(pos[0]) || !accounts.NameRE.MatchString(pos[1]) {
-			fatal("pakai: panel user rename <nama-lama> <nama-baru> (huruf kecil/angka/_-, 3-32 karakter)")
+			fatal(tr("pakai: panel user rename <nama-lama> <nama-baru>", "usage: panel user rename <old-name> <new-name>") + "\n" + nameRule())
 		}
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
+		st := openDB(*dbPath)
 		if !st.RenameUser(pos[0], pos[1]) {
-			fatal("gagal: user lama tidak ada atau nama baru sudah dipakai")
+			fatal(tr("gagal: user lama tidak ada atau nama baru sudah dipakai", "failed: the old user does not exist or the new name is taken"))
 		}
 		st.Audit("cli", "user_rename", pos[0]+" -> "+pos[1], "local", time.Now())
-		fmt.Println("User", pos[0], "sekarang", pos[1], "(sesi aktifnya dicabut; kata sandi, 2FA, dan perangkat tepercaya tetap)")
+		fmt.Printf(tr("User %s sekarang %s (sesi aktifnya dicabut; kata sandi, 2FA, dan perangkat tepercaya tetap)\n", "User %s is now %s (its active sessions were revoked; password, 2FA and trusted devices stay)\n"), pos[0], pos[1])
 	case cmd == "user" && sub == "remove":
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("pakai: panel user remove <nama>")
+			fatal(tr("pakai: panel user remove <nama>", "usage: panel user remove <name>"))
 		}
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
+		st := openDB(*dbPath)
 		keepAnAdmin(st, pos[0])
 		if !st.DeleteUser(pos[0]) {
-			fatal("user tidak ada")
+			fatal(noUser())
 		}
 		st.Audit("cli", "user_remove", pos[0], "local", time.Now())
-		fmt.Println("User dihapus:", pos[0], "(sesi dan recovery code ikut terhapus)")
+		fmt.Println(tr("User dihapus:", "User removed:"), pos[0], tr("(sesi dan recovery code ikut terhapus)", "(its sessions and recovery codes too)"))
 	case cmd == "user" && sub == "add":
 		if len(pos) != 1 || !accounts.NameRE.MatchString(pos[0]) {
-			fatal("nama: huruf kecil/angka/_-, 3-32 karakter. Pakai: panel user add <nama>")
+			fatal(nameRule() + tr(". Pakai: panel user add <nama>", ". Usage: panel user add <name>"))
 		}
 		name := pos[0]
-		key, err := keychainGet(*svc)
+		key, err := readKey(*svc)
 		if err != nil {
 			fatal(err.Error())
 		}
 		if *role != "admin" && *role != "viewer" {
-			fatal("peran harus admin atau viewer")
+			fatal(tr("peran harus admin atau viewer", "the role must be admin or viewer"))
 		}
-		pw := readPassword(*stdin)
-		if len(pw) < 12 || strings.EqualFold(pw, name) {
-			fatal("password minimal 12 karakter dan tidak boleh sama dengan nama")
+		st := openDB(*dbPath)
+		if st.GetUser(name) != nil { // before asking for a password, not after
+			fatal(tr("nama sudah dipakai: ", "that name is already taken: ") + name)
 		}
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
-		secret := crypto.NewTOTPSecret()
-		enc, _ := crypto.Seal(key, secret)
-		codes := crypto.NewRecoveryCodes(10)
-		hs := make([]string, len(codes))
-		for i, c := range codes {
-			hs[i] = crypto.Sha256hex(c)
-		}
-		if err := st.CreateUser(name, crypto.HashPassword(pw), enc, hs); err != nil {
-			fatal("gagal membuat user: " + err.Error())
+		pw := newPassword(*stdin, name)
+		k := new2FA(key)
+		if err := st.CreateUser(name, crypto.HashPassword(pw), k.sealed, k.hashes); err != nil {
+			fatal(tr("gagal membuat user: ", "could not create the user: ") + err.Error())
 		}
 		if *role != "admin" && !st.SetRole(name, *role) {
-			fatal("peran harus admin atau viewer")
+			fatal(tr("peran harus admin atau viewer", "the role must be admin or viewer"))
 		}
 		st.Audit("cli", "user_add", name+" ("+*role+")", "local", time.Now())
-		fmt.Println("User dibuat:", name)
-		fmt.Println("Setup key TOTP (masukkan ke Google Authenticator/Authy > 'Enter a setup key', jenis time-based):")
-		fmt.Println("  ", crypto.B32.EncodeToString(secret))
-		fmt.Println("URI:", crypto.OtpauthURI(name, secret))
-		fmt.Println("Recovery code (SIMPAN, hanya tampil sekali, sekali pakai):")
-		for _, c := range codes {
-			fmt.Println("  ", c)
-		}
+		fmt.Println(tr("User dibuat:", "User created:"), name) // .github/e2e/crud.py reads the Indonesian line
+		k.print(name)
 	case cmd == "audit" && sub == "verify":
-		st, err := store.OpenStore(*dbPath)
+		n, err := openDB(*dbPath).VerifyAudit()
 		if err != nil {
-			fatal(err.Error())
+			fatal(fmt.Sprintf(tr("%v (baris valid sebelumnya: %d)", "%v (valid rows before it: %d)"), err, n))
 		}
-		n, err := st.VerifyAudit()
-		if err != nil {
-			fatal(fmt.Sprintf("%v (baris valid sebelumnya: %d)", err, n))
-		}
-		fmt.Printf("OK: rantai audit utuh (%d baris)\n", n)
+		fmt.Printf(tr("OK: rantai audit utuh (%d baris)\n", "OK: the audit chain is intact (%d rows)\n"), n)
 	case cmd == "token" || cmd == "settings" || (cmd == "user" && (sub == "passwd" || sub == "2fa" || sub == "disable" || sub == "enable" || sub == "reset")):
-		st, err := store.OpenStore(*dbPath)
-		if err != nil {
-			fatal(err.Error())
-		}
-		if !cliAdmin(st, cmd, sub, pos, cliOpts{pwStdin: *stdin, svc: *svc, tname: *tname, scope: *scope, days: *days}) {
-			fatal("perintah tidak dikenal")
+		if !cliAdmin(openDB(*dbPath), cmd, sub, pos, cliOpts{pwStdin: *stdin, svc: *svc, tname: *tname, scope: *scope, days: *days}) {
+			fatal(tr("perintah tidak dikenal", "unknown command"))
 		}
 	case cmd == "check-conf":
 		// Dipakai `lab restore apply`: konfigurasi situs dari backup tunduk pada aturan yang sama dengan editor konfigurasi panel.
 		if len(pos) != 1 || !core.SiteRE.MatchString(pos[0]) {
-			fatal("pakai: panel check-conf <nama situs> < berkas.conf")
+			fatal(tr("pakai: panel check-conf <nama situs> < berkas.conf", "usage: panel check-conf <site name> < file.conf"))
 		}
 		src, err := io.ReadAll(io.LimitReader(os.Stdin, 64<<10))
 		if err != nil {
@@ -272,27 +276,8 @@ func main() {
 		}
 		fmt.Println("OK")
 	default:
-		fatal("perintah tidak dikenal")
+		fatal(tr("perintah tidak dikenal", "unknown command"))
 	}
-}
-
-func readPassword(fromStdin bool) string {
-	if fromStdin {
-		l, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		return strings.TrimRight(l, "\r\n")
-	}
-	if !term.IsTerminal(int(os.Stdin.Fd())) {
-		fatal("butuh terminal interaktif (atau --password-stdin)")
-	}
-	fmt.Fprint(os.Stderr, "Password: ")
-	a, _ := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Fprint(os.Stderr, "\nUlangi  : ")
-	b, _ := term.ReadPassword(int(os.Stdin.Fd()))
-	fmt.Fprintln(os.Stderr)
-	if string(a) != string(b) {
-		fatal("password tidak sama")
-	}
-	return string(a)
 }
 
 func userHome() string {

@@ -15,6 +15,8 @@ interface Resp {
   updates: U[];
   pins: string[];
   errors: string[];
+  /** MacPanel version that was compared with the latest one. "" or missing = not compared, so nothing may be said about it. */
+  panel?: string;
   checked: number;
 }
 
@@ -94,6 +96,7 @@ export default function Updates({ sub = "" }: { sub?: string }) {
       {data && data.errors.length > 0 && <Alert tone="warn">{t("ops.up.errors", { list: data.errors.join(", ") })}</Alert>}
       <AutoCard data={auto.data} error={auto.error} loading={auto.loading} reload={auto.reload} />
       <Card title={t("ops.up.available")}>
+        {data?.panel && counts.panel === 0 && <p className="small">{t("ops.up.panelOk", { version: data.panel })}</p>}
         <State
           loading={loading && !data}
           error={error}

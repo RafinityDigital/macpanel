@@ -21,8 +21,8 @@ body:
     id: version
     attributes:
       label: MacPanel version
-      description: "Output of: git -C ~/MacPanel/server/panel log -1 --format='%h %cs'"
-      placeholder: 1c2da7b 2026-11-19
+      description: "Output of: ~/MacPanel/server/panel/panel version --lang en. 0.1.0 has no such command: write 0.1.0."
+      placeholder: MacPanel v0.2.0 (commit 1c2da7b, built 2026-12-28 09:30)
     validations: { required: true }
   - type: input
     id: mac

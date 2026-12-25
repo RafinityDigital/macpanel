@@ -36,6 +36,8 @@ Selama ada yang belum beres, kartu **Mulai di sini** di atas **Ringkasan** menam
 | Sistem | Pengguna | Akun panel: tambah, peran, nonaktifkan, reset, hapus (admin) |
 | Sistem | Dokumentasi | Halaman ini |
 
+Versi MacPanel yang terpasang tertulis di bagian paling bawah menu. Klik untuk membuka kartu **Tentang MacPanel** di Pengaturan.
+
 ## Bilah atas
 
 Di bagian atas setiap halaman ada, dari kiri ke kanan:

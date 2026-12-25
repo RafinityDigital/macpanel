@@ -12,6 +12,7 @@ const en: Record<string, string> = {
   "common.expand": "Expand menu",
   "common.expand.short": "Expand",
   "common.collapse.aria": "Collapse menu",
+  "common.version": "About MacPanel {v}",
   "common.nav": "Main navigation",
   "common.logout": "Sign out",
   "common.cancel": "Cancel",

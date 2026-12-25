@@ -83,7 +83,7 @@ secrets:
 	@bash scripts/check-secrets.sh
 
 build: ui-build
-	$(GO) build -o panel $(PKG)
+	$(GO) build -ldflags "$$(bash scripts/version.sh)" -o panel $(PKG)
 	$(GO) build -o fwhelper ./cmd/fwhelper
 
 deploy: build

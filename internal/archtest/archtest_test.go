@@ -15,9 +15,11 @@ const mod = "github.com/RafinityDigital/macpanel/"
 // Aturan ketergantungan (lihat docs/architecture): lapisan bawah tidak boleh mengimpor lapisan atas,
 // dan paket domain tidak saling mengimpor. Tes ini gagal bila aturan dilanggar.
 var layer = map[string]int{
-	"internal/crypto": 0,
-	"internal/store":  1,
-	"internal/core":   2,
+	"internal/crypto":  0,
+	"internal/qr":      0,
+	"internal/version": 0,
+	"internal/store":   1,
+	"internal/core":    2,
 	// domain: lapisan 3 (semua yang tidak disebut di sini)
 	"internal/overview": 4, // agregator: boleh membaca beberapa domain
 	"internal/server":   5, // akar komposisi: merangkai semua domain

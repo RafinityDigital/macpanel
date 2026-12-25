@@ -48,7 +48,7 @@ What is protected: the owner's macOS account, which means code, SSH keys, databa
 
 - There is no sign-up page on the web. The first account is created in Terminal with `panel user add`; an admin can add other accounts from the panel with a temporary password that must be changed.
 - Passwords: argon2id (64 MB, 3 iterations, 2 lanes), at least 12 characters.
-- TOTP RFC 6238, one step of tolerance. A step that was already used is refused. Ten recovery codes are stored as hashes and work once. The key is shown as text and as a URI, not yet as a QR code.
+- TOTP RFC 6238, one step of tolerance. A step that was already used is refused. Ten recovery codes are stored as hashes and work once. The key is shown once, as a QR code and as text. The QR code is made on this Mac (`internal/qr`), so the key does not pass through an outside service.
 - Sessions: a random 256-bit token stored as a hash; a session ends after 30 minutes without use (an admin can choose 15 minutes to 12 hours) or 12 hours after sign-in.
 - Lockout within a 15-minute window: 5 wrong attempts per account from one IP address, 20 per account from all addresses, and 10 per IP address. The attempt is counted before the password is checked, so simultaneous requests are counted too. Trusted devices, 2FA codes (5 per account), and signed-in sessions have their own counts, so other people's guesses do not lock out the owner. Changing the password clears the lock.
 - A trusted device skips TOTP for 30 days, at most 10 per account. Dangerous actions still ask for the password again.

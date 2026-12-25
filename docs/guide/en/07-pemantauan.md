@@ -258,3 +258,11 @@ Safe means a command-line tool from Homebrew's official catalog, a patch or mino
 - **Notifications.** One summary per run through phone notifications if you turned them on, whatever alert level is chosen there. The same updates are not reported twice.
 
 The time is approximate: the scheduler looks every five minutes. It is the user LaunchAgent `com.macminiops.auto-update`, without `sudo`, and is removed when the switch is turned off or MacPanel is uninstalled. From Terminal: `lab update auto status`, and `lab update auto preview` to see how each update is judged right now without changing anything.
+
+### The MacPanel version
+The installed version is at the very bottom of the side menu and in the **About MacPanel** card (Settings), with a copy button for bug reports. `v0.2.0` is exactly that release, `v0.2.0-3-g1ef14f4` is three commits later, and the ending `-dirty` means that the code in `~/MacPanel/server/panel` was changed before it was built. The sign-in page does not show the version.
+
+This page says so when MacPanel is up to date. When the branch you cloned has a new version, the **MacPanel** tab appears. The panel does not update itself; copy the command from that row and run it in Terminal on this Mac. Good to know:
+- Sites, databases, and accounts stay as they are. nginx files you changed yourself are not overwritten: the new version is saved next to them with the ending `.new`.
+- If the build fails, for example because the internet connection drops, the old panel keeps running. Fix what the installer names, then run `./install.sh --yes` again. The update stays listed in this tab until the new panel is really running.
+- If `git pull` refuses, you changed code in that folder yourself. `git status` names the files.

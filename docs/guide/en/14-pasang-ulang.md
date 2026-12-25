@@ -2,6 +2,8 @@
 
 This chapter covers three situations: a new Mac, the same Mac after `lab uninstall`, and a new Mac with an old backup. Reinstalling is **not** fully automatic: the panel is, its contents and secrets are not. The table shows where the line is.
 
+MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with an authenticator app ready: the installer offers to create the admin account (password of at least 12 characters), then shows a QR code for 2FA and 10 recovery codes once. Its second question offers PHP, a database, Redis and the runtimes. If you answer `N`, the panel works, but you cannot create PHP sites and databases until you run `lab setup stack`.
+
 | Part | Installed by `install.sh` | With one command | By you | In the backup |
 |---|---|---|---|---|
 | Panel, nginx, certificates, `lab` | yes | | | code and nginx files |

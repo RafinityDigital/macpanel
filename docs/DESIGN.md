@@ -50,7 +50,7 @@ Yang dilindungi: akun macOS pemiliknya, yaitu kode, kunci SSH, database, dan bac
 
 - Tidak ada halaman pendaftaran di web. Akun pertama dibuat di Terminal dengan `panel user add`; admin bisa menambah akun lain dari panel dengan kata sandi sementara yang wajib diganti.
 - Kata sandi: argon2id (64 MB, 3 putaran, 2 jalur), minimal 12 karakter.
-- TOTP RFC 6238, toleransi satu langkah. Langkah yang sudah dipakai ditolak. Sepuluh recovery code disimpan sebagai hash dan sekali pakai. Kuncinya ditampilkan sebagai teks dan URI, belum sebagai QR.
+- TOTP RFC 6238, toleransi satu langkah. Langkah yang sudah dipakai ditolak. Sepuluh recovery code disimpan sebagai hash dan sekali pakai. Kuncinya tampil sekali, sebagai kode QR dan teks. Kode QR dibuat di Mac ini (`internal/qr`), jadi kuncinya tidak melewati layanan luar.
 - Sesi: token acak 256 bit yang disimpan sebagai hash; berakhir setelah 30 menit tidak disentuh (admin dapat memilih 15 menit sampai 12 jam) atau 12 jam sejak masuk.
 - Penguncian dalam jendela 15 menit: 5 percobaan salah per akun dari satu alamat IP, 20 per akun dari semua alamat, dan 10 per alamat IP. Jatahnya diambil sebelum kata sandi diperiksa, jadi permintaan serentak ikut terhitung. Perangkat tepercaya, kode 2FA (5 per akun), dan sesi yang sudah masuk punya hitungan sendiri, supaya tebakan orang lain tidak mengunci pemiliknya. Mengganti kata sandi membuka kuncinya.
 - Perangkat tepercaya melewati TOTP selama 30 hari, maksimal 10 per akun. Kata sandi ulang untuk aksi berbahaya tetap diminta.

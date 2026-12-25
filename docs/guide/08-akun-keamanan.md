@@ -28,21 +28,23 @@ panel settings set session-idle 15|30|60|240|720   # menit
 - Panel keluar sendiri setelah 30 menit tidak disentuh, dan paling lama 12 jam sejak masuk. Admin dapat mengubah lamanya di halaman **Keamanan**.
 - Satu menit sebelumnya muncul peringatan dengan tombol **Tetap masuk**. Mengetik atau mengeklik di tab panel yang lain ikut dihitung. Pekerjaan yang sedang berjalan tidak terputus, dan setelah masuk lagi halaman yang tadi dibuka tampil kembali.
 - Bila 2FA menyala, kode TOTP (Google Authenticator atau sejenisnya) diminta saat login. Setiap kode hanya dapat dipakai sekali.
-- Saat pengaturan awal, kunci TOTP dan 10 recovery code ditampilkan **sekali**. Simpan di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
+- Saat pengaturan awal, kode QR berisi kunci 2FA dan 10 recovery code ditampilkan **sekali**. Simpan recovery code di tempat aman (pengelola kata sandi). Satu recovery code hanya berlaku sekali.
 
 ## Menyalakan dan mematikan 2FA
 Di **Profil saya**, kartu *Verifikasi dua langkah (2FA)*:
 - **Mematikan** membutuhkan kata sandi dan kode 6 digit (atau satu recovery code) saat ini. Semua sesi lain dikeluarkan dan semua perangkat tepercaya dicabut. Setelah itu akun masuk hanya dengan nama pengguna dan kata sandi.
-- **Menyalakan** meminta kata sandi ulang, membuat kunci TOTP baru, lalu meminta satu kode untuk memastikan aplikasi autentikator sudah benar. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
+- **Menyalakan** meminta kata sandi ulang, lalu menampilkan kode QR dengan kunci baru. Pindai dengan aplikasi autentikator di ponsel, lalu ketik kode 6 digit yang muncul di sana. Setelah aktif, 10 recovery code baru tampil **sekali**; kode lama tidak berlaku.
+- **Panel dibuka di ponsel yang sama** dengan aplikasinya, jadi tidak ada yang bisa dipindai: tekan **Salin** di sebelah kunci, lalu di aplikasi pilih "Enter a setup key" (jenis berbasis waktu).
 - Mematikan 2FA menurunkan keamanan. Disarankan hanya bila akses panel sudah dibatasi jaringan privat dan Anda menerima risikonya.
 
 Dari Terminal Mac ini:
 ```
 alias panel=~/MacPanel/server/panel/panel
 panel user 2fa off <nama>
-panel user 2fa on <nama>       # menampilkan kunci TOTP dan recovery code sekali
+panel user 2fa on <nama>       # menampilkan kode QR, kunci, dan recovery code sekali
 panel user passwd <nama>       # ganti kata sandi; semua sesi dicabut
 ```
+Kode QR di Terminal butuh jendela yang cukup lebar; di jendela yang sempit hanya kuncinya yang tampil. Tambahkan `--lang en` untuk keluaran berbahasa Inggris.
 
 ## Perangkat tepercaya
 Pada login lengkap, centang **Percayai perangkat ini**. Perangkat itu lalu cukup memakai nama pengguna dan kata sandi selama 30 hari.
@@ -104,7 +106,7 @@ panel user reset <nama>        # kata sandi sementara, tampil sekali
 panel user remove <nama>
 panel audit verify
 ```
-Penambahan akun menampilkan kunci TOTP dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
+Penambahan akun menampilkan kode QR, kunci, dan recovery code sekali saja. Ganti kata sandi Anda sendiri di **Profil saya**.
 
 ## Log aktivitas
 Menu **Aktivitas** mencatat setiap aksi: siapa, apa, kapan, dari IP mana. Catatan saling terkait secara kriptografis sehingga perubahan atau penghapusan diam-diam dapat terdeteksi.

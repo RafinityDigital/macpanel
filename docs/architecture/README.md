@@ -15,6 +15,8 @@ internal/<domain>    handler dan logika satu domain                             
 internal/core        App, middleware, sesi, runner `lab`, validator bersama      (lapisan 2)
 internal/store       SATU-SATUNYA tempat SQL (SQLite): skema, migrasi, query    (lapisan 1)
 internal/crypto      hash kata sandi, TOTP, enkripsi, token acak                (lapisan 0)
+internal/qr          kode QR untuk kunci 2FA                                    (lapisan 0)
+internal/version     nomor versi yang ditanam saat membangun                    (lapisan 0)
 ```
 
 Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check` bila dilanggar); aturan 4 dijaga saat review:
@@ -31,6 +33,8 @@ Aturan 1 sampai 3 dijaga otomatis oleh `internal/archtest` (gagal di `make check
 | `core` | `App` (kontainer ketergantungan), `Route` + `Level` (Public/Pwd/Full/Any), middleware `Wrap` (sesi, CSRF, token API, step-up, viewer), `RunLab`, `Record` (audit + job), `StartAsync` (aksi latar belakang), validator bersama (nama situs, port terlarang, versi PHP), `Local[T]` (state milik domain) |
 | `store` | `Store` dan semua query: pengguna, sesi, percobaan login, audit berantai, job, token API, perangkat tepercaya, 2FA, pengaturan, webhook, versi konfigurasi nginx, metrik, retensi |
 | `crypto` | Argon2id, TOTP, recovery code, `Seal`/`Open` (AES-GCM) |
+| `qr` | satu-satunya pembuat kode QR: baris matriks untuk UI, setengah blok untuk Terminal |
+| `version` | versi, commit, dan waktu bangun; diisi `scripts/version.sh` lewat `-ldflags` |
 | `auth` | login, TOTP, logout, step-up, `/me`, profil, bahasa, sesi, riwayat dan peringatan login, perangkat tepercaya, 2FA, token API |
 | `accounts` | manajemen akun panel (admin) |
 | `settings` | nama panel dan tema |
