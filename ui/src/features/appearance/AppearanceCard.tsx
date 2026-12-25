@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { fileToLogo, LOGOS, setLogo, useLogo } from "./logo";
-import { Check, ImageUp, Palette, RotateCcw } from "lucide-react";
+import { Check, ImageUp, Palette, Pipette, RotateCcw } from "lucide-react";
 import { Card, Tag } from "../../ui";
 import { useT } from "../../i18n";
 import { setAccent, setDevicePref, setSkin, useAccent, useHasDeviceSkin, useSkin, useThemePref, type Pref } from "../../settings";
 import { ACCENTS, DEFAULT_SKIN, isHex, SKINS, type Mode, type Skin } from "../../skins";
 
-// Icons: Palette = appearance (relevant: style and color picker), Check = active choice, RotateCcw = back to the default of the style.
+// Icons: Palette = appearance (relevant: style and color picker), Check = active choice, RotateCcw = back to the default of the style, Pipette = pick any color.
 
 const MODES: { id: Pref; key: string }[] = [
   { id: "system", key: "theme.system" },
@@ -35,6 +35,7 @@ export default function AppearanceCard() {
   const accent = useAccent();
   const pref = useThemePref();
   const [custom, setCustom] = useState(accent ?? "#0f766e");
+  const own = accent !== null && !ACCENTS.some((a) => a.hex === accent) ? accent : null; // a color that is not one of the dots
   const logo = useLogo();
   const file = useRef<HTMLInputElement>(null);
   const [logoErr, setLogoErr] = useState("");
@@ -75,8 +76,9 @@ export default function AppearanceCard() {
             {ACCENTS.map((a) => (
               <button key={a.id} type="button" className={`accent-dot ${accent === a.hex ? "on" : ""}`} style={{ background: a.hex }} aria-label={a.label} aria-pressed={accent === a.hex} title={a.label} onClick={() => { setAccent(a.hex); setCustom(a.hex); }} />
             ))}
-            <label className="accent-custom">
+            <label className={`accent-dot accent-custom ${own ? "on" : ""}`} style={own ? { background: own } : undefined} title={t("settings.look.customAria")}>
               <span className="sr">{t("settings.look.customSr")}</span>
+              {!own && <Pipette size={16} aria-hidden="true" />}
               <input type="color" value={isHex(custom) ? custom : "#0f766e"} onChange={(e) => { setCustom(e.target.value); setAccent(e.target.value); }} aria-label={t("settings.look.customAria")} />
             </label>
             <button type="button" className="btn btn-sm" disabled={accent === null} onClick={() => setAccent(null)}>
