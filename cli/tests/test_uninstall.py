@@ -429,6 +429,39 @@ def test_all_sudo_and_exec_steps_are_fixed_absolute_argv(tmp_path):
     assert all(s["op"] != "sudo" or s["argv"][0].startswith("/") for s in plan)
 
 
+def test_a_locked_dnsmasq_loses_its_forwarders_first_and_everything_at_level_2(tmp_path):
+    from labcli import dnslock
+
+    d = dnslock.DIR
+    d.mkdir(parents=True)
+    (d / "apply.sh").write_text("")
+    conf = "port=53\nlisten-address=127.0.0.1,100.64.0.1\naddress=/lab/100.64.0.1\n"
+    (d / "dnsmasq.conf").write_text(conf + "strict-order\nserver=127.0.0.1#5053\nserver=1.1.1.1#53\n")
+    env = make_env(tmp_path, daemons=["com.macminiops.dnsmasq"])
+    detect = lambda: U.detect_extra(env.home, env.mp, env.brew, set(), tmp_path / "etc", tmp_path / "daemons", tmp_path / "lx")["dns_lock"]  # noqa: E731
+    env.dns_lock, env.services = detect(), {"nginx"}
+    plain, gone = ["/bin/bash", f"{d}/apply.sh", "set", "tld=lab", "answer=100.64.0.1", "listen=100.64.0.1"], ["/bin/bash", f"{d}/remove.sh"]
+    argv = lambda level: [s["argv"] for s in U.build_plan(env, level, str(tmp_path / "o")) if s["op"] == "sudo" and str(d) in str(s["argv"])]  # noqa: E731
+    assert argv(1) == [plain] and argv(2) == [plain, gone] and argv(3) == [plain, gone]
+    stay = show(env, 1, U.build_plan(env, 1)).split("Tetap ada")[1]
+    assert f"dnsmasq terkunci di {d}; tetap menjawab nama lokal" in stay
+    assert "lepas dengan caranya sendiri" not in show(env, 2, U.build_plan(env, 2)) and translate(f"hentikan dan hapus dnsmasq terkunci di {d}")
+    (d / "dnsmasq.conf").write_text(conf)
+    env.dns_lock = detect()
+    assert argv(1) == [], "without forwarding there is nothing to restart"
+    (d / "dnsmasq.conf").write_text(conf + "server=192.0.2.1#53\n")
+    env.dns_lock = detect()
+    assert argv(1) == [], "a server you chose yourself is not encrypted DNS"
+    (d / "dnsmasq.conf").write_text(conf + "server=127.0.0.1#5053\nserver=1.1.1.1#53\n")
+    state = env.home / ".config/macminiops/doh/state.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"enabled": True, "own": ["192.0.2.1#53"]}))
+    env.dns_lock = detect()
+    assert argv(1) == [[*plain, "server=192.0.2.1#53"]], "and it comes back when encrypted DNS goes"
+    (d / "apply.sh").unlink()
+    assert detect() is None
+
+
 def test_guard_path(tmp_path):
     env = make_env(tmp_path)
     for bad in (env.home, "/", env.home / "pribadi.txt", env.home / "Library", env.brew / "var", tmp_path / "lain", env.home / "MacPanel/../pribadi.txt", env.home / "Documents"):

@@ -618,7 +618,7 @@ def dns_command(zone):
 
     if (RESOLVER_DIR / zone).exists():
         return "lab sys dns"  # resolver sudah ada tetapi tidak menjawab: diagnosisnya di sana
-    return f"sudo brew services start dnsmasq; sudo mkdir -p /etc/resolver; echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/{zone}"
+    return "lab dns lock"  # one password: the service on port 53 and /etc/resolver
 
 
 def check(a):

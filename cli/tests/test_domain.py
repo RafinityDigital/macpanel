@@ -3,7 +3,9 @@ Semua jalur sistem (nginx, mkcert, dnsmasq, resolver, plist) dialihkan ke folder
 
 import hashlib
 import json
+import os
 import subprocess
+import types
 from pathlib import Path
 
 import pytest
@@ -764,3 +766,107 @@ def test_stopping_a_migration_halfway_undoes_it(env, monkeypatch, stop):
     with pytest.raises(stop):
         D.apply_set("test", FakeRunner())
     assert {k: v for k, v in tree_hash(env).items() if "/backup/" not in k} == before
+
+
+# ---------------------------------------------------------------- locked dnsmasq
+
+
+class LockedRunner(FakeRunner):
+    """Fake apply.sh: writes the suffixes from its arguments to the locked configuration, or refuses like the real one."""
+
+    says = ""
+
+    def sudo(self, desc, argv, tolerate=False, capture=False):
+        self.calls.append((desc, argv))
+        assert "kickstart" not in argv, "a locked dnsmasq is only changed through apply.sh"
+        if argv[0] == "/bin/bash":
+            assert argv[1:3] == [str(D.dnslock.DIR / "apply.sh"), "set"]
+            if self.says:
+                return subprocess.CompletedProcess(argv, 1, "", self.says)
+            self.env.answer(*(a[4:] for a in argv if a.startswith("tld=")))
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+
+@pytest.fixture
+def locked(env, monkeypatch):
+    d = D.dnslock.DIR
+    d.mkdir(parents=True)
+    for n in ("apply.sh", "remove.sh"):
+        (d / n).write_text("")
+
+    def answer(*tlds):
+        (d / "dnsmasq.conf").write_text("port=53\nlisten-address=127.0.0.1,100.64.0.1\n" + "".join(f"address=/{t}/100.64.0.1\n" for t in tlds) + "server=127.0.0.1#5053\n")
+        env.served = set(tlds)
+
+    env.answer = answer
+    answer("lab")
+    monkeypatch.setattr(D.dnslock, "ROOT_UID", os.getuid())
+    monkeypatch.setattr(D.dnslock, "active_tlds", D.active_tlds)
+    monkeypatch.setattr(LockedRunner, "env", env, raising=False)
+    return env
+
+
+def test_a_locked_dnsmasq_follows_the_whole_migration(locked):
+    r = LockedRunner()
+    D.apply_set("test", r)
+    assert D.dnslock.current().tlds == ("test", "lab") and locked.served == {"test", "lab"}
+    sent = next(argv for _, argv in r.calls if argv[0] == "/bin/bash")
+    assert sent[3:] == ["tld=test", "tld=lab", "answer=100.64.0.1", "listen=100.64.0.1", "server=127.0.0.1#5053"], "address and forwarding are kept"
+    D.apply_finish(LockedRunner())
+    assert D.dnslock.current().tlds == ("test",) and D.dnsmasq_state("test") == dict(conf=True, ip="100.64.0.1", tlds=["test"])
+    assert locked.dns.read_text() == DNSMASQ, "the Homebrew file is no longer used, so it is not changed"
+
+
+def test_a_locked_dnsmasq_follows_a_rollback(locked):
+    D.apply_set("test", LockedRunner())
+    assert D.apply_rollback(LockedRunner())["tld"] == "lab"
+    assert D.dnslock.current().tlds == ("lab",) and locked.dns.read_text() == DNSMASQ
+
+
+def test_a_failed_migration_puts_the_locked_dnsmasq_back(locked, monkeypatch):
+    before = {k: v for k, v in tree_hash(locked).items() if "/backup/" not in k}
+    real = D.nginx_test
+    monkeypatch.setattr(D, "nginx_test", lambda: real() if D.dnslock.current().tlds == ("lab",) else (False, "boom"))
+    with pytest.raises(D.DomainError, match="menolak konfigurasi baru"):
+        D.apply_set("test", LockedRunner())
+    assert D.dnslock.current().tlds == ("lab",) and {k: v for k, v in tree_hash(locked).items() if "/backup/" not in k} == before
+
+
+def test_when_the_root_side_refuses_the_reason_is_shown_and_nothing_moves(locked, monkeypatch, capsys):
+    from labcli import firewall
+
+    before = {k: v for k, v in tree_hash(locked).items() if "/backup/" not in k}
+    monkeypatch.setattr(LockedRunner, "says", "BATAL[silent] *.test (127.0.0.1)\n")
+    monkeypatch.setattr(firewall, "Runner", lambda **kw: LockedRunner())
+    monkeypatch.setattr(firewall, "read_password_stdin", lambda: "x")
+    monkeypatch.setattr(firewall, "check_sudo_password", lambda pw: True)
+    assert D.run(types.SimpleNamespace(act="set", tld="test", password_stdin=True, dry_run=False, accept_risk=False)) == 1
+    assert "lab: sesudah diganti, dnsmasq tidak menjawab *.test (127.0.0.1); semuanya dikembalikan" in capsys.readouterr().err
+    assert {k: v for k, v in tree_hash(locked).items() if "/backup/" not in k} == before
+
+
+def test_a_refused_sudo_step_is_a_message_not_a_traceback(env, monkeypatch, capsys):
+    """A FirewallError from a sudo step used to reach the job log as a Python traceback."""
+    from labcli import firewall
+
+    class Refused(FakeRunner):
+        def sudo(self, desc, argv, tolerate=False, capture=False):
+            raise firewall.FirewallError(f"langkah gagal ({desc}), kode 1")
+
+    monkeypatch.setattr(firewall, "Runner", lambda **kw: Refused())
+    monkeypatch.setattr(firewall, "read_password_stdin", lambda: "x")
+    monkeypatch.setattr(firewall, "check_sudo_password", lambda pw: True)
+    assert D.run(types.SimpleNamespace(act="set", tld="test", password_stdin=True, dry_run=False, accept_risk=False)) == 1
+    assert capsys.readouterr().err == "lab: langkah gagal (mulai ulang dnsmasq), kode 1\n" and D.current_tld() == "lab"
+
+
+def test_rollback_after_unlocking_on_a_mac_that_never_had_a_homebrew_configuration(locked):
+    """`set` ran while locked and without dnsmasq.conf, then `lab dns unlock` wrote one: the backup made by `set` does not contain it."""
+    conf = locked.dns.resolve()
+    conf.unlink()
+    D.apply_set("test", LockedRunner())
+    for p in D.dnslock.DIR.iterdir():
+        p.unlink()
+    conf.write_text(DNSMASQ + "address=/test/100.64.0.1\n")
+    D.apply_rollback(FakeRunner())
+    assert conf.read_text() == DNSMASQ and D.current_tld() == "lab"

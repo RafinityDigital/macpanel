@@ -35,6 +35,23 @@ def test_versions_dibaca_sekali_dan_brew_services_dilewati_bila_semua_hidup(monk
     assert _brew(calls, "services", "list") == [], "brew services dibaca padahal semua layanan merespons"
 
 
+def test_a_locked_dnsmasq_is_shown_with_its_own_version_even_without_the_package(monkeypatch):
+    """What runs is the copy in the root folder, so Homebrew says nothing about it. Found by its port: another resolver may be called dnsmasq too."""
+    monkeypatch.setattr(services, "sh", _fake([]))
+    monkeypatch.setattr(services, "probe", lambda c: c["port"] == 53)
+
+    def row():
+        r = next(r for r in services.snapshot() if r["id"] == "dnsmasq")
+        return r["state"], r["version"], r["ctl"]
+
+    assert row() == ("not_installed", "", False)
+    folder = services.dnslock.DIR
+    folder.mkdir(parents=True)
+    (folder / "apply.sh").write_text("")
+    (folder / "dnsmasq.version").write_text("2.93\n")
+    assert row() == ("running", "2.93", False)
+
+
 def test_brew_services_dibaca_sekali_saja_bila_ada_layanan_mati(monkeypatch):
     calls = []
     monkeypatch.setattr(services, "sh", _fake(calls, '[{"name":"nginx","status":"error"}]'))

@@ -31,6 +31,7 @@ export type GetPath =
   | `/api/db/${string}/${string}/users`
   | `/api/dbcfg/${string}`
   | `/api/dbcfg/${string}/slow`
+  | "/api/dns/lock"
   | "/api/docker"
   | "/api/docker/apps"
   | `/api/docker/apps/${string}/inspect`
@@ -169,6 +170,8 @@ export type PostPath =
   | `/api/db/${string}/${string}/upload`
   | `/api/dbcfg/${string}`
   | `/api/dbroot/${string}/passwd`
+  | "/api/dns/lock"
+  | "/api/dns/unlock"
   | `/api/docker/apps/${string}/install`
   | `/api/docker/apps/${string}/remove`
   | "/api/docker/catalog/sources"

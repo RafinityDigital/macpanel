@@ -144,6 +144,8 @@ const jobs: Record<string, string> = {
   "job.domain_set": "Ganti akhiran domain lokal",
   "job.domain_finish": "Selesaikan pergantian akhiran domain",
   "job.domain_rollback": "Batalkan pergantian akhiran domain",
+  "job.dns_lock": "Kunci berkas dnsmasq",
+  "job.dns_unlock": "Kembalikan dnsmasq ke cara Homebrew",
   "job.egress_edit": "Ubah koneksi proxy {detail}",
   "job.egress_server_add": "Tambah server ke {detail}",
   "job.egress_server_rename": "Ganti nama server di {detail}",

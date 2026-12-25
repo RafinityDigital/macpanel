@@ -144,6 +144,8 @@ const jobs: Record<string, string> = {
   "job.domain_set": "Change the local domain suffix",
   "job.domain_finish": "Finish the domain suffix change",
   "job.domain_rollback": "Roll back the domain suffix change",
+  "job.dns_lock": "Lock the dnsmasq files",
+  "job.dns_unlock": "Return dnsmasq to the Homebrew way",
   "job.egress_edit": "Edit proxy connection {detail}",
   "job.egress_server_add": "Add server to {detail}",
   "job.egress_server_rename": "Rename server in {detail}",

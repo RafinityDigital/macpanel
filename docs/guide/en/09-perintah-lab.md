@@ -33,7 +33,7 @@ lab uninstall --level 1 --apply              # execute
 ### Level 2: the apps too
 Everything in level 1, plus:
 
-- nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate are stopped and no longer start at login. Packages and data stay.
+- nginx, PHP-FPM, databases, Redis, Mailpit, Netdata, dnsmasq, Colima, 9router, Kuma, and logrotate are stopped and no longer start at login. Packages and data stay. If dnsmasq is locked, `/Library/MacPanelDNS` is deleted too.
 - Workers and cron jobs are stopped after their definitions are copied to `~/MacPanel/server/saved-agents`.
 - The `nginx.conf` link to `~/MacPanel` is removed and the Homebrew default restored.
 - Port blocks are removed, so ports that were blocked are open to the home network again.
@@ -169,7 +169,22 @@ lab domain finish            # switch the old name off once every device has mov
 lab domain rollback          # cancel an unfinished migration; changes made during the transition are kept
 ```
 
-The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, `dnsmasq.conf`, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
+The suffix is stored in `server/tld` (under the main folder). During the transition the old one is in `server/tld-old`. Each step's backup is in `backup/domain-<time>-set|finish` (mode 0700). `set` changes nginx, mkcert certificates, the dnsmasq configuration, `/etc/resolver/<suffix>` and the panel origin; a failure midway restores everything. `sudo` is only for dnsmasq and `/etc/resolver`; from the panel the password is sent over stdin.
+
+## dnsmasq files (`lab dns`)
+
+```
+lab dns status               # JSON: locked or not, what is answered, whether it needs an update (read-only)
+lab dns lock --dry-run       # show what will be answered without changing anything
+lab dns lock                 # lock, or update when already locked (needs sudo)
+lab dns lock --tailnet       # also answer Tailscale devices; --local goes back to this Mac only
+lab dns unlock               # back to the Homebrew service and files (needs sudo)
+lab dns script install       # print the script that runs with sudo, without running it
+```
+
+dnsmasq runs as root. `lab dns lock` copies its program from Homebrew to `/Library/MacPanelDNS`, writes its own configuration from the suffix, address and forwarding in use now, then replaces the Homebrew service. On a new Mac it also writes `/etc/resolver/<suffix>`. Local names, and internet names while encrypted DNS is on, go unanswered for a few seconds; if the answers do not come back, everything is restored. If your configuration has an option MacPanel does not know, the line is named and nothing is changed.
+
+Once locked, editing files in the Homebrew folder or running `brew upgrade dnsmasq` does not change what runs: run `lab dns lock` again to update the copy. Do that too after this Mac's Tailscale address changes. `lab domain` and `lab doh` write through the same script and still ask for the password once.
 
 ## Workers and cron
 

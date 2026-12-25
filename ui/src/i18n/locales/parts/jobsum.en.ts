@@ -207,6 +207,8 @@ const jobsum: Record<string, string> = {
   "jobsum.tun_setup": "All apps is ready and still off",
   "jobsum.tun_setup_on": "All apps is ready and on again through {name}",
   "jobsum.tun_remove": "All apps was removed from this Mac",
+  "jobsum.dns_lock": "the dnsmasq files are locked (dnsmasq {v}). To go back to the old way: lab dns unlock",
+  "jobsum.dns_unlock": "dnsmasq uses the Homebrew service and files again",
   "jobsum.tun_changed": "the Mac's route or DNS differs from before it was turned on; check your network",
   "jobsum.px_not_up": "connection not up: {reason}",
   "jobsum.px_ip": "exit IP {ip}",

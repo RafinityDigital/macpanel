@@ -12,6 +12,7 @@ supaya internet tidak mati hanya karena layanan ini rusak.
 """
 
 import base64
+import contextlib
 import ipaddress
 import json
 import os
@@ -24,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from labcli import launchd
+from labcli import dnslock, launchd
 from labcli.core import ENV, HOME, ROOT, tld
 
 
@@ -41,10 +42,9 @@ PROVIDERS = {
 
 BREW_BIN = "/opt/homebrew/bin/brew"
 BINARY = "/opt/homebrew/opt/dnscrypt-proxy/sbin/dnscrypt-proxy"
-DNSMASQ_LABEL = "system/sh.brew.dnsmasq"
-SNIPPET = Path("/opt/homebrew/etc/dnsmasq.d/macminiops-doh.conf")
+SNIPPET = dnslock.DOH_CONF  # only when not locked; while locked dnslock.change writes the forwarding
 LISTEN_HOST = "127.0.0.1"
-UPSTREAM_PORT = 5053
+UPSTREAM_PORT = dnslock.DOH_PORT
 SYSTEM_PORT = 53
 LOCAL_CHECK_NAME = f"doh-check.{tld()}"  # semua *.<akhiran> dijawab dnsmasq lewat address=/<akhiran>/...
 WHOAMI = "whoami.akamai.net"
@@ -208,6 +208,11 @@ def render_snippet(provider="cloudflare"):
     )
 
 
+def upstreams(provider):
+    """The same forwarding as render_snippet, for a locked dnsmasq."""
+    return (f"{LISTEN_HOST}#{UPSTREAM_PORT}", f"{PROVIDERS[provider][0]}#{SYSTEM_PORT}")
+
+
 # ----------------------------------------------------------------- state
 
 
@@ -350,8 +355,14 @@ def ensure_binary(run, runner):
         raise DohError("dnscrypt-proxy gagal dipasang: " + (r.stderr or r.stdout).strip()[-200:])
 
 
-def _unchain(runner, run, sleep):
+def _unchain(runner, run, sleep, own=()):
     """Urungkan rantai: hapus terusan dnsmasq, mulai ulang dnsmasq, hentikan dnscrypt-proxy. Dipakai saat gagal dan saat `off` ber-password."""
+    if dnslock.locked():
+        _remove_agent(LABEL)
+        with contextlib.suppress(dnslock.LockError):  # forwarding that stays behind falls back to the provider's plain DNS
+            if dnslock.forwarding():
+                dnslock.change(runner, servers=own)
+        return
     had = SNIPPET.exists()
     try:
         SNIPPET.unlink()
@@ -359,7 +370,7 @@ def _unchain(runner, run, sleep):
         pass
     _remove_agent(LABEL)
     if had:
-        runner.sudo("mulai ulang dnsmasq tanpa terusan DoH", ["/bin/launchctl", "kickstart", "-k", DNSMASQ_LABEL], tolerate=True)
+        runner.sudo("mulai ulang dnsmasq tanpa terusan DoH", ["/bin/launchctl", "kickstart", "-k", dnslock.service()], tolerate=True)
 
 
 def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=query_a, state_path=None):
@@ -376,7 +387,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
         raise DohError("DNS terenkripsi sudah menyala; matikan dulu bila ingin mengganti penyedia")
     if runner.dry:
         runner.say(f"Rencana: pasang dnscrypt-proxy bila belum ada, jalankan di {LISTEN_HOST}:{UPSTREAM_PORT} (DoH {provider}), tulis terusan dnsmasq,")
-        runner.sudo("mulai ulang dnsmasq", ["/bin/launchctl", "kickstart", "-k", DNSMASQ_LABEL])
+        runner.sudo("mulai ulang dnsmasq", ["/bin/launchctl", "kickstart", "-k", dnslock.service()])
         runner.say("lalu arahkan DNS sistem ke 127.0.0.1 untuk semua layanan jaringan aktif, dengan penjaga otomatis.")
         return ["dry-run"]
     steps = []
@@ -396,10 +407,19 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
     if not services:
         _remove_agent(LABEL)
         raise DohError("layanan jaringan macOS yang aktif tidak ada atau tidak terbaca; tidak ada yang diubah di DNS sistem")
-    SNIPPET.parent.mkdir(parents=True, exist_ok=True)
-    SNIPPET.write_text(render_snippet(provider))
+    own = ()  # the servers a locked dnsmasq forwards to now; `off` puts them back
     try:
-        runner.sudo("mulai ulang dnsmasq (daemon sistem)", ["/bin/launchctl", "kickstart", "-k", DNSMASQ_LABEL])
+        if dnslock.locked():
+            # still forwarding to encrypted DNS = it was turned off without the password, so the servers remembered then are the real ones
+            own = st.get("own", ()) if dnslock.forwarding() else dnslock.current().servers
+            dnslock.change(runner, servers=upstreams(provider))
+        else:
+            SNIPPET.parent.mkdir(parents=True, exist_ok=True)
+            SNIPPET.write_text(render_snippet(provider))
+            runner.sudo("mulai ulang dnsmasq (daemon sistem)", ["/bin/launchctl", "kickstart", "-k", dnslock.service()])
+    except dnslock.LockError as e:  # the locked configuration is already back as it was
+        _unchain(runner, run, sleep)
+        raise DohError(str(e)) from None
     except FirewallError:  # dnsmasq belum berjalan sebagai layanan sistem, atau sudo ditolak
         _unchain(runner, run, sleep)
         raise DohError("dnsmasq tidak bisa dimulai ulang (belum berjalan sebagai layanan sistem?); semua diurungkan, DNS sistem tidak diubah") from None
@@ -409,7 +429,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
         return probe(LISTEN_HOST, SYSTEM_PORT, "example.com") and probe(LISTEN_HOST, SYSTEM_PORT, LOCAL_CHECK_NAME)
 
     if not _wait(chain_ok, 15, sleep):
-        _unchain(runner, run, sleep)
+        _unchain(runner, run, sleep, own)
         raise DohError("rantai DNS tidak menjawab, atau *.lab berhenti terjawab setelah dnsmasq dimulai ulang; semua diurungkan, DNS sistem tidak diubah")
     steps.append("rantai ok")
     prev = {}
@@ -418,7 +438,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
             prev[svc] = get_dns(svc, run)
             set_dns(svc, [LISTEN_HOST], run)
         # Dicatat sebelum penjaganya dimulai: penjaga yang membaca "mati" melepas dirinya sendiri.
-        save_state(st | {"enabled": True, "provider": provider, "services": prev}, state_path)
+        save_state(st | {"enabled": True, "provider": provider, "services": prev, "own": own}, state_path)
         _install_agent(GUARD_LABEL, guard_plist())
     except DohError:
         save_state(st, state_path)
@@ -427,7 +447,7 @@ def doh_on(runner, provider="cloudflare", run=None, sleep=time.sleep, probe=quer
                 set_dns(svc, old, run)
             except DohError:
                 pass
-        _unchain(runner, run, sleep)
+        _unchain(runner, run, sleep, own)
         raise
     steps.append("dns sistem")
     return steps
@@ -459,7 +479,7 @@ def doh_off(run=None, runner=None, state_path=None, sleep=time.sleep):
     save_state(st, state_path)
     _remove_agent(GUARD_LABEL)
     if runner is not None and runner.password is not None:
-        _unchain(runner, run, sleep)
+        _unchain(runner, run, sleep, st.get("own", ()))
     else:
         _remove_agent(LABEL)
     return restored
@@ -604,7 +624,7 @@ def status(run=None, state_path=None, probe=query_a):
         "providers": list(PROVIDERS),
         "agent": agent_running(),
         "guard": agent_running(GUARD_LABEL),
-        "snippet": SNIPPET.exists(),
+        "snippet": dnslock.forwarding() if dnslock.locked() else SNIPPET.exists(),
         "upstream_ok": answers(probe, LISTEN_HOST, UPSTREAM_PORT) if st["enabled"] else False,
         "system_ok": answers(probe, LISTEN_HOST, SYSTEM_PORT),
         "services": svcs,

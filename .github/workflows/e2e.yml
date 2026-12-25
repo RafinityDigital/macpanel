@@ -42,10 +42,7 @@ jobs:
       - name: Mesin database lain
         run: for e in ${DB//,/ }; do lab setup db "$e" --lang en; done
       - name: DNS lokal (langkah sudo yang dicetak pemasang)
-        run: |
-          sudo brew services start dnsmasq
-          sudo mkdir -p /etc/resolver
-          echo 'nameserver 127.0.0.1' | sudo tee /etc/resolver/lab
+        run: lab dns lock
       - name: Akun admin dengan 2FA, dan kunci backup
         run: |
           umask 077

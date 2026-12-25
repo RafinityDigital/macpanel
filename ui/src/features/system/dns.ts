@@ -4,7 +4,7 @@ import type { Tone } from "../../ui";
 export type MacCause = "local" | "remote" | "nodnsmasq" | "noresolver" | "elsewhere" | "norecord" | "address" | "cache" | "hosts";
 export type NetCause = "absent" | "stopped" | "local" | "stale" | "norecord" | "nodnsmasq" | "otherserver" | "noroute";
 export interface DnsStep {
-  code: "edit" | "restart" | "install" | "resolver" | "flush" | "route";
+  code: "edit" | "restart" | "install" | "lock" | "resolver" | "flush" | "route";
   cmd?: string;
   ip?: string;
   zone?: string;

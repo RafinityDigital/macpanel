@@ -8,7 +8,7 @@ const ME = "100.64.0.9";
 const MAC: MacSide = { state: "ok", ip: "127.0.0.1", server: "127.0.0.1", port: 5354, cause: null, steps: [] };
 const NET: NetSide = { state: "ok", ip: ME, server: ME, port: 53, cause: null, steps: [], route: "set" };
 let report: DnsReport;
-vi.mock("../../api", () => ({ get: async (p: string) => (p === "/api/doh" ? new Promise(() => {}) : report), post: async () => ({}), errText: String }));
+vi.mock("../../api", () => ({ get: async (p: string) => (p === "/api/doh" || p === "/api/dns/lock" ? new Promise(() => {}) : report), post: async () => ({}), errText: String }));
 
 import DnsTab from "./DnsTab";
 
@@ -50,6 +50,18 @@ describe("tab DNS", () => {
     expect(line()).toBe("Alamat situs .test dikenali di Mac ini.");
     expect(row("Di perangkat Tailscale").getByText("Tidak terpasang")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/\.lab|5354|tanpa internet/);
+  });
+
+  it("what the panel can repair leads to its card, not to Terminal", async () => {
+    await show({ mac: { ...MAC, state: "down", ip: null, cause: "norecord", steps: [{ code: "lock", cmd: "lab dns lock --local" }] } });
+    const fix = within(screen.getByRole("region", { name: "Perbaiki di Mac ini" }));
+    expect(fix.getByText("Atur dan jalankan dnsmasq")).toBeTruthy();
+    expect(fix.getByRole("button", { name: "Buka kartu Berkas dnsmasq" })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/lab dns lock|di Terminal|di konsol/);
+    cleanup();
+    await show({ mac: { ...MAC, state: "down", ip: null, cause: "nodnsmasq", steps: [{ code: "install", cmd: "brew install dnsmasq" }, { code: "lock", cmd: "lab dns lock --local" }] } });
+    expect(screen.getByText("brew install dnsmasq")).toBeTruthy();
+    expect(document.body.textContent).toMatch(/Jalankan perintahnya di Terminal/);
   });
 
   it("split DNS belum diisi: gagal walau dnsmasq menjawab, dengan nilai yang harus diisi", async () => {

@@ -40,6 +40,7 @@ def machine(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "AGENT_PLIST", plist)
     monkeypatch.setattr(D, "HOSTS", tmp_path / "hosts")
     monkeypatch.setattr(D, "RESOLVER_DIR", tmp_path / "resolver")
+    monkeypatch.setattr(D.dnslock, "old_installed", lambda: True)  # started by Homebrew
     return tmp_path
 
 
@@ -84,10 +85,57 @@ def test_mac_without_the_local_agent_uses_the_main_dnsmasq(monkeypatch, tmp_path
 def test_mac_dnsmasq_not_installed(monkeypatch, tmp_path):
     monkeypatch.setattr(D, "DNSMASQ_OPT", tmp_path / "tidak-ada")
     s = mac("nameserver 127.0.0.1\n", {})
-    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "edit", "restart"])
+    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "lock"])
     s = mac(None, seen="")
-    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "edit", "restart", "resolver"])
-    assert codes(net(("running", ME, []), ip=None)) == ["install", "edit", "restart", "route"]
+    assert (s["cause"], codes(s)) == ("nodnsmasq", ["install", "lock"]), "lab dns lock writes /etc/resolver too"
+    s = net(("running", ME, []), ip=None)
+    assert codes(s) == ["install", "lock", "route"] and s["steps"][1]["cmd"] == "lab dns lock --tailnet"
+
+
+@pytest.fixture
+def locked(tmp_path, monkeypatch):
+    """Locked dnsmasq: the configuration in the root folder counts, the Homebrew file no longer does."""
+    d = tmp_path / "Library" / "MacPanelDNS"
+    d.mkdir(parents=True)
+    (d / "apply.sh").write_text("")
+    (d / "dnsmasq.conf").write_text("\n".join(CONF))
+    monkeypatch.setattr(D, "DNSMASQ_OPT", tmp_path / "missing")  # the copy keeps running even when the package is removed
+    return d
+
+
+def test_locked_dnsmasq_is_fixed_with_its_own_command(locked):
+    """Editing the Homebrew file no longer changes anything, so the old steps would mislead."""
+    s = net(("running", ME, None), ip=None, lines=[f"listen-address=127.0.0.1,{OLD}", f"address=/lab/{OLD}"])
+    assert (s["cause"], s["steps"]) == ("stale", [dict(code="lock", cmd="lab dns lock --tailnet")])
+    assert net(ip="", lines=[])["steps"] == [dict(code="lock", cmd="lab dns lock --tailnet")]
+    s = net(ip=None)
+    assert (s["cause"], s["steps"]) == ("local", [dict(code="lock", cmd="lab dns lock")])
+    s = D.check_mac("lab", "panel.lab", "nameserver 127.0.0.1\n", {"127.0.0.1"}, ask=answers({("127.0.0.1", 53): OLD}), lookup=lambda n: "")
+    assert (s["cause"], s["steps"]) == ("address", [dict(code="lock", cmd="lab dns lock --local")])
+    s = mac("nameserver 127.0.0.1\n", {("127.0.0.1", 53): ""})
+    assert (s["cause"], codes(s)) == ("norecord", ["lock"])
+
+
+def test_a_dnsmasq_that_was_never_started_is_not_sent_the_old_way(monkeypatch):
+    """After install.sh dnsmasq is installed but not running; one command writes the rule and /etc/resolver, and starts it."""
+    monkeypatch.setattr(D.dnslock, "old_installed", lambda: False)
+    wide = [dict(code="lock", cmd="lab dns lock --tailnet")]
+    s = mac(None, seen="")
+    assert (s["cause"], s["steps"]) == ("noresolver", wide)
+    monkeypatch.setattr(D, "AGENT_PLIST", D.DNSMASQ_OPT / "missing")
+    assert mac("nameserver 127.0.0.1\n", {})["steps"] == [dict(code="lock", cmd="lab dns lock")]
+    assert net(ip="", lines=[])["steps"] == wide
+
+
+def test_the_report_shows_the_configuration_that_is_really_used(locked, monkeypatch, machine, capsys):
+    (machine / "dnsmasq.conf").write_text("address=/lab/203.0.113.66\n")
+    monkeypatch.setattr(D, "tld", lambda: "lab")
+    monkeypatch.setattr(D, "TS_EXES", ())
+    monkeypatch.setattr(D, "own_ips", lambda: MINE)
+    monkeypatch.setattr(D, "site_hosts", lambda z: [])
+    monkeypatch.setattr(D.check_mac, "__defaults__", (53, D.ask, lambda n: "", lambda a: None))
+    D.sys_dns()
+    assert json.loads(capsys.readouterr().out)["config"] == CONF
 
 
 def test_mac_no_resolver_file():

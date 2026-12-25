@@ -310,6 +310,8 @@ var stepUpSamples = map[string]string{
 	"/api/tun/{action}":                             `/api/tun/trial {}`,
 	"/api/domain/finish":                            `/api/domain/finish {"password":"x"}`,
 	"/api/domain/rollback":                          `/api/domain/rollback {"password":"x"}`,
+	"/api/dns/lock":                                 `/api/dns/lock {"password":"x"}`,
+	"/api/dns/unlock":                               `/api/dns/unlock {"password":"x"}`,
 	"/api/doh/on":                                   `/api/doh/on {"password":"x","provider":"cloudflare"}`,
 	"/api/egress/sources":                           `/api/egress/sources {"kind":"tor","name":"Tor"}`,
 	"/api/egress/install-tool":                      `/api/egress/install-tool {"kind":"tor"}`,

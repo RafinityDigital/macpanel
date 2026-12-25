@@ -9,7 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from labcli import dbver, launchd, pkglock
+from labcli import dbver, dnslock, launchd, pkglock
 from labcli.core import BREW, HOME, OPS, ROOT, UID, die, formula, phps, sh, stream, tail_file, tld
 from labcli.site import SITES_DIR
 
@@ -125,7 +125,8 @@ CATALOG = [
         desc="Pengumpul metrik sistem; paket Homebrew tidak lagi menyertakan dashboard",
     ),
     S("uptime-kuma", "Uptime Kuma", "Monitoring", "launchd", "com.macminiops.uptime-kuma", port=3001, log=str(HOME / "Library/Logs/uptime-kuma.log"), desc=f"Pemantau uptime (kuma.{tld()})"),
-    S("dnsmasq", "dnsmasq", "Jaringan", "brew", "dnsmasq", ctl=False, proc="dnsmasq", desc=f"DNS *.{tld()}; dijalankan sebagai root, kendali lewat sudo di terminal"),
+    # port, not process name: the optional resolver on port 5354 (com.macminiops.dns-local) is called dnsmasq too
+    S("dnsmasq", "dnsmasq", "Jaringan", "brew", "dnsmasq", port=53, ctl=False, desc=f"DNS *.{tld()}; dijalankan sebagai root, diatur di Sistem > DNS"),
     S("panel", "Panel", "Sistem", "launchd", "com.macminiops.panel", port=9100, ctl=False, log=str(HOME / "Library/Logs/panel.log"), desc="Panel ini; tidak bisa dihentikan dari dirinya sendiri"),
 ]
 
@@ -226,6 +227,8 @@ def snapshot():
     for c in CATALOG:
         if c["kind"] == "brew":
             installed, ver = c["name"] in vers, vers.get(c["name"], "")
+            if c["id"] == "dnsmasq" and dnslock.locked():  # what runs is the copy in the root folder, not the Homebrew package
+                installed, ver = True, dnslock.version()
         else:
             installed, ver = (LAUNCH / f"{c['name']}.plist").exists(), ""
             if installed and c["id"] in ("mariadb", "mysql"):
