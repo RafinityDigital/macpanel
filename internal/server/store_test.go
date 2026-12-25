@@ -371,14 +371,14 @@ func TestRenameUser(t *testing.T) {
 	if e.App.Store.RenameUser("admin", "ani") || e.App.Store.RenameUser("tidakada", "baru") {
 		t.Fatal("rename ke nama terpakai / user tak ada harus gagal")
 	}
-	if !e.App.Store.RenameUser("admin", "rokianjas") {
+	if !e.App.Store.RenameUser("admin", "alexdoe") {
 		t.Fatal("rename gagal")
 	}
-	if e.App.Store.GetUser("admin") != nil || e.App.Store.GetUser("rokianjas") == nil {
+	if e.App.Store.GetUser("admin") != nil || e.App.Store.GetUser("alexdoe") == nil {
 		t.Fatal("nama tidak berubah")
 	}
 	e.Advance(time.Minute)
-	w := e.Do("POST", "/api/auth/login", `{"name":"rokianjas","password":"kata-sandi-panjang-123"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok})
+	w := e.Do("POST", "/api/auth/login", `{"name":"alexdoe","password":"kata-sandi-panjang-123"}`, "", "", map[string]string{"Cookie": store.TrustCookie + "=" + tok})
 	if !strings.Contains(w.Body.String(), `"trusted":true`) {
 		t.Fatalf("perangkat tepercaya harus tetap berlaku: %s", w.Body)
 	}
@@ -1521,7 +1521,7 @@ func TestAccountCreateWithChosenPassword(t *testing.T) {
 func TestMyProfile(t *testing.T) {
 	o := testenv.NewP3Env(t)
 	png := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
-	ok := []string{`{"display_name":"Roki Anjas","avatar":"icon:rocket"}`, `{"display_name":"","avatar":""}`, `{"display_name":"R","avatar":"` + png + `"}`}
+	ok := []string{`{"display_name":"Alex Doe","avatar":"icon:rocket"}`, `{"display_name":"","avatar":""}`, `{"display_name":"R","avatar":"` + png + `"}`}
 	for _, b := range ok {
 		if c, r := o.Post("/api/me/profile", b); c != 200 {
 			t.Errorf("harus 200: %.80s -> %d %s", b, c, r)
@@ -1537,9 +1537,9 @@ func TestMyProfile(t *testing.T) {
 			t.Errorf("harus ditolak: %.90s -> %d", b, c)
 		}
 	}
-	o.Post("/api/me/profile", `{"display_name":"Roki Anjas","avatar":"icon:rocket"}`)
+	o.Post("/api/me/profile", `{"display_name":"Alex Doe","avatar":"icon:rocket"}`)
 	c, b := o.As(o.Cookie, o.Csrf, "GET", "/api/me", "")
-	if c != 200 || !strings.Contains(b, `"display_name":"Roki Anjas"`) || !strings.Contains(b, `"avatar":"icon:rocket"`) {
+	if c != 200 || !strings.Contains(b, `"display_name":"Alex Doe"`) || !strings.Contains(b, `"avatar":"icon:rocket"`) {
 		t.Fatalf("/api/me: %d %s", c, b)
 	}
 }

@@ -7,8 +7,8 @@ afterEach(() => { clearMe(); setLang("id"); });
 
 describe("applyMe: satu jalur untuk buka halaman dan login", () => {
   it("mengisi nama, nama tampilan, dan avatar (regresi: setelah login profil tampil '?' sampai reload)", () => {
-    applyMe({ user: "rokianjas", display_name: "Roki", avatar: "icon:cat", role: "viewer", must_change: true, lang: "en" });
-    expect(peekMe()).toEqual({ user: "rokianjas", display_name: "Roki", avatar: "icon:cat" });
+    applyMe({ user: "alexdoe", display_name: "Alex", avatar: "icon:cat", role: "viewer", must_change: true, lang: "en" });
+    expect(peekMe()).toEqual({ user: "alexdoe", display_name: "Alex", avatar: "icon:cat" });
     expect(currentLang()).toBe("en");
   });
   it("mengembalikan peran dan wajib-ganti-password; bawaan admin", () => {

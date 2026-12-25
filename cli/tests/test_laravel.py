@@ -136,7 +136,7 @@ def test_task_in_other_folder_is_not_counted(env):
 
 
 def test_project_in_subfolder_and_non_laravel_ignored(env):
-    make(env, "asmi", sub="app")
+    make(env, "shop", sub="app")
     www, sites, _ = env
     (www / "statis" / "public").mkdir(parents=True)  # tanpa artisan
     (sites / "statis.conf").write_text(f"server {{\n  root {www / 'statis' / 'public'};\n}}\n")
@@ -146,7 +146,7 @@ def test_project_in_subfolder_and_non_laravel_ignored(env):
     (www / "akar" / "artisan").write_text("x")
     (sites / "akar.conf").write_text(f"server {{\n  root {www / 'akar' / 'web'};\n}}\n")
     r = L.projects()
-    assert [p["site"] for p in r] == ["asmi"]
+    assert [p["site"] for p in r] == ["shop"]
 
 
 def test_root_outside_wwwroot_or_symlink_escape_ignored(env, tmp_path):
