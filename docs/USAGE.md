@@ -1974,20 +1974,27 @@ MacPanel hanya berjalan di Mac dengan Apple Silicon (M1 atau lebih baru). Siapka
 ## Mac baru
 1. Pasang Command Line Tools: `xcode-select --install`, tunggu sampai selesai.
 2. Pasang Homebrew dari `https://brew.sh`, lalu jalankan dua perintah "Next steps" yang dicetaknya supaya `brew` dikenal di Terminal.
-3. Masuk ke GitHub, lalu ambil dan jalankan pemasang dengan perintah di bawah daftar ini. Repo MacPanel privat: tanpa masuk dengan akun yang punya akses, GitHub menjawab "not found". Pada `gh auth login` pilih GitHub.com, HTTPS, dan masuk lewat browser. Siapkan kata sandi dan 2FA GitHub Anda di luar Mac lama.
+3. Ambil dan jalankan pemasang dengan perintah di bawah daftar ini.
 4. Jawab `y` pada pertanyaan kedua bila ingin PHP, MariaDB, Redis, dan runtime sekalian. Pilihan tanpa pertanyaan: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
 5. Pemasang berbahasa Inggris dan diakhiri pemeriksaan. `OK` beres, `TODO` perlu Anda kerjakan (perintahnya tertulis di bawahnya), `FAIL` berarti panel belum bisa dipakai. Ulangi `./install.sh` kapan saja; yang sudah ada dilewati dan perubahan Anda tidak ditimpa.
 6. Baris TODO juga tampil di panel: kartu **Mulai di sini** di **Ringkasan**, dan lengkapnya di **Pengaturan**, kartu **Kesehatan pemasangan**. Setelah dikerjakan, periksa lagi di sana atau dengan `lab setup check`. Keluarannya berbahasa Indonesia: `ANDA` sama dengan `TODO`, dan `GAGAL` sama dengan `FAIL`.
 
 Perintah untuk langkah 3:
 ```
-brew install gh
-gh auth login
-gh repo clone RafinityDigital/macpanel ~/MacPanel/server/panel
+git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
+
+## Memperbarui MacPanel
+Halaman **Pembaruan** memberi tahu bila ada versi baru. Pasang dari Terminal:
+```
+cd ~/MacPanel/server/panel
+git pull --ff-only
+./install.sh --yes
+```
+Situs, database, akun, dan berkas konfigurasi yang Anda ubah tidak disentuh. Panel dimulai ulang di akhir. Isi tiap versi ada di `CHANGELOG.md`.
 
 ## Mac yang sama setelah uninstall
 **Tingkat 1** (panel saja): jalankan `./install.sh` dari `~/MacPanel/server/panel`. Situs, database, dan akun masih ada. Kunci 2FA di Keychain ikut terhapus saat uninstall, jadi kode lama tidak berlaku: jalankan `~/MacPanel/server/panel/panel user 2fa on <nama>` untuk kunci baru. Koneksi proxy, DNS terenkripsi, dan pengelola firewall dinyalakan lagi dari panel. Bila lokasi backup di disk eksternal, pilih lagi lokasinya supaya backup juga berjalan saat disk dicolok.

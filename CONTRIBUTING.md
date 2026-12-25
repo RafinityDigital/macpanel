@@ -20,7 +20,7 @@ make hooks        # optional: run quick checks before each commit (needs `pre-co
 ```
 
 ## Before sending a PR
-1. `make check` passes. This is the gate: CI runs the UI, CLI and secrets checks on every push and PR, but the Go tests only when started by hand (`gh workflow run ci`).
+1. `make check` passes. CI repeats the tests on Linux and macOS for every PR, but it does not run `golangci-lint`.
 2. New logic has a test, and for security-relevant code you broke it on purpose once to confirm a test fails (mutation check).
 3. UI: all text goes through `t()` (`ui/src/i18n`), every input has a `placeholder`, light and dark themes work, touch targets are at least 44 px, no layout overflow at 1280 / 390 / 320 px.
 4. If the OpenAPI surface, the server error catalog (`internal/core/errtexts.go`) or the alert texts (`alert.*` and `push.*` in `ui/src/i18n/locales/parts/`) changed: `make gen-api`. For a new server error, also add the English text in `ui/src/i18n/locales/parts/err.en.ts`. If `docs/guide/` changed: `make usage`. `cli/tests/test_docs.py` checks that links resolve and that `lab` commands in the guide exist.

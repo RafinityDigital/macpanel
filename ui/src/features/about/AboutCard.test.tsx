@@ -64,7 +64,7 @@ describe("About card", () => {
       expect(a.getAttribute("rel")).toContain("noopener");
     }
     expect(readFileSync("../LICENSE", "utf8")).toMatch(/^MIT License/);
-    expect(readFileSync("../README.md", "utf8")).toContain(`git clone ${REPO}`);
+    expect(readFileSync("../README.md", "utf8")).toContain(`git clone -b stable ${REPO}`);
     expect(screen.getByRole("link", { name: "Periksa pembaruan" }).getAttribute("href")).toBe("#/pembaruan/macpanel");
   });
 });

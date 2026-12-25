@@ -73,26 +73,36 @@ Documents:
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md).
 
 ## Install
-Requirements: macOS (Apple Silicon), [Homebrew](https://brew.sh), and a private network such as [Tailscale](https://tailscale.com).
+Requirements: a Mac with Apple Silicon and [Homebrew](https://brew.sh). Tested on macOS 26 and 27. Ports 80 and 443 must be free, so quit Laravel Herd, Valet or MAMP first.
+
+To open the panel from your other devices you also need [Tailscale](https://tailscale.com). nginx accepts this Mac and Tailscale addresses only and answers 403 to the rest, your home network included.
 
 ```sh
-git clone https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
+git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run     # show the plan, change nothing
 ./install.sh               # asks for confirmation (use --yes to skip)
 ```
-The repo is private: on a new Mac first run `brew install gh && gh auth login` with an account that has access. After the clone the installer needs no GitHub access.
 
 The installer installs missing Homebrew packages, lays out `~/MacPanel/server`, builds the UI and the Go binaries, creates the Keychain key, certificates and the LaunchAgents (panel on 127.0.0.1:9100, daily backup, log rotation), adds `https://panel.lab` to nginx and starts it. It never uses `sudo` or asks for passwords. It ends with a check of every piece and exits 1 when the panel cannot be used; steps that need you (DNS and certificate trust need `sudo`) are printed as commands. Running it again is safe and does not overwrite your changes.
 
 Options: `--with minimal|recommended` (recommended adds PHP, one database, Redis, Composer and runtimes; `--php`, `--db`), `--no-brew`, `--no-system`, `--tld NAME`.
 
+To update later:
+
+```sh
+cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
+```
+
+Sites, databases, accounts and configuration files you changed stay as they are. The panel restarts at the end.
+
 Reinstalling, or moving to a new Mac with a backup: see the guide chapter "Reinstalling MacPanel" (**Backups > Restore from backup** in the panel, or `lab restore`).
 
-Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow (started by hand: `gh workflow run install -f profile=recommended`) runs it on a clean macOS runner. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them.
+Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with stand-ins for Homebrew, launchd, the Keychain and nginx: first run, second run, a failure at each step, missing tools, other home folders. The `install` workflow runs it on a clean macOS runner whenever the installer changes. Both profiles have passed there, and so has making a backup, deleting a site with its database and cron job, and restoring them.
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
+- The panel is a LaunchAgent, so it starts when you log in to the Mac. With FileVault on, nothing runs after a restart until someone logs in.
 - Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email, Telegram or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
@@ -106,4 +116,6 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 Issues and PRs welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` is the gate.
 
 ## License
-MIT
+MIT, see [LICENSE](LICENSE). Included and installed components have their own licenses: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+MacPanel is an independent project, not affiliated with or endorsed by Apple, cPanel or aaPanel.

@@ -2,15 +2,15 @@
 
 What changed for people who use the panel, newest version first.
 
-## 0.2.0 (unreleased)
+## 0.2.0 (25 December 2026)
 
 To upgrade from 0.1.0:
 
 ```sh
-cd ~/MacPanel/server/panel && git pull --ff-only && ./install.sh --yes
+cd ~/MacPanel/server/panel && git fetch && git switch stable && ./install.sh --yes
 ```
 
-Sites, databases and accounts stay as they are. nginx files you changed yourself are kept: the new version is saved next to them as `.new`, and the installer lists them at the end.
+Released versions are on the `stable` branch. Sites, databases and accounts stay as they are. nginx files you changed yourself are kept: the new version is saved next to them as `.new`, and the installer lists them at the end.
 
 ### New
 - **System > Proxy** sends the Mac's traffic through Cloudflare WARP, Tor, your own proxy, or a Trojan, VLESS, VMess, Shadowsocks or Hysteria2 account. It covers the apps that follow the macOS proxy setting, or all apps. When the connection drops, a guard turns the proxy off until it is back; in strict mode it holds the traffic instead.

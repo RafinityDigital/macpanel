@@ -26,20 +26,27 @@ MacPanel only works on a Mac with Apple Silicon (M1 or newer). Have a phone with
 ## New Mac
 1. Install the Command Line Tools: `xcode-select --install`, and wait until it finishes.
 2. Install Homebrew from `https://brew.sh`, then run the two "Next steps" commands it prints so that Terminal finds `brew`.
-3. Sign in to GitHub, then get the installer and run it with the commands below this list. The MacPanel repo is private: without signing in to an account that has access, GitHub answers "not found". In `gh auth login` choose GitHub.com, HTTPS, and sign in with the browser. Keep your GitHub password and 2FA somewhere other than the old Mac.
+3. Get the installer and run it with the commands below this list.
 4. Answer `y` to the second question if you also want PHP, MariaDB, Redis and the runtimes. Without questions: `./install.sh --yes --with recommended --php 8.4 --db pgsql`.
 5. The installer ends with a check. `OK` is done, `TODO` is for you (the command is printed below it), `FAIL` means the panel cannot be used yet. Run `./install.sh` again at any time; what exists is skipped and your changes are not overwritten.
 6. The TODO lines also show in the panel: on the **Start here** card of the **Overview**, and in full in **Settings**, on the **Installation health** card. After doing them, check again there or with `lab setup check --lang en`.
 
 Commands for step 3:
 ```
-brew install gh
-gh auth login
-gh repo clone RafinityDigital/macpanel ~/MacPanel/server/panel
+git clone -b stable https://github.com/RafinityDigital/macpanel ~/MacPanel/server/panel
 cd ~/MacPanel/server/panel
 ./install.sh --dry-run
 ./install.sh
 ```
+
+## Updating MacPanel
+The **Updates** page tells you when there is a new version. Install it from Terminal:
+```
+cd ~/MacPanel/server/panel
+git pull --ff-only
+./install.sh --yes
+```
+Sites, databases, accounts and configuration files you changed are left alone. The panel restarts at the end. `CHANGELOG.md` lists what each version changes.
 
 ## Same Mac after an uninstall
 **Level 1** (panel only): run `./install.sh` from `~/MacPanel/server/panel`. Sites, databases and accounts are still there. The uninstall deleted the 2FA key from the Keychain, so old codes no longer work: run `~/MacPanel/server/panel/panel user 2fa on <name>` for a new key. Turn proxy connections, encrypted DNS and the firewall helper on again from the panel. If backups go to an external disk, choose the location again so that backups also run when the disk is connected.
