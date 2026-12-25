@@ -208,8 +208,8 @@ func Status(a *core.App, w http.ResponseWriter, r *http.Request, ss *store.Sessi
 // Render menghasilkan isi snippet: loopback, Mac mini sendiri, lalu perangkat terpilih (dengan nama sebagai komentar).
 func Render(self []entry, picked []entry) string {
 	var b strings.Builder
-	b.WriteString("# Perangkat yang boleh membuka panel. Ditulis oleh panel (Keamanan > Perangkat yang boleh membuka panel).\n")
-	b.WriteString("# Aturan pertama yang cocok menang; selain yang tercantum ditolak. Cadangan versi sebelumnya ada di folder nginx.\n")
+	b.WriteString("# Devices allowed to open the panel. Written by the panel (Security > Devices allowed to open the panel).\n")
+	b.WriteString("# The first rule that matches wins; anything not listed is refused. The previous version is kept in the nginx folder.\n")
 	for _, ip := range loopback {
 		fmt.Fprintf(&b, "allow %s;\n", ip)
 	}

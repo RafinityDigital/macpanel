@@ -110,7 +110,7 @@ def test_dying_at_any_step_never_leaves_docker_without_its_data(w, route, tmp_pa
         else:  # percobaan berikutnya harus bisa jalan sampai selesai tanpa pengguna membersihkan apa pun
             w.state.write_text("on")
             done = dl.current(dl._vols())["path"] == target
-            if child(lambda: dl.forget_backup(None) if done else move(last)):  # noqa: B023 - dipanggil saat itu juga
+            if child(lambda: dl.forget_backup(None) if done else move(last)):  # noqa: B023 - called right here
                 bad.append((n, "cadangannya tidak tercatat" if done else "percobaan berikutnya ditolak"))
             elif active_data(w) != w.data or leftovers(w):
                 bad.append((n, f"sisa: {leftovers(w)}"))

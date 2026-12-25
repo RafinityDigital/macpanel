@@ -93,7 +93,7 @@ Tested: `cli/tests/test_install_sh.py` runs the whole script in a sandbox with s
 
 ## Known gaps
 - macOS on Apple Silicon with Homebrew only; no Linux support. The `~/MacPanel/server` layout is fixed (the installer creates it).
-- Job logs are translated when the panel shows them; the original output of `lab` commands is in Indonesian.
+- Job logs are translated when the panel shows them; the original output and the help of `lab` and `panelctl` are in Indonesian.
 - Backups go to one internal or external disk; there is no cloud upload. Local HTTPS uses mkcert; no ACME. No alerts by email, Telegram or webhook.
 - Homebrew PHP compiles bundled extensions statically, so only PECL extensions can be toggled.
 - No file manager and no web terminal, by design. A few features ask for the Mac password for one `sudo` step; anything else that needs `sudo` is shown as a command for you to run.

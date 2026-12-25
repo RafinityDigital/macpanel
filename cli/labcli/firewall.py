@@ -85,7 +85,7 @@ def parse_ports(text):
 
 
 def render_ports(ports):
-    head = "# Dikelola `lab firewall`. Format: port mode (tailnet = tailnet tetap boleh, none = hanya loopback).\n"
+    head = "# Managed by `lab firewall`. Format: port mode (tailnet = still open to the tailnet, none = loopback only).\n"
     return head + "".join(f"{p} {ports[p]}\n" for p in sorted(ports))
 
 
@@ -101,10 +101,10 @@ def render_anchor(ports, tsif):
 
 
 LOADER_TEMPLATE = """#!/bin/sh
-# Dibuat oleh `lab firewall`. Milik root; jangan ubah dengan tangan, jalankan ulang `lab firewall install`.
-#   tanpa argumen : daemon boot. Blokir DULU (tanpa izin tailnet), lalu menunggu Tailscale TANPA BATAS WAKTU dan
-#                   memuat ulang bila antarmuka Tailscale berubah atau daftar port berubah.
-#   --once        : terapkan sekali dengan keadaan sekarang lalu keluar (dipakai helper setelah mengubah daftar port).
+# Made by `lab firewall`. Owned by root; do not edit, run `lab firewall install` again.
+#   no argument : the daemon at boot. Blocks FIRST (tailnet not allowed yet), then waits for Tailscale WITHOUT A LIMIT and
+#                 loads the rules again when the Tailscale interface or the list of ports changes.
+#   --once      : applies the rules once, as things are now, and exits (used by the helper after it changed the list of ports).
 PORTS=@PORTS@
 ANCHOR=@ANCHOR@
 CONF=@CONF@
@@ -150,13 +150,13 @@ if [ "$1" = "--once" ]; then
   exit 0
 fi
 
-# 1) blokir dulu (tanpa izin tailnet), supaya tidak ada celah selama menunggu Tailscale
+# 1) block first (tailnet not allowed yet), so there is no gap while waiting for Tailscale
 apply ""
 $PFCTL -e 2>/dev/null || true
 LAST_IF=""; LAST_M=$(mtime); n=0
 detect
 [ -n "$TSIF" ] || echo "tailscale iface: TIDAK TERDETEKSI (menunggu; port mode tailnet tertutup sementara)"
-# 2) tunggu tanpa batas; terapkan ulang saat antarmuka Tailscale muncul/berganti atau daftar port berubah
+# 2) wait without a limit; apply again when the Tailscale interface appears or changes, or the list of ports does
 while :; do
   detect; M=$(mtime)
   if [ "$TSIF" != "$LAST_IF" ] || [ "$M" != "$LAST_M" ]; then
@@ -388,7 +388,7 @@ def install_plan(ports, run, base_conf_text=None, migrate_rustdesk=False):
 def render_helper_conf(uid):
     if not (isinstance(uid, int) and not isinstance(uid, bool) and uid >= 1):
         raise FirewallError("uid tidak valid")
-    return f"# Dibuat `lab firewall install`. Hanya user ini yang boleh memberi perintah ke helper firewall.\nuid={uid}\n"
+    return f"# Made by `lab firewall install`. Only this user may give the firewall helper commands.\nuid={uid}\n"
 
 
 def render_helper_plist():

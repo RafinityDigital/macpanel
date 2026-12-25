@@ -30,37 +30,37 @@ jobs:
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with: { persist-credentials: false }
-      - name: Pasang dari nol
+      - name: Install from scratch
         run: ./install.sh --yes --with "$PROFILE" --php 8.4 --db mariadb
-      - name: Panel menjawab, langsung dan lewat nginx
+      - name: The panel answers, directly and through nginx
         run: |
           curl -fsS http://127.0.0.1:9100/healthz
           curl -fsS --cacert "$(mkcert -CAROOT)/rootCA.pem" --resolve panel.lab:443:127.0.0.1 https://panel.lab/healthz
-      - name: Akun admin
+      - name: Admin account
         run: openssl rand -hex 16 | ~/MacPanel/server/panel/panel user add ci-admin --password-stdin > /dev/null
-      - name: Langkah sudo yang dicetak pemasang benar-benar bekerja
+      - name: The sudo step that the installer prints really works
         run: |
           lab dns lock
           sleep 3
           dscacheutil -q host -a name panel.lab | grep 127.0.0.1
-      - name: Pemasangan kedua tidak mengubah konfigurasi
+      - name: A second installation does not change the configuration
         run: |
           snap() { find ~/MacPanel/server/nginx ~/Library/LaunchAgents /opt/homebrew/etc/nginx -type f -exec shasum {} + | sort; }
           snap > "$RUNNER_TEMP/before"
           ./install.sh --yes
           snap | diff "$RUNNER_TEMP/before" -
-      - name: Tumpukan umum berjalan
+      - name: The usual stack runs
         if: env.PROFILE == 'recommended'
         run: |
           lab db create citest --engine mariadb
           lab service list
           lab setup db pgsql
-      - name: Backup dan rencana pemulihan
+      - name: Backup and restore plan
         run: |
           lab backup run
           lab restore plan --lang en
           test -s "$(ls -d ~/MacPanel/backup/staging/20* | tail -1)/manifest.json"
-      - name: Backup, hapus semuanya, lalu pulihkan
+      - name: Back up, remove everything, then restore
         run: |
           brew install age
           age-keygen -o "$RUNNER_TEMP/kunci" 2> /dev/null
@@ -88,7 +88,7 @@ jobs:
           test -s "$W/.env"
           lab job list | grep -E '^citoko +nonaktif'
           ! launchctl print "gui/$(id -u)/com.lab.job.citoko" > /dev/null 2>&1
-      - name: Log bila gagal
+      - name: Logs when something failed
         if: failure()
         run: |
           lab setup check --lang en || true

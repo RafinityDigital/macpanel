@@ -55,7 +55,7 @@ rotate() {
   fi
   if [ "$ok" = 0 ]; then rm -f "$f.$ts.gz"; echo "GAGAL dirotasi: $f" >&2; return 0; fi   # disk penuh: arsip setengah jadi dibuang, log dibiarkan
   echo "rotated $f (${kb} KB)"; rotated=$((rotated+1))
-  # shellcheck disable=SC2012 # nama arsip dibuat skrip ini sendiri
+  # shellcheck disable=SC2012 # this script chose the archive names itself
   ls -1t "$f".*.gz 2>/dev/null | tail -n +$((KEEP+1)) | while IFS= read -r old; do rm -f "$old"; done
 }
 

@@ -24,7 +24,7 @@ def run(repo):
 
 
 def test_examples_are_allowed(repo):
-    assert run(repo) == (0, "secrets: bersih\n")
+    assert run(repo) == (0, "secrets: clean\n")
 
 
 # Dirakit dari potongan supaya berkas ini sendiri tidak ditandai.

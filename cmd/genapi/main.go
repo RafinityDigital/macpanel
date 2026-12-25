@@ -47,7 +47,7 @@ func main() {
 				if name == pushDictPath {
 					from = "kamus UI"
 				}
-				fmt.Fprintf(os.Stderr, "genapi: %s tidak sinkron dengan %s. Jalankan: make gen-api\n", name, from)
+				fmt.Fprintf(os.Stderr, "genapi: %s does not match %s. Run: make gen-api\n", name, from)
 				bad = true
 			}
 			continue

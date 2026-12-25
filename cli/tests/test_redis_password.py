@@ -215,3 +215,10 @@ def test_disable_when_never_enabled_is_harmless(sb):
     before = sb.conf.read_text()
     assert R.password_disable(sb.conf, sb.env, sb.start).startswith("tidak aktif")
     assert sb.conf.read_text() == before
+
+
+def test_a_block_with_the_indonesian_marker_is_still_ours():
+    old = "port 6379\n# >>> macpanel requirepass (dikelola: lab redis password) >>>\nrequirepass abc123\n# <<< macpanel requirepass <<<\n"
+    assert R.conf_managed(old) and R.patch_conf(old, None) == "port 6379\n"
+    new = R.patch_conf(old, "xyz789")
+    assert "requirepass xyz789\n" in new and "abc123" not in new and new.count("macpanel requirepass") == 2

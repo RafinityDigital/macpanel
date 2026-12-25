@@ -16,8 +16,9 @@ RCLI = "/opt/homebrew/bin/redis-cli"
 PORT = 6379
 REDIS_CONF = Path("/opt/homebrew/etc/redis.conf")
 REDIS_ENV = Path.home() / ".config/macminiops/redis.env"
-MARK_BEGIN = "# >>> macpanel requirepass (dikelola: lab redis password) >>>"
+MARK_BEGIN = "# >>> macpanel requirepass (managed by: lab redis password) >>>"
 MARK_END = "# <<< macpanel requirepass <<<"
+BLOCK = re.compile(r"# >>> macpanel requirepass \([^)\n]*\) >>>\n.*?" + re.escape(MARK_END) + r"\n?", re.S)  # any wording: it used to be Indonesian
 
 
 KEY_OK = re.compile(r"^(?!-)[\x21-\x7e]{1,200}\Z")  # sama dengan redisKeyRE di internal/redis
@@ -126,8 +127,7 @@ def conf_block(pw):
 def patch_conf(text, pw):
     """Kembalikan teks konfigurasi dengan blok requirepass kita dipasang (pw) atau dibuang (pw=None). Idempoten.
     Menolak bila ada `requirepass` aktif yang bukan milik kita: itu pengaturan manual pemilik, tidak boleh ditimpa diam-diam."""
-    block = re.compile(re.escape(MARK_BEGIN) + r".*?" + re.escape(MARK_END) + r"\n?", re.S)
-    stripped = block.sub("", text)
+    stripped = BLOCK.sub("", text)
     if re.search(r"(?m)^\s*requirepass\s+\S", stripped):
         raise ValueError("redis.conf sudah memuat requirepass yang diatur manual; hapus atau atur sendiri dulu")
     if not stripped.endswith("\n"):
@@ -136,7 +136,7 @@ def patch_conf(text, pw):
 
 
 def conf_managed(text):
-    return MARK_BEGIN in text and MARK_END in text
+    return bool(BLOCK.search(text))
 
 
 def ping(pw=None, timeout=3):
@@ -249,7 +249,7 @@ def password_enable(conf=None, envp=None, restart=None):
             raise RuntimeError("Redis tidak menjawab dengan kata sandi baru setelah restart")
         if ping(None) != "noauth":
             raise RuntimeError("Redis masih menerima koneksi tanpa kata sandi")
-    except Exception as e:  # noqa: BLE001 - rollback penuh apa pun penyebabnya
+    except Exception as e:  # noqa: BLE001 - full rollback, whatever the cause
         back = _rollback(conf, old_text, envp, old_env, cur if conf_managed(old_text) else None, restart)
         die(f"gagal mengaktifkan kata sandi Redis, {back} (cadangan {bak.name}): {e}")
     return f"aktif (cadangan konfigurasi: {bak.name})"

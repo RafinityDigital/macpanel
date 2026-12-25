@@ -172,7 +172,7 @@ def parse_plist(hexed):
     try:
         d = plistlib.loads(bytes.fromhex(hexed))
         return d if isinstance(d, dict) and isinstance(d.get("ProgramArguments"), list) and d["ProgramArguments"] and all(isinstance(x, str) for x in d["ProgramArguments"]) else None
-    except Exception:  # noqa: BLE001 - plist dari luar: apa pun yang tidak terbaca berarti rusak
+    except Exception:  # noqa: BLE001 - a plist from outside: whatever cannot be read is broken
         return None
 
 
@@ -450,7 +450,7 @@ def site_block(s, st):
     return ""
 
 
-def engine_up(eng, seen={}):  # noqa: B006 - ingatan selama satu perintah
+def engine_up(eng, seen={}):  # noqa: B006 - remembered for one command
     if eng not in seen:
         seen[eng] = setup.answers(eng)
     return seen[eng]

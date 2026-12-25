@@ -9,7 +9,7 @@ from labcli import phpdefault, phpenv, pkglock, worker
 from labcli.core import BREW, OPS, PHP_MIN, PHPS, die, formula, latest_php_series, sh, stream
 from labcli.phpenv import php_prefix
 
-POOL = """; Pool dev PHP {v}. Dikelola `lab php`. Unix socket 0600, tanpa TCP.
+POOL = """; Dev pool of PHP {v}. Managed by `lab php`. Unix socket 0600, no TCP.
 [dev]
 user = {user}
 group = staff

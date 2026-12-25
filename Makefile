@@ -32,13 +32,13 @@ fmt:
 
 fmt-check:
 	@out="$$($(GO) fmt ./... 2>&1 | head -5)"; \
-	if [ -n "$$out" ]; then echo "gofmt mengubah berkas (jalankan make fmt):"; echo "$$out"; exit 1; fi
+	if [ -n "$$out" ]; then echo "gofmt would change these files (run make fmt):"; echo "$$out"; exit 1; fi
 
 vet:
 	$(GO) vet ./...
 
 lint:
-	@if command -v golangci-lint >/dev/null; then golangci-lint run ./...; else echo "golangci-lint tidak terpasang (brew install golangci-lint), dilewati"; fi
+	@if command -v golangci-lint >/dev/null; then golangci-lint run ./...; else echo "golangci-lint is not installed (brew install golangci-lint), skipped"; fi
 
 test:
 	$(GO) test -count=1 ./...
@@ -63,7 +63,7 @@ ui-build:
 
 cli-check:
 	@$(PY) -m compileall -q cli/labcli cli/lab cli/panelctl; find cli -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
-	@if command -v ruff >/dev/null; then ruff check $(PYSRC) && ruff format --check $(PYSRC); else echo "ruff tidak terpasang (uv tool install ruff), dilewati"; fi
+	@if command -v ruff >/dev/null; then ruff check $(PYSRC) && ruff format --check $(PYSRC); else echo "ruff is not installed (uv tool install ruff), skipped"; fi
 	@$(MAKE) --no-print-directory sh-check
 	@$(MAKE) --no-print-directory cli-test
 
@@ -74,7 +74,7 @@ sh-check:
 cli-test:
 	@if command -v uv >/dev/null; then uv run --with pytest --with pytest-xdist python -m pytest cli/tests -q -n 6 --ignore=cli/tests/smoke && uv run --with pytest --with pytest-xdist python -m pytest cli/tests/smoke -q -n 8 -p no:cacheprovider; \
 	elif $(PY) -c 'import pytest' 2>/dev/null; then $(PY) -m pytest cli/tests -q; \
-	else echo "pytest tidak tersedia (brew install uv)"; exit 1; fi; rc=$$?; find cli -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true; exit $$rc
+	else echo "pytest is not available (brew install uv)"; exit 1; fi; rc=$$?; find cli -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true; exit $$rc
 
 cli-live:
 	MACPANEL_LIVE=1 uv run --with pytest python -m pytest cli/tests -q -m live

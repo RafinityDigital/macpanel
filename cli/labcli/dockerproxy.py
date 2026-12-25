@@ -22,7 +22,7 @@ from labcli.warp import PROXY_PORT, WarpError, egress_info, not_serving, panel_p
 OVERRIDE_DIR = HOME / ".config" / "macminiops" / "warp-compose"
 PROJ_RE = re.compile(r"[a-z0-9][a-z0-9_-]{0,60}")
 SVC_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,62}")
-MARK = "# dibuat oleh macpanel (proxy); aman dihapus, pengaturan asli kembali"
+MARK = "# made by macpanel (proxy); without this file the original settings apply again"
 PROXY_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy")
 LOCAL_NO_PROXY = ("localhost", "127.0.0.1", "::1", "host.docker.internal", *(f".{t}" for t in active_tlds()), "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10")
 

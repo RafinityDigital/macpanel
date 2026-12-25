@@ -590,7 +590,7 @@ class Restore:
             self.note("site", s["id"], step=step)
             try:
                 status, notes = getattr(self, "do_" + step)(s)
-            except (Exception, SystemExit) as e:  # noqa: BLE001 - apa pun yang gagal di satu situs tidak boleh menghentikan situs lain
+            except (Exception, SystemExit) as e:  # noqa: BLE001 - whatever fails in one site must not stop the others
                 msg = reason(e) or type(e).__name__
                 if isinstance(e, SystemExit):
                     msg = t("perintah ditolak; pesannya ada di riwayat Pekerjaan", "the command was refused; its message is in the Jobs history")

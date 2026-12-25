@@ -28,7 +28,7 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
         with: { go-version-file: go.mod }
-      - name: UI build (embedded dist dibutuhkan beberapa tes)
+      - name: UI build (some tests need the embedded dist)
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with: { node-version: 24 }
       - run: corepack enable && cd ui && corepack prepare "pnpm@$PNPM" --activate && pnpm install --frozen-lockfile && pnpm run build
@@ -73,5 +73,5 @@ jobs:
         with: { go-version-file: go.mod }
       - run: test -z "$(gofmt -l .)" || (gofmt -l .; exit 1)
       - run: go vet ./... && go run ./cmd/genapi -check && bash scripts/guide.sh check
-      - name: Kredensial di seluruh riwayat git
+      - name: Credentials in the whole git history
         run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 git --no-banner --redact --config .github/gitleaks.toml .

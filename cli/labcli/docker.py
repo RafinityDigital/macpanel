@@ -27,7 +27,7 @@ DOCKER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,100}\Z")
 ID_RE = re.compile(r"^[a-f0-9]{6,64}\Z")
 
 
-# [host[:port]/]nama[:tag][@digest]; hanya tag yang boleh berhuruf besar (minio/minio:RELEASE.2025-...). Sama dengan dockerRefRE di internal/docker.
+# [host[:port]/]name[:tag][@digest]; only the tag may have capitals (minio/minio:RELEASE.2025-...). Same as dockerRefRE in internal/docker.
 REF_RE = re.compile(r"^[a-z0-9][a-z0-9._/-]{0,200}(:[0-9]{1,5}/[a-z0-9._/-]{1,200})?(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?(@sha256:[a-f0-9]{64})?\Z")
 
 

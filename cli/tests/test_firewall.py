@@ -308,7 +308,7 @@ def test_strip_rustdesk_only_removes_rustdesk_lines():
 
 
 def test_helper_conf_and_plist_render():
-    assert F.render_helper_conf(501) == "# Dibuat `lab firewall install`. Hanya user ini yang boleh memberi perintah ke helper firewall.\nuid=501\n"
+    assert F.render_helper_conf(501) == "# Made by `lab firewall install`. Only this user may give the firewall helper commands.\nuid=501\n"
     for bad in (0, -1, "501", None, True):
         with pytest.raises(F.FirewallError):
             F.render_helper_conf(bad)

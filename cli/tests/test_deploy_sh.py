@@ -69,7 +69,7 @@ def test_an_idle_panel_is_replaced_at_once(box):
     add(db, "backup_run ", "ok")
     rc, out, log = deploy(tmp)
     assert rc == 0, out
-    assert "menunggu pekerjaan" not in out and "sleep 5" not in log and "launchctl bootout" in log
+    assert "waiting for the running jobs" not in out and "sleep 5" not in log and "launchctl bootout" in log
 
 
 @pytest.mark.parametrize("status", ["berjalan", "antre"])
@@ -78,7 +78,7 @@ def test_a_running_job_is_waited_for(box, status):
     add(db, "backup_run ", status)
     rc, out, log = deploy(tmp, SELESAI="2")
     assert rc == 0, out
-    assert out.count("menunggu pekerjaan panel selesai") == 1 and "backup_run" in out
+    assert out.count("waiting for the running jobs of the panel") == 1 and "backup_run" in out
     assert log.index("launchctl bootout") > [i for i, x in enumerate(log) if x == "sleep 5"][1], "panel baru dihentikan setelah job selesai"
 
 

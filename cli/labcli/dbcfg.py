@@ -213,14 +213,14 @@ def dbcfg(a):
 
     if eng in DBPORT:
         slow = MARIADB_SLOW if eng == "mariadb" else MYSQL_SLOW
-        body = "# Dikelola MacPanel (`lab dbcfg`). Jangan edit manual.\n[mysqld]\n" + "".join(f"{k} = {v}\n" for k, v in cur.items())
+        body = "# Managed by MacPanel (`lab dbcfg`). Do not edit.\n[mysqld]\n" + "".join(f"{k} = {v}\n" for k, v in cur.items())
         if cur.get("slow_query_log") == "1":
             body += f"slow_query_log_file = {slow}\n"
         svc, port = ("mariadb", 3306) if eng == "mariadb" else (dbver.formula("mysql"), 3307)
         # my.cnf MariaDB hanya dibaca lewat --defaults-file; pastikan folder include-nya dimuat
         main, line = (MARIADB_DIR / "my.cnf", f"!includedir {MARIADB_DIR}/my.cnf.d") if eng == "mariadb" else (None, "")
     else:
-        body = "# Dikelola MacPanel (`lab dbcfg`). Jangan edit manual.\n"
+        body = "# Managed by MacPanel (`lab dbcfg`). Do not edit.\n"
         for k, v in cur.items():
             if k == "save":
                 body += 'save ""\n' if v == "off" else "save 3600 1 300 100 60 10000\n"

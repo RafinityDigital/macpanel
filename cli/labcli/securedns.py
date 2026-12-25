@@ -200,10 +200,10 @@ def render_snippet(provider="cloudflare"):
     """DoH lokal lebih dulu (strict-order); bila tidak menjawab, jatuh ke DNS biasa penyedia yang sama. Tanpa cadangan ini, reboot sebelum login
     (agen dnscrypt-proxy belum jalan) mematikan DNS sistem dan Tailscale bisa gagal tersambung, padahal akses jarak jauh bergantung padanya."""
     return (
-        "# dikelola lab doh: nama selain .lab diteruskan ke dnscrypt-proxy lokal (DoH)\n"
+        "# managed by lab doh: names other than .lab go to the local dnscrypt-proxy (DoH)\n"
         "strict-order\n"
         f"server={LISTEN_HOST}#{UPSTREAM_PORT}\n"
-        "# cadangan tidak terenkripsi, hanya dipakai bila DoH lokal tidak menjawab (mis. setelah reboot sebelum login)\n"
+        "# fallback without encryption, only used when the local DoH does not answer (for example after a restart, before logging in)\n"
         f"server={PROVIDERS[provider][0]}\n"
     )
 

@@ -1,6 +1,6 @@
 {
   "info": {
-    "description": "Diturunkan otomatis dari tabel rute Go (cmd/genapi). Path, metode, parameter, isian JSON, tingkat akses (x-level), dan ketersediaan lewat token API (x-token). Isian yang wajib tidak ditandai dan skema jawaban tidak disertakan. Galat selalu berbentuk {error, code, args}; aksi latar belakang menjawab 202 dengan {job, status}, pantau di /api/jobs/{id}.",
+    "description": "Generated from the Go route table (cmd/genapi): paths, methods, parameters, JSON fields, access level (x-level), and whether an API token may use it (x-token). Required fields are not marked and the responses have no schema. An error is always {error, code, args}; a background action answers 202 with {job, status}, follow it at /api/jobs/{id}.",
     "title": "MacPanel API",
     "version": "1"
   },

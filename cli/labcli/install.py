@@ -260,7 +260,7 @@ def clone_env(envf, d, out, src, dst, with_db, made):
         kv |= clone_db(srcdb, eng, dst, with_db, made)
         note = "Database kloning terpisah dari sumber (.env sudah diarahkan ke database baru)."
         # URL koneksi mengalahkan DB_* di Laravel, jadi harus dimatikan
-        text = re.sub(r"^([ \t]*(?:export[ \t]+)?(?:DB_URL|DATABASE_URL)[ \t]*=.*)$", lambda m: "# dimatikan saat kloning: menunjuk ke database sumber", text, flags=re.MULTILINE)
+        text = re.sub(r"^([ \t]*(?:export[ \t]+)?(?:DB_URL|DATABASE_URL)[ \t]*=.*)$", lambda m: "# turned off while cloning: it pointed at the database of the source", text, flags=re.MULTILINE)
         others = ", ".join(dict.fromkeys(OTHER_DB.findall(text)))
         if others:
             note = f"PERINGATAN: database utama sudah dipisah, tetapi {others} di .env masih menunjuk ke database SUMBER. Ubah dulu sebelum dipakai."

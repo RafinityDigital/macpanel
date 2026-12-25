@@ -211,7 +211,7 @@ def app_project(a):
             (dest / "main.go").write_text(GO_MAIN.replace("{name}", n))
         elif kind == "python":
             (dest / "app.py").write_text(PY_APP.replace("{name}", n))
-            (dest / "requirements.txt").write_text("# dependensi proyek (pip install -r requirements.txt dari langkah Deploy)\n")
+            (dest / "requirements.txt").write_text("# what the project needs (the Deploy step runs pip install -r requirements.txt)\n")
             if stream(mise_x("python", rv, "python", "-m", "venv", ".venv"), cwd=str(dest), env=env):
                 die("membuat venv gagal")
         else:

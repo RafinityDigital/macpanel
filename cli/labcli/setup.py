@@ -341,7 +341,7 @@ def certs():
 
 # ---------------------------------------------------------------- database
 
-MARIADB_CNF = """# MariaDB (dikelola MacPanel). Dibaca lewat --defaults-file; TIDAK memakai etc/my.cnf.d (itu milik MySQL).
+MARIADB_CNF = """# MariaDB (managed by MacPanel). Read through --defaults-file; does NOT use etc/my.cnf.d (that belongs to MySQL).
 [client]
 socket = /tmp/mysql.sock
 
@@ -357,7 +357,7 @@ max_connections = 100
 
 !includedir {etc}/mariadb/my.cnf.d
 """
-MYSQL_CNF = """# Dikelola MacPanel: MySQL di port 3307 (3306 milik MariaDB), hanya loopback.
+MYSQL_CNF = """# Managed by MacPanel: MySQL on port 3307 (3306 belongs to MariaDB), loopback only.
 [mysqld]
 bind-address = 127.0.0.1
 port = 3307

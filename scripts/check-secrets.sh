@@ -12,16 +12,16 @@ else
   words=""
 fi
 hit=$(echo "$files" | grep -E '(^|/)(db\.env|\.env|\.coverage|\.DS_Store|.*\.(db|db-wal|db-shm|sqlite3?|pem|key|p12|age|pyc)|id_(rsa|ed25519|ecdsa)[^/]*)$|\.bak(\.|$)' || true)
-[ -n "$hit" ] && { echo "berkas terlarang ter-track:"; echo "$hit"; bad=1; }
+[ -n "$hit" ] && { echo "tracked files that must not be in the repo:"; echo "$hit"; bad=1; }
 # grep -a: berkas biner ikut dibaca (.coverage pernah lolos dengan ratusan path rumah). Gambar panduan memuat data tiruan, diperiksa mata.
 scan=$(echo "$files" | grep -vE '^(ui/node_modules|ui/pnpm-lock|go\.sum|docs/screenshots/|scripts/check-secrets\.sh|\.pre-commit)')
 pat='/Users/[A-Za-z0-9._-]+/|tail[0-9a-f]{4,}\.ts\.net|\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]{1,3}\.[0-9]{1,3}\b|[A-Za-z0-9._%+-]+@(gmail|yahoo|outlook|hotmail|icloud|proton|protonmail)\.[a-z]+'
 # yang dikecualikan adalah COCOKANNYA (IP contoh 100.64.0.x, batas atas rentang 100.127.255.254, path contoh), bukan seluruh barisnya
 hit=$(echo "$scan" | xargs grep -noaE "$pat" /dev/null 2>/dev/null | grep -avE ':(100\.64\.0\.[0-9]+|100\.100\.[0-9]+\.[0-9]+|100\.127\.255\.254|/Users/(someuser|admin|example|user)/)$' | head -10 || true)
-[ -n "$hit" ] && { echo "kemungkinan data pribadi (path rumah / host tailnet / IP tailnet / email):"; echo "$hit" | cut -c1-160; bad=1; }
+[ -n "$hit" ] && { echo "possible personal data (home path / tailnet host / tailnet IP / email):"; echo "$hit" | cut -c1-160; bad=1; }
 if [ -s "$words" ]; then
   hit=$(echo "$scan" | xargs grep -noaiwFf "$words" /dev/null 2>/dev/null | head -10 || true)
-  [ -n "$hit" ] && { echo "kata pribadi dari $words:"; echo "$hit" | cut -c1-160; bad=1; }
+  [ -n "$hit" ] && { echo "personal words from $words:"; echo "$hit" | cut -c1-160; bad=1; }
 fi
-[ $bad = 0 ] && echo "secrets: bersih"
+[ $bad = 0 ] && echo "secrets: clean"
 exit $bad

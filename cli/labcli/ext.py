@@ -75,7 +75,7 @@ def write_ext_ini(v, n):
     d.mkdir(parents=True, exist_ok=True)
     key = "zend_extension" if c["zend"] else "extension"
     ini = ext_ini(v, n)
-    ini.write_text(f"; Dikelola `lab ext`. Hapus lewat panel atau `lab ext remove`.\n{key}={n}.so\n" + "".join(x + "\n" for x in c.get("ini", [])))
+    ini.write_text(f"; Managed by `lab ext`. Remove it in the panel or with `lab ext remove`.\n{key}={n}.so\n" + "".join(x + "\n" for x in c.get("ini", [])))
     Path(str(ini) + ".disabled").unlink(missing_ok=True)
 
 

@@ -354,7 +354,7 @@ def test_a_closed_output_never_skips_the_rollback(plain, fail, nth):
     d = Fake(fail=fail)
     try:
         dbcut.switch(d, "18", plain / "w", log=log)
-    except Exception:  # noqa: BLE001 - yang dinilai adalah keadaan akhirnya
+    except Exception:  # noqa: BLE001 - what counts is the state it ends in
         pass
     if dbver.active("pgsql") == "18":
         assert d.calls[-1] == "commit"

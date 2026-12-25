@@ -47,7 +47,7 @@ func pushKey(k string) bool {
 func readDicts(dir string) (map[string]map[string]string, error) {
 	files, err := filepath.Glob(filepath.Join(dir, "*.*.ts"))
 	if err != nil || len(files) == 0 {
-		return nil, fmt.Errorf("kamus UI tidak ditemukan di %s", dir)
+		return nil, fmt.Errorf("no UI dictionary in %s", dir)
 	}
 	out := map[string]map[string]string{}
 	for _, f := range files {
@@ -97,7 +97,7 @@ func complete(dicts map[string]map[string]string) error {
 	for _, lang := range slices.Sorted(maps.Keys(dicts)) {
 		for _, k := range slices.Sorted(maps.Keys(all)) {
 			if _, ok := dicts[lang][k]; !ok {
-				errs = append(errs, fmt.Errorf("kamus %s: %s tidak ada", lang, k))
+				errs = append(errs, fmt.Errorf("dictionary %s: %s is missing", lang, k))
 			}
 		}
 	}

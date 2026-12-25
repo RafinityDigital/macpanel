@@ -205,7 +205,7 @@ def cert_sans(pem):
     try:
         import ssl
 
-        info = ssl._ssl._test_decode_cert(str(pem))  # noqa: SLF001 - satu-satunya pembaca PEM tanpa openssl
+        info = ssl._ssl._test_decode_cert(str(pem))  # noqa: SLF001 - the only way to read a PEM without openssl
         return [v for k, v in info.get("subjectAltName", ()) if k == "DNS"]
     except Exception:  # noqa: BLE001
         return []
@@ -531,7 +531,7 @@ def refresh_proxy_bypass():
             if s.get("enabled"):
                 warp._set_bypass(s["name"], warp.merge_bypass(warp.service_bypass(s["name"])), warp._run)
         return True
-    except Exception:  # noqa: BLE001 - pembaruan bypass tidak boleh menggagalkan migrasi
+    except Exception:  # noqa: BLE001 - the migration must not fail over the bypass list
         return False
 
 
